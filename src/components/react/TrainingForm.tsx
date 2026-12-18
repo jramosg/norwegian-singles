@@ -28,6 +28,11 @@ import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getPlanByHours } from '../../lib/training-plans';
+import {
+  formatLocalISODate,
+  getAvailableBuildWeeks,
+  parseLocalISODate,
+} from '../../lib/marathon-build';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 
@@ -272,8 +277,18 @@ export default function TrainingForm({ locale }: Props) {
   const marathonDateId = useId();
   const unitLabelId = useId();
 
-  // Earliest selectable marathon date: today (no past dates).
-  const todayISO = new Date().toISOString().slice(0, 10);
+  // Earliest selectable marathon date: today (local calendar date, no UTC shift).
+  const todayISO = formatLocalISODate(new Date());
+
+  const shortBuildWeeks = useMemo(() => {
+    if (!marathonDate) return null;
+    const target = parseLocalISODate(marathonDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (Number.isNaN(target.getTime()) || target < today) return null;
+    const weeks = getAvailableBuildWeeks(marathonDate, today);
+    return weeks < 15 ? weeks : null;
+  }, [marathonDate]);
 
   const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
   const matchedPlan = getPlanByHours(weeklyHours);
@@ -529,6 +544,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Easy pace',
       marathonDateLabel: 'Marathon date (optional)',
       marathonDateHint: 'Generates a 15-week build plan.',
+      marathonLeadTime: (weeks: number) =>
+        `Your race is ${weeks} ${weeks === 1 ? 'week' : 'weeks'} away — we'll generate a shortened ${weeks}-week build preserving key marathon-pace sessions and taper.`,
       vdotTraining: 'Training',
       vdotEquivalent: 'Equivalent',
       vdotType: 'Type',
@@ -559,6 +576,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Ritmo lento',
       marathonDateLabel: 'Data della maratona (facoltativa)',
       marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+      marathonLeadTime: (weeks: number) =>
+        `Mancano ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} alla gara: genereremo un programma ridotto di ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} mantenendo le sedute chiave a ritmo maratona e lo scarico.`,
       vdotTraining: 'Allenamento',
       vdotEquivalent: 'Equivalenze',
       vdotType: 'Tipo',
@@ -589,6 +608,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Ritmo leve',
       marathonDateLabel: 'Data da maratona (opcional)',
       marathonDateHint: 'Gera uma preparação de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Faltam ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} para a prova — vamos gerar uma preparação encurtada de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} preservando os treinos-chave de ritmo de maratona e o polimento.`,
       vdotTraining: 'Treino',
       vdotEquivalent: 'Equivalências',
       vdotType: 'Tipo',
@@ -619,6 +640,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Ritmo fácil',
       marathonDateLabel: 'Fecha del maratón (opcional)',
       marathonDateHint: 'Genera un plan de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Faltan ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} para la carrera: generaremos un plan reducido de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} conservando las sesiones clave a ritmo maratón y el tapering.`,
       vdotTraining: 'Entrenamiento',
       vdotEquivalent: 'Equivalente',
       vdotType: 'Tipo',
@@ -649,6 +672,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: '이지 페이스',
       marathonDateLabel: '마라톤 날짜(선택)',
       marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+      marathonLeadTime: (weeks: number) =>
+        `레이스까지 ${weeks}주 남았습니다. 핵심 마라톤 페이스 세션과 테이퍼를 유지한 ${weeks}주 단축 빌드업이 생성됩니다.`,
       vdotTraining: '훈련',
       vdotEquivalent: '등가',
       vdotType: '유형',
@@ -679,6 +704,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Lockeres Tempo',
       marathonDateLabel: 'Marathon-Datum (optional)',
       marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+      marathonLeadTime: (weeks: number) =>
+        `Dein Rennen ist in ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} — wir erstellen einen verkürzten ${weeks}-Wochen-Aufbau mit zentralen Marathontempo-Einheiten und Taper.`,
       vdotTraining: 'Training',
       vdotEquivalent: 'Äquivalent',
       vdotType: 'Typ',
@@ -709,6 +736,8 @@ export default function TrainingForm({ locale }: Props) {
       easyLabel: 'Allure facile',
       marathonDateLabel: 'Date du marathon (optionnel)',
       marathonDateHint: 'Génère un plan de 15 semaines.',
+      marathonLeadTime: (weeks: number) =>
+        `Ta course est dans ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} — nous générerons un plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} conservant les séances clés à allure marathon et l'affûtage.`,
       vdotTraining: 'Entraînement',
       vdotEquivalent: 'Équivalent',
       vdotType: 'Type',
@@ -873,6 +902,11 @@ export default function TrainingForm({ locale }: Props) {
             onChange={(e) => setMarathonDate(e.target.value)}
           />
           <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
+          {shortBuildWeeks !== null && (
+            <p className="tf-leadtime-notice" role="status">
+              {T.marathonLeadTime(shortBuildWeeks)}
+            </p>
+          )}
         </div>
 
         {/* Unit */}
@@ -1368,6 +1402,16 @@ export default function TrainingForm({ locale }: Props) {
         .tf-vdot-zone-threshold .tf-vdot-pace { color: var(--color-threshold); }
         .tf-vdot-zone-interval td { background: rgba(200, 16, 46, 0.045); }
         .tf-vdot-zone-interval .tf-vdot-pace { color: var(--color-accent-primary); }
+        .tf-leadtime-notice {
+          margin-top: var(--space-2);
+          padding: var(--space-2) var(--space-3);
+          background: rgba(200, 16, 46, 0.06);
+          border: 1px dashed rgba(200, 16, 46, 0.3);
+          border-radius: var(--radius-md);
+          font-size: var(--text-xs);
+          color: var(--color-text-secondary);
+          line-height: 1.45;
+        }
         @media (max-width: 560px) {
           .tf-row,
           .tf-preview-grid {

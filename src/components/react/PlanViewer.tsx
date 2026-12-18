@@ -10,7 +10,11 @@ import {
   useTranslations,
   type TranslationKey,
 } from '../../i18n/ui';
-import { localizeMarathonBuildText } from '../../i18n/marathon-build';
+import {
+  formatMarathonPaceNote,
+  getMarathonBuildCopy,
+  localizeMarathonBuildText,
+} from '../../i18n/marathon-build';
 import { loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
@@ -36,12 +40,16 @@ import {
   REVERSE_TAPER_HALF,
 } from '../../lib/tapering';
 import {
-  MARATHON_BUILD,
+  buildMarathonPlan,
+  formatBuildDistance,
+  getAvailableBuildWeeks,
   getBuildStartDate,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
+  getWeekDurationMin,
   getMarathonSpecificDurationMin,
+  parseLocalISODate,
 } from '../../lib/marathon-build';
 import type { MarathonBuildDay } from '../../lib/marathon-build';
 
@@ -694,6 +702,7 @@ export default function PlanViewer({ locale }: Props) {
       {tab === 'marathon' && input.marathonDate && (
         <MarathonBuildTab
           marathonDate={input.marathonDate}
+          weeklyHours={weekly.hours}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -1007,18 +1016,24 @@ function mbSessionColor(day: MarathonBuildDay): string {
   return 'var(--color-threshold)';
 }
 
-function mbSessionLabel(day: MarathonBuildDay, locale: Locale): string {
+function mbSessionLabel(
+  day: MarathonBuildDay,
+  unit: 'km' | 'mile',
+  locale: Locale,
+): string {
   if (day.kind === 'rest') return useTranslations(locale)('session.rest');
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
   if (day.kind === 'subT') {
-    if (day.reps === 1) return `${day.distanceM / 1000}K S`;
-    return `${day.reps}×${day.distanceM >= 1000 ? `${day.distanceM / 1000}K` : `${day.distanceM}m`}`;
+    const dist = formatBuildDistance(day.distanceM, unit, true);
+    if (day.reps === 1) return `${dist} S`;
+    return `${day.reps}×${dist}`;
   }
   if (day.kind === 'marathon_specific') {
-    if (day.reps === 1) return `${day.distanceM / 1000}K*`;
-    return `${day.reps}×${day.distanceM >= 1000 ? `${day.distanceM / 1000}K*` : `${day.distanceM}m*`}`;
+    const dist = formatBuildDistance(day.distanceM, unit, true);
+    if (day.reps === 1) return `${dist}*`;
+    return `${day.reps}×${dist}*`;
   }
   return '-';
 }
@@ -1058,10 +1073,8 @@ function mbSessionDetail(
 
   if (day.kind === 'subT') {
     const pace = formatPace(paces[day.paceColumn], unit);
-    const repLabel =
-      day.reps === 1
-        ? `${day.distanceM >= 1000 ? `${day.distanceM / 1000} km` : `${day.distanceM} m`}`
-        : `${day.reps} × ${day.distanceM >= 1000 ? `${day.distanceM / 1000} km` : `${day.distanceM} m`}`;
+    const dist = formatBuildDistance(day.distanceM, unit, false);
+    const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
     return (
       <>
         <div
@@ -1089,21 +1102,17 @@ function mbSessionDetail(
       day,
       paces.marathonPace,
     );
+    const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel =
-      day.reps === 1
-        ? `${day.distanceM >= 1000 ? `${day.distanceM / 1000} km` : `${day.distanceM} m`} @ MP`
-        : `${day.reps} × ${day.distanceM >= 1000 ? `${day.distanceM / 1000} km` : `${day.distanceM} m`} @ MP`;
+      day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
+    const paceNote = formatMarathonPaceNote(day, unit, locale);
     return (
       <>
         <div className="mb-day-main mb-day-mp">{repLabel}</div>
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
-        {day.paceNote && (
-          <div className="mb-day-meta">
-            {localizeMarathonBuildText(day.paceNote, locale)}
-          </div>
-        )}
+        {paceNote && <div className="mb-day-meta">{paceNote}</div>}
         <div className="mb-day-meta">
           {day.warmupCooldownMin !== undefined ? '~' : ''}
           {t('plan.totalMinutes').replace(
@@ -1120,67 +1129,45 @@ function mbSessionDetail(
 
 function MarathonBuildTab({
   marathonDate,
+  weeklyHours,
   paces,
   unit,
   unitLabel,
   locale,
 }: {
   marathonDate: string;
+  weeklyHours: number;
   paces: TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
   locale: Locale;
 }) {
   const t = useTranslations(locale);
+  const copy = getMarathonBuildCopy(locale);
+  const matchedPlan = getPlanByHours(weeklyHours);
+  const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
   const dayNames = DAYS_OF_WEEK.map((day) => DAY_LABELS[day][locale]);
   const shortDayNames = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(
     (day) => t(`day.${day}` as TranslationKey),
   );
-  const currentWeek = getCurrentBuildWeek(marathonDate);
+  const availableWeeks = getAvailableBuildWeeks(marathonDate);
+  const weeks = buildMarathonPlan(weeklyHours, availableWeeks);
+  const totalWeeks = weeks.length;
+  const isShortened = totalWeeks < 15;
+  const currentWeek = getCurrentBuildWeek(marathonDate, totalWeeks);
   const weeksLeft = getWeeksToMarathon(marathonDate);
-  const startDate = getBuildStartDate(marathonDate);
-  const marathonDateObj = new Date(marathonDate);
-  marathonDateObj.setHours(0, 0, 0, 0);
+  const startDate = getBuildStartDate(marathonDate, totalWeeks);
+  const marathonDateObj = parseLocalISODate(marathonDate);
 
-  const [expandedWeek, setExpandedWeek] = useState<number | null>(currentWeek);
+  const todayLocal = new Date();
+  todayLocal.setHours(0, 0, 0, 0);
+  const notStarted = currentWeek === null && todayLocal < startDate;
+  const isFinished = currentWeek === null && todayLocal >= startDate;
+
+  const [expandedWeek, setExpandedWeek] = useState<number | null>(
+    currentWeek ?? (notStarted ? 1 : null),
+  );
   const localeCode = locale === 'en' ? 'en-GB' : locale;
-  const text = {
-    en: {
-      title: 'Marathon Build',
-      weeks: 'wks',
-      starts: (date: string) => `Build starts ${date}.`,
-    },
-    it: {
-      title: 'Preparazione alla maratona',
-      weeks: 'sett.',
-      starts: (date: string) => `La preparazione inizia il ${date}.`,
-    },
-    'pt-BR': {
-      title: 'Preparação para maratona',
-      weeks: 'sem.',
-      starts: (date: string) => `A preparação começa em ${date}`,
-    },
-    es: {
-      title: 'Preparación Maratón',
-      weeks: 'sem.',
-      starts: (date: string) => `La preparación empieza el ${date}.`,
-    },
-    ko: {
-      title: '마라톤 빌드업',
-      weeks: '주',
-      starts: (date: string) => `빌드업은 ${date}에 시작합니다.`,
-    },
-    de: {
-      title: 'Marathon-Aufbau',
-      weeks: 'Wo.',
-      starts: (date: string) => `Aufbau startet am ${date}`,
-    },
-    fr: {
-      title: 'Plan marathon',
-      weeks: 'sem.',
-      starts: (date: string) => `Le plan commence le ${date}.`,
-    },
-  }[locale];
 
   const fmt = (d: Date) =>
     d.toLocaleDateString(localeCode, {
@@ -1188,15 +1175,12 @@ function MarathonBuildTab({
       month: 'short',
     });
 
-  const notStarted = currentWeek === null && new Date() < startDate;
-  const isFinished = currentWeek === null && new Date() >= startDate;
-
   return (
     <div className="mb-root">
       {/* Header */}
       <div className="mb-header">
         <div>
-          <div className="mb-header-title">{text.title}</div>
+          <div className="mb-header-title">{copy.title}</div>
           <div className="mb-header-date">
             {marathonDateObj.toLocaleDateString(localeCode, {
               weekday: 'long',
@@ -1205,37 +1189,57 @@ function MarathonBuildTab({
               year: 'numeric',
             })}
           </div>
+          <div className="mb-header-subtitle">
+            {copy.subtitle(tierLabel, totalWeeks)}
+          </div>
         </div>
         <div className="mb-header-badge">
           {notStarted ? (
             <>
               <span className="mb-badge-num">{weeksLeft}</span>
-              <span className="mb-badge-label">{text.weeks}</span>
+              <span className="mb-badge-label">{copy.weeks}</span>
             </>
           ) : isFinished ? (
             <span className="mb-badge-done">✓</span>
           ) : (
             <>
               <span className="mb-badge-num">{currentWeek}</span>
-              <span className="mb-badge-label">/ 15</span>
+              <span className="mb-badge-label">/ {totalWeeks}</span>
             </>
           )}
         </div>
       </div>
 
-      {notStarted && (
-        <div className="mb-notice">{text.starts(fmt(startDate))}</div>
+      {isShortened ? (
+        <div className="mb-notice" role="note">
+          {copy.shortenedBanner(
+            totalWeeks,
+            tierLabel,
+            notStarted ? fmt(startDate) : undefined,
+          )}
+        </div>
+      ) : (
+        notStarted && (
+          <div className="mb-notice" role="note">
+            {copy.startsScaled(fmt(startDate), tierLabel)}
+          </div>
+        )
       )}
 
       {/* Week list */}
       <div className="mb-weeks">
-        {MARATHON_BUILD.map((week) => {
-          const weekStart = getWeekStartDate(marathonDate, week.weekNumber);
+        {weeks.map((week) => {
+          const weekStart = getWeekStartDate(
+            marathonDate,
+            week.weekNumber,
+            totalWeeks,
+          );
           const weekEnd = new Date(weekStart);
           weekEnd.setDate(weekEnd.getDate() + 6);
+          const weekHours = getWeekDurationMin(week, paces.marathonPace) / 60;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
-            currentWeek !== null ? week.weekNumber < currentWeek : !notStarted;
+            currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
           const isOpen = expandedWeek === week.weekNumber;
 
           return (
@@ -1258,6 +1262,9 @@ function MarathonBuildTab({
                   </span>
                 </div>
                 <div className="mb-week-right">
+                  <span className="mb-week-hours">
+                    {copy.weekHoursPill(weekHours)}
+                  </span>
                   <span className="mb-week-dates">
                     {fmt(weekStart)} – {fmt(weekEnd)}
                   </span>
@@ -1275,7 +1282,7 @@ function MarathonBuildTab({
                       style={{ background: mbSessionColor(day) }}
                     />
                     <span className="mb-strip-label">
-                      {mbSessionLabel(day, locale)}
+                      {mbSessionLabel(day, unit, locale)}
                     </span>
                   </div>
                 ))}
@@ -1332,6 +1339,11 @@ function MarathonBuildTab({
           font-size: var(--text-base);
           font-weight: var(--font-semibold);
           color: var(--color-text-primary);
+        }
+        .mb-header-subtitle {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          margin-top: var(--space-1);
         }
         .mb-header-badge {
           display: flex;
@@ -1410,6 +1422,18 @@ function MarathonBuildTab({
           gap: var(--space-3);
           flex-shrink: 0;
         }
+        .mb-week-hours {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: var(--font-semibold);
+          background: rgba(15, 37, 55, 0.06);
+          color: var(--color-text-secondary);
+          font-family: var(--font-mono);
+          white-space: nowrap;
+        }
         .mb-week-dates {
           font-size: var(--text-xs);
           color: var(--color-text-muted);
@@ -1448,7 +1472,7 @@ function MarathonBuildTab({
           color: var(--color-text-secondary);
           text-align: center;
           line-height: 1.2;
-          max-width: 36px;
+          max-width: 100%;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
