@@ -1,7 +1,6 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
 import Recommendations from './Recommendations.astro';
-import SupportCard from './SupportCard.astro';
 import RetestSignup from './RetestSignup.astro';
 import VdotCalculator from './react/VdotCalculator';
 import { vdotCopy } from '../i18n/vdot-page';
@@ -78,7 +77,6 @@ const pageData = [
       <VdotCalculator locale={locale} copy={copy} client:load />
       <div class="vp-support">
         <RetestSignup locale={locale} placement="vdot-results" />
-        <SupportCard locale={locale} placement="vdot-results" />
       </div>
     </div>
   </section>
