@@ -3,9 +3,77 @@
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
  */
 
-import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
+import {
+  DISTANCE_METERS,
+  type RaceDistance,
+  type UserInput,
+  type Unit,
+} from '../types';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
+
+export interface HydratedFormValues {
+  raceDistance: RaceDistance;
+  raceTime: string;
+  customDistanceRaw: string;
+  customDistanceUnit: Unit;
+  weeklyHoursRaw: string;
+  unit: Unit;
+  marathonDate: string;
+}
+
+/**
+ * Normalize a decoded or stored UserInput (including legacy t5/t10 and
+ * customDistanceKm shapes) into controlled form field values.
+ */
+export function normalizePlanInputForForm(
+  input: UserInput,
+): HydratedFormValues {
+  let raceDistance: RaceDistance = '5K';
+  let raceTime = '';
+
+  if (input.raceDistance && input.raceTime) {
+    raceDistance = input.raceDistance;
+    raceTime = input.raceTime;
+  } else if (input.time5K) {
+    raceDistance = '5K';
+    raceTime = input.time5K;
+  } else if (input.time10K) {
+    raceDistance = '10K';
+    raceTime = input.time10K;
+  } else if (input.raceTime) {
+    raceDistance = input.raceDistance ?? '5K';
+    raceTime = input.raceTime;
+  }
+
+  const customDistanceVal =
+    raceDistance === 'custom'
+      ? (input.customDistance ?? input.customDistanceKm)
+      : undefined;
+  const customDistanceRaw =
+    typeof customDistanceVal === 'number' && Number.isFinite(customDistanceVal)
+      ? String(customDistanceVal)
+      : '';
+  const customDistanceUnit: Unit =
+    input.customDistanceUnit === 'mile' ? 'mile' : 'km';
+
+  const weeklyHoursRaw =
+    Number.isFinite(input.weeklyHours) && input.weeklyHours > 0
+      ? String(input.weeklyHours)
+      : '6';
+  const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
+  const marathonDate = input.marathonDate ?? '';
+
+  return {
+    raceDistance,
+    raceTime,
+    customDistanceRaw,
+    customDistanceUnit,
+    weeklyHoursRaw,
+    unit,
+    marathonDate,
+  };
+}
 
 /** Build a query string (without leading "?") from the user's plan input. */
 export function encodePlanInput(input: UserInput): string {

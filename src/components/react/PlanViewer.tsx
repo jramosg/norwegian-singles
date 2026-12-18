@@ -11,7 +11,7 @@ import {
   type TranslationKey,
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
-import { loadPlan, savePlan } from '../../lib/storage';
+import { clearPlan, loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
 import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
@@ -162,6 +162,26 @@ export default function PlanViewer({ locale }: Props) {
     setLoading(false);
   }, []);
 
+  const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    setUnit(nextUnit);
+    if (!plan) return;
+    const updatedPlan: SavedPlan = {
+      ...plan,
+      input: { ...plan.input, unit: nextUnit },
+    };
+    setPlan(updatedPlan);
+    savePlan(updatedPlan);
+    const qs = encodePlanInput(updatedPlan.input);
+    window.history.replaceState(null, '', `${window.location.pathname}?${qs}`);
+  };
+
+  const handleReset = () => {
+    clearPlan();
+    delete document.documentElement.dataset.planReady;
+    window.history.replaceState(null, '', window.location.pathname);
+    setPlan(null);
+  };
+
   const handleShare = async () => {
     const url = window.location.href;
     try {
@@ -238,6 +258,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Create my plan',
       paces: 'Paces',
       marathon: 'Marathon',
+      editInputs: 'Edit inputs',
+      reset: 'Reset',
       share: 'Share',
       copied: 'Copied',
       image: 'Image',
@@ -252,6 +274,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Crea il mio piano',
       paces: 'Ritmi',
       marathon: 'Maratona',
+      editInputs: 'Modifica dati',
+      reset: 'Reimposta',
       share: 'Condividi',
       copied: 'Copiato',
       image: 'Immagine',
@@ -266,6 +290,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Criar meu plano',
       paces: 'Ritmos',
       marathon: 'Maratona',
+      editInputs: 'Editar dados',
+      reset: 'Redefinir',
       share: 'Compartilhar',
       copied: 'Copiado',
       image: 'Imagem',
@@ -280,6 +306,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Crear mi plan',
       paces: 'Ritmos',
       marathon: 'Maratón',
+      editInputs: 'Editar datos',
+      reset: 'Restablecer',
       share: 'Compartir',
       copied: 'Copiado',
       image: 'Imagen',
@@ -294,6 +322,8 @@ export default function PlanViewer({ locale }: Props) {
       create: '플랜 만들기',
       paces: '페이스',
       marathon: '마라톤',
+      editInputs: '입력 수정',
+      reset: '초기화',
       share: '공유',
       copied: '복사됨',
       image: '이미지',
@@ -308,6 +338,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Plan erstellen',
       paces: 'Paces',
       marathon: 'Marathon',
+      editInputs: 'Eingaben ändern',
+      reset: 'Zurücksetzen',
       share: 'Teilen',
       copied: 'Kopiert',
       image: 'Bild',
@@ -322,6 +354,8 @@ export default function PlanViewer({ locale }: Props) {
       create: 'Créer mon plan',
       paces: 'Allures',
       marathon: 'Marathon',
+      editInputs: 'Modifier',
+      reset: 'Réinitialiser',
       share: 'Partager',
       copied: 'Copié',
       image: 'Image',
@@ -445,6 +479,51 @@ export default function PlanViewer({ locale }: Props) {
           </p>
         </div>
         <div className="pv-header-actions">
+          <a
+            href={`/${locale}?${encodePlanInput(input)}`}
+            className="pv-share-btn"
+            aria-label={text.editInputs}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span className="pv-share-label">{text.editInputs}</span>
+          </a>
+          <button
+            type="button"
+            className="pv-share-btn pv-reset-btn"
+            onClick={handleReset}
+            aria-label={text.reset}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span className="pv-share-label">{text.reset}</span>
+          </button>
           <button
             type="button"
             className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
@@ -521,7 +600,7 @@ export default function PlanViewer({ locale }: Props) {
                 key={u}
                 aria-pressed={unit === u}
                 className={`pv-unit-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
+                onClick={() => handleUnitChange(u)}
               >
                 {u === 'km' ? 'KM' : 'MI'}
               </button>
@@ -705,14 +784,16 @@ export default function PlanViewer({ locale }: Props) {
         .pv { max-width: 780px; margin: 0 auto; }
         .pv-header {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: flex-start;
+          gap: var(--space-3);
           margin-bottom: var(--space-6);
         }
         .pv-plan-name { font-size: var(--text-2xl); margin-bottom: var(--space-1); }
         .pv-5k { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
         .pv-5k-val { font-family: var(--font-mono); font-weight: var(--font-bold); color: var(--color-text-secondary); }
-        .pv-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+        .pv-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
         .pv-share-btn {
           display: inline-flex;
           align-items: center;
@@ -724,9 +805,14 @@ export default function PlanViewer({ locale }: Props) {
           background: var(--color-surface);
           border: 1px solid var(--color-border);
           border-radius: var(--radius-md);
+          text-decoration: none;
           cursor: pointer;
           white-space: nowrap;
           transition: all var(--transition-fast);
+        }
+        .pv-reset-btn {
+          color: var(--color-text-muted);
+          font-weight: var(--font-semibold);
         }
         .pv-share-btn:hover {
           color: var(--color-accent-primary);

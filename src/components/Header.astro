@@ -16,10 +16,14 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
+const currentSearch = Astro.url.search;
 
-const localizedPath = (lang: Locale) =>
-  getAlternateSeoPath(currentPath, locale, lang) ||
-  getPathInLocale(currentPath, lang);
+const localizedPath = (lang: Locale) => {
+  const path =
+    getAlternateSeoPath(currentPath, locale, lang) ||
+    getPathInLocale(currentPath, lang);
+  return `${path}${currentSearch}`;
+};
 const currentLanguage = languageLabels[locale];
 const languageMenuLabel = {
   en: 'Language',
@@ -571,22 +575,28 @@ const languageMenuLabel = {
   updateHeader();
   window.addEventListener('scroll', updateHeader, { passive: true });
 
-  document.querySelectorAll('[data-lang-target]').forEach((link) => {
-    link.addEventListener('click', () => {
-      const target = link.getAttribute('data-lang-target');
-      const current = document.documentElement.dataset.locale;
-      if (!target || target === current) return;
+  document
+    .querySelectorAll<HTMLAnchorElement>('[data-lang-target]')
+    .forEach((link) => {
+      link.addEventListener('click', () => {
+        const url = new URL(link.href, window.location.origin);
+        url.search = window.location.search;
+        link.href = `${url.pathname}${url.search}${url.hash}`;
 
-      const analyticsWindow = window as Window & {
-        dataLayer?: Record<string, string | undefined>[];
-      };
-      analyticsWindow.dataLayer = analyticsWindow.dataLayer || [];
-      analyticsWindow.dataLayer.push({
-        event: 'language_change',
-        from: current,
-        to: target,
-        path: window.location.pathname,
+        const target = link.getAttribute('data-lang-target');
+        const current = document.documentElement.dataset.locale;
+        if (!target || target === current) return;
+
+        const analyticsWindow = window as Window & {
+          dataLayer?: Record<string, string | undefined>[];
+        };
+        analyticsWindow.dataLayer = analyticsWindow.dataLayer || [];
+        analyticsWindow.dataLayer.push({
+          event: 'language_change',
+          from: current,
+          to: target,
+          path: window.location.pathname,
+        });
       });
     });
-  });
 </script>
