@@ -6,7 +6,7 @@
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import { gear, books, type GearItem } from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -17,7 +17,15 @@ interface Props {
 }
 
 const { locale, placement = 'landing' } = Astro.props;
-const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
+const featuredGearKeys = new Set<GearItem['key']>([
+  'polar-h10',
+  'coros-pace4',
+  'garmin-fr265',
+  'coospo',
+]);
+const gearItems = gear
+  .filter((g) => featuredGearKeys.has(g.key))
+  .map((g) => ({ ...g, photo: productImage(g.cover) }));
 const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
 
 const copy = {
@@ -554,20 +562,6 @@ const copy = {
       <Icon name="book-open" size={13} />
       {copy.disclosure}
     </p>
-
-    <div class="recs-support">
-      <span>{copy.supportPrompt}</span>
-      <a
-        href="https://buymeacoffee.com/jramosg"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-monetization="support"
-        data-placement={`books-${placement}`}
-        data-item="buy-me-a-coffee"
-      >
-        {copy.supportCta}
-      </a>
-    </div>
   </div>
 </section>
 
@@ -791,26 +785,6 @@ const copy = {
   .recs-affiliate :global(svg) {
     flex-shrink: 0;
     margin-top: 0.15rem;
-  }
-
-  .recs-support {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2) var(--space-4);
-    margin-top: var(--space-6);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .recs-support a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-weight: var(--font-bold);
   }
 
   @media (max-width: 460px) {
