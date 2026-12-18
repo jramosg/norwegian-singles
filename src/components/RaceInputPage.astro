@@ -383,7 +383,16 @@ const sessionDetail = (session: DaySession): string => {
           <div class="race-form-head">
             <h3>{labels.formTitle}</h3>
           </div>
-          <TrainingForm locale={locale} client:idle />
+          <TrainingForm
+            locale={locale}
+            initialValues={{
+              raceDistance: page.raceDistance,
+              raceTime: page.raceTime,
+              weeklyHours: samplePlan.hours,
+              unit: 'km',
+            }}
+            client:idle
+          />
         </div>
       </div>
     </section>
