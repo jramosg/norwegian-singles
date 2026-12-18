@@ -10,8 +10,13 @@ import {
   locales,
   ui,
 } from '../ui';
-import { getAlternateSeoPath, getSeoPages } from '../../lib/seo-pages';
+import {
+  getAlternateSeoPath,
+  getSeoPageByEnglishSlug,
+  getSeoPages,
+} from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
+import { vdotCopy } from '../vdot-page';
 
 const addedLocales = ['it', 'pt-BR'] as const;
 
@@ -147,4 +152,37 @@ describe('static homepage language selection', () => {
       }),
     ).toHaveBeenCalledWith('/pt-BR/?utm_source=test#calculator');
   });
+});
+
+describe('navigation, footer, and VDOT chart localization', () => {
+  const navAndFooterSlugs = [
+    'vdot-calculator',
+    'nsm-training-method',
+    'norwegian-method-marathon-plan',
+    'sub-threshold-pace-calculator',
+  ] as const;
+
+  it.each(locales)(
+    'resolves localized nav/footer links and VDOT chart controls for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      expect(translations['nav.vdot']?.trim()).toBeTruthy();
+      expect(translations['nav.guides']?.trim()).toBeTruthy();
+      expect(translations['footer.toolsGuides']?.trim()).toBeTruthy();
+
+      const copy = vdotCopy[locale];
+      expect(copy.chartExpand.trim()).toBeTruthy();
+      expect(copy.chartCollapse.trim()).toBeTruthy();
+      expect(copy.chartShowingPreview.trim()).toBeTruthy();
+      expect(copy.chartShowingAll.trim()).toBeTruthy();
+      expect(copy.chartScrollHint.trim()).toBeTruthy();
+
+      for (const slug of navAndFooterSlugs) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim()).toBeTruthy();
+        expect(page!.h1.trim()).toBeTruthy();
+      }
+    },
+  );
 });

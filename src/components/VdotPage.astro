@@ -90,62 +90,107 @@ const pageData = [
         <p>{copy.chartIntro}</p>
       </div>
 
-      <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
-        <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
-        <label for="vdot-unit-km">km</label>
-        <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
-        <label for="vdot-unit-mi">mi</label>
+      <div class="vp-chart-toolbar">
+        <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
+          <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
+          <label for="vdot-unit-km">km</label>
+          <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
+          <label for="vdot-unit-mi">mi</label>
+        </div>
+
+        <p class="vp-chart-scroll-hint" aria-hidden="true">
+          <span>{copy.chartScrollHint}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"></path>
+          </svg>
+        </p>
       </div>
 
-      <div
-        class="vp-chart-scroll"
-        tabindex="0"
-        aria-labelledby="vdot-chart-title"
-      >
-        <table class="vp-chart-table">
-          <thead>
-            <tr>
-              <th scope="col">{copy.chartVdotCol}</th>
-              <th scope="col">5K</th>
-              <th scope="col">10K</th>
-              <th scope="col">{copy.chartHalfCol}</th>
-              <th scope="col">{copy.chartMarathonCol}</th>
-              <th scope="col">
-                {copy.chartEasyCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-              <th scope="col">
-                {copy.chartThresholdCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-              <th scope="col">
-                {copy.chartIntervalCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {chart.map((row) => <tr
-              class:list={{ 'is-major': row.vdot % 5 === 0 }}
-            >
-              <th scope="row">{row.vdot}</th>
-              <td>{formatTime(row.fiveK)}</td>
-              <td>{formatTime(row.tenK)}</td>
-              <td>{formatTime(row.half)}</td>
-              <td>{formatTime(row.marathon)}</td>
-              {[
-                row.paces.easy.min,
-                row.paces.threshold,
-                row.paces.interval,
-              ].map((secondsPerKm) => <td>
-                <span class="u-km">{formatPace(secondsPerKm, 'km')}</span>
-                <span class="u-mi">
-                  {formatPace(secondsPerKm, 'mile')}
-                </span>
-              </td>)}
-            </tr>)}
-          </tbody>
-        </table>
+      <div class="vp-chart-card" data-vdot-chart-card>
+        <div
+          class="vp-chart-scroll"
+          id="vdot-chart-scroll"
+          role="region"
+          tabindex="0"
+          aria-labelledby="vdot-chart-title"
+          data-vdot-chart-scroll
+        >
+          <table class="vp-chart-table">
+            <thead>
+              <tr>
+                <th scope="col">{copy.chartVdotCol}</th>
+                <th scope="col">5K</th>
+                <th scope="col">10K</th>
+                <th scope="col">{copy.chartHalfCol}</th>
+                <th scope="col">{copy.chartMarathonCol}</th>
+                <th scope="col">
+                  {copy.chartEasyCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+                <th scope="col">
+                  {copy.chartThresholdCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+                <th scope="col">
+                  {copy.chartIntervalCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {chart.map((row) => <tr
+                class:list={{ 'is-major': row.vdot % 5 === 0 }}
+              >
+                <th scope="row">{row.vdot}</th>
+                <td>{formatTime(row.fiveK)}</td>
+                <td>{formatTime(row.tenK)}</td>
+                <td>{formatTime(row.half)}</td>
+                <td>{formatTime(row.marathon)}</td>
+                {[
+                  row.paces.easy.min,
+                  row.paces.threshold,
+                  row.paces.interval,
+                ].map((secondsPerKm) => <td>
+                  <span class="u-km">{formatPace(secondsPerKm, 'km')}</span>
+                  <span class="u-mi">
+                    {formatPace(secondsPerKm, 'mile')}
+                  </span>
+                </td>)}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div class="vp-chart-fade" aria-hidden="true"></div>
+        <div class="vp-chart-edge-right" aria-hidden="true"></div>
+      </div>
+
+      <div class="vp-chart-footer">
+        <button
+          type="button"
+          class="vp-chart-toggle"
+          aria-expanded="false"
+          aria-controls="vdot-chart-scroll"
+          data-vdot-chart-toggle
+          data-label-expand={copy.chartExpand}
+          data-label-collapse={copy.chartCollapse}
+        >
+          <span data-vdot-chart-toggle-label>{copy.chartExpand}</span>
+          <svg
+            class="vp-chart-toggle-chevron"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="M4 6l4 4 4-4"></path>
+          </svg>
+        </button>
+        <span
+          class="vp-chart-count"
+          data-vdot-chart-count
+          data-count-collapsed={copy.chartShowingPreview}
+          data-count-expanded={copy.chartShowingAll}
+        >
+          {copy.chartShowingPreview}
+        </span>
       </div>
     </div>
   </section>
@@ -184,3 +229,62 @@ const pageData = [
     </div>
   </nav>}
 </AppLayout>
+
+<script>
+  const card = document.querySelector<HTMLElement>('[data-vdot-chart-card]');
+  const scroller = document.querySelector<HTMLElement>(
+    '[data-vdot-chart-scroll]',
+  );
+  const toggleBtn = document.querySelector<HTMLButtonElement>(
+    '[data-vdot-chart-toggle]',
+  );
+  const toggleLabel = document.querySelector<HTMLElement>(
+    '[data-vdot-chart-toggle-label]',
+  );
+  const countEl = document.querySelector<HTMLElement>(
+    '[data-vdot-chart-count]',
+  );
+
+  const updateScrollCues = () => {
+    if (!card || !scroller) return;
+    const maxScrollX = scroller.scrollWidth - scroller.clientWidth;
+    const hasScrollX = maxScrollX > 2;
+    const isScrolledX = scroller.scrollLeft > 2;
+    const hasScrollRight = hasScrollX && scroller.scrollLeft < maxScrollX - 2;
+    const maxScrollY = scroller.scrollHeight - scroller.clientHeight;
+    const isAtBottom = maxScrollY <= 2 || scroller.scrollTop >= maxScrollY - 4;
+
+    card.classList.toggle('has-scroll-x', hasScrollX);
+    card.classList.toggle('is-scrolled-x', isScrolledX);
+    card.classList.toggle('has-scroll-right', hasScrollRight);
+    card.classList.toggle('is-at-bottom', isAtBottom);
+  };
+
+  if (card && scroller) {
+    updateScrollCues();
+    scroller.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues, { passive: true });
+  }
+
+  if (card && toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const expanded = !card.classList.contains('is-expanded');
+      card.classList.toggle('is-expanded', expanded);
+      toggleBtn.setAttribute('aria-expanded', String(expanded));
+
+      if (toggleLabel) {
+        toggleLabel.textContent = expanded
+          ? (toggleBtn.dataset.labelCollapse ?? '')
+          : (toggleBtn.dataset.labelExpand ?? '');
+      }
+
+      if (countEl) {
+        countEl.textContent = expanded
+          ? (countEl.dataset.countExpanded ?? '')
+          : (countEl.dataset.countCollapsed ?? '');
+      }
+
+      requestAnimationFrame(updateScrollCues);
+    });
+  }
+</script>
