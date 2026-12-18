@@ -73,4 +73,54 @@ describe('plan-url', () => {
       unit: 'km',
     });
   });
+
+  it('round-trips environmental parameters with dew point and altitude', () => {
+    const input: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      temp: 28,
+      dew: 21,
+      alt: 1800,
+    };
+
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('temp=28');
+    expect(encoded).toContain('dew=21');
+    expect(encoded).toContain('alt=1800');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('round-trips environmental parameters with humidity mode', () => {
+    const input: UserInput = {
+      raceDistance: '10K',
+      raceTime: '42:00',
+      weeklyHours: 6,
+      unit: 'mile',
+      temp: 30,
+      hum: 75,
+    };
+
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('temp=30');
+    expect(encoded).toContain('hum=75');
+    expect(encoded).not.toContain('alt=');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('omits environmental parameters for sea-level plans', () => {
+    const encoded = encodePlanInput({
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+
+    expect(encoded).toBe('d=5K&rt=20%3A00&h=6&u=km');
+  });
 });
