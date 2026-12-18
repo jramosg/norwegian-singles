@@ -1,0 +1,255 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { transformSync } from 'esbuild';
+import { describe, expect, it, vi } from 'vitest';
+import { locales, t } from '../../i18n/ui';
+
+const headerSource = readFileSync(
+  new URL('../Header.astro', import.meta.url),
+  'utf8',
+);
+const componentsCss = readFileSync(
+  new URL('../../styles/components.css', import.meta.url),
+  'utf8',
+);
+
+const scriptMatch = headerSource.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
+if (!scriptMatch) {
+  throw new Error('Header.astro script block is missing.');
+}
+
+const compiledScript = transformSync(scriptMatch[1], {
+  loader: 'ts',
+  target: 'es2022',
+}).code;
+
+type Listener = (event?: Record<string, unknown>) => void;
+
+function createMockElement() {
+  const listeners = new Map<string, Listener[]>();
+  const attributes = new Map<string, string>();
+  const classes = new Set<string>();
+
+  return {
+    attributes,
+    classes,
+    focus: vi.fn(),
+    getAttribute(name: string) {
+      return attributes.get(name) ?? null;
+    },
+    setAttribute(name: string, value: string) {
+      attributes.set(name, value);
+    },
+    classList: {
+      toggle(name: string, force?: boolean) {
+        if (force === undefined) {
+          if (classes.has(name)) classes.delete(name);
+          else classes.add(name);
+        } else if (force) {
+          classes.add(name);
+        } else {
+          classes.delete(name);
+        }
+      },
+    },
+    addEventListener(type: string, listener: Listener) {
+      const list = listeners.get(type) ?? [];
+      list.push(listener);
+      listeners.set(type, list);
+    },
+    dispatch(type: string, event: Record<string, unknown> = {}) {
+      for (const listener of listeners.get(type) ?? []) {
+        listener(event);
+      }
+    },
+  };
+}
+
+function setupHeaderScript() {
+  const menuToggle = createMockElement();
+  menuToggle.setAttribute('aria-expanded', 'false');
+  const menuClose = createMockElement();
+  const header = createMockElement();
+  const navLink = createMockElement();
+  const langLink = createMockElement();
+
+  const mobileMenuBase = createMockElement();
+  const mobileMenu = {
+    ...mobileMenuBase,
+    open: false,
+    showModal: vi.fn(function (this: { open: boolean }) {
+      if (this.open) {
+        throw new Error('InvalidStateError: dialog is already open');
+      }
+      this.open = true;
+    }),
+    close: vi.fn(function (this: {
+      open: boolean;
+      dispatch: (t: string) => void;
+    }) {
+      if (!this.open) return;
+      this.open = false;
+      this.dispatch('close');
+    }),
+    querySelectorAll(selector: string) {
+      return selector === 'a' ? [navLink, langLink] : [];
+    },
+  };
+
+  const documentAddEventListener = vi.fn();
+  const mediaListeners: Listener[] = [];
+  const body = { style: { overflow: '' } };
+
+  const elements: Record<string, unknown> = {
+    'mobile-menu-toggle': menuToggle,
+    'mobile-menu-close': menuClose,
+    'mobile-menu': mobileMenu,
+    'site-header': header,
+  };
+
+  const mockWindow = {
+    scrollY: 0,
+    location: { pathname: '/en' },
+    addEventListener: vi.fn(),
+    matchMedia: vi.fn((query: string) => ({
+      media: query,
+      matches: false,
+      addEventListener(type: string, listener: Listener) {
+        if (type === 'change') mediaListeners.push(listener);
+      },
+    })),
+  };
+
+  const mockDocument = {
+    body,
+    documentElement: { dataset: { locale: 'en' } },
+    getElementById: (id: string) => elements[id] ?? null,
+    querySelectorAll: () => [],
+    addEventListener: documentAddEventListener,
+  };
+
+  runInNewContext(compiledScript, {
+    document: mockDocument,
+    window: mockWindow,
+  });
+
+  return {
+    menuToggle,
+    menuClose,
+    mobileMenu,
+    navLink,
+    langLink,
+    body,
+    documentAddEventListener,
+    triggerDesktopChange(matches: boolean) {
+      for (const listener of mediaListeners) {
+        listener({ matches });
+      }
+    },
+  };
+}
+
+describe('Header mobile menu modal dialog', () => {
+  it('provides localized nav.mobileMenu labels for all supported locales', () => {
+    const english = t('en', 'nav.mobileMenu');
+    expect(english.trim()).not.toBe('');
+
+    for (const locale of locales) {
+      const label = t(locale, 'nav.mobileMenu');
+      expect(label.trim(), locale).not.toBe('');
+      if (locale !== 'en') {
+        expect(label, locale).not.toBe(english);
+      }
+    }
+  });
+
+  it('uses a native <dialog> element and removes duplicate global styles', () => {
+    expect(headerSource).toMatch(
+      /<dialog\s+class="mobile-menu"\s+id="mobile-menu"\s+aria-label=\{t\('nav\.mobileMenu'\)\}\s*>/,
+    );
+    expect(headerSource).not.toContain('<div class="mobile-menu"');
+    expect(headerSource).not.toContain('visibility: hidden');
+    expect(componentsCss).not.toContain('.mobile-menu');
+  });
+
+  it('opens with showModal(), locks scroll, focuses close button, and guards repeat opens', () => {
+    const {
+      menuToggle,
+      menuClose,
+      mobileMenu,
+      body,
+      documentAddEventListener,
+    } = setupHeaderScript();
+
+    expect(documentAddEventListener).not.toHaveBeenCalledWith(
+      'keydown',
+      expect.any(Function),
+    );
+
+    menuToggle.dispatch('click');
+
+    expect(mobileMenu.showModal).toHaveBeenCalledTimes(1);
+    expect(mobileMenu.open).toBe(true);
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(body.style.overflow).toBe('hidden');
+    expect(menuClose.focus).toHaveBeenCalledTimes(1);
+
+    // Repeated click while open must not call showModal() again
+    menuToggle.dispatch('click');
+    expect(mobileMenu.showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores focus to toggle button when closed via close button or native Escape', () => {
+    const { menuToggle, menuClose, mobileMenu, body } = setupHeaderScript();
+
+    // Close via close button
+    menuToggle.dispatch('click');
+    menuClose.dispatch('click');
+
+    expect(mobileMenu.close).toHaveBeenCalledTimes(1);
+    expect(mobileMenu.open).toBe(false);
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body.style.overflow).toBe('');
+    expect(menuToggle.focus).toHaveBeenCalledTimes(1);
+
+    // Close via native Escape (browser closes dialog and fires close event)
+    menuToggle.dispatch('click');
+    mobileMenu.open = false;
+    mobileMenu.dispatch('close');
+
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body.style.overflow).toBe('');
+    expect(menuToggle.focus).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips restoring focus when closed by activating a menu link', () => {
+    const { menuToggle, mobileMenu, navLink, body } = setupHeaderScript();
+
+    menuToggle.dispatch('click');
+    navLink.dispatch('click');
+
+    expect(mobileMenu.open).toBe(false);
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body.style.overflow).toBe('');
+    expect(menuToggle.focus).not.toHaveBeenCalled();
+
+    // Subsequent normal close should restore focus again
+    menuToggle.dispatch('click');
+    mobileMenu.open = false;
+    mobileMenu.dispatch('close');
+    expect(menuToggle.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes without restoring focus when viewport widens to desktop width', () => {
+    const { menuToggle, mobileMenu, body, triggerDesktopChange } =
+      setupHeaderScript();
+
+    menuToggle.dispatch('click');
+    triggerDesktopChange(true);
+
+    expect(mobileMenu.open).toBe(false);
+    expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body.style.overflow).toBe('');
+    expect(menuToggle.focus).not.toHaveBeenCalled();
+  });
+});
