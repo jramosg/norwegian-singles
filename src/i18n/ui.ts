@@ -1075,6 +1075,31 @@ export const ui = {
     'seo.content.whoIsItFor.text':
       'NSM은 5K 30분 러너부터 15분 이하 러너까지 다양한 수준에 맞게 조정됩니다. 첫 10K부터 마라톤 기록 향상까지 같은 구조로 확장할 수 있습니다.',
 
+    // Export
+    'marathon.calendarName': '마라톤 플랜',
+    'export.week': '주차',
+    'export.phase': '단계',
+    'export.date': '날짜',
+    'export.day': '요일',
+    'export.kind': '유형',
+    'export.session': '세션',
+    'export.notes': '메모',
+    'export.button': '내보내기',
+    'export.startMonday': '시작 월요일',
+    'export.horizon': '기간',
+    'export.scope1w': '1주',
+    'export.scope6w': '6주',
+    'export.scope15w': '15주',
+    'export.scopeTaper10k': '10K 테이퍼',
+    'export.scopeTaperHalf': '하프 테이퍼',
+    'export.downloadIcs': '.ics 다운로드',
+    'export.intervalsText': 'Intervals.icu 텍스트',
+    'export.downloadZwo': '.zwo 다운로드',
+    'export.downloadCsv': 'CSV 다운로드',
+    'export.copyWorkout': '운동 복사',
+    'export.copied': '복사됨',
+    'export.calendarName': 'Norwegian Singles',
+
     // Misc
     loading: '불러오는 중...',
     error: '오류',

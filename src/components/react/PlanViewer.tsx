@@ -36,6 +36,23 @@ import {
   REVERSE_TAPER_HALF,
 } from '../../lib/tapering';
 import {
+  buildMarathonSchedule,
+  buildSubTStructuredWorkout,
+  buildTaperSchedule,
+  buildWeeklySchedule,
+  downloadTextFile,
+  formatIsoDate,
+  generateCsv,
+  generateIcs,
+  generateIntervalsIcuSchedule,
+  generateIntervalsIcuWorkout,
+  generateZwo,
+  getUpcomingMonday,
+  selectPrimaryWorkoutForZwo,
+  type ExportScope,
+  type ScheduledSession,
+} from '../../lib/workout-export';
+import {
   MARATHON_BUILD,
   getBuildStartDate,
   getWeekStartDate,
@@ -126,6 +143,11 @@ export default function PlanViewer({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportScope, setExportScope] = useState<ExportScope>('6w');
+  const [startDate, setStartDate] = useState<string>(() => getUpcomingMonday());
+  const [copiedDay, setCopiedDay] = useState<string | null>(null);
+  const [intervalsCopied, setIntervalsCopied] = useState(false);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -419,6 +441,189 @@ export default function PlanViewer({ locale }: Props) {
 
   const hasMarathon = Boolean(input.marathonDate);
 
+  const handleToggleExport = () => {
+    setExportOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        if (tab === 'marathon' && input.marathonDate) {
+          setExportScope('marathon_15w');
+          setStartDate(formatIsoDate(getBuildStartDate(input.marathonDate)));
+        } else if (tab === 'taper') {
+          setExportScope('taper_10k');
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleSelectScope = (scope: ExportScope) => {
+    setExportScope(scope);
+    if (scope === 'marathon_15w' && input.marathonDate) {
+      setStartDate(formatIsoDate(getBuildStartDate(input.marathonDate)));
+    } else if (scope !== 'marathon_15w' && input.marathonDate) {
+      const buildStart = formatIsoDate(getBuildStartDate(input.marathonDate));
+      if (startDate === buildStart) {
+        setStartDate(getUpcomingMonday());
+      }
+    }
+  };
+
+  const getExportSessions = (): ScheduledSession[] => {
+    if (exportScope === 'marathon_15w' && input.marathonDate) {
+      return buildMarathonSchedule(paces, {
+        marathonDate: input.marathonDate,
+        startDate,
+        unit,
+        locale,
+      });
+    }
+    if (exportScope === 'taper_10k') {
+      return buildTaperSchedule(TAPER_10K, weekly, paces, {
+        startDate,
+        unit,
+        locale,
+      });
+    }
+    if (exportScope === 'taper_half') {
+      return buildTaperSchedule(TAPER_HALF, weekly, paces, {
+        startDate,
+        unit,
+        locale,
+      });
+    }
+    return buildWeeklySchedule(weekly, paces, {
+      startDate,
+      weeks: exportScope === '1w' ? 1 : 6,
+      unit,
+      locale,
+    });
+  };
+
+  const handleDownloadIcs = () => {
+    const sessions = getExportSessions();
+    const content = generateIcs(sessions, {
+      scope: exportScope,
+      unit,
+      locale,
+    });
+    downloadTextFile(
+      `norwegian-singles-${exportScope}.ics`,
+      content,
+      'text/calendar;charset=utf-8',
+    );
+    trackEvent('plan_export', {
+      format: 'ics',
+      scope: exportScope,
+      unit,
+      locale,
+    });
+  };
+
+  const handleIntervalsText = async () => {
+    const sessions = getExportSessions();
+    const content = generateIntervalsIcuSchedule(sessions, unit, locale);
+    let copiedToClipboard = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(content);
+        copiedToClipboard = true;
+        setIntervalsCopied(true);
+        setTimeout(() => setIntervalsCopied(false), 2000);
+      }
+    } catch {
+      copiedToClipboard = false;
+    }
+    if (!copiedToClipboard) {
+      downloadTextFile(
+        `norwegian-singles-${exportScope}-intervals.txt`,
+        content,
+        'text/plain;charset=utf-8',
+      );
+    }
+    trackEvent('plan_export', {
+      format: 'intervals_icu',
+      scope: exportScope,
+      unit,
+      locale,
+    });
+  };
+
+  const handleDownloadZwo = () => {
+    const sessions = getExportSessions();
+    const workout = selectPrimaryWorkoutForZwo(sessions);
+    if (!workout) return;
+    const content = generateZwo(workout, unit);
+    downloadTextFile(
+      `norwegian-singles-${exportScope}.zwo`,
+      content,
+      'application/xml;charset=utf-8',
+    );
+    trackEvent('plan_export', {
+      format: 'zwo',
+      scope: exportScope,
+      unit,
+      locale,
+    });
+  };
+
+  const handleDownloadCsv = () => {
+    const sessions = getExportSessions();
+    const content = generateCsv(sessions, locale);
+    downloadTextFile(
+      `norwegian-singles-${exportScope}.csv`,
+      content,
+      'text/csv;charset=utf-8',
+    );
+    trackEvent('plan_export', {
+      format: 'csv',
+      scope: exportScope,
+      unit,
+      locale,
+    });
+  };
+
+  const handleCopySession = async (day: string, session: SubTSession) => {
+    const workout = buildSubTStructuredWorkout(session, paces, unit, locale);
+    const content = generateIntervalsIcuWorkout(workout, unit);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(content);
+      } else {
+        downloadTextFile(
+          `norwegian-singles-${day}.txt`,
+          content,
+          'text/plain;charset=utf-8',
+        );
+      }
+      setCopiedDay(day);
+      setTimeout(() => {
+        setCopiedDay((curr) => (curr === day ? null : curr));
+      }, 2000);
+      trackEvent('plan_export', {
+        format: 'intervals_icu',
+        scope: 'single_session',
+        unit,
+        locale,
+      });
+    } catch {
+      // Clipboard write rejected.
+    }
+  };
+
+  const scopeOptions: Array<{ id: ExportScope; label: string }> = [
+    { id: '1w', label: t('export.scope1w') },
+    { id: '6w', label: t('export.scope6w') },
+    ...(hasMarathon
+      ? [{ id: 'marathon_15w' as const, label: t('export.scope15w') }]
+      : []),
+    ...(tab === 'taper'
+      ? [
+          { id: 'taper_10k' as const, label: t('export.scopeTaper10k') },
+          { id: 'taper_half' as const, label: t('export.scopeTaperHalf') },
+        ]
+      : []),
+  ];
+
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
     { id: 'paces' as const, label: text.paces },
@@ -515,6 +720,32 @@ export default function PlanViewer({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
           </button>
+          <button
+            type="button"
+            className={`pv-share-btn ${exportOpen ? 'is-active' : ''}`}
+            onClick={handleToggleExport}
+            aria-expanded={exportOpen}
+            aria-pressed={exportOpen}
+            aria-label={t('export.button')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span className="pv-share-label">{t('export.button')}</span>
+          </button>
           <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -545,6 +776,76 @@ export default function PlanViewer({ locale }: Props) {
         ))}
       </div>
 
+      {/* Inline Export Panel */}
+      {exportOpen && (
+        <section className="pv-export-panel" aria-label={t('export.button')}>
+          <div className="pv-export-controls">
+            <div className="pv-export-field">
+              <label className="pv-export-label" htmlFor="pv-export-start-date">
+                {t('export.startMonday')}
+              </label>
+              <input
+                id="pv-export-start-date"
+                type="date"
+                className="pv-export-date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </div>
+            <div className="pv-export-field">
+              <span className="pv-export-label">{t('export.horizon')}</span>
+              <div
+                className="pv-export-scopes"
+                role="group"
+                aria-label={t('export.horizon')}
+              >
+                {scopeOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={exportScope === opt.id}
+                    className={`pv-scope-btn ${exportScope === opt.id ? 'is-active' : ''}`}
+                    onClick={() => handleSelectScope(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="pv-export-actions">
+            <button
+              type="button"
+              className="pv-export-btn pv-export-btn--primary"
+              onClick={handleDownloadIcs}
+            >
+              {t('export.downloadIcs')}
+            </button>
+            <button
+              type="button"
+              className={`pv-export-btn ${intervalsCopied ? 'is-copied' : ''}`}
+              onClick={handleIntervalsText}
+            >
+              {intervalsCopied ? t('export.copied') : t('export.intervalsText')}
+            </button>
+            <button
+              type="button"
+              className="pv-export-btn"
+              onClick={handleDownloadZwo}
+            >
+              {t('export.downloadZwo')}
+            </button>
+            <button
+              type="button"
+              className="pv-export-btn"
+              onClick={handleDownloadCsv}
+            >
+              {t('export.downloadCsv')}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Tab: Week */}
       {tab === 'week' && (
         <div className="pv-week">
@@ -571,6 +872,59 @@ export default function PlanViewer({ locale }: Props) {
                     </span>
                   )}
                 </div>
+                {session.kind === 'subT' && (
+                  <button
+                    type="button"
+                    className={`pv-copy-btn ${copiedDay === day ? 'is-copied' : ''}`}
+                    onClick={() => handleCopySession(day, session)}
+                    aria-label={`${t('export.copyWorkout')} (${dayLabel(day)})`}
+                  >
+                    {copiedDay === day ? (
+                      <svg
+                        className="pv-copy-icon"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="pv-copy-icon"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="9"
+                          y="9"
+                          width="13"
+                          height="13"
+                          rx="2"
+                          ry="2"
+                        />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                    )}
+                    <span>
+                      {copiedDay === day
+                        ? t('export.copied')
+                        : t('export.copyWorkout')}
+                    </span>
+                  </button>
+                )}
               </div>
             );
           })}
@@ -736,6 +1090,11 @@ export default function PlanViewer({ locale }: Props) {
           color: var(--color-easy);
           border-color: var(--color-easy);
         }
+        .pv-share-btn.is-active {
+          color: var(--color-text-primary);
+          background: var(--color-bg-secondary);
+          border-color: var(--color-border-accent);
+        }
         .pv-share-btn:disabled { opacity: 0.6; cursor: default; }
         .pv-share-icon { flex-shrink: 0; }
         @media (max-width: 420px) {
@@ -783,10 +1142,114 @@ export default function PlanViewer({ locale }: Props) {
         }
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
+        .pv-export-panel {
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          padding: var(--space-4) var(--space-5);
+          margin-bottom: var(--space-5);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-export-controls {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-4);
+          padding-bottom: var(--space-4);
+          border-bottom: 1px solid var(--color-border);
+        }
+        .pv-export-field {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          flex-wrap: wrap;
+        }
+        .pv-export-label {
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-muted);
+          white-space: nowrap;
+        }
+        .pv-export-date {
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          background: var(--color-bg-primary);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          padding: var(--space-1) var(--space-2);
+        }
+        .pv-export-scopes {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          background: var(--color-bg-secondary);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          padding: 2px;
+          gap: 2px;
+        }
+        .pv-scope-btn {
+          padding: 4px var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-secondary);
+          background: transparent;
+          border: none;
+          border-radius: calc(var(--radius-sm) - 2px);
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all var(--transition-fast);
+        }
+        .pv-scope-btn:hover { color: var(--color-text-primary); }
+        .pv-scope-btn.is-active {
+          background: var(--ink);
+          color: var(--color-on-accent);
+        }
+        .pv-export-actions {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: var(--space-2);
+          padding-top: var(--space-4);
+        }
+        .pv-export-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          text-align: center;
+          transition: all var(--transition-fast);
+        }
+        .pv-export-btn:hover {
+          background: var(--color-surface-hover);
+          border-color: var(--color-border-accent);
+        }
+        .pv-export-btn--primary {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-export-btn--primary:hover {
+          background: #16324a;
+          border-color: #16324a;
+        }
+        .pv-export-btn.is-copied {
+          color: var(--color-easy);
+          border-color: var(--color-easy);
+        }
         .pv-week { display: grid; gap: var(--space-3); }
         .pv-day {
           display: grid;
-          grid-template-columns: 110px 1fr;
+          grid-template-columns: 110px 1fr auto;
           gap: var(--space-4);
           padding: var(--space-4);
           background: var(--color-surface);
@@ -794,6 +1257,32 @@ export default function PlanViewer({ locale }: Props) {
           border-radius: var(--radius-lg);
           align-items: start;
         }
+        .pv-copy-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1);
+          padding: var(--space-1) var(--space-2);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-secondary);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all var(--transition-fast);
+        }
+        .pv-copy-btn:hover {
+          color: var(--color-text-primary);
+          background: var(--color-surface-hover);
+          border-color: var(--color-border-accent);
+        }
+        .pv-copy-btn.is-copied {
+          color: var(--color-easy);
+          border-color: var(--color-easy);
+        }
+        .pv-copy-icon { flex-shrink: 0; color: var(--color-text-muted); }
+        .pv-copy-btn.is-copied .pv-copy-icon { color: var(--color-easy); }
         .pv-day--rest { opacity: 0.5; }
         .pv-day-name {
           font-size: var(--text-xs);
@@ -868,6 +1357,11 @@ export default function PlanViewer({ locale }: Props) {
         .pv-taper-table td:first-child { font-weight: var(--font-semibold); color: var(--color-text-secondary); white-space: nowrap; width: 110px; }
         .pv-taper-table td:last-child { color: var(--color-text-primary); }
         .pv-taper-table tr:last-child td { border-bottom: none; }
+        @media (max-width: 600px) {
+          .pv-export-actions {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
         @media (max-width: 520px) {
           .pv-tab {
             padding: var(--space-2) var(--space-3);
@@ -875,6 +1369,7 @@ export default function PlanViewer({ locale }: Props) {
           }
           .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
           .pv-day-name { font-size: var(--text-xs); }
+          .pv-copy-btn { justify-self: start; margin-top: var(--space-2); }
         }
       `}</style>
     </div>

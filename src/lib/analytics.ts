@@ -4,6 +4,7 @@ export type AnalyticsEvent =
   | 'language_change'
   | 'plan_share'
   | 'plan_share_image'
+  | 'plan_export'
   | 'affiliate_click'
   | 'support_click';
 
