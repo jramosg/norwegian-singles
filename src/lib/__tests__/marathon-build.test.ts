@@ -6,6 +6,7 @@ import {
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getMarathonSpecificDurationMin,
+  getOrderedMarathonWeekDays,
 } from '../marathon-build';
 
 describe('MARATHON_BUILD structure', () => {
@@ -361,5 +362,20 @@ describe('Date helpers', () => {
     expect(
       getWeeksToMarathon(future.toISOString().slice(0, 10)),
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('getOrderedMarathonWeekDays', () => {
+  it('keeps Monday-Sunday order by default', () => {
+    const ordered = getOrderedMarathonWeekDays(MARATHON_BUILD[14], 'monday');
+    expect(ordered.map((d) => d.weekdayIndex)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(ordered[6].day.kind).toBe('race');
+  });
+
+  it('rotates to Sunday-Saturday while preserving weekday ownership', () => {
+    const ordered = getOrderedMarathonWeekDays(MARATHON_BUILD[14], 'sunday');
+    expect(ordered.map((d) => d.weekdayIndex)).toEqual([6, 0, 1, 2, 3, 4, 5]);
+    expect(ordered[0].day.kind).toBe('race');
+    expect(ordered[2].day).toEqual(MARATHON_BUILD[14].days[1]);
   });
 });

@@ -512,6 +512,8 @@ export function getCurrentBuildWeek(marathonDateStr: string): number | null {
   return week <= 15 ? week : null;
 }
 
+import { getDisplayDayIndices, type WeekStart } from './training-plans';
+
 /** Returns how many full weeks remain until the marathon. */
 export function getWeeksToMarathon(marathonDateStr: string): number {
   const marathon = new Date(marathonDateStr);
@@ -522,4 +524,18 @@ export function getWeeksToMarathon(marathonDateStr: string): number {
     (marathon.getTime() - today.getTime()) / 86_400_000,
   );
   return Math.max(0, Math.floor(diffDays / 7));
+}
+
+/**
+ * Return a marathon build week's days rotated to match the user's preferred
+ * week start, preserving each entry's original weekday index (0=Mon … 6=Sun).
+ */
+export function getOrderedMarathonWeekDays(
+  week: MarathonBuildWeek,
+  weekStart: WeekStart = 'monday',
+): Array<{ weekdayIndex: number; day: MarathonBuildDay }> {
+  return getDisplayDayIndices(weekStart).map((weekdayIndex) => ({
+    weekdayIndex,
+    day: week.days[weekdayIndex],
+  }));
 }

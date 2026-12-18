@@ -16,6 +16,13 @@ export interface PlanCardRow {
   color: string;
 }
 
+/** One day cell on the card's weekly schedule strip. */
+export interface PlanCardScheduleDay {
+  dayShort: string;
+  label: string;
+  kind: 'rest' | 'easy' | 'double' | 'subT';
+}
+
 export interface PlanCardData {
   /** Weekly plan tier label, e.g. "6h · Intermediate". */
   planLabel: string;
@@ -24,6 +31,10 @@ export interface PlanCardData {
   /** Unit label, e.g. "min/km". */
   unitLabel: string;
   rows: PlanCardRow[];
+  /** Optional customized 7-day schedule in display order (respects weekStart & swaps). */
+  schedule?: PlanCardScheduleDay[];
+  /** Optional schedule section title. */
+  scheduleTitle?: string;
 }
 
 const W = 1080;
@@ -161,11 +172,13 @@ export function renderPlanCard(
   ctx.fillText(data.fiveKLabel, pad + fiveKLabelW, 415);
 
   // Pace panel
+  const hasSchedule = Boolean(data.schedule && data.schedule.length === 7);
   const panelX = pad;
-  const panelY = 470;
+  const panelY = hasSchedule ? 445 : 470;
   const panelW = W - pad * 2;
-  const rowH = 122;
-  const panelH = data.rows.length * rowH + 40;
+  const rowH = hasSchedule ? 96 : 122;
+  const panelPadY = hasSchedule ? 16 : 20;
+  const panelH = data.rows.length * rowH + panelPadY * 2;
   ctx.fillStyle = COLORS.surface;
   roundRect(ctx, panelX, panelY, panelW, panelH, 36);
   ctx.fill();
@@ -174,28 +187,28 @@ export function renderPlanCard(
   ctx.stroke();
 
   data.rows.forEach((row, i) => {
-    const cy = panelY + 20 + i * rowH + rowH / 2;
+    const cy = panelY + panelPadY + i * rowH + rowH / 2;
     const innerX = panelX + 56;
 
     // colored dot
     ctx.fillStyle = row.color;
     ctx.beginPath();
-    ctx.arc(innerX + 9, cy, 11, 0, Math.PI * 2);
+    ctx.arc(innerX + 9, cy, 10, 0, Math.PI * 2);
     ctx.fill();
 
     // label
     ctx.fillStyle = COLORS.textPrimary;
-    ctx.font = `600 40px ${FONT}`;
+    ctx.font = `600 ${hasSchedule ? 36 : 40}px ${FONT}`;
     ctx.textBaseline = 'middle';
     ctx.fillText(row.label, innerX + 44, cy);
 
     // value (right-aligned) + unit
     ctx.textAlign = 'right';
-    ctx.font = `300 30px ${FONT}`;
+    ctx.font = `300 ${hasSchedule ? 26 : 30}px ${FONT}`;
     ctx.fillStyle = COLORS.textMuted;
     const unitW = ctx.measureText(` ${data.unitLabel}`).width;
     ctx.fillText(` ${data.unitLabel}`, panelX + panelW - 56, cy + 1);
-    ctx.font = `800 52px ${MONO}`;
+    ctx.font = `800 ${hasSchedule ? 46 : 52}px ${MONO}`;
     ctx.fillStyle = row.color;
     ctx.fillText(row.value, panelX + panelW - 56 - unitW, cy);
     ctx.textAlign = 'left';
@@ -205,11 +218,60 @@ export function renderPlanCard(
       ctx.strokeStyle = COLORS.border;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(innerX, panelY + 20 + (i + 1) * rowH);
-      ctx.lineTo(panelX + panelW - 56, panelY + 20 + (i + 1) * rowH);
+      ctx.moveTo(innerX, panelY + panelPadY + (i + 1) * rowH);
+      ctx.lineTo(panelX + panelW - 56, panelY + panelPadY + (i + 1) * rowH);
       ctx.stroke();
     }
   });
+
+  // Optional customized weekly schedule strip
+  if (hasSchedule && data.schedule) {
+    const schedY = panelY + panelH + 28;
+    const schedH = 192;
+    ctx.fillStyle = COLORS.surface;
+    roundRect(ctx, panelX, schedY, panelW, schedH, 32);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (data.scheduleTitle) {
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.textMuted;
+      ctx.font = `600 24px ${FONT}`;
+      ctx.fillText(data.scheduleTitle.toUpperCase(), panelX + 36, schedY + 42);
+    }
+
+    const colW = (panelW - 40) / 7;
+    const baseColY = data.scheduleTitle ? schedY + 86 : schedY + 64;
+    data.schedule.forEach((day, idx) => {
+      const cx = panelX + 20 + colW * idx + colW / 2;
+      const dotColor =
+        day.kind === 'subT'
+          ? '#f59e0b'
+          : day.kind === 'rest'
+            ? '#52525b'
+            : '#22c55e';
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = COLORS.textSecondary;
+      ctx.font = `600 24px ${FONT}`;
+      ctx.fillText(day.dayShort, cx, baseColY);
+
+      ctx.fillStyle = dotColor;
+      ctx.beginPath();
+      ctx.arc(cx, baseColY + 34, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle =
+        day.kind === 'rest' ? COLORS.textMuted : COLORS.textPrimary;
+      ctx.font = `600 22px ${MONO}`;
+      ctx.fillText(day.label, cx, baseColY + 68, colW - 8);
+    });
+    ctx.textAlign = 'left';
+  }
 
   // Footer
   ctx.textBaseline = 'alphabetic';
