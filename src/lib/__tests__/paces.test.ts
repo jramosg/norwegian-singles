@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { formatPace, parseTime, formatTime, formatTimeInput } from '../paces';
+import {
+  formatPace,
+  parseTime,
+  formatTime,
+  formatTimeInput,
+  parseHrBpm,
+  getEffortZoneGuidance,
+  formatEffortCue,
+} from '../paces';
 
 describe('formatPace', () => {
   it('formats seconds per km as mm:ss', () => {
@@ -78,5 +86,81 @@ describe('formatTime rounding', () => {
   it('rounds fractional seconds', () => {
     expect(formatTime(299.6)).toBe('5:00');
     expect(formatTime(3599.7)).toBe('1:00:00');
+  });
+});
+
+describe('parseHrBpm', () => {
+  it('accepts valid BPM values within 100–230 and rounds integers', () => {
+    expect(parseHrBpm(100)).toBe(100);
+    expect(parseHrBpm(190)).toBe(190);
+    expect(parseHrBpm('172')).toBe(172);
+    expect(parseHrBpm(230)).toBe(230);
+    expect(parseHrBpm(' 185.6 ')).toBe(186);
+  });
+
+  it('rejects empty, non-numeric, and out-of-range values', () => {
+    expect(parseHrBpm('')).toBeUndefined();
+    expect(parseHrBpm(null)).toBeUndefined();
+    expect(parseHrBpm(undefined)).toBeUndefined();
+    expect(parseHrBpm('abc')).toBeUndefined();
+    expect(parseHrBpm(99)).toBeUndefined();
+    expect(parseHrBpm(231)).toBeUndefined();
+    expect(parseHrBpm(NaN)).toBeUndefined();
+  });
+});
+
+describe('getEffortZoneGuidance and formatEffortCue', () => {
+  it('returns default %HRmax ranges and RPE cues without calibration', () => {
+    expect(formatEffortCue(getEffortZoneGuidance('easy'))).toBe(
+      '<=70% HRmax · RPE 2–3',
+    );
+    expect(formatEffortCue(getEffortZoneGuidance('rep10min'))).toBe(
+      '82–87% HRmax · RPE 6',
+    );
+    expect(formatEffortCue(getEffortZoneGuidance('rep6min'))).toBe(
+      '85–89% HRmax · RPE 6.5',
+    );
+    expect(formatEffortCue(getEffortZoneGuidance('rep3min'))).toBe(
+      '87–91% HRmax · RPE 7',
+    );
+    expect(formatEffortCue(getEffortZoneGuidance('marathonPace'))).toBe(
+      '80–85% HRmax · RPE 5–6',
+    );
+  });
+
+  it('calculates BPM targets from Max HR', () => {
+    expect(formatEffortCue(getEffortZoneGuidance('easy', { maxHr: 190 }))).toBe(
+      '<=133 bpm · <=70% HRmax · RPE 2–3',
+    );
+    expect(
+      formatEffortCue(getEffortZoneGuidance('rep10min', { maxHr: 190 })),
+    ).toBe('156–165 bpm · 82–87% HRmax · RPE 6');
+    expect(
+      formatEffortCue(getEffortZoneGuidance('rep6min', { maxHr: 190 })),
+    ).toBe('162–169 bpm · 85–89% HRmax · RPE 6.5');
+    expect(
+      formatEffortCue(getEffortZoneGuidance('rep3min', { maxHr: 190 })),
+    ).toBe('165–173 bpm · 87–91% HRmax · RPE 7');
+    expect(
+      formatEffortCue(getEffortZoneGuidance('marathonPace', { maxHr: 190 })),
+    ).toBe('152–162 bpm · 80–85% HRmax · RPE 5–6');
+  });
+
+  it('calculates BPM targets from LTHR', () => {
+    expect(formatEffortCue(getEffortZoneGuidance('easy', { lthr: 172 }))).toBe(
+      '<=138 bpm · <=80% LTHR · RPE 2–3',
+    );
+    expect(
+      formatEffortCue(getEffortZoneGuidance('rep10min', { lthr: 172 })),
+    ).toBe('157–163 bpm · 91–95% LTHR · RPE 6');
+    expect(
+      formatEffortCue(getEffortZoneGuidance('rep6min', { lthr: 172 })),
+    ).toBe('160–167 bpm · 93–97% LTHR · RPE 6.5');
+  });
+
+  it('falls back to uncalibrated %HRmax when calibration is out of range', () => {
+    expect(formatEffortCue(getEffortZoneGuidance('easy', { maxHr: 50 }))).toBe(
+      '<=70% HRmax · RPE 2–3',
+    );
   });
 });

@@ -143,6 +143,36 @@ export const ui = {
     'plan.addRace': 'Añadir carrera',
     'plan.recalculate': 'Recalcular',
 
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Métrica de frecuencia cardíaca',
+    'hr.maxHr': 'FC máx',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Frecuencia cardíaca en bpm',
+    'hr.clear': 'Limpiar',
+    'hr.rangeHint': 'Introduce 100–230 bpm',
+    'hr.hrMaxShort': 'FC máx',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Reglas Norwegian Singles',
+    'rules.recovery': '60 s de recuperación de pie o caminando',
+    'rules.qualityShare': '20–25% de volumen semanal de calidad',
+    'rules.easyCap': 'Rodajes fáciles <=70% FC máx',
+    'rules.easyCapLthr': 'Rodajes fáciles <=80% LTHR',
+    'rules.weeklyMixPrefix': '2–3 sesiones',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': '+ 1 tirada larga',
+    'tooltip.wucd.label': 'Detalles de calentamiento y vuelta a la calma',
+    'tooltip.wucd.body':
+      'Calentamiento y vuelta a la calma incluidos: 10 min suaves antes de las series y 10 min suaves después.',
+    'tooltip.subt.label': 'Detalles de Sub-Umbral (Sub-T)',
+    'tooltip.subt.body':
+      'Sub-Umbral (Sub-T): intervalos controlados justo por debajo del umbral de lactato para terminar con margen y recuperar rápido.',
+    'tooltip.mp.label': 'Detalles de Ritmo Maratón (MP)',
+    'tooltip.mp.body':
+      'Ritmo Maratón (MP): tu ritmo estimado de maratón, usado en sesiones controladas de taper y recuperación.',
+    'tooltip.reverseTaper.label': 'Detalles del taper inverso',
+    'tooltip.reverseTaper.body':
+      'Taper inverso (reverse taper): vuelta gradual al volumen y la intensidad normales tras una carrera para recuperar sin perder forma.',
+
     // Tapering
     'taper.tab': 'Tapering',
     'taper.title.10k': 'Taper 10K (semana de carrera)',
@@ -349,6 +379,36 @@ export const ui = {
     'plan.addRace': 'Add race',
     'plan.recalculate': 'Recalculate',
 
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Heart rate metric',
+    'hr.maxHr': 'Max HR',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Heart rate in bpm',
+    'hr.clear': 'Clear',
+    'hr.rangeHint': 'Enter 100–230 bpm',
+    'hr.hrMaxShort': 'HRmax',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Norwegian Singles Rules',
+    'rules.recovery': '60s standing or walking recovery',
+    'rules.qualityShare': '20–25% weekly quality volume',
+    'rules.easyCap': 'Easy runs <=70% HRmax',
+    'rules.easyCapLthr': 'Easy runs <=80% LTHR',
+    'rules.weeklyMixPrefix': '2–3',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': 'sessions + 1 long run',
+    'tooltip.wucd.label': 'Warm-up and cool-down details',
+    'tooltip.wucd.body':
+      'Warm-up and cool-down included: 10 min easy before reps and 10 min easy after.',
+    'tooltip.subt.label': 'Sub-Threshold (Sub-T) details',
+    'tooltip.subt.body':
+      'Sub-Threshold (Sub-T): controlled intervals just below lactate threshold so you finish with energy left and recover quickly.',
+    'tooltip.mp.label': 'Marathon Pace (MP) details',
+    'tooltip.mp.body':
+      'Marathon Pace (MP): your estimated marathon race pace, used for controlled taper and recovery sessions.',
+    'tooltip.reverseTaper.label': 'Reverse taper details',
+    'tooltip.reverseTaper.body':
+      'Reverse taper: a gradual return to normal volume and intensity after a race so your legs recover without losing fitness.',
+
     // Tapering
     'taper.tab': 'Tapering',
     'taper.title.10k': 'Taper into 10K (race week)',
@@ -554,6 +614,36 @@ export const ui = {
     'plan.intervals': 'Ripetute NS',
     'plan.addRace': 'Aggiungi una gara',
     'plan.recalculate': 'Ricalcola',
+
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Metrica frequenza cardiaca',
+    'hr.maxHr': 'FC max',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Frequenza cardiaca in bpm',
+    'hr.clear': 'Cancella',
+    'hr.rangeHint': 'Inserisci 100–230 bpm',
+    'hr.hrMaxShort': 'FC max',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Regole Norwegian Singles',
+    'rules.recovery': '60 s di recupero da fermo o camminando',
+    'rules.qualityShare': '20–25% di volume settimanale di qualità',
+    'rules.easyCap': 'Corse lente <=70% FC max',
+    'rules.easyCapLthr': 'Corse lente <=80% LTHR',
+    'rules.weeklyMixPrefix': '2–3 sedute',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': '+ 1 lungo',
+    'tooltip.wucd.label': 'Dettagli su riscaldamento e defaticamento',
+    'tooltip.wucd.body':
+      'Riscaldamento e defaticamento inclusi: 10 min lenti prima delle ripetute e 10 min lenti dopo.',
+    'tooltip.subt.label': 'Dettagli su sotto soglia (Sub-T)',
+    'tooltip.subt.body':
+      'Sotto soglia (Sub-T): ripetute controllate appena sotto la soglia del lattato per finire con margine e recuperare in fretta.',
+    'tooltip.mp.label': 'Dettagli su ritmo maratona (MP)',
+    'tooltip.mp.body':
+      'Ritmo maratona (MP): il tuo ritmo maratona stimato, usato nelle sedute controllate di scarico e recupero.',
+    'tooltip.reverseTaper.label': 'Dettagli sul reverse taper',
+    'tooltip.reverseTaper.body':
+      'Reverse taper: ritorno graduale al volume e all’intensità abituali dopo una gara per recuperare senza perdere condizione.',
 
     // Tapering
     'taper.tab': 'Scarico pre-gara',
@@ -768,6 +858,36 @@ export const ui = {
     'plan.addRace': 'Adicionar prova',
     'plan.recalculate': 'Recalcular',
 
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Métrica de frequência cardíaca',
+    'hr.maxHr': 'FC máx',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Frequência cardíaca em bpm',
+    'hr.clear': 'Limpar',
+    'hr.rangeHint': 'Informe 100–230 bpm',
+    'hr.hrMaxShort': 'FC máx',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Regras Norwegian Singles',
+    'rules.recovery': '60 s de recuperação parado ou caminhando',
+    'rules.qualityShare': '20–25% do volume semanal de qualidade',
+    'rules.easyCap': 'Rodagens leves <=70% FC máx',
+    'rules.easyCapLthr': 'Rodagens leves <=80% LTHR',
+    'rules.weeklyMixPrefix': '2–3 sessões',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': '+ 1 longão',
+    'tooltip.wucd.label': 'Detalhes de aquecimento e desaquecimento',
+    'tooltip.wucd.body':
+      'Aquecimento e desaquecimento incluídos: 10 min leves antes das repetições e 10 min leves depois.',
+    'tooltip.subt.label': 'Detalhes de Sub-Limiar (Sub-T)',
+    'tooltip.subt.body':
+      'Sub-Limiar (Sub-T): intervalos controlados logo abaixo do limiar de lactato para terminar com reserva e recuperar rápido.',
+    'tooltip.mp.label': 'Detalhes de Ritmo de Maratona (MP)',
+    'tooltip.mp.body':
+      'Ritmo de Maratona (MP): seu ritmo estimado de maratona, usado em sessões controladas de polimento e recuperação.',
+    'tooltip.reverseTaper.label': 'Detalhes do polimento reverso',
+    'tooltip.reverseTaper.body':
+      'Polimento reverso (reverse taper): retorno gradual ao volume e à intensidade normais após uma prova para recuperar sem perder condicionamento.',
+
     // Tapering
     'taper.tab': 'Polimento',
     'taper.title.10k': 'Polimento para os 10 km (semana da prova)',
@@ -971,6 +1091,36 @@ export const ui = {
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
 
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': '심박 기준 선택',
+    'hr.maxHr': '최대 심박',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': '심박수 (bpm)',
+    'hr.clear': '지우기',
+    'hr.rangeHint': '100–230 bpm 입력',
+    'hr.hrMaxShort': 'HRmax',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Norwegian Singles 규칙',
+    'rules.recovery': '60초 서서 또는 걸으며 회복',
+    'rules.qualityShare': '주간 볼륨의 20–25% 품질 훈련',
+    'rules.easyCap': '이지런 <=70% HRmax',
+    'rules.easyCapLthr': '이지런 <=80% LTHR',
+    'rules.weeklyMixPrefix': '주 2–3회',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': '세션 + 롱런 1회',
+    'tooltip.wucd.label': '워밍업 및 쿨다운 설명',
+    'tooltip.wucd.body':
+      '워밍업과 쿨다운 포함: 인터벌 전 10분 이지런과 인터벌 후 10분 이지런이 총 시간에 포함됩니다.',
+    'tooltip.subt.label': '서브스레숄드(Sub-T) 설명',
+    'tooltip.subt.body':
+      '서브스레숄드(Sub-T): 젖산 역치 바로 아래 강도로 조절해 달리는 인터벌로, 여유를 남기고 빠르게 회복할 수 있습니다.',
+    'tooltip.mp.label': '마라톤 페이스(MP) 설명',
+    'tooltip.mp.body':
+      '마라톤 페이스(MP): 추정 마라톤 레이스 페이스로, 테이퍼와 레이스 후 회복 세션에 사용됩니다.',
+    'tooltip.reverseTaper.label': '리버스 테이퍼 설명',
+    'tooltip.reverseTaper.body':
+      '리버스 테이퍼(reverse taper): 레이스 직후 체력을 잃지 않으면서 다리를 회복하도록 주간 볼륨과 강도를 점진적으로 되돌리는 과정입니다.',
+
     // Days
     'day.monday': '월요일',
     'day.tuesday': '화요일',
@@ -1149,6 +1299,36 @@ export const ui = {
     'plan.intervals': 'NS-Intervalle',
     'plan.addRace': 'Rennen hinzufügen',
     'plan.recalculate': 'Neu berechnen',
+
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Herzfrequenz-Referenz',
+    'hr.maxHr': 'Max HF',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Herzfrequenz in bpm',
+    'hr.clear': 'Zurücksetzen',
+    'hr.rangeHint': '100–230 bpm eingeben',
+    'hr.hrMaxShort': 'HFmax',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Norwegian Singles Regeln',
+    'rules.recovery': '60 s Steh- oder Gehpause',
+    'rules.qualityShare': '20–25 % wöchentlicher Qualitätsumfang',
+    'rules.easyCap': 'Lockere Läufe <=70 % HFmax',
+    'rules.easyCapLthr': 'Lockere Läufe <=80 % LTHR',
+    'rules.weeklyMixPrefix': '2–3',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': 'Einheiten + 1 langer Lauf',
+    'tooltip.wucd.label': 'Details zu Ein- und Auslaufen',
+    'tooltip.wucd.body':
+      'Ein- und Auslaufen inklusive: 10 min locker vor den Intervallen und 10 min locker danach.',
+    'tooltip.subt.label': 'Details zu Sub-Threshold (Sub-T)',
+    'tooltip.subt.body':
+      'Sub-Threshold (Sub-T): kontrollierte Intervalle knapp unter der Laktatschwelle, damit du mit Reserve abschließt und schnell erholst.',
+    'tooltip.mp.label': 'Details zu Marathontempo (MP)',
+    'tooltip.mp.body':
+      'Marathontempo (MP): dein geschätztes Marathon-Wettkampftempo für kontrollierte Taper- und Erholungseinheiten.',
+    'tooltip.reverseTaper.label': 'Details zum Reverse Taper',
+    'tooltip.reverseTaper.body':
+      'Reverse Taper: schrittweise Rückkehr zu normalem Umfang und normaler Intensität nach einem Rennen, damit die Beine ohne Formverlust erholen.',
 
     // Tapering
     'taper.tab': 'Tapering',
@@ -1355,6 +1535,36 @@ export const ui = {
     'plan.intervals': 'Intervalles NS',
     'plan.addRace': 'Ajouter une course',
     'plan.recalculate': 'Recalculer',
+
+    // HR calibration, NSM rules & jargon tooltips
+    'hr.groupLabel': 'Métrique de fréquence cardiaque',
+    'hr.maxHr': 'FC max',
+    'hr.lthr': 'LTHR',
+    'hr.inputLabel': 'Fréquence cardiaque en bpm',
+    'hr.clear': 'Effacer',
+    'hr.rangeHint': 'Saisis 100–230 bpm',
+    'hr.hrMaxShort': 'FC max',
+    'hr.lthrShort': 'LTHR',
+    'rules.title': 'Règles Norwegian Singles',
+    'rules.recovery': '60 s de récupération debout ou en marchant',
+    'rules.qualityShare': '20–25 % de volume hebdomadaire de qualité',
+    'rules.easyCap': 'Footings faciles <=70 % FC max',
+    'rules.easyCapLthr': 'Footings faciles <=80 % LTHR',
+    'rules.weeklyMixPrefix': '2–3 séances',
+    'rules.weeklyMixTerm': 'Sub-T',
+    'rules.weeklyMixSuffix': '+ 1 sortie longue',
+    'tooltip.wucd.label': "Détails de l'échauffement et du retour au calme",
+    'tooltip.wucd.body':
+      'Échauffement et retour au calme inclus : 10 min faciles avant les répétitions et 10 min faciles après.',
+    'tooltip.subt.label': 'Détails du sous-seuil (Sub-T)',
+    'tooltip.subt.body':
+      'Sous-seuil (Sub-T) : intervalles contrôlés juste sous le seuil lactique pour finir avec de la réserve et récupérer vite.',
+    'tooltip.mp.label': "Détails de l'allure marathon (MP / AM)",
+    'tooltip.mp.body':
+      'Allure marathon (MP / AM) : ton allure marathon estimée, utilisée pour les séances contrôlées d’affûtage et de récupération.',
+    'tooltip.reverseTaper.label': "Détails de l'affûtage inversé",
+    'tooltip.reverseTaper.body':
+      'Affûtage inversé (reverse taper) : retour progressif au volume et à l’intensité habituels après une course pour récupérer sans perdre la forme.',
 
     // Tapering
     'taper.tab': 'Affûtage',

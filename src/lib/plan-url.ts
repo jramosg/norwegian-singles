@@ -4,6 +4,7 @@
  */
 
 import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
+import { parseHrBpm } from './paces';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 
@@ -23,6 +24,10 @@ export function encodePlanInput(input: UserInput): string {
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
   if (input.marathonDate) params.set('m', input.marathonDate);
+  const maxHr = parseHrBpm(input.maxHr);
+  if (maxHr !== undefined) params.set('mhr', String(maxHr));
+  const lthr = parseHrBpm(input.lthr);
+  if (lthr !== undefined) params.set('lthr', String(lthr));
   return params.toString();
 }
 
@@ -48,6 +53,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
   const marathonDate = params.get('m') ?? undefined;
+  const maxHr = parseHrBpm(params.get('mhr'));
+  const lthr = parseHrBpm(params.get('lthr'));
 
   return {
     time5K,
@@ -61,5 +68,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
+    maxHr,
+    lthr,
   };
 }

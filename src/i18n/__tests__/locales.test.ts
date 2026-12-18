@@ -69,6 +69,30 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
 });
 
+it('provides HR calibration, NSM rules, and jargon tooltip strings in all 7 locales', () => {
+  const requiredKeys = [
+    'hr.maxHr',
+    'hr.lthr',
+    'hr.clear',
+    'rules.title',
+    'rules.recovery',
+    'rules.qualityShare',
+    'rules.easyCap',
+    'rules.weeklyMixTerm',
+    'tooltip.wucd.body',
+    'tooltip.subt.body',
+    'tooltip.mp.body',
+    'tooltip.reverseTaper.body',
+  ] as const;
+
+  for (const locale of locales) {
+    const dict = getTranslations(locale) as Record<string, string>;
+    for (const key of requiredKeys) {
+      expect(dict[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+    }
+  }
+});
+
 const rootSource = readFileSync(
   new URL('../../pages/index.astro', import.meta.url),
   'utf8',
