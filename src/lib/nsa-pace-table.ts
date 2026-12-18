@@ -7,6 +7,9 @@
  * All paces in seconds per km.
  */
 
+import { DISTANCE_METERS } from '../types';
+import { isValidRaceSpeed } from './vdot-report';
+
 // [5k_seconds, rep3min, rep6min, rep10min, easy_pace]
 const RAW_TABLE: [number, number, number, number, number][] = [
   //                           Sub-T paces                Easy pace
@@ -81,6 +84,10 @@ export interface SubTPaces {
  * Accepts any 5K time in seconds; extrapolates beyond table bounds.
  */
 export function getSubTPaces(fiveKSeconds: number): SubTPaces {
+  if (!isValidRaceSpeed(DISTANCE_METERS['5K'], fiveKSeconds)) {
+    throw new Error('5K time is outside valid physiological speed bounds.');
+  }
+
   const table = RAW_TABLE;
   const first = table[0];
   const last = table[table.length - 1];

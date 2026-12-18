@@ -27,7 +27,12 @@ import {
 import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
-import { getPlanByHours } from '../../lib/training-plans';
+import { PLAN_HOURS, getPlanByHours } from '../../lib/training-plans';
+import {
+  isValidRaceSpeed,
+  VDOT_TABLE_MAX,
+  VDOT_TABLE_MIN,
+} from '../../lib/vdot-report';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 
@@ -201,6 +206,9 @@ const RACE_OPTIONS = [
 const minCustomDistance = (unit: Unit) =>
   unit === 'mile' ? MIN_CUSTOM_DISTANCE_METERS / 1609.344 : 0.8;
 
+const MIN_PLAN_HOURS = PLAN_HOURS[0];
+const MAX_PLAN_HOURS = PLAN_HOURS[PLAN_HOURS.length - 1];
+
 const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
 
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
@@ -266,6 +274,7 @@ export default function TrainingForm({ locale }: Props) {
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
   const hoursId = useId();
+  const hoursFeedbackId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
   const customDistanceId = useId();
@@ -275,8 +284,21 @@ export default function TrainingForm({ locale }: Props) {
   // Earliest selectable marathon date: today (no past dates).
   const todayISO = new Date().toISOString().slice(0, 10);
 
-  const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
-  const matchedPlan = getPlanByHours(weeklyHours);
+  const trimmedHours = weeklyHoursRaw.trim();
+  const parsedWeeklyHours = trimmedHours === '' ? NaN : Number(trimmedHours);
+  const weeklyHoursStatus:
+    'valid' | 'empty' | 'invalid' | 'belowMin' | 'aboveMax' =
+    trimmedHours === ''
+      ? 'empty'
+      : !Number.isFinite(parsedWeeklyHours) || parsedWeeklyHours <= 0
+        ? 'invalid'
+        : parsedWeeklyHours < MIN_PLAN_HOURS
+          ? 'belowMin'
+          : parsedWeeklyHours > MAX_PLAN_HOURS
+            ? 'aboveMax'
+            : 'valid';
+  const matchedPlan =
+    weeklyHoursStatus === 'valid' ? getPlanByHours(parsedWeeklyHours) : null;
   const customDistance = parseFloat(customDistanceRaw);
   const customDistanceMin = minCustomDistance(customDistanceUnit);
 
@@ -306,7 +328,7 @@ export default function TrainingForm({ locale }: Props) {
         raceDistance === 'custom' && Number.isFinite(customDistance)
           ? customDistance * (customDistanceUnit === 'mile' ? 1.609344 : 1)
           : undefined,
-      weeklyHours: matchedPlan.hours,
+      weeklyHours: matchedPlan?.hours ?? 6,
       unit,
       marathonDate: marathonDate || undefined,
     }),
@@ -314,7 +336,7 @@ export default function TrainingForm({ locale }: Props) {
       customDistance,
       customDistanceUnit,
       marathonDate,
-      matchedPlan.hours,
+      matchedPlan?.hours,
       raceDistance,
       raceTime,
       unit,
@@ -351,10 +373,16 @@ export default function TrainingForm({ locale }: Props) {
   };
 
   const raceTimePlaceholder =
-    raceDistance === '42K' || raceDistance === '21K' ? 'h:mm:ss' : 'mm:ss';
+    raceDistance === '42K' || raceDistance === '21K'
+      ? 'h:mm:ss'
+      : raceDistance === '15K' ||
+          raceDistance === '10K' ||
+          raceDistance === 'custom'
+        ? 'mm:ss / h:mm:ss'
+        : 'mm:ss';
 
   const sessionPreview = useMemo(() => {
-    if (!preview) return [];
+    if (!preview || !matchedPlan) return [];
 
     const dayNames = {
       en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
@@ -402,7 +430,7 @@ export default function TrainingForm({ locale }: Props) {
         };
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  }, [locale, matchedPlan.days, preview]);
+  }, [locale, matchedPlan, preview, t]);
 
   const vdotPreview = useMemo(() => {
     if (!raceTime) return null;
@@ -420,6 +448,7 @@ export default function TrainingForm({ locale }: Props) {
         distMeters = DISTANCE_METERS[raceDistance];
       }
       if (distMeters < MIN_CUSTOM_DISTANCE_METERS) return null;
+      if (!isValidRaceSpeed(distMeters, totalSeconds)) return null;
 
       const vdot = calculateVDOT(distMeters, totalSeconds);
       if (!vdot || vdot <= 0) return null;
@@ -431,11 +460,283 @@ export default function TrainingForm({ locale }: Props) {
         return { label: EQUIV_LABELS[distance][locale], secs, paceKm };
       });
 
-      return { vdot, paces, raceEquivalents };
+      return {
+        vdot,
+        paces,
+        raceEquivalents,
+        inTableRange: vdot >= VDOT_TABLE_MIN && vdot <= VDOT_TABLE_MAX,
+      };
     } catch {
       return null;
     }
   }, [raceDistance, raceTime, customDistance, customDistanceUnit, locale]);
+
+  const T = {
+    en: {
+      title: 'Configure your plan',
+      raceDistance: 'Race distance',
+      raceTime: 'Recent race time',
+      customDistance: 'Custom distance',
+      customDistanceUnit: 'Custom distance unit',
+      hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
+      hours: 'Weekly training hours',
+      hoursHint: 'Nearest plan:',
+      hoursInvalid: `Enter weekly training hours between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
+      hoursBelowMin: `Plans start at ${MIN_PLAN_HOURS} h/week. Enter a value between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
+      hoursAboveMax: `Plans go up to ${MAX_PLAN_HOURS} h/week. Enter a value between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
+      invalidRaceSpeed: 'Enter a realistic race time for this distance.',
+      vdotOutOfRange:
+        'This result is outside the usual VDOT range (30 to 85), so treat the numbers as rough.',
+      unitLabel: 'Unit',
+      previewTitle: 'Pace preview',
+      keySessions: 'Your key sessions',
+      submit: 'Generate plan',
+      rep3: '3-min reps',
+      rep6: '6-min reps',
+      rep10: '10-min reps',
+      easyLabel: 'Easy pace',
+      marathonDateLabel: 'Marathon date (optional)',
+      marathonDateHint: 'Generates a 15-week build plan.',
+      vdotTraining: 'Training',
+      vdotEquivalent: 'Equivalent',
+      vdotType: 'Type',
+      vdotEasy: 'Easy',
+      vdotMarathon: 'Marathon',
+      vdotThreshold: 'Threshold',
+      vdotInterval: 'Interval',
+      vdotRepetition: 'Repetition',
+      vdotRace: 'Race',
+      vdotTime: 'Time',
+    },
+    it: {
+      title: 'Configura il tuo piano',
+      raceDistance: 'Distanza di gara',
+      raceTime: 'Tempo di gara recente',
+      customDistance: 'Distanza personalizzata',
+      customDistanceUnit: 'Unità della distanza personalizzata',
+      hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
+      hours: 'Ore di allenamento settimanali',
+      hoursHint: 'Piano più vicino:',
+      hoursInvalid: `Inserisci ore di allenamento settimanali tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      hoursBelowMin: `I piani partono da ${MIN_PLAN_HOURS} h/settimana. Inserisci un valore tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      hoursAboveMax: `I piani arrivano fino a ${MAX_PLAN_HOURS} h/settimana. Inserisci un valore tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      invalidRaceSpeed:
+        'Inserisci un tempo di gara realistico per questa distanza.',
+      vdotOutOfRange:
+        'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
+      unitLabel: 'Unità',
+      previewTitle: 'Anteprima dei ritmi',
+      keySessions: 'Le tue sedute principali',
+      submit: 'Genera il piano',
+      rep3: 'Ripetute di 3 min',
+      rep6: 'Ripetute di 6 min',
+      rep10: 'Ripetute di 10 min',
+      easyLabel: 'Ritmo lento',
+      marathonDateLabel: 'Data della maratona (facoltativa)',
+      marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+      vdotTraining: 'Allenamento',
+      vdotEquivalent: 'Equivalenze',
+      vdotType: 'Tipo',
+      vdotEasy: 'Lento',
+      vdotMarathon: 'Maratona',
+      vdotThreshold: 'Soglia',
+      vdotInterval: 'Intervallo',
+      vdotRepetition: 'Ripetizione',
+      vdotRace: 'Gara',
+      vdotTime: 'Tempo',
+    },
+    'pt-BR': {
+      title: 'Configure seu plano',
+      raceDistance: 'Distância da prova',
+      raceTime: 'Tempo de prova recente',
+      customDistance: 'Distância personalizada',
+      customDistanceUnit: 'Unidade da distância personalizada',
+      hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
+      hours: 'Horas de treino por semana',
+      hoursHint: 'Plano mais próximo:',
+      hoursInvalid: `Informe horas de treino semanais entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      hoursBelowMin: `Os planos começam em ${MIN_PLAN_HOURS} h/semana. Informe um valor entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      hoursAboveMax: `Os planos vão até ${MAX_PLAN_HOURS} h/semana. Informe um valor entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
+      invalidRaceSpeed:
+        'Informe um tempo de prova realista para esta distância.',
+      vdotOutOfRange:
+        'Este resultado está fora da faixa usual de VDOT (30 a 85), então trate os números como aproximados.',
+      unitLabel: 'Unidade',
+      previewTitle: 'Prévia dos ritmos',
+      keySessions: 'Seus treinos principais',
+      submit: 'Gerar plano',
+      rep3: 'Repetições de 3 min',
+      rep6: 'Repetições de 6 min',
+      rep10: 'Repetições de 10 min',
+      easyLabel: 'Ritmo leve',
+      marathonDateLabel: 'Data da maratona (opcional)',
+      marathonDateHint: 'Gera uma preparação de 15 semanas.',
+      vdotTraining: 'Treino',
+      vdotEquivalent: 'Equivalências',
+      vdotType: 'Tipo',
+      vdotEasy: 'Leve',
+      vdotMarathon: 'Maratona',
+      vdotThreshold: 'Limiar',
+      vdotInterval: 'Intervalado',
+      vdotRepetition: 'Repetição',
+      vdotRace: 'Prova',
+      vdotTime: 'Tempo',
+    },
+    es: {
+      title: 'Configura tu plan',
+      raceDistance: 'Distancia de carrera',
+      raceTime: 'Marca reciente',
+      customDistance: 'Distancia personalizada',
+      customDistanceUnit: 'Unidad de distancia personalizada',
+      hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
+      hours: 'Horas de entrenamiento / semana',
+      hoursHint: 'Plan más cercano:',
+      hoursInvalid: `Introduce horas semanales entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
+      hoursBelowMin: `Los planes empiezan en ${MIN_PLAN_HOURS} h/semana. Introduce un valor entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
+      hoursAboveMax: `Los planes llegan hasta ${MAX_PLAN_HOURS} h/semana. Introduce un valor entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
+      invalidRaceSpeed: 'Introduce un tiempo realista para esta distancia.',
+      vdotOutOfRange:
+        'Este resultado queda fuera del rango habitual de VDOT (30 a 85), así que toma los números como orientativos.',
+      unitLabel: 'Unidad',
+      previewTitle: 'Vista previa de ritmos',
+      keySessions: 'Tus sesiones clave',
+      submit: 'Generar plan',
+      rep3: 'Intervalos 3 min',
+      rep6: 'Intervalos 6 min',
+      rep10: 'Intervalos 10 min',
+      easyLabel: 'Ritmo fácil',
+      marathonDateLabel: 'Fecha del maratón (opcional)',
+      marathonDateHint: 'Genera un plan de 15 semanas.',
+      vdotTraining: 'Entrenamiento',
+      vdotEquivalent: 'Equivalente',
+      vdotType: 'Tipo',
+      vdotEasy: 'Fácil',
+      vdotMarathon: 'Maratón',
+      vdotThreshold: 'Umbral',
+      vdotInterval: 'Intervalo',
+      vdotRepetition: 'Repetición',
+      vdotRace: 'Carrera',
+      vdotTime: 'Tiempo',
+    },
+    ko: {
+      title: '플랜 설정',
+      raceDistance: '레이스 거리',
+      raceTime: '최근 레이스 기록',
+      customDistance: '사용자 지정 거리',
+      customDistanceUnit: '사용자 지정 거리 단위',
+      hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
+      hours: '주간 훈련 시간',
+      hoursHint: '가장 가까운 플랜:',
+      hoursInvalid: `주간 훈련 시간을 ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS}시간 사이로 입력하세요.`,
+      hoursBelowMin: `플랜은 주 ${MIN_PLAN_HOURS}시간부터 시작합니다. ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS} 사이의 값을 입력하세요.`,
+      hoursAboveMax: `플랜은 주 ${MAX_PLAN_HOURS}시간까지 지원합니다. ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS} 사이의 값을 입력하세요.`,
+      invalidRaceSpeed: '이 거리에 맞는 현실적인 레이스 기록을 입력하세요.',
+      vdotOutOfRange:
+        '이 기록은 일반적인 VDOT 범위(30~85)를 벗어나므로 수치를 대략적인 참고용으로만 봐 주세요.',
+      unitLabel: '단위',
+      previewTitle: '페이스 미리보기',
+      keySessions: '핵심 세션',
+      submit: '플랜 생성',
+      rep3: '3분 반복',
+      rep6: '6분 반복',
+      rep10: '10분 반복',
+      easyLabel: '이지 페이스',
+      marathonDateLabel: '마라톤 날짜(선택)',
+      marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+      vdotTraining: '훈련',
+      vdotEquivalent: '등가',
+      vdotType: '유형',
+      vdotEasy: '이지',
+      vdotMarathon: '마라톤',
+      vdotThreshold: '역치',
+      vdotInterval: '인터벌',
+      vdotRepetition: '반복',
+      vdotRace: '레이스',
+      vdotTime: '시간',
+    },
+    de: {
+      title: 'Plan konfigurieren',
+      raceDistance: 'Renndistanz',
+      raceTime: 'Aktuelle Rennzeit',
+      customDistance: 'Eigene Distanz',
+      customDistanceUnit: 'Einheit der eigenen Distanz',
+      hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
+      hours: 'Wöchentliche Trainingsstunden',
+      hoursHint: 'Nächster Plan:',
+      hoursInvalid: `Gib wöchentliche Trainingsstunden zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
+      hoursBelowMin: `Pläne starten ab ${MIN_PLAN_HOURS} Std./Woche. Gib einen Wert zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
+      hoursAboveMax: `Pläne gehen bis ${MAX_PLAN_HOURS} Std./Woche. Gib einen Wert zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
+      invalidRaceSpeed: 'Gib eine realistische Rennzeit für diese Distanz ein.',
+      vdotOutOfRange:
+        'Dieses Ergebnis liegt außerhalb des üblichen VDOT-Bereichs (30 bis 85), nimm die Werte also nur als grobe Orientierung.',
+      unitLabel: 'Einheit',
+      previewTitle: 'Pace-Vorschau',
+      keySessions: 'Deine Schlüsseleinheiten',
+      submit: 'Plan generieren',
+      rep3: '3-min-Intervalle',
+      rep6: '6-min-Intervalle',
+      rep10: '10-min-Intervalle',
+      easyLabel: 'Lockeres Tempo',
+      marathonDateLabel: 'Marathon-Datum (optional)',
+      marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+      vdotTraining: 'Training',
+      vdotEquivalent: 'Äquivalent',
+      vdotType: 'Typ',
+      vdotEasy: 'Locker',
+      vdotMarathon: 'Marathon',
+      vdotThreshold: 'Schwelle',
+      vdotInterval: 'Intervall',
+      vdotRepetition: 'Wiederholung',
+      vdotRace: 'Rennen',
+      vdotTime: 'Zeit',
+    },
+    fr: {
+      title: 'Configure ton plan',
+      raceDistance: 'Distance de course',
+      raceTime: 'Temps de course récent',
+      customDistance: 'Distance personnalisée',
+      customDistanceUnit: 'Unité de distance personnalisée',
+      hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
+      hours: "Heures d'entraînement / semaine",
+      hoursHint: 'Plan le plus proche :',
+      hoursInvalid: `Saisis un volume hebdomadaire entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS} heures.`,
+      hoursBelowMin: `Les plans commencent à ${MIN_PLAN_HOURS} h/semaine. Saisis une valeur entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS}.`,
+      hoursAboveMax: `Les plans vont jusqu'à ${MAX_PLAN_HOURS} h/semaine. Saisis une valeur entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS}.`,
+      invalidRaceSpeed:
+        'Saisis un temps de course réaliste pour cette distance.',
+      vdotOutOfRange:
+        'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
+      unitLabel: 'Unité',
+      previewTitle: 'Aperçu des allures',
+      keySessions: 'Tes séances clés',
+      submit: 'Générer le plan',
+      rep3: 'Répét. 3 min',
+      rep6: 'Répét. 6 min',
+      rep10: 'Répét. 10 min',
+      easyLabel: 'Allure facile',
+      marathonDateLabel: 'Date du marathon (optionnel)',
+      marathonDateHint: 'Génère un plan de 15 semaines.',
+      vdotTraining: 'Entraînement',
+      vdotEquivalent: 'Équivalent',
+      vdotType: 'Type',
+      vdotEasy: 'Facile',
+      vdotMarathon: 'Marathon',
+      vdotThreshold: 'Seuil',
+      vdotInterval: 'Intervalle',
+      vdotRepetition: 'Répétition',
+      vdotRace: 'Course',
+      vdotTime: 'Temps',
+    },
+  }[locale];
+
+  const weeklyHoursError =
+    weeklyHoursStatus === 'belowMin'
+      ? T.hoursBelowMin
+      : weeklyHoursStatus === 'aboveMax'
+        ? T.hoursAboveMax
+        : weeklyHoursStatus === 'empty' || weeklyHoursStatus === 'invalid'
+          ? T.hoursInvalid
+          : '';
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -455,7 +756,8 @@ export default function TrainingForm({ locale }: Props) {
       );
       return;
     }
-    if (!parseTime(raceTime)) {
+    const parsedRaceTime = parseTime(raceTime);
+    if (!parsedRaceTime || parsedRaceTime <= 0) {
       setError(
         {
           en: 'Invalid time format',
@@ -489,6 +791,20 @@ export default function TrainingForm({ locale }: Props) {
       return;
     }
 
+    const distMeters =
+      raceDistance === 'custom'
+        ? customDistance * (customDistanceUnit === 'mile' ? 1609.344 : 1000)
+        : DISTANCE_METERS[raceDistance];
+    if (!isValidRaceSpeed(distMeters, parsedRaceTime)) {
+      setError(T.invalidRaceSpeed);
+      return;
+    }
+
+    if (weeklyHoursStatus !== 'valid' || !matchedPlan) {
+      setError(weeklyHoursError);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const input: UserInput = baseInput;
@@ -503,224 +819,11 @@ export default function TrainingForm({ locale }: Props) {
       });
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+    } catch {
+      setError(T.invalidRaceSpeed);
       setSubmitting(false);
     }
   };
-
-  const T = {
-    en: {
-      title: 'Configure your plan',
-      raceDistance: 'Race distance',
-      raceTime: 'Recent race time',
-      customDistance: 'Custom distance',
-      customDistanceUnit: 'Custom distance unit',
-      hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
-      hours: 'Weekly training hours',
-      hoursHint: 'Nearest plan:',
-      unitLabel: 'Unit',
-      previewTitle: 'Pace preview',
-      keySessions: 'Your key sessions',
-      submit: 'Generate plan',
-      rep3: '3-min reps',
-      rep6: '6-min reps',
-      rep10: '10-min reps',
-      easyLabel: 'Easy pace',
-      marathonDateLabel: 'Marathon date (optional)',
-      marathonDateHint: 'Generates a 15-week build plan.',
-      vdotTraining: 'Training',
-      vdotEquivalent: 'Equivalent',
-      vdotType: 'Type',
-      vdotEasy: 'Easy',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Threshold',
-      vdotInterval: 'Interval',
-      vdotRepetition: 'Repetition',
-      vdotRace: 'Race',
-      vdotTime: 'Time',
-    },
-    it: {
-      title: 'Configura il tuo piano',
-      raceDistance: 'Distanza di gara',
-      raceTime: 'Tempo di gara recente',
-      customDistance: 'Distanza personalizzata',
-      customDistanceUnit: 'Unità della distanza personalizzata',
-      hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
-      hours: 'Ore di allenamento settimanali',
-      hoursHint: 'Piano più vicino:',
-      unitLabel: 'Unità',
-      previewTitle: 'Anteprima dei ritmi',
-      keySessions: 'Le tue sedute principali',
-      submit: 'Genera il piano',
-      rep3: 'Ripetute di 3 min',
-      rep6: 'Ripetute di 6 min',
-      rep10: 'Ripetute di 10 min',
-      easyLabel: 'Ritmo lento',
-      marathonDateLabel: 'Data della maratona (facoltativa)',
-      marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
-      vdotTraining: 'Allenamento',
-      vdotEquivalent: 'Equivalenze',
-      vdotType: 'Tipo',
-      vdotEasy: 'Lento',
-      vdotMarathon: 'Maratona',
-      vdotThreshold: 'Soglia',
-      vdotInterval: 'Intervallo',
-      vdotRepetition: 'Ripetizione',
-      vdotRace: 'Gara',
-      vdotTime: 'Tempo',
-    },
-    'pt-BR': {
-      title: 'Configure seu plano',
-      raceDistance: 'Distância da prova',
-      raceTime: 'Tempo de prova recente',
-      customDistance: 'Distância personalizada',
-      customDistanceUnit: 'Unidade da distância personalizada',
-      hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
-      hours: 'Horas de treino por semana',
-      hoursHint: 'Plano mais próximo:',
-      unitLabel: 'Unidade',
-      previewTitle: 'Prévia dos ritmos',
-      keySessions: 'Seus treinos principais',
-      submit: 'Gerar plano',
-      rep3: 'Repetições de 3 min',
-      rep6: 'Repetições de 6 min',
-      rep10: 'Repetições de 10 min',
-      easyLabel: 'Ritmo leve',
-      marathonDateLabel: 'Data da maratona (opcional)',
-      marathonDateHint: 'Gera uma preparação de 15 semanas.',
-      vdotTraining: 'Treino',
-      vdotEquivalent: 'Equivalências',
-      vdotType: 'Tipo',
-      vdotEasy: 'Leve',
-      vdotMarathon: 'Maratona',
-      vdotThreshold: 'Limiar',
-      vdotInterval: 'Intervalado',
-      vdotRepetition: 'Repetição',
-      vdotRace: 'Prova',
-      vdotTime: 'Tempo',
-    },
-    es: {
-      title: 'Configura tu plan',
-      raceDistance: 'Distancia de carrera',
-      raceTime: 'Marca reciente',
-      customDistance: 'Distancia personalizada',
-      customDistanceUnit: 'Unidad de distancia personalizada',
-      hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
-      hours: 'Horas de entrenamiento / semana',
-      hoursHint: 'Plan más cercano:',
-      unitLabel: 'Unidad',
-      previewTitle: 'Vista previa de ritmos',
-      keySessions: 'Tus sesiones clave',
-      submit: 'Generar plan',
-      rep3: 'Intervalos 3 min',
-      rep6: 'Intervalos 6 min',
-      rep10: 'Intervalos 10 min',
-      easyLabel: 'Ritmo fácil',
-      marathonDateLabel: 'Fecha del maratón (opcional)',
-      marathonDateHint: 'Genera un plan de 15 semanas.',
-      vdotTraining: 'Entrenamiento',
-      vdotEquivalent: 'Equivalente',
-      vdotType: 'Tipo',
-      vdotEasy: 'Fácil',
-      vdotMarathon: 'Maratón',
-      vdotThreshold: 'Umbral',
-      vdotInterval: 'Intervalo',
-      vdotRepetition: 'Repetición',
-      vdotRace: 'Carrera',
-      vdotTime: 'Tiempo',
-    },
-    ko: {
-      title: '플랜 설정',
-      raceDistance: '레이스 거리',
-      raceTime: '최근 레이스 기록',
-      customDistance: '사용자 지정 거리',
-      customDistanceUnit: '사용자 지정 거리 단위',
-      hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
-      hours: '주간 훈련 시간',
-      hoursHint: '가장 가까운 플랜:',
-      unitLabel: '단위',
-      previewTitle: '페이스 미리보기',
-      keySessions: '핵심 세션',
-      submit: '플랜 생성',
-      rep3: '3분 반복',
-      rep6: '6분 반복',
-      rep10: '10분 반복',
-      easyLabel: '이지 페이스',
-      marathonDateLabel: '마라톤 날짜(선택)',
-      marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
-      vdotTraining: '훈련',
-      vdotEquivalent: '등가',
-      vdotType: '유형',
-      vdotEasy: '이지',
-      vdotMarathon: '마라톤',
-      vdotThreshold: '역치',
-      vdotInterval: '인터벌',
-      vdotRepetition: '반복',
-      vdotRace: '레이스',
-      vdotTime: '시간',
-    },
-    de: {
-      title: 'Plan konfigurieren',
-      raceDistance: 'Renndistanz',
-      raceTime: 'Aktuelle Rennzeit',
-      customDistance: 'Eigene Distanz',
-      customDistanceUnit: 'Einheit der eigenen Distanz',
-      hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
-      hours: 'Wöchentliche Trainingsstunden',
-      hoursHint: 'Nächster Plan:',
-      unitLabel: 'Einheit',
-      previewTitle: 'Pace-Vorschau',
-      keySessions: 'Deine Schlüsseleinheiten',
-      submit: 'Plan generieren',
-      rep3: '3-min-Intervalle',
-      rep6: '6-min-Intervalle',
-      rep10: '10-min-Intervalle',
-      easyLabel: 'Lockeres Tempo',
-      marathonDateLabel: 'Marathon-Datum (optional)',
-      marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
-      vdotTraining: 'Training',
-      vdotEquivalent: 'Äquivalent',
-      vdotType: 'Typ',
-      vdotEasy: 'Locker',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Schwelle',
-      vdotInterval: 'Intervall',
-      vdotRepetition: 'Wiederholung',
-      vdotRace: 'Rennen',
-      vdotTime: 'Zeit',
-    },
-    fr: {
-      title: 'Configure ton plan',
-      raceDistance: 'Distance de course',
-      raceTime: 'Temps de course récent',
-      customDistance: 'Distance personnalisée',
-      customDistanceUnit: 'Unité de distance personnalisée',
-      hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
-      hours: "Heures d'entraînement / semaine",
-      hoursHint: 'Plan le plus proche :',
-      unitLabel: 'Unité',
-      previewTitle: 'Aperçu des allures',
-      keySessions: 'Tes séances clés',
-      submit: 'Générer le plan',
-      rep3: 'Répét. 3 min',
-      rep6: 'Répét. 6 min',
-      rep10: 'Répét. 10 min',
-      easyLabel: 'Allure facile',
-      marathonDateLabel: 'Date du marathon (optionnel)',
-      marathonDateHint: 'Génère un plan de 15 semaines.',
-      vdotTraining: 'Entraînement',
-      vdotEquivalent: 'Équivalent',
-      vdotType: 'Type',
-      vdotEasy: 'Facile',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Seuil',
-      vdotInterval: 'Intervalle',
-      vdotRepetition: 'Répétition',
-      vdotRace: 'Course',
-      vdotTime: 'Temps',
-    },
-  }[locale];
 
   return (
     <div className="tf">
@@ -779,12 +882,7 @@ export default function TrainingForm({ locale }: Props) {
               placeholder={raceTimePlaceholder}
               value={raceTime}
               onChange={(e) =>
-                setRaceTime(
-                  formatTimeInput(
-                    e.target.value,
-                    raceDistance === '42K' || raceDistance === '21K',
-                  ),
-                )
+                setRaceTime(formatTimeInput(e.target.value, true))
               }
             />
           </div>
@@ -844,19 +942,33 @@ export default function TrainingForm({ locale }: Props) {
               id={hoursId}
               type="number"
               className="form-input tf-hours-input"
-              min={4}
-              max={12}
+              min={MIN_PLAN_HOURS}
+              max={MAX_PLAN_HOURS}
               step={0.5}
               value={weeklyHoursRaw}
+              aria-invalid={weeklyHoursStatus !== 'valid'}
+              aria-describedby={hoursFeedbackId}
               onChange={(e) => setWeeklyHoursRaw(e.target.value)}
               placeholder="6"
             />
             <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
           </div>
-          <p className="form-hint tf-hours-hint">
-            {T.hoursHint}{' '}
-            <strong>{formatWeeklyPlanLabel(matchedPlan.label, locale)}</strong>
-          </p>
+          {matchedPlan ? (
+            <p id={hoursFeedbackId} className="form-hint tf-hours-hint">
+              {T.hoursHint}{' '}
+              <strong>
+                {formatWeeklyPlanLabel(matchedPlan.label, locale)}
+              </strong>
+            </p>
+          ) : (
+            <p
+              id={hoursFeedbackId}
+              className="form-error tf-hours-error"
+              role="alert"
+            >
+              {weeklyHoursError}
+            </p>
+          )}
         </div>
 
         {/* Marathon date */}
@@ -920,6 +1032,10 @@ export default function TrainingForm({ locale }: Props) {
                 </button>
               </div>
             </div>
+
+            {!vdotPreview.inTableRange && (
+              <p className="tf-vdot-note">{T.vdotOutOfRange}</p>
+            )}
 
             {vdotTab === 'training' && (
               <table className="tf-vdot-table">
@@ -1022,23 +1138,25 @@ export default function TrainingForm({ locale }: Props) {
                 color="var(--color-easy)"
               />
             </div>
-            <div className="tf-session-preview">
-              <p className="tf-preview-title tf-session-title">
-                {T.keySessions}
-              </p>
-              <div className="tf-session-grid">
-                {sessionPreview.map((session) => (
-                  <div className="tf-session-card" key={session.day}>
-                    <span className="tf-session-day">{session.day}</span>
-                    <strong>{session.title}</strong>
-                    <span>{session.detail}</span>
-                    <em>
-                      {session.pace} {unitLabel}
-                    </em>
-                  </div>
-                ))}
+            {sessionPreview.length > 0 && (
+              <div className="tf-session-preview">
+                <p className="tf-preview-title tf-session-title">
+                  {T.keySessions}
+                </p>
+                <div className="tf-session-grid">
+                  {sessionPreview.map((session) => (
+                    <div className="tf-session-card" key={session.day}>
+                      <span className="tf-session-day">{session.day}</span>
+                      <strong>{session.title}</strong>
+                      <span>{session.detail}</span>
+                      <em>
+                        {session.pace} {unitLabel}
+                      </em>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -1143,6 +1261,10 @@ export default function TrainingForm({ locale }: Props) {
         .tf-hours-hint strong {
           color: var(--ink);
           font-weight: var(--font-semibold);
+        }
+        .tf-hours-error {
+          margin-top: var(--space-2);
+          font-size: var(--text-sm);
         }
         .tf-date-input {
           max-width: 200px;
@@ -1288,6 +1410,14 @@ export default function TrainingForm({ locale }: Props) {
           padding: var(--space-3) var(--space-4);
           border-bottom: 1px solid var(--color-border);
           background: rgba(13, 34, 54, 0.022);
+        }
+        .tf-vdot-note {
+          margin: 0;
+          padding: var(--space-2) var(--space-4);
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          background: rgba(181, 101, 13, 0.06);
+          border-bottom: 1px solid var(--color-border);
         }
         .tf-vdot-badge {
           display: flex;
