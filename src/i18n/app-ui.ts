@@ -1,3 +1,5 @@
+import type { Locale } from '../types';
+
 /** Labels shared by the interactive plan and marathon purchase flows. */
 export const appUiEn = {
   'nav.changeLanguage': 'Change language',
@@ -24,6 +26,7 @@ export const appUiEn = {
   'plan.reps6Note': '~30 km race pace',
   'plan.reps10Note': 'Close to marathon race pace',
   'plan.mpTitle': 'Marathon Pace (MP)',
+  'plan.mpShort': 'MP',
   'plan.mpNote':
     'Used in taper/recovery sessions ("@ MP reduced intensity"). ~14% slower than 5K pace.',
   'plan.easyNote': 'Comfortable, conversational. All easy days.',
@@ -61,6 +64,16 @@ export const appUiEn = {
   'marathon.emailLabel': 'The email you paid with',
   'marathon.recoverSubmit': 'Send the link',
   'marathon.notFound': 'Not found',
+  'marathon.legendTitle': 'Notation key',
+  'marathon.legendEasy': 'Easy run (duration in minutes)',
+  'marathon.legendSubT':
+    'Regular sub-T sweet-spot workout (10 min WU + 6–10 min CD)',
+  'marathon.legendAtypical':
+    'Atypical sub-T session (unusual distance or structure, still sub-T pace)',
+  'marathon.legendMarathonSpecific':
+    'Marathon-specific quality bouts embedded in a longer easy run, at current marathon pace',
+  'marathon.legendRaceSymbol': 'Bold',
+  'marathon.legendRace': 'Tune-up or goal races',
   'checkout.unknownPlan': 'Unknown plan.',
   'checkout.unknownLocale': 'Unknown locale.',
   'checkout.pickTier': 'Pick a tier.',
@@ -92,7 +105,6 @@ export const appUiEn = {
 type AppUi = Record<keyof typeof appUiEn, string>;
 
 export const appUiEs = {
-  ...appUiEn,
   'nav.changeLanguage': 'Cambiar idioma',
   'nav.openMenu': 'Abrir menú',
   'nav.closeMenu': 'Cerrar menú',
@@ -117,12 +129,183 @@ export const appUiEs = {
   'plan.reps6Note': 'Ritmo ~30 km de carrera',
   'plan.reps10Note': 'Próximo a ritmo maratón',
   'plan.mpTitle': 'Ritmo Maratón (MP)',
+  'plan.mpShort': 'MP',
   'plan.mpNote':
     'Usado en recuperación tapering ("@ MP reducido"). ~14% más lento que tu 5K.',
   'plan.easyNote': 'Cómodo, conversacional. Todos los días fáciles.',
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'share.caption': 'Mis ritmos sub-umbral 🇳🇴',
+  'marathon.options': 'Opciones del plan',
+  'marathon.calendar': 'Calendario',
+  'marathon.print': 'Imprimir',
+  'marathon.volumeChart': 'Volumen semanal a lo largo de {weeks} semanas',
+  'marathon.reserveQuestion': '¿Podrías haber hecho más repeticiones?',
+  'marathon.reserveSeveral': 'Varias repeticiones más',
+  'marathon.reserveOneTwo': 'Una o dos más',
+  'marathon.reserveNone': 'Sin reserva',
+  'marathon.reserveUnfinished': 'No pude terminarlo',
+  'marathon.lastRepQuestion':
+    '¿Cómo fue la última repetición respecto a la primera?',
+  'marathon.lastRepHeld': 'Mantuve el ritmo',
+  'marathon.lastRepDrifted': 'Perdí un poco de ritmo',
+  'marathon.lastRepFaded': 'Se me cayó el ritmo',
+  'marathon.effortQuestion': '¿Esfuerzo del 1 al 10?',
+  'marathon.effortUnder': 'Menos de 7',
+  'marathon.effortTarget': 'Alrededor de 7',
+  'marathon.effortOver': 'Más de 8',
+  'marathon.updatePaces': 'Actualizar mis ritmos',
+  'marathon.source.race': 'carrera',
+  'marathon.source.time_trial': 'contrarreloj',
+  'marathon.source.checkin': 'control de forma',
+  'marathon.source.manual': 'entrada manual',
+  'marathon.paymentPending':
+    'Pago recibido. Estamos preparando el enlace de tu plan y enviándote un correo. Recarga esta página en un momento.',
+  'marathon.resendLink': 'Reenviar mi enlace',
+  'marathon.recoverHeading': 'Reenviar el enlace de mi plan',
+  'marathon.recoverSent':
+    'Si esa dirección tiene un plan asociado, el enlace está en camino. Revisa tu carpeta de spam si no llega.',
+  'marathon.emailLabel': 'El correo con el que pagaste',
+  'marathon.recoverSubmit': 'Enviar el enlace',
+  'marathon.notFound': 'No encontrado',
+  'marathon.legendTitle': 'Leyenda de notación',
+  'marathon.legendEasy': 'Rodaje fácil (duración en minutos)',
+  'marathon.legendSubT':
+    'Sesión sub-umbral habitual (10 min calent. + 6–10 min enfr.)',
+  'marathon.legendAtypical':
+    'Sesión sub-umbral atípica (distancia o estructura inusual, al mismo ritmo sub-T)',
+  'marathon.legendMarathonSpecific':
+    'Bloques específicos de maratón dentro de un rodaje largo, a ritmo maratón actual',
+  'marathon.legendRaceSymbol': 'Negrita',
+  'marathon.legendRace': 'Carreras de preparación u objetivo',
+  'checkout.unknownPlan': 'Plan desconocido.',
+  'checkout.unknownLocale': 'Idioma desconocido.',
+  'checkout.pickTier': 'Elige un nivel.',
+  'checkout.wrongTier': 'Ese nivel no forma parte de esta compra.',
+  'checkout.pickLength': 'Elige 12, 15 o 18 semanas.',
+  'checkout.raceDistance': 'Introduce una distancia de carrera.',
+  'checkout.raceTime': 'Introduce un tiempo de carrera.',
+  'checkout.dateFormat':
+    'La fecha de la carrera debe tener el formato AAAA-MM-DD.',
+  'checkout.invalidDate': 'Esa fecha de carrera no es válida.',
+  'checkout.failed': 'No se pudo iniciar el pago. Inténtalo de nuevo.',
+  'request.unsupported': 'Formato de solicitud no compatible.',
+  'fitness.unknownPlan': 'Enlace de plan desconocido.',
+  'fitness.answer': 'Responde al control de forma.',
+  'fitness.race': 'Introduce una distancia y un tiempo.',
+  'fitness.range': 'Esa estimación de forma está fuera de rango.',
+  'marathon.calendarName': 'Plan de maratón',
+  'export.week': 'semana',
+  'export.phase': 'fase',
+  'export.date': 'fecha',
+  'export.day': 'día',
+  'export.kind': 'tipo',
+  'export.session': 'sesión',
+  'export.notes': 'notas',
+  'strength.lifting': 'fuerza con pesas',
+  'strength.plyometrics': 'pliometría',
+  'strength.hill_sprints': 'esprints en cuesta',
+} satisfies AppUi;
+
+export const appUiKo = {
+  'nav.changeLanguage': '언어 변경',
+  'nav.openMenu': '메뉴 열기',
+  'nav.closeMenu': '메뉴 닫기',
+  'plan.reps3': '3분 반복',
+  'plan.reps6': '6분 반복',
+  'plan.reps10': '10분 반복',
+  'plan.marathonPace': '마라톤 페이스',
+  'plan.easyPace': '이지 페이스',
+  'plan.easyRun': '이지런',
+  'plan.doubleEasy': '더블 이지런',
+  'plan.nextLevel': '다음 단계',
+  'plan.hoursPerWeek': '시간/주',
+  'plan.normalWorkout': '일반 훈련',
+  'plan.morning': '오전',
+  'plan.afternoon': '오후',
+  'plan.totalMinutes': '총 {minutes}분',
+  'plan.gatewayIntensity': '마라톤 페이스의 ~95% (입문 강도)',
+  'plan.reps3Title': '3분 반복 (짧은 Sub-T)',
+  'plan.reps6Title': '6분 반복 (중간 Sub-T)',
+  'plan.reps10Title': '10분 반복 (긴 Sub-T)',
+  'plan.reps3Note': '약 15 km 레이스 페이스',
+  'plan.reps6Note': '약 30 km 레이스 페이스',
+  'plan.reps10Note': '마라톤 레이스 페이스에 근접',
+  'plan.mpTitle': '마라톤 페이스 (MP)',
+  'plan.mpShort': 'MP',
+  'plan.mpNote':
+    '테이퍼·회복 세션에서 사용("@ MP 강도 축소"). 5K 페이스보다 약 14% 느림.',
+  'plan.easyNote': '편안하고 대화가 가능한 페이스. 모든 이지런에 적용.',
+  'plan.recoveryNote':
+    '반복 간 회복: 60초 (10분 반복은 2분). 젖산 수준을 일정하게 유지.',
+  'share.caption': '나의 서브스레숄드 페이스 🇳🇴',
+  'marathon.options': '플랜 옵션',
+  'marathon.calendar': '캘린더',
+  'marathon.print': '인쇄',
+  'marathon.volumeChart': '{weeks}주간 주간 볼륨',
+  'marathon.reserveQuestion': '더 반복할 여력이 있었나요?',
+  'marathon.reserveSeveral': '여러 번 더 가능',
+  'marathon.reserveOneTwo': '한두 번 더 가능',
+  'marathon.reserveNone': '여력 없음',
+  'marathon.reserveUnfinished': '끝까지 마치지 못함',
+  'marathon.lastRepQuestion': '첫 반복 대비 마지막 반복은 어땠나요?',
+  'marathon.lastRepHeld': '페이스 유지',
+  'marathon.lastRepDrifted': '약간 느려짐',
+  'marathon.lastRepFaded': '크게 떨어짐',
+  'marathon.effortQuestion': '10점 만점 기준 체감 강도는?',
+  'marathon.effortUnder': '7 미만',
+  'marathon.effortTarget': '약 7',
+  'marathon.effortOver': '8 초과',
+  'marathon.updatePaces': '페이스 업데이트',
+  'marathon.source.race': '레이스',
+  'marathon.source.time_trial': '타임 트라이얼',
+  'marathon.source.checkin': '컨디션 체크',
+  'marathon.source.manual': '직접 입력',
+  'marathon.paymentPending':
+    '결제가 완료되었습니다. 플랜 링크를 준비 중이며 이메일로 발송됩니다. 잠시 후 이 페이지를 새로고침하세요.',
+  'marathon.resendLink': '링크 다시 받기',
+  'marathon.recoverHeading': '플랜 링크 다시 받기',
+  'marathon.recoverSent':
+    '해당 주소에 연결된 플랜이 있으면 링크가 발송됩니다. 메일이 오지 않으면 스팸함도 확인해 주세요.',
+  'marathon.emailLabel': '결제 시 사용한 이메일',
+  'marathon.recoverSubmit': '링크 보내기',
+  'marathon.notFound': '찾을 수 없음',
+  'marathon.legendTitle': '표기 안내',
+  'marathon.legendEasy': '이지런 (분 단위 시간)',
+  'marathon.legendSubT':
+    '정규 Sub-T 스위트스폿 훈련 (워밍업 10분 + 쿨다운 6–10분)',
+  'marathon.legendAtypical':
+    '비정형 Sub-T 세션 (거리·구성이 다르지만 동일한 Sub-T 페이스)',
+  'marathon.legendMarathonSpecific':
+    '긴 이지런 안에 포함된 마라톤 특화 구간 (현재 마라톤 페이스)',
+  'marathon.legendRaceSymbol': '굵게',
+  'marathon.legendRace': '점검 레이스 또는 목표 레이스',
+  'checkout.unknownPlan': '알 수 없는 플랜입니다.',
+  'checkout.unknownLocale': '지원하지 않는 언어입니다.',
+  'checkout.pickTier': '단계를 선택하세요.',
+  'checkout.wrongTier': '해당 단계는 이 구매에 포함되어 있지 않습니다.',
+  'checkout.pickLength': '12주, 15주 또는 18주를 선택하세요.',
+  'checkout.raceDistance': '레이스 거리를 입력하세요.',
+  'checkout.raceTime': '레이스 기록을 입력하세요.',
+  'checkout.dateFormat': '레이스 날짜는 YYYY-MM-DD 형식이어야 합니다.',
+  'checkout.invalidDate': '유효하지 않은 레이스 날짜입니다.',
+  'checkout.failed': '결제를 시작할 수 없습니다. 다시 시도해 주세요.',
+  'request.unsupported': '지원하지 않는 요청 형식입니다.',
+  'fitness.unknownPlan': '알 수 없는 플랜 링크입니다.',
+  'fitness.answer': '컨디션 체크 질문에 답해 주세요.',
+  'fitness.race': '거리와 기록을 입력하세요.',
+  'fitness.range': '체력 추정치가 허용 범위를 벗어났습니다.',
+  'marathon.calendarName': '마라톤 플랜',
+  'export.week': '주차',
+  'export.phase': '단계',
+  'export.date': '날짜',
+  'export.day': '요일',
+  'export.kind': '유형',
+  'export.session': '세션',
+  'export.notes': '메모',
+  'strength.lifting': '웨이트 트레이닝',
+  'strength.plyometrics': '플라이오메트릭스',
+  'strength.hill_sprints': '언덕 스프린트',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -150,6 +333,7 @@ export const appUiDe = {
   'plan.reps6Note': 'Etwa das Wettkampftempo über 30 km',
   'plan.reps10Note': 'Nahe am Marathontempo',
   'plan.mpTitle': 'Marathontempo (MP)',
+  'plan.mpShort': 'MP',
   'plan.mpNote':
     'Für Einheiten in der Taper- und Erholungsphase ("@ MP mit reduzierter Intensität"). Etwa 14 % langsamer als dein 5K-Tempo.',
   'plan.easyNote':
@@ -188,6 +372,16 @@ export const appUiDe = {
   'marathon.emailLabel': 'Die E-Mail-Adresse, mit der du bezahlt hast',
   'marathon.recoverSubmit': 'Link senden',
   'marathon.notFound': 'Plan nicht gefunden',
+  'marathon.legendTitle': 'Legende',
+  'marathon.legendEasy': 'Lockerer Lauf (Dauer in Minuten)',
+  'marathon.legendSubT':
+    'Reguläre Sub-T-Einheit (10 min Einlaufen + 6–10 min Auslaufen)',
+  'marathon.legendAtypical':
+    'Atypische Sub-T-Einheit (ungewöhnliche Distanz oder Struktur, gleiches Sub-T-Tempo)',
+  'marathon.legendMarathonSpecific':
+    'Marathonspezifische Abschnitte in einem längeren lockeren Lauf, im aktuellen Marathontempo',
+  'marathon.legendRaceSymbol': 'Fett',
+  'marathon.legendRace': 'Vorbereitungs- oder Zielwettkämpfe',
   'checkout.unknownPlan': 'Unbekannter Plan.',
   'checkout.unknownLocale': 'Unbekannte Sprache.',
   'checkout.pickTier': 'Wähle eine Stufe.',
@@ -243,6 +437,7 @@ export const appUiFr = {
   'plan.reps6Note': 'Environ l’allure de course sur 30 km',
   'plan.reps10Note': 'Proche de l’allure marathon',
   'plan.mpTitle': 'Allure marathon (AM)',
+  'plan.mpShort': 'AM',
   'plan.mpNote':
     'Utilisée pendant l’affûtage et la récupération (« @ AM à intensité réduite »). Environ 14 % plus lente que l’allure 5 km.',
   'plan.easyNote':
@@ -282,6 +477,16 @@ export const appUiFr = {
   'marathon.emailLabel': 'L’adresse e-mail utilisée lors du paiement',
   'marathon.recoverSubmit': 'Envoyer le lien',
   'marathon.notFound': 'Plan introuvable',
+  'marathon.legendTitle': 'Légende',
+  'marathon.legendEasy': 'Footing facile (durée en minutes)',
+  'marathon.legendSubT':
+    'Séance sous-seuil habituelle (10 min échauff. + 6–10 min retour au calme)',
+  'marathon.legendAtypical':
+    'Séance sous-seuil atypique (distance ou structure inhabituelle, même allure sous-seuil)',
+  'marathon.legendMarathonSpecific':
+    'Blocs spécifiques marathon intégrés à une sortie longue, à l’allure marathon actuelle',
+  'marathon.legendRaceSymbol': 'Gras',
+  'marathon.legendRace': 'Courses de préparation ou objectif',
   'checkout.unknownPlan': 'Plan inconnu.',
   'checkout.unknownLocale': 'Langue inconnue.',
   'checkout.pickTier': 'Choisis un palier.',
@@ -335,6 +540,7 @@ export const appUiIt = {
   'plan.reps6Note': 'Circa il ritmo gara sui 30 km',
   'plan.reps10Note': 'Vicino al ritmo gara della maratona',
   'plan.mpTitle': 'Ritmo maratona (MP)',
+  'plan.mpShort': 'MP',
   'plan.mpNote':
     'Usato nelle sedute di scarico e recupero ("@ MP a intensità ridotta"). Circa il 14% più lento del ritmo sui 5 km.',
   'plan.easyNote':
@@ -373,6 +579,16 @@ export const appUiIt = {
   'marathon.emailLabel': 'L’indirizzo email usato per il pagamento',
   'marathon.recoverSubmit': 'Invia il link',
   'marathon.notFound': 'Non trovato',
+  'marathon.legendTitle': 'Legenda',
+  'marathon.legendEasy': 'Corsa lenta (durata in minuti)',
+  'marathon.legendSubT':
+    'Seduta sotto soglia abituale (10 min risc. + 6–10 min defat.)',
+  'marathon.legendAtypical':
+    'Seduta sotto soglia atipica (distanza o struttura insolita, sempre a ritmo sotto soglia)',
+  'marathon.legendMarathonSpecific':
+    'Tratti specifici maratona inseriti in una corsa lunga, al ritmo maratona attuale',
+  'marathon.legendRaceSymbol': 'Grassetto',
+  'marathon.legendRace': 'Gare di preparazione o gara obiettivo',
   'checkout.unknownPlan': 'Piano sconosciuto.',
   'checkout.unknownLocale': 'Lingua sconosciuta.',
   'checkout.pickTier': 'Scegli un livello.',
@@ -427,6 +643,7 @@ export const appUiPtBr = {
   'plan.reps6Note': 'Aproximadamente o ritmo de prova de 30 km',
   'plan.reps10Note': 'Próximo ao ritmo de prova de maratona',
   'plan.mpTitle': 'Ritmo de maratona (MP)',
+  'plan.mpShort': 'MP',
   'plan.mpNote':
     'Usado nos treinos de polimento e recuperação ("@ MP com intensidade reduzida"). Cerca de 14% mais lento que o ritmo dos 5 km.',
   'plan.easyNote':
@@ -466,6 +683,16 @@ export const appUiPtBr = {
   'marathon.emailLabel': 'O e-mail usado no pagamento',
   'marathon.recoverSubmit': 'Enviar o link',
   'marathon.notFound': 'Não encontrado',
+  'marathon.legendTitle': 'Legenda',
+  'marathon.legendEasy': 'Rodagem leve (duração em minutos)',
+  'marathon.legendSubT':
+    'Treino sub-limiar habitual (10 min aquec. + 6–10 min desaquec.)',
+  'marathon.legendAtypical':
+    'Sessão sub-limiar atípica (distância ou estrutura incomum, no mesmo ritmo sub-limiar)',
+  'marathon.legendMarathonSpecific':
+    'Blocos específicos de maratona dentro de um treino longo, no ritmo atual de maratona',
+  'marathon.legendRaceSymbol': 'Negrito',
+  'marathon.legendRace': 'Provas preparatórias ou prova-alvo',
   'checkout.unknownPlan': 'Plano desconhecido.',
   'checkout.unknownLocale': 'Idioma desconhecido.',
   'checkout.pickTier': 'Escolha um nível.',
@@ -494,3 +721,13 @@ export const appUiPtBr = {
   'strength.plyometrics': 'pliometria',
   'strength.hill_sprints': 'tiros em subida',
 } satisfies AppUi;
+
+export const appUi: Record<Locale, AppUi> = {
+  en: appUiEn,
+  es: appUiEs,
+  ko: appUiKo,
+  de: appUiDe,
+  fr: appUiFr,
+  it: appUiIt,
+  'pt-BR': appUiPtBr,
+};
