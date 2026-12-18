@@ -262,7 +262,6 @@ export default function TrainingForm({ locale }: Props) {
   const [marathonDate, setMarathonDate] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [distanceOpen, setDistanceOpen] = useState(false);
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
   const hoursId = useId();
@@ -281,9 +280,6 @@ export default function TrainingForm({ locale }: Props) {
   const customDistanceMin = minCustomDistance(customDistanceUnit);
 
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
-  const selectedDistance = RACE_OPTIONS.find(
-    (option) => option.value === raceDistance,
-  );
   const seoPage = useMemo(
     () =>
       typeof document === 'undefined'
@@ -731,41 +727,18 @@ export default function TrainingForm({ locale }: Props) {
             <label className="form-label" htmlFor={raceDistanceId}>
               {T.raceDistance}
             </label>
-            <div className="tf-distance-dropdown">
-              <button
-                id={raceDistanceId}
-                type="button"
-                className="form-select tf-distance-btn"
-                aria-haspopup="menu"
-                aria-expanded={distanceOpen}
-                onClick={() => setDistanceOpen((open) => !open)}
-              >
-                {selectedDistance?.labels[locale] ?? '5K'}
-              </button>
-              <ul
-                className="dropdown-menu"
-                role="menu"
-                aria-labelledby={raceDistanceId}
-                style={{ display: distanceOpen ? 'block' : 'none' }}
-              >
-                {RACE_OPTIONS.map((option) => (
-                  <li key={option.value}>
-                    <a
-                      className="dropdown-item"
-                      role="button"
-                      tabIndex={-1}
-                      data-unit={option.meters}
-                      onClick={() => {
-                        setRaceDistance(option.value);
-                        setDistanceOpen(false);
-                      }}
-                    >
-                      {option.labels[locale]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <select
+              id={raceDistanceId}
+              className="form-select"
+              value={raceDistance}
+              onChange={(e) => setRaceDistance(e.target.value as RaceDistance)}
+            >
+              {RACE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.labels[locale]}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor={raceTimeId}>
@@ -1073,54 +1046,6 @@ export default function TrainingForm({ locale }: Props) {
           display: inline-flex;
           align-items: center;
           align-self: flex-start;
-        }
-        .tf-distance-dropdown {
-          position: relative;
-        }
-        .tf-distance-btn {
-          width: 100%;
-          text-align: left;
-          background-image: none;
-        }
-        .tf-distance-btn::after {
-          content: "";
-          position: absolute;
-          right: var(--space-4);
-          top: 50%;
-          width: 0.5rem;
-          height: 0.5rem;
-          border-right: 2px solid currentColor;
-          border-bottom: 2px solid currentColor;
-          transform: translateY(-65%) rotate(45deg);
-        }
-        .dropdown-menu {
-          position: absolute;
-          z-index: 30;
-          top: calc(100% + var(--space-2));
-          left: 0;
-          right: 0;
-          max-height: 18rem;
-          overflow: auto;
-          padding: var(--space-2);
-          margin: 0;
-          list-style: none;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          box-shadow: var(--shadow-xl);
-        }
-        .dropdown-item {
-          display: block;
-          padding: var(--space-2) var(--space-3);
-          color: var(--color-text-primary);
-          border-radius: var(--radius-sm);
-          cursor: pointer;
-        }
-        .dropdown-item:hover,
-        .dropdown-item:focus-visible {
-          background: var(--mist);
-          color: var(--color-text-primary);
-          outline: none;
         }
         .tf-hours-input {
           width: 120px;
