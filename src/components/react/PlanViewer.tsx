@@ -11,6 +11,7 @@ import {
   type TranslationKey,
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
+import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
@@ -220,6 +221,10 @@ const RECOVERY_COPY: Record<
   },
 };
 
+function isTrueLabsPreview() {
+  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
+}
+
 export default function PlanViewer({ locale }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -258,7 +263,7 @@ function PlanViewerContent({ locale }: Props) {
     if (fromUrl) {
       try {
         saved = createPlan(fromUrl);
-        savePlan(saved);
+        if (!isTrueLabsPreview()) savePlan(saved);
         urlSucceeded = true;
         droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
       } catch {
@@ -711,6 +716,12 @@ function PlanViewerContent({ locale }: Props) {
           </div>
         </div>
       </div>
+
+      <TrueLabsCard
+        locale={locale}
+        placement="plan"
+        preview={isTrueLabsPreview()}
+      />
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist">
