@@ -390,7 +390,8 @@ a:hover {
   .pv-tabs,
   .pv-next,
   .pv-export-panel,
-  .pv-post-export-support {
+  .pv-post-export-support,
+  .true-labs {
     display: none !important;
   }
 

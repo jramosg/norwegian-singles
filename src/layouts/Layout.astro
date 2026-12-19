@@ -200,7 +200,12 @@ const allStructuredData = [
         if (!link) return;
 
         const kind = link.dataset.monetization;
-        if (kind !== 'affiliate' && kind !== 'support' && kind !== 'shop')
+        if (
+          kind !== 'affiliate' &&
+          kind !== 'support' &&
+          kind !== 'shop' &&
+          kind !== 'truelabs'
+        )
           return;
 
         const placement = link.dataset.placement || 'unknown';
@@ -212,13 +217,7 @@ const allStructuredData = [
           path: window.location.pathname,
         };
 
-        const eventName =
-          kind === 'affiliate'
-            ? 'affiliate_click'
-            : kind === 'shop'
-              ? 'shop_click'
-              : 'support_click';
-        trackEvent(eventName, payload);
+        trackEvent(`${kind}_click`, payload);
 
         const params = new URLSearchParams({
           type: kind,
