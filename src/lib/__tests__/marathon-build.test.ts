@@ -1,12 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import {
   MARATHON_BUILD,
+  buildMarathonPlan,
+  formatBuildDistance,
+  formatLocalISODate,
+  getAvailableBuildWeeks,
   getBuildStartDate,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
+  getWeekDurationMin,
   getMarathonSpecificDurationMin,
+  parseLocalISODate,
 } from '../marathon-build';
+import { PLAN_HOURS } from '../training-plans';
+import {
+  formatMarathonPaceNote,
+  getMarathonBuildCopy,
+  localizeMarathonBuildText,
+  marathonBuildCopy,
+} from '../../i18n/marathon-build';
+import { locales } from '../../i18n/ui';
 
 describe('MARATHON_BUILD structure', () => {
   it('has exactly 15 weeks', () => {
@@ -320,7 +334,7 @@ describe('Week 15 Taper', () => {
 describe('Date helpers', () => {
   it('getBuildStartDate is 104 days before marathon', () => {
     const start = getBuildStartDate('2026-04-26');
-    const marathon = new Date('2026-04-26');
+    const marathon = parseLocalISODate('2026-04-26');
     const diff = Math.round(
       (marathon.getTime() - start.getTime()) / 86_400_000,
     );
@@ -336,9 +350,23 @@ describe('Date helpers', () => {
   it('week 15 Sunday equals marathon date', () => {
     const w15 = getWeekStartDate('2026-04-26', 15);
     w15.setDate(w15.getDate() + 6);
-    const marathon = new Date('2026-04-26');
-    marathon.setHours(0, 0, 0, 0);
+    const marathon = parseLocalISODate('2026-04-26');
     expect(w15.getTime()).toBe(marathon.getTime());
+  });
+
+  it('2026-10-11 parses as Sunday 11 October 2026 and Week 1 starts Monday 29 June 2026', () => {
+    const marathon = parseLocalISODate('2026-10-11');
+    expect(marathon.getFullYear()).toBe(2026);
+    expect(marathon.getMonth()).toBe(9); // October (0-indexed)
+    expect(marathon.getDate()).toBe(11);
+    expect(marathon.getDay()).toBe(0); // Sunday
+
+    const week1 = getBuildStartDate('2026-10-11');
+    expect(week1.getFullYear()).toBe(2026);
+    expect(week1.getMonth()).toBe(5); // June (0-indexed)
+    expect(week1.getDate()).toBe(29);
+    expect(week1.getDay()).toBe(1); // Monday
+    expect(formatLocalISODate(week1)).toBe('2026-06-29');
   });
 
   it('getCurrentBuildWeek returns null for past marathon', () => {
@@ -348,7 +376,7 @@ describe('Date helpers', () => {
   it('getCurrentBuildWeek returns null if build not started', () => {
     const far = new Date();
     far.setFullYear(far.getFullYear() + 2);
-    expect(getCurrentBuildWeek(far.toISOString().slice(0, 10))).toBeNull();
+    expect(getCurrentBuildWeek(formatLocalISODate(far))).toBeNull();
   });
 
   it('getWeeksToMarathon returns 0 for past date', () => {
@@ -358,8 +386,166 @@ describe('Date helpers', () => {
   it('getWeeksToMarathon returns > 0 for future date', () => {
     const future = new Date();
     future.setFullYear(future.getFullYear() + 1);
-    expect(
-      getWeeksToMarathon(future.toISOString().slice(0, 10)),
-    ).toBeGreaterThan(0);
+    expect(getWeeksToMarathon(formatLocalISODate(future))).toBeGreaterThan(0);
+  });
+
+  it('getAvailableBuildWeeks returns 6 for a race 6 weeks away and 15 for 15+ weeks away', () => {
+    const base = parseLocalISODate('2026-05-03'); // Sunday
+    expect(getAvailableBuildWeeks('2026-06-14', base)).toBe(6); // 42 days
+    expect(getAvailableBuildWeeks('2026-06-28', base)).toBe(8); // 56 days
+    expect(getAvailableBuildWeeks('2026-10-11', base)).toBe(15); // 23 weeks
+    expect(getAvailableBuildWeeks('2026-01-01', base)).toBe(15); // past
+  });
+});
+
+describe('buildMarathonPlan volume scaling', () => {
+  const longRunCaps: Record<number, number> = {
+    4.5: 95,
+    5.5: 105,
+    6: 115,
+    6.5: 120,
+    7: 125,
+    7.5: 135,
+    8: 140,
+    9: 140,
+  };
+
+  it('preserves the original 15-week book schedule verbatim at 8 h/week', () => {
+    const plan = buildMarathonPlan(8);
+    expect(plan).toEqual(MARATHON_BUILD);
+  });
+
+  it('keeps Monday as a rest day and totals 4.0–4.8 h/week on non-race weeks at 4.5 h/week', () => {
+    const plan = buildMarathonPlan(4.5);
+    expect(plan).toHaveLength(15);
+    for (const week of plan) {
+      expect(week.days[0].kind).toBe('rest');
+      const hasRace = week.days.some((d) => d.kind === 'race');
+      if (!hasRace) {
+        const hours = getWeekDurationMin(week) / 60;
+        expect(hours, `4.5h week ${week.weekNumber}`).toBeGreaterThanOrEqual(
+          4.0,
+        );
+        expect(hours, `4.5h week ${week.weekNumber}`).toBeLessThanOrEqual(4.8);
+      }
+    }
+  });
+
+  it.each(PLAN_HOURS)(
+    'keeps all non-race weeks within 15 percent of %s h/week and enforces safe long runs & no back-to-back quality days',
+    (tier) => {
+      const plan = buildMarathonPlan(tier);
+      expect(plan).toHaveLength(15);
+      const minHours = tier * 0.85;
+      const maxHours = tier * 1.15;
+
+      for (const week of plan) {
+        const hasRace = week.days.some((d) => d.kind === 'race');
+        const totalMin = getWeekDurationMin(week);
+        if (!hasRace) {
+          const hours = totalMin / 60;
+          expect(
+            hours,
+            `tier ${tier} week ${week.weekNumber} (${hours.toFixed(2)}h)`,
+          ).toBeGreaterThanOrEqual(minHours);
+          expect(
+            hours,
+            `tier ${tier} week ${week.weekNumber} (${hours.toFixed(2)}h)`,
+          ).toBeLessThanOrEqual(maxHours);
+        }
+
+        const sun = week.days[6];
+        if (sun.kind === 'easy') {
+          expect(
+            sun.durationMin,
+            `tier ${tier} week ${week.weekNumber} long run cap`,
+          ).toBeLessThanOrEqual(longRunCaps[tier]);
+          if (!hasRace) {
+            expect(
+              sun.durationMin / totalMin,
+              `tier ${tier} week ${week.weekNumber} long run ratio`,
+            ).toBeLessThanOrEqual(0.35 + 1e-6);
+          }
+        }
+
+        // Never back-to-back quality (subT / marathon_specific) days
+        for (let i = 0; i < week.days.length - 1; i++) {
+          const a = week.days[i].kind;
+          const b = week.days[i + 1].kind;
+          const aQuality = a === 'subT' || a === 'marathon_specific';
+          const bQuality = b === 'subT' || b === 'marathon_specific';
+          expect(
+            aQuality && bQuality,
+            `tier ${tier} week ${week.weekNumber} days ${i}-${i + 1}`,
+          ).toBe(false);
+        }
+      }
+    },
+  );
+
+  it('slices shortened builds to the final N weeks renumbered 1..N with taper & MP prep preserved', () => {
+    const plan6 = buildMarathonPlan(6, 6);
+    expect(plan6).toHaveLength(6);
+    expect(plan6.map((w) => w.weekNumber)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(plan6[5].label).toBe('Taper & Race');
+    expect(plan6[5].days[6].kind).toBe('race');
+    expect(plan6[4].label).toBe('Race Prep');
+    expect(plan6[3].label).toBe('MP Introduction');
+
+    const plan8 = buildMarathonPlan(4.5, 8);
+    expect(plan8).toHaveLength(8);
+    expect(plan8[0].days[0].kind).toBe('rest');
+    expect(plan8[7].label).toBe('Taper & Race');
+  });
+});
+
+describe('formatBuildDistance', () => {
+  it('formats metric distances in km/m and compact K/m', () => {
+    expect(formatBuildDistance(3200, 'km')).toBe('3.2 km');
+    expect(formatBuildDistance(3200, 'km', true)).toBe('3.2K');
+    expect(formatBuildDistance(1600, 'km')).toBe('1.6 km');
+    expect(formatBuildDistance(1000, 'km')).toBe('1 km');
+    expect(formatBuildDistance(1000, 'km', true)).toBe('1K');
+    expect(formatBuildDistance(800, 'km')).toBe('800 m');
+    expect(formatBuildDistance(800, 'km', true)).toBe('800m');
+  });
+
+  it('formats imperial distances in mi and compact mi', () => {
+    expect(formatBuildDistance(3200, 'mile')).toBe('2 mi');
+    expect(formatBuildDistance(3200, 'mile', true)).toBe('2mi');
+    expect(formatBuildDistance(1600, 'mile')).toBe('1 mi');
+    expect(formatBuildDistance(1600, 'mile', true)).toBe('1mi');
+    expect(formatBuildDistance(1000, 'mile')).toBe('0.6 mi');
+    expect(formatBuildDistance(1000, 'mile', true)).toBe('0.6mi');
+    expect(formatBuildDistance(5000, 'mile')).toBe('3.1 mi');
+    expect(formatBuildDistance(10000, 'mile')).toBe('6.2 mi');
+  });
+});
+
+describe('marathon-build i18n coverage', () => {
+  it('provides labels, paceNote translations, and UI copy for all 7 locales', () => {
+    const enKeys = Object.keys(marathonBuildCopy.en).sort();
+    const w13Sun = MARATHON_BUILD[12].days[6];
+    expect(w13Sun.kind).toBe('marathon_specific');
+
+    for (const locale of locales) {
+      expect(Object.keys(marathonBuildCopy[locale]).sort()).toEqual(enKeys);
+      for (const key of enKeys) {
+        expect(localizeMarathonBuildText(key, locale).trim()).not.toBe('');
+      }
+      const copy = getMarathonBuildCopy(locale);
+      expect(copy.title.trim()).not.toBe('');
+      expect(copy.subtitle('6 h/week', 15)).toContain('15');
+      expect(copy.startsScaled('4 Jan', '6 h/week')).toContain('4 Jan');
+      expect(copy.shortenedBanner(6, '6 h/week')).toContain('6');
+      expect(copy.weekHoursPill(6.0).trim()).not.toBe('');
+
+      if (w13Sun.kind === 'marathon_specific') {
+        expect(formatMarathonPaceNote(w13Sun, 'km', locale)).toContain('10 km');
+        expect(formatMarathonPaceNote(w13Sun, 'mile', locale)).toContain(
+          '6.2 mi',
+        );
+      }
+    }
   });
 });
