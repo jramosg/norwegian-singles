@@ -11,6 +11,7 @@ import {
   type TranslationKey,
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
+import TrueLabsCard from './TrueLabsCard';
 import { loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
@@ -286,6 +287,10 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
+function isTrueLabsPreview() {
+  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
+}
+
 export default function PlanViewer({ locale }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
@@ -337,7 +342,7 @@ export default function PlanViewer({ locale }: Props) {
     if (fromUrl) {
       try {
         saved = createPlan(fromUrl);
-        savePlan(saved);
+        if (!isTrueLabsPreview()) savePlan(saved);
       } catch {
         saved = null;
       }
@@ -649,6 +654,12 @@ export default function PlanViewer({ locale }: Props) {
           </p>
         )}
       </div>
+
+      <TrueLabsCard
+        locale={locale}
+        placement="plan"
+        preview={isTrueLabsPreview()}
+      />
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist">
