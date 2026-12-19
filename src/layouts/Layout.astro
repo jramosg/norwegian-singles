@@ -190,9 +190,11 @@ const allStructuredData = [
     </script>
 
     <script>
-      import { trackEvent } from '../lib/analytics';
+      import { sendBeaconWithFallback, trackEvent } from '../lib/analytics';
 
-      document.addEventListener('click', (event) => {
+      const handleMonetizationClick = (event: MouseEvent) => {
+        if (event.type === 'auxclick' && event.button !== 1) return;
+
         const target = event.target;
         if (!(target instanceof Element)) return;
 
@@ -223,8 +225,11 @@ const allStructuredData = [
           locale: payload.locale || 'unknown',
           path: payload.path,
         });
-        navigator.sendBeacon(`/events/outbound?${params.toString()}`);
-      });
+        sendBeaconWithFallback(`/events/outbound?${params.toString()}`);
+      };
+
+      document.addEventListener('click', handleMonetizationClick);
+      document.addEventListener('auxclick', handleMonetizationClick);
     </script>
   </body>
 </html>
