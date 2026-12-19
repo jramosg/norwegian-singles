@@ -368,3 +368,82 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Print Layout ---------- */
+@media print {
+  @page {
+    margin: 1.25cm;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: auto;
+  }
+
+  #site-header,
+  .mobile-menu,
+  .footer,
+  [data-plan-revenue],
+  .methodology-section,
+  .pv-header-actions,
+  .pv-tabs,
+  .pv-next,
+  .pv-export-panel,
+  .pv-post-export-support {
+    display: none !important;
+  }
+
+  .main-content {
+    padding-top: 0 !important;
+  }
+
+  .plan-page.section {
+    padding: 0 !important;
+  }
+
+  .container {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .page-header {
+    margin-bottom: 0.75rem !important;
+    text-align: left !important;
+  }
+
+  .page-header h1 {
+    font-size: 1.5rem !important;
+  }
+
+  .pv {
+    max-width: none !important;
+  }
+
+  .pv-day,
+  .pv-pace-card,
+  .pv-taper-section,
+  .mb-week,
+  .mb-header {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .pv-day {
+    border-color: #cbd5e1 !important;
+    padding: 0.6rem 0.75rem !important;
+  }
+
+  .pv-day--rest {
+    opacity: 0.75 !important;
+  }
+
+  .mb-week--past {
+    opacity: 1 !important;
+  }
+
+  .mb-week-chevron {
+    display: none !important;
+  }
+}

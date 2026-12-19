@@ -239,6 +239,10 @@ export const ui = {
     'support.floatingButton': 'Invítame a un café',
     'support.floatingAria':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
+    'support.shopButton': 'Guías y packs de entrenamiento',
+    'support.shopAria':
+      'Ver guías digitales y packs de entrenamiento en Buy Me a Coffee Shop',
+    'support.monthlyButton': 'Apoyo mensual',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles, ritmos y planes NSA/NSM',
@@ -444,6 +448,10 @@ export const ui = {
     'support.floatingButton': 'Buy me a coffee',
     'support.floatingAria':
       'Enjoying the free training planner? Fuel the next features with a coffee',
+    'support.shopButton': 'Guides & workout packs',
+    'support.shopAria':
+      'Browse digital guides and workout packs on Buy Me a Coffee Shop',
+    'support.monthlyButton': 'Monthly support',
 
     // SEO
     'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
@@ -656,6 +664,10 @@ export const ui = {
     'support.floatingButton': 'Offrimi un caffè',
     'support.floatingAria':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
+    'support.shopButton': 'Guide e pacchetti allenamento',
+    'support.shopAria':
+      'Scopri guide digitali e pacchetti allenamento su Buy Me a Coffee Shop',
+    'support.monthlyButton': 'Supporto mensile',
 
     // SEO
     'seo.title': 'Calcolatore Norwegian Singles: ritmi e piani NSA / NSM',
@@ -866,6 +878,10 @@ export const ui = {
     'support.floatingButton': 'Me pague um café',
     'support.floatingAria':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
+    'support.shopButton': 'Guias e pacotes de treino',
+    'support.shopAria':
+      'Ver guias digitais e pacotes de treino na Buy Me a Coffee Shop',
+    'support.monthlyButton': 'Apoio mensal',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles: ritmos e planos NSA / NSM',
@@ -1040,6 +1056,10 @@ export const ui = {
     'support.floatingButton': '커피 후원',
     'support.floatingAria':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
+    'support.shopButton': '가이드 & 워크아웃 팩',
+    'support.shopAria':
+      'Buy Me a Coffee Shop에서 디지털 가이드 및 워크아웃 팩 보기',
+    'support.monthlyButton': '월간 후원',
 
     // SEO
     'seo.title': 'NSM 러닝 계산기, Norwegian Singles 페이스와 훈련 플랜',
@@ -1245,6 +1265,10 @@ export const ui = {
     'support.floatingButton': 'Spendier mir einen Kaffee',
     'support.floatingAria':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
+    'support.shopButton': 'Guides & Workout-Pakete',
+    'support.shopAria':
+      'Digitale Guides und Workout-Pakete im Buy Me a Coffee Shop ansehen',
+    'support.monthlyButton': 'Monatlich unterstützen',
 
     // SEO
     'seo.title': 'Norwegian Singles Rechner: NSA / NSM Paces und Pläne',
@@ -1452,6 +1476,10 @@ export const ui = {
     'support.floatingButton': 'Offre-moi un café',
     'support.floatingAria':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
+    'support.shopButton': 'Guides et packs séances',
+    'support.shopAria':
+      'Découvrir les guides numériques et packs de séances sur Buy Me a Coffee Shop',
+    'support.monthlyButton': 'Soutien mensuel',
 
     // SEO
     'seo.title': 'Calculateur Norwegian Singles : allures et plans NSA / NSM',
