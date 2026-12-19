@@ -3,10 +3,18 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
+import {
+  type FormEvent,
+  useEffect,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
+  type SavedPlan,
   type UserInput,
   type Locale,
   type RaceDistance,
@@ -30,9 +38,15 @@ import { encodePlanInput } from '../../lib/plan-url';
 import { getPlanByHours } from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { resolveInitialFormValues } from '../../lib/form-defaults';
 
 interface Props {
   locale: Locale;
+  initialValues?: Partial<UserInput>;
+  onSubmitPlan?: (plan: SavedPlan) => void;
+  onCancel?: () => void;
+  submitLabel?: string;
+  compact?: boolean;
 }
 
 const RACE_OPTIONS = [
@@ -251,15 +265,29 @@ const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
-export default function TrainingForm({ locale }: Props) {
+export default function TrainingForm({
+  locale,
+  initialValues,
+  onSubmitPlan,
+  onCancel,
+  submitLabel,
+  compact = false,
+}: Props) {
   const t = useTranslations(locale);
-  const [raceDistance, setRaceDistance] = useState<RaceDistance>('5K');
-  const [raceTime, setRaceTime] = useState('');
-  const [customDistanceRaw, setCustomDistanceRaw] = useState('');
-  const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>('km');
-  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState('6');
-  const [unit, setUnit] = useState<'km' | 'mile'>('km');
-  const [marathonDate, setMarathonDate] = useState('');
+  const initial = resolveInitialFormValues(initialValues);
+  const [raceDistance, setRaceDistance] = useState<RaceDistance>(
+    initial.raceDistance,
+  );
+  const [raceTime, setRaceTime] = useState(initial.raceTime);
+  const [customDistanceRaw, setCustomDistanceRaw] = useState(
+    initial.customDistanceRaw,
+  );
+  const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>(
+    initial.customDistanceUnit,
+  );
+  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
+  const [unit, setUnit] = useState<'km' | 'mile'>(initial.unit);
+  const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [distanceOpen, setDistanceOpen] = useState(false);
@@ -272,8 +300,20 @@ export default function TrainingForm({ locale }: Props) {
   const marathonDateId = useId();
   const unitLabelId = useId();
 
-  // Earliest selectable marathon date: today (no past dates).
+  // Keep unit synced with external header toggle when used in compact inline mode.
+  useEffect(() => {
+    if (compact && initialValues?.unit) {
+      setUnit(initialValues.unit);
+    }
+  }, [compact, initialValues?.unit]);
+
+  // Earliest selectable marathon date: today (no past dates), unless editing
+  // an existing plan that already has an earlier date.
   const todayISO = new Date().toISOString().slice(0, 10);
+  const minMarathonDate =
+    initial.marathonDate && initial.marathonDate < todayISO
+      ? undefined
+      : todayISO;
 
   const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
   const matchedPlan = getPlanByHours(weeklyHours);
@@ -501,6 +541,11 @@ export default function TrainingForm({ locale }: Props) {
         hasMarathonDate: Boolean(marathonDate),
         seoPage,
       });
+      if (onSubmitPlan) {
+        onSubmitPlan(plan);
+        setSubmitting(false);
+        return;
+      }
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
     } catch (err) {
@@ -523,6 +568,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Pace preview',
       keySessions: 'Your key sessions',
       submit: 'Generate plan',
+      updatePlan: 'Update plan',
+      cancel: 'Cancel',
       rep3: '3-min reps',
       rep6: '6-min reps',
       rep10: '10-min reps',
@@ -553,6 +600,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Anteprima dei ritmi',
       keySessions: 'Le tue sedute principali',
       submit: 'Genera il piano',
+      updatePlan: 'Aggiorna piano',
+      cancel: 'Annulla',
       rep3: 'Ripetute di 3 min',
       rep6: 'Ripetute di 6 min',
       rep10: 'Ripetute di 10 min',
@@ -583,6 +632,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Prévia dos ritmos',
       keySessions: 'Seus treinos principais',
       submit: 'Gerar plano',
+      updatePlan: 'Atualizar plano',
+      cancel: 'Cancelar',
       rep3: 'Repetições de 3 min',
       rep6: 'Repetições de 6 min',
       rep10: 'Repetições de 10 min',
@@ -613,6 +664,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Vista previa de ritmos',
       keySessions: 'Tus sesiones clave',
       submit: 'Generar plan',
+      updatePlan: 'Actualizar plan',
+      cancel: 'Cancelar',
       rep3: 'Intervalos 3 min',
       rep6: 'Intervalos 6 min',
       rep10: 'Intervalos 10 min',
@@ -643,6 +696,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: '페이스 미리보기',
       keySessions: '핵심 세션',
       submit: '플랜 생성',
+      updatePlan: '플랜 업데이트',
+      cancel: '취소',
       rep3: '3분 반복',
       rep6: '6분 반복',
       rep10: '10분 반복',
@@ -673,6 +728,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Pace-Vorschau',
       keySessions: 'Deine Schlüsseleinheiten',
       submit: 'Plan generieren',
+      updatePlan: 'Plan aktualisieren',
+      cancel: 'Abbrechen',
       rep3: '3-min-Intervalle',
       rep6: '6-min-Intervalle',
       rep10: '10-min-Intervalle',
@@ -703,6 +760,8 @@ export default function TrainingForm({ locale }: Props) {
       previewTitle: 'Aperçu des allures',
       keySessions: 'Tes séances clés',
       submit: 'Générer le plan',
+      updatePlan: 'Mettre à jour',
+      cancel: 'Annuler',
       rep3: 'Répét. 3 min',
       rep6: 'Répét. 6 min',
       rep10: 'Répét. 10 min',
@@ -722,340 +781,431 @@ export default function TrainingForm({ locale }: Props) {
     },
   }[locale];
 
-  return (
-    <div className="tf">
-      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
-        {/* Race Result */}
-        <div className="tf-row">
-          <div className="form-group">
-            <label className="form-label" htmlFor={raceDistanceId}>
-              {T.raceDistance}
-            </label>
-            <div className="tf-distance-dropdown">
-              <button
-                id={raceDistanceId}
-                type="button"
-                className="form-select tf-distance-btn"
-                aria-haspopup="menu"
-                aria-expanded={distanceOpen}
-                onClick={() => setDistanceOpen((open) => !open)}
-              >
-                {selectedDistance?.labels[locale] ?? '5K'}
-              </button>
-              <ul
-                className="dropdown-menu"
-                role="menu"
-                aria-labelledby={raceDistanceId}
-                style={{ display: distanceOpen ? 'block' : 'none' }}
-              >
-                {RACE_OPTIONS.map((option) => (
-                  <li key={option.value}>
-                    <a
-                      className="dropdown-item"
-                      role="button"
-                      tabIndex={-1}
-                      data-unit={option.meters}
-                      onClick={() => {
-                        setRaceDistance(option.value);
-                        setDistanceOpen(false);
-                      }}
-                    >
-                      {option.labels[locale]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor={raceTimeId}>
-              {T.raceTime}
-            </label>
-            <input
-              id={raceTimeId}
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              placeholder={raceTimePlaceholder}
-              value={raceTime}
-              onChange={(e) =>
-                setRaceTime(
-                  formatTimeInput(
-                    e.target.value,
-                    raceDistance === '42K' || raceDistance === '21K',
-                  ),
-                )
-              }
-            />
-          </div>
-        </div>
-        {raceDistance === 'custom' && (
-          <div className="form-group tf-custom-distance">
-            <label className="form-label" htmlFor={customDistanceId}>
-              {T.customDistance}
-            </label>
-            <div className="tf-hours-input-wrap">
-              <input
-                id={customDistanceId}
-                type="number"
-                inputMode="decimal"
-                className="form-input tf-hours-input"
-                min={customDistanceMin}
-                max={customDistanceUnit === 'mile' ? 300 : 500}
-                step={0.1}
-                value={customDistanceRaw}
-                onChange={(e) => setCustomDistanceRaw(e.target.value)}
-                placeholder="15"
-              />
-              <span className="tf-hours-unit">
-                {customDistanceUnit === 'mile' ? 'mi' : 'km'}
-              </span>
-            </div>
-            <div
-              className="tf-unit tf-custom-unit"
-              role="group"
-              aria-label={T.customDistanceUnit}
-            >
-              {(['km', 'mile'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  aria-pressed={customDistanceUnit === u}
-                  className={`tf-unit-btn ${
-                    customDistanceUnit === u ? 'is-active' : ''
-                  }`}
-                  onClick={() => setCustomDistanceUnit(u)}
-                >
-                  {u === 'km' ? 'km' : 'mi'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <p className="form-hint">{T.hint}</p>
+  const resolvedSubmitLabel =
+    submitLabel ?? (onSubmitPlan ? T.updatePlan : T.submit);
 
-        {/* Weekly Hours */}
-        <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-          <label className="form-label" htmlFor={hoursId}>
-            {T.hours}
-          </label>
-          <div className="tf-hours-input-wrap">
-            <input
-              id={hoursId}
-              type="number"
-              className="form-input tf-hours-input"
-              min={4}
-              max={12}
-              step={0.5}
-              value={weeklyHoursRaw}
-              onChange={(e) => setWeeklyHoursRaw(e.target.value)}
-              placeholder="6"
-            />
-            <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
-          </div>
-          <p className="form-hint tf-hours-hint">
-            {T.hoursHint}{' '}
-            <strong>{formatWeeklyPlanLabel(matchedPlan.label, locale)}</strong>
-          </p>
-        </div>
+  const distanceField = (
+    <div className="form-group">
+      <label className="form-label" htmlFor={raceDistanceId}>
+        {T.raceDistance}
+      </label>
+      <div className="tf-distance-dropdown">
+        <button
+          id={raceDistanceId}
+          type="button"
+          className="form-select tf-distance-btn"
+          aria-haspopup="menu"
+          aria-expanded={distanceOpen}
+          onClick={() => setDistanceOpen((open) => !open)}
+        >
+          {selectedDistance?.labels[locale] ?? '5K'}
+        </button>
+        <ul
+          className="dropdown-menu"
+          role="menu"
+          aria-labelledby={raceDistanceId}
+          style={{ display: distanceOpen ? 'block' : 'none' }}
+        >
+          {RACE_OPTIONS.map((option) => (
+            <li key={option.value}>
+              <a
+                className="dropdown-item"
+                role="button"
+                tabIndex={-1}
+                data-unit={option.meters}
+                onClick={() => {
+                  setRaceDistance(option.value);
+                  setDistanceOpen(false);
+                }}
+              >
+                {option.labels[locale]}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 
-        {/* Marathon date */}
-        <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-          <label className="form-label" htmlFor={marathonDateId}>
-            {T.marathonDateLabel}
-          </label>
+  const raceTimeField = (
+    <div className="form-group">
+      <label className="form-label" htmlFor={raceTimeId}>
+        {T.raceTime}
+      </label>
+      <input
+        id={raceTimeId}
+        type="text"
+        inputMode="numeric"
+        className="form-input"
+        placeholder={raceTimePlaceholder}
+        value={raceTime}
+        onChange={(e) =>
+          setRaceTime(
+            formatTimeInput(
+              e.target.value,
+              raceDistance === '42K' || raceDistance === '21K',
+            ),
+          )
+        }
+      />
+    </div>
+  );
+
+  const customDistanceField = raceDistance === 'custom' && (
+    <div
+      className={`form-group tf-custom-distance ${compact ? 'tf-compact-custom' : ''}`}
+    >
+      <label className="form-label" htmlFor={customDistanceId}>
+        {T.customDistance}
+      </label>
+      <div className={compact ? 'tf-compact-custom-row' : undefined}>
+        <div className="tf-hours-input-wrap">
           <input
-            id={marathonDateId}
-            type="date"
-            className="form-input tf-date-input"
-            min={todayISO}
-            value={marathonDate}
-            onChange={(e) => setMarathonDate(e.target.value)}
+            id={customDistanceId}
+            type="number"
+            inputMode="decimal"
+            className="form-input tf-hours-input"
+            min={customDistanceMin}
+            max={customDistanceUnit === 'mile' ? 300 : 500}
+            step={0.1}
+            value={customDistanceRaw}
+            onChange={(e) => setCustomDistanceRaw(e.target.value)}
+            placeholder="15"
           />
-          <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
-        </div>
-
-        {/* Unit */}
-        <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
-          <span className="form-label" id={unitLabelId}>
-            {T.unitLabel}
+          <span className="tf-hours-unit">
+            {customDistanceUnit === 'mile' ? 'mi' : 'km'}
           </span>
-          <div className="tf-unit" role="group" aria-labelledby={unitLabelId}>
-            {(['km', 'mile'] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                aria-pressed={unit === u}
-                className={`tf-unit-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
-              >
-                {u === 'km' ? 'km' : 'mi'}
-              </button>
-            ))}
-          </div>
         </div>
+        <div
+          className={`tf-unit ${compact ? '' : 'tf-custom-unit'}`}
+          role="group"
+          aria-label={T.customDistanceUnit}
+        >
+          {(['km', 'mile'] as const).map((u) => (
+            <button
+              key={u}
+              type="button"
+              aria-pressed={customDistanceUnit === u}
+              className={`tf-unit-btn ${
+                customDistanceUnit === u ? 'is-active' : ''
+              }`}
+              onClick={() => setCustomDistanceUnit(u)}
+            >
+              {u === 'km' ? 'km' : 'mi'}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
-        {/* VDOT Preview */}
-        {vdotPreview && (
-          <div className="tf-vdot" aria-live="polite">
-            <div className="tf-vdot-header">
-              <div className="tf-vdot-badge">
-                <span className="tf-vdot-num">{vdotPreview.vdot}</span>
-                <span className="tf-vdot-badge-label">VDOT</span>
+  return (
+    <div className={`tf ${compact ? 'tf--compact' : ''}`}>
+      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
+        {compact ? (
+          <>
+            <div className="tf-compact-grid">
+              {distanceField}
+              {raceTimeField}
+              <div className="form-group">
+                <label className="form-label" htmlFor={hoursId}>
+                  {T.hours}
+                </label>
+                <input
+                  id={hoursId}
+                  type="number"
+                  className="form-input tf-compact-hours"
+                  min={4}
+                  max={12}
+                  step={0.5}
+                  value={weeklyHoursRaw}
+                  onChange={(e) => setWeeklyHoursRaw(e.target.value)}
+                  placeholder="6"
+                />
               </div>
-              <div className="tf-vdot-tabs">
+              <div className="form-group">
+                <label className="form-label" htmlFor={marathonDateId}>
+                  {T.marathonDateLabel}
+                </label>
+                <input
+                  id={marathonDateId}
+                  type="date"
+                  className="form-input tf-compact-date"
+                  min={minMarathonDate}
+                  value={marathonDate}
+                  onChange={(e) => setMarathonDate(e.target.value)}
+                />
+              </div>
+            </div>
+            {customDistanceField}
+            {error && (
+              <p
+                className="form-error"
+                role="alert"
+                style={{ marginTop: 'var(--space-3)' }}
+              >
+                {error}
+              </p>
+            )}
+            <div className="tf-compact-actions">
+              {onCancel && (
                 <button
                   type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'training' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('training')}
+                  className="tf-cancel-btn"
+                  onClick={onCancel}
                 >
-                  {T.vdotTraining}
+                  {T.cancel}
                 </button>
-                <button
-                  type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'equivalent' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('equivalent')}
-                >
-                  {T.vdotEquivalent}
-                </button>
+              )}
+              <button
+                type="submit"
+                className="tf-update-btn"
+                disabled={submitting}
+              >
+                {submitting ? '...' : resolvedSubmitLabel}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Race Result */}
+            <div className="tf-row">
+              {distanceField}
+              {raceTimeField}
+            </div>
+            {customDistanceField}
+            <p className="form-hint">{T.hint}</p>
+
+            {/* Weekly Hours */}
+            <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
+              <label className="form-label" htmlFor={hoursId}>
+                {T.hours}
+              </label>
+              <div className="tf-hours-input-wrap">
+                <input
+                  id={hoursId}
+                  type="number"
+                  className="form-input tf-hours-input"
+                  min={4}
+                  max={12}
+                  step={0.5}
+                  value={weeklyHoursRaw}
+                  onChange={(e) => setWeeklyHoursRaw(e.target.value)}
+                  placeholder="6"
+                />
+                <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
+              </div>
+              <p className="form-hint tf-hours-hint">
+                {T.hoursHint}{' '}
+                <strong>
+                  {formatWeeklyPlanLabel(matchedPlan.label, locale)}
+                </strong>
+              </p>
+            </div>
+
+            {/* Marathon date */}
+            <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
+              <label className="form-label" htmlFor={marathonDateId}>
+                {T.marathonDateLabel}
+              </label>
+              <input
+                id={marathonDateId}
+                type="date"
+                className="form-input tf-date-input"
+                min={minMarathonDate}
+                value={marathonDate}
+                onChange={(e) => setMarathonDate(e.target.value)}
+              />
+              <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
+            </div>
+
+            {/* Unit */}
+            <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
+              <span className="form-label" id={unitLabelId}>
+                {T.unitLabel}
+              </span>
+              <div
+                className="tf-unit"
+                role="group"
+                aria-labelledby={unitLabelId}
+              >
+                {(['km', 'mile'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={unit === u}
+                    className={`tf-unit-btn ${unit === u ? 'is-active' : ''}`}
+                    onClick={() => setUnit(u)}
+                  >
+                    {u === 'km' ? 'km' : 'mi'}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {vdotTab === 'training' && (
-              <table className="tf-vdot-table">
-                <thead>
-                  <tr>
-                    <th>{T.vdotType}</th>
-                    <th>{unitLabel}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="tf-vdot-zone-easy">
-                    <td>{T.vdotEasy}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.easy.min, unit)} ~{' '}
-                      {formatPace(vdotPreview.paces.easy.max, unit)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>{T.vdotMarathon}</td>
-                    <td className="tf-vdot-pace tf-vdot-pace-neutral">
-                      {formatPace(vdotPreview.paces.marathon, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-threshold">
-                    <td>{T.vdotThreshold}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.threshold, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-interval">
-                    <td>{T.vdotInterval}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.interval, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-interval">
-                    <td>{T.vdotRepetition}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.repetition, unit)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
+            {/* VDOT Preview */}
+            {vdotPreview && (
+              <div className="tf-vdot" aria-live="polite">
+                <div className="tf-vdot-header">
+                  <div className="tf-vdot-badge">
+                    <span className="tf-vdot-num">{vdotPreview.vdot}</span>
+                    <span className="tf-vdot-badge-label">VDOT</span>
+                  </div>
+                  <div className="tf-vdot-tabs">
+                    <button
+                      type="button"
+                      className={`tf-vdot-tab ${vdotTab === 'training' ? 'is-active' : ''}`}
+                      onClick={() => setVdotTab('training')}
+                    >
+                      {T.vdotTraining}
+                    </button>
+                    <button
+                      type="button"
+                      className={`tf-vdot-tab ${vdotTab === 'equivalent' ? 'is-active' : ''}`}
+                      onClick={() => setVdotTab('equivalent')}
+                    >
+                      {T.vdotEquivalent}
+                    </button>
+                  </div>
+                </div>
 
-            {vdotTab === 'equivalent' && (
-              <table className="tf-vdot-table">
-                <thead>
-                  <tr>
-                    <th>{T.vdotRace}</th>
-                    <th>{T.vdotTime}</th>
-                    <th>{unitLabel}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vdotPreview.raceEquivalents.map(
-                    ({ label, secs, paceKm }) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td className="tf-vdot-mono">{formatTime(secs)}</td>
-                        <td className="tf-vdot-mono">
-                          {formatPace(paceKm, unit)}
+                {vdotTab === 'training' && (
+                  <table className="tf-vdot-table">
+                    <thead>
+                      <tr>
+                        <th>{T.vdotType}</th>
+                        <th>{unitLabel}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="tf-vdot-zone-easy">
+                        <td>{T.vdotEasy}</td>
+                        <td className="tf-vdot-pace">
+                          {formatPace(vdotPreview.paces.easy.min, unit)} ~{' '}
+                          {formatPace(vdotPreview.paces.easy.max, unit)}
                         </td>
                       </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
+                      <tr>
+                        <td>{T.vdotMarathon}</td>
+                        <td className="tf-vdot-pace tf-vdot-pace-neutral">
+                          {formatPace(vdotPreview.paces.marathon, unit)}
+                        </td>
+                      </tr>
+                      <tr className="tf-vdot-zone-threshold">
+                        <td>{T.vdotThreshold}</td>
+                        <td className="tf-vdot-pace">
+                          {formatPace(vdotPreview.paces.threshold, unit)}
+                        </td>
+                      </tr>
+                      <tr className="tf-vdot-zone-interval">
+                        <td>{T.vdotInterval}</td>
+                        <td className="tf-vdot-pace">
+                          {formatPace(vdotPreview.paces.interval, unit)}
+                        </td>
+                      </tr>
+                      <tr className="tf-vdot-zone-interval">
+                        <td>{T.vdotRepetition}</td>
+                        <td className="tf-vdot-pace">
+                          {formatPace(vdotPreview.paces.repetition, unit)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
 
-        {/* Pace Preview */}
-        {preview && (
-          <div className="tf-preview" aria-live="polite">
-            <p className="tf-preview-title">{T.previewTitle}</p>
-            <div className="tf-preview-grid">
-              <PaceRow
-                label={T.rep3}
-                value={preview.rep3}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.rep6}
-                value={preview.rep6}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.rep10}
-                value={preview.rep10}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.easyLabel}
-                value={preview.easy}
-                unit={unitLabel}
-                color="var(--color-easy)"
-              />
-            </div>
-            <div className="tf-session-preview">
-              <p className="tf-preview-title tf-session-title">
-                {T.keySessions}
-              </p>
-              <div className="tf-session-grid">
-                {sessionPreview.map((session) => (
-                  <div className="tf-session-card" key={session.day}>
-                    <span className="tf-session-day">{session.day}</span>
-                    <strong>{session.title}</strong>
-                    <span>{session.detail}</span>
-                    <em>
-                      {session.pace} {unitLabel}
-                    </em>
-                  </div>
-                ))}
+                {vdotTab === 'equivalent' && (
+                  <table className="tf-vdot-table">
+                    <thead>
+                      <tr>
+                        <th>{T.vdotRace}</th>
+                        <th>{T.vdotTime}</th>
+                        <th>{unitLabel}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vdotPreview.raceEquivalents.map(
+                        ({ label, secs, paceKm }) => (
+                          <tr key={label}>
+                            <td>{label}</td>
+                            <td className="tf-vdot-mono">{formatTime(secs)}</td>
+                            <td className="tf-vdot-mono">
+                              {formatPace(paceKm, unit)}
+                            </td>
+                          </tr>
+                        ),
+                      )}
+                    </tbody>
+                  </table>
+                )}
               </div>
-            </div>
-          </div>
-        )}
+            )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+            {/* Pace Preview */}
+            {preview && (
+              <div className="tf-preview" aria-live="polite">
+                <p className="tf-preview-title">{T.previewTitle}</p>
+                <div className="tf-preview-grid">
+                  <PaceRow
+                    label={T.rep3}
+                    value={preview.rep3}
+                    unit={unitLabel}
+                    color="var(--color-threshold)"
+                  />
+                  <PaceRow
+                    label={T.rep6}
+                    value={preview.rep6}
+                    unit={unitLabel}
+                    color="var(--color-threshold)"
+                  />
+                  <PaceRow
+                    label={T.rep10}
+                    value={preview.rep10}
+                    unit={unitLabel}
+                    color="var(--color-threshold)"
+                  />
+                  <PaceRow
+                    label={T.easyLabel}
+                    value={preview.easy}
+                    unit={unitLabel}
+                    color="var(--color-easy)"
+                  />
+                </div>
+                <div className="tf-session-preview">
+                  <p className="tf-preview-title tf-session-title">
+                    {T.keySessions}
+                  </p>
+                  <div className="tf-session-grid">
+                    {sessionPreview.map((session) => (
+                      <div className="tf-session-card" key={session.day}>
+                        <span className="tf-session-day">{session.day}</span>
+                        <strong>{session.title}</strong>
+                        <span>{session.detail}</span>
+                        <em>
+                          {session.pace} {unitLabel}
+                        </em>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
-        <button
-          type="submit"
-          className="btn btn-primary btn-lg"
-          style={{ width: '100%', marginTop: 'var(--space-6)' }}
-          disabled={submitting}
-        >
-          {submitting ? '...' : T.submit}
-        </button>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-lg"
+              style={{ width: '100%', marginTop: 'var(--space-6)' }}
+              disabled={submitting}
+            >
+              {submitting ? '...' : resolvedSubmitLabel}
+            </button>
+          </>
+        )}
       </form>
 
       <style>{`
@@ -1368,6 +1518,107 @@ export default function TrainingForm({ locale }: Props) {
         .tf-vdot-zone-threshold .tf-vdot-pace { color: var(--color-threshold); }
         .tf-vdot-zone-interval td { background: rgba(200, 16, 46, 0.045); }
         .tf-vdot-zone-interval .tf-vdot-pace { color: var(--color-accent-primary); }
+        /* ── Compact inline mode (PlanViewer) ─────────────────── */
+        .tf--compact .form-group {
+          gap: var(--space-1);
+          min-width: 0;
+        }
+        .tf--compact .form-label {
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-secondary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .tf--compact .form-input,
+        .tf--compact .form-select {
+          min-height: 2.5rem;
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-sm);
+          background: var(--paper);
+          border-radius: var(--radius-sm);
+        }
+        .tf--compact .tf-distance-btn {
+          padding-right: var(--space-8);
+        }
+        .tf--compact .tf-distance-btn::after {
+          right: var(--space-3);
+          width: 0.4rem;
+          height: 0.4rem;
+        }
+        .tf-compact-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: var(--space-4);
+          align-items: end;
+        }
+        .tf-compact-hours,
+        .tf-compact-date {
+          width: 100%;
+          max-width: none;
+          font-family: var(--font-mono);
+        }
+        .tf-compact-custom {
+          margin-top: var(--space-3);
+        }
+        .tf-compact-custom-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-3);
+        }
+        .tf-compact-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: var(--space-3);
+          margin-top: var(--space-4);
+        }
+        .tf-cancel-btn {
+          padding: var(--space-2) var(--space-3);
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+          background: transparent;
+          border: none;
+          border-radius: var(--radius-full);
+          cursor: pointer;
+          transition: color var(--transition-fast);
+        }
+        .tf-cancel-btn:hover {
+          color: var(--ink);
+        }
+        .tf-update-btn {
+          padding: var(--space-2) var(--space-4);
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-on-accent);
+          background: var(--ink);
+          border: 1px solid var(--ink);
+          border-radius: var(--radius-full);
+          cursor: pointer;
+          transition: opacity var(--transition-fast), transform var(--transition-fast);
+        }
+        .tf-update-btn:hover:not(:disabled) {
+          opacity: 0.9;
+        }
+        .tf-update-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+        @media (max-width: 680px) {
+          .tf-compact-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 440px) {
+          .tf-compact-grid {
+            grid-template-columns: 1fr;
+          }
+        }
         @media (max-width: 560px) {
           .tf-row,
           .tf-preview-grid {
