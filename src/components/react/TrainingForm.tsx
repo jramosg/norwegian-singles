@@ -3,7 +3,14 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
+import {
+  type FormEvent,
+  useEffect,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -25,8 +32,12 @@ import {
   estimateRaceTime,
 } from '../../lib/vdot';
 import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
-import { savePlan } from '../../lib/storage';
-import { encodePlanInput } from '../../lib/plan-url';
+import { loadPlan, savePlan } from '../../lib/storage';
+import {
+  decodePlanInput,
+  encodePlanInput,
+  normalizePlanInputForForm,
+} from '../../lib/plan-url';
 import { getPlanByHours } from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
@@ -271,6 +282,23 @@ export default function TrainingForm({ locale }: Props) {
   const customDistanceId = useId();
   const marathonDateId = useId();
   const unitLabelId = useId();
+
+  useEffect(() => {
+    const fromUrl = decodePlanInput(
+      new URLSearchParams(window.location.search),
+    );
+    const hydratedInput = fromUrl ?? loadPlan()?.input;
+    if (!hydratedInput) return;
+
+    const normalized = normalizePlanInputForForm(hydratedInput);
+    setRaceDistance(normalized.raceDistance);
+    setRaceTime(normalized.raceTime);
+    setCustomDistanceRaw(normalized.customDistanceRaw);
+    setCustomDistanceUnit(normalized.customDistanceUnit);
+    setWeeklyHoursRaw(normalized.weeklyHoursRaw);
+    setUnit(normalized.unit);
+    setMarathonDate(normalized.marathonDate);
+  }, []);
 
   // Earliest selectable marathon date: today (no past dates).
   const todayISO = new Date().toISOString().slice(0, 10);
