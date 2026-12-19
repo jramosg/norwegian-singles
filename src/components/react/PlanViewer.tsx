@@ -16,6 +16,17 @@ import { loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
 import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
+import {
+  downloadTextFile,
+  generateMarathonBuildIcs,
+  generateWeeklyPlanIcs,
+} from '../../lib/ics-export';
+import {
+  generateIntervalsIcuWorkout,
+  generateZwoWorkout,
+  getWeeklyWatchWorkouts,
+  type WatchWorkoutSpec,
+} from '../../lib/workout-export';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
@@ -131,6 +142,9 @@ export default function PlanViewer({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [copiedWorkoutId, setCopiedWorkoutId] = useState<string | null>(null);
+  const [postExportFormat, setPostExportFormat] = useState<string | null>(null);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -246,11 +260,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Share',
       copied: 'Copied',
       image: 'Image',
+      exportBtn: 'Export',
+      exportAria: 'Export calendar and watch workouts',
+      print: 'Print',
+      printAria: 'Print or save plan as PDF',
       sharePlan: 'Share plan',
       shareImage: 'Share as image',
       unit: 'Unit',
       wucd: 'WU+CD incl.',
       recovery: 'recovery',
+      calendarHeading: 'Calendar (.ics)',
+      calendarWeekly: 'Download weekly plan (.ics)',
+      calendarMarathon: 'Download 15-week marathon (.ics)',
+      watchHeading: 'Watch workouts (.zwo & Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: 'Export ready — happy training!',
+      postExportBody:
+        'Keep the planner free & explore digital workout guides or monthly support.',
+      dismiss: 'Dismiss',
     },
     it: {
       empty: 'Non hai ancora un piano',
@@ -260,11 +287,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Condividi',
       copied: 'Copiato',
       image: 'Immagine',
+      exportBtn: 'Esporta',
+      exportAria: 'Esporta calendario e allenamenti per orologio',
+      print: 'Stampa',
+      printAria: 'Stampa o salva il piano in PDF',
       sharePlan: 'Condividi il piano',
       shareImage: 'Condividi come immagine',
       unit: 'Unità',
       wucd: 'risc. e defat. inclusi',
       recovery: 'recupero',
+      calendarHeading: 'Calendario (.ics)',
+      calendarWeekly: 'Scarica piano settimanale (.ics)',
+      calendarMarathon: 'Scarica maratona 15 sett. (.ics)',
+      watchHeading: 'Allenamenti orologio (.zwo e Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: 'Esportazione pronta — buon allenamento!',
+      postExportBody:
+        'Mantieni il pianificatore gratuito e scopri guide digitali o supporto mensile.',
+      dismiss: 'Chiudi',
     },
     'pt-BR': {
       empty: 'Você ainda não tem um plano',
@@ -274,11 +314,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Compartilhar',
       copied: 'Copiado',
       image: 'Imagem',
+      exportBtn: 'Exportar',
+      exportAria: 'Exportar calendário e treinos para relógio',
+      print: 'Imprimir',
+      printAria: 'Imprimir ou salvar plano em PDF',
       sharePlan: 'Compartilhar plano',
       shareImage: 'Compartilhar como imagem',
       unit: 'Unidade',
       wucd: 'aquec. e desaquec. incluídos',
       recovery: 'recuperação',
+      calendarHeading: 'Calendário (.ics)',
+      calendarWeekly: 'Baixar plano semanal (.ics)',
+      calendarMarathon: 'Baixar maratona 15 sem. (.ics)',
+      watchHeading: 'Treinos para relógio (.zwo e Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: 'Exportação pronta — bons treinos!',
+      postExportBody:
+        'Mantenha o planejador gratuito e confira guias digitais ou apoio mensal.',
+      dismiss: 'Fechar',
     },
     es: {
       empty: 'Aún no tienes un plan',
@@ -288,11 +341,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Compartir',
       copied: 'Copiado',
       image: 'Imagen',
+      exportBtn: 'Exportar',
+      exportAria: 'Exportar calendario y sesiones para reloj',
+      print: 'Imprimir',
+      printAria: 'Imprimir o guardar plan en PDF',
       sharePlan: 'Compartir plan',
       shareImage: 'Compartir como imagen',
       unit: 'Unidad',
       wucd: 'cal.+vuelta a calma incl.',
       recovery: 'recup.',
+      calendarHeading: 'Calendario (.ics)',
+      calendarWeekly: 'Descargar plan semanal (.ics)',
+      calendarMarathon: 'Descargar maratón 15 sem. (.ics)',
+      watchHeading: 'Sesiones para reloj (.zwo e Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: '¡Exportación lista — buen entrenamiento!',
+      postExportBody:
+        'Mantén el planificador gratis y descubre guías digitales o apoyo mensual.',
+      dismiss: 'Cerrar',
     },
     ko: {
       empty: '아직 플랜이 없습니다',
@@ -302,11 +368,24 @@ export default function PlanViewer({ locale }: Props) {
       share: '공유',
       copied: '복사됨',
       image: '이미지',
+      exportBtn: '내보내기',
+      exportAria: '캘린더 및 워치 워크아웃 내보내기',
+      print: '인쇄',
+      printAria: '플랜 인쇄 또는 PDF 저장',
       sharePlan: '플랜 공유',
       shareImage: '이미지로 공유',
       unit: '단위',
       wucd: '워밍업+쿨다운 포함',
       recovery: '회복',
+      calendarHeading: '캘린더 (.ics)',
+      calendarWeekly: '주간 플랜 다운로드 (.ics)',
+      calendarMarathon: '15주 마라톤 다운로드 (.ics)',
+      watchHeading: '워치 워크아웃 (.zwo & Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: '내보내기 완료 — 즐거운 러닝 되세요!',
+      postExportBody:
+        '무료 플래너를 계속 유지할 수 있도록 가이드 팩이나 월간 후원을 확인해 보세요.',
+      dismiss: '닫기',
     },
     de: {
       empty: 'Du hast noch keinen Plan',
@@ -316,11 +395,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Teilen',
       copied: 'Kopiert',
       image: 'Bild',
+      exportBtn: 'Export',
+      exportAria: 'Kalender und Uhr-Workouts exportieren',
+      print: 'Drucken',
+      printAria: 'Plan drucken oder als PDF speichern',
       sharePlan: 'Plan teilen',
       shareImage: 'Als Bild teilen',
       unit: 'Einheit',
       wucd: 'inkl. Ein-/Auslaufen',
       recovery: 'Pause',
+      calendarHeading: 'Kalender (.ics)',
+      calendarWeekly: 'Wochenplan herunterladen (.ics)',
+      calendarMarathon: '15-Wochen-Marathon (.ics)',
+      watchHeading: 'Uhr-Workouts (.zwo & Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: 'Export bereit — viel Spaß beim Training!',
+      postExportBody:
+        'Halte den Planer kostenlos und entdecke digitale Guides oder monatliche Unterstützung.',
+      dismiss: 'Schließen',
     },
     fr: {
       empty: "Tu n'as pas encore de plan",
@@ -330,11 +422,24 @@ export default function PlanViewer({ locale }: Props) {
       share: 'Partager',
       copied: 'Copié',
       image: 'Image',
+      exportBtn: 'Exporter',
+      exportAria: 'Exporter le calendrier et les séances montre',
+      print: 'Imprimer',
+      printAria: 'Imprimer ou enregistrer le plan en PDF',
       sharePlan: 'Partager le plan',
       shareImage: 'Partager en image',
       unit: 'Unité',
       wucd: 'éch.+retour au calme incl.',
       recovery: 'récup.',
+      calendarHeading: 'Calendrier (.ics)',
+      calendarWeekly: 'Télécharger la semaine (.ics)',
+      calendarMarathon: 'Télécharger le plan marathon (.ics)',
+      watchHeading: 'Séances montre (.zwo & Intervals.icu)',
+      copyIntervals: 'Intervals.icu',
+      postExportTitle: 'Export prêt — bon entraînement !',
+      postExportBody:
+        'Soutiens ce planificateur gratuit avec nos guides numériques ou un soutien mensuel.',
+      dismiss: 'Fermer',
     },
   }[locale];
 
@@ -423,6 +528,99 @@ export default function PlanViewer({ locale }: Props) {
   };
 
   const hasMarathon = Boolean(input.marathonDate);
+  const watchWorkouts = getWeeklyWatchWorkouts(weekly, paces, unit);
+
+  const handleDownloadWeeklyIcs = () => {
+    const ics = generateWeeklyPlanIcs(weekly, paces, unit);
+    downloadTextFile(
+      ics,
+      `norwegian-singles-${weekly.hours}h-${unit}.ics`,
+      'text/calendar;charset=utf-8',
+    );
+    trackEvent('plan_export', {
+      locale,
+      format: 'ics',
+      scope: 'weekly',
+      unit,
+      placement: 'export-panel',
+    });
+    setPostExportFormat('ics');
+  };
+
+  const handleDownloadMarathonIcs = () => {
+    if (!input.marathonDate) return;
+    const ics = generateMarathonBuildIcs(input.marathonDate, paces, unit);
+    downloadTextFile(
+      ics,
+      `norwegian-singles-marathon-${input.marathonDate}-${unit}.ics`,
+      'text/calendar;charset=utf-8',
+    );
+    trackEvent('plan_export', {
+      locale,
+      format: 'ics',
+      scope: 'marathon',
+      unit,
+      placement: 'export-panel',
+    });
+    setPostExportFormat('ics');
+  };
+
+  const handleDownloadZwo = (workout: WatchWorkoutSpec) => {
+    const zwo = generateZwoWorkout(workout.session, paces, unit);
+    downloadTextFile(zwo, workout.filename, 'application/xml;charset=utf-8');
+    trackEvent('plan_export', {
+      locale,
+      format: 'zwo',
+      scope: workout.id,
+      unit,
+      placement: 'export-panel',
+    });
+    setPostExportFormat('zwo');
+  };
+
+  const handleCopyIntervals = async (workout: WatchWorkoutSpec) => {
+    const syntax = generateIntervalsIcuWorkout(workout.session, paces, unit);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(syntax);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = syntax;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      trackEvent('plan_export', {
+        locale,
+        format: 'intervals_icu',
+        scope: workout.id,
+        unit,
+        placement: 'export-panel',
+      });
+      setCopiedWorkoutId(workout.id);
+      setPostExportFormat('intervals_icu');
+      setTimeout(() => {
+        setCopiedWorkoutId((prev) => (prev === workout.id ? null : prev));
+      }, 2000);
+    } catch {
+      // Clipboard unavailable in this context.
+    }
+  };
+
+  const handlePrint = () => {
+    trackEvent('plan_export', {
+      locale,
+      format: 'print',
+      scope: tab,
+      unit,
+      placement: 'plan-header',
+    });
+    setPostExportFormat('print');
+    window.print();
+  };
 
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
@@ -520,6 +718,56 @@ export default function PlanViewer({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
           </button>
+          <button
+            type="button"
+            className={`pv-share-btn ${exportOpen ? 'is-active' : ''}`}
+            onClick={() => setExportOpen((prev) => !prev)}
+            aria-expanded={exportOpen}
+            aria-controls="pv-export-panel"
+            aria-label={text.exportAria}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span className="pv-share-label">{text.exportBtn}</span>
+          </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={text.printAria}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{text.print}</span>
+          </button>
           <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -534,6 +782,119 @@ export default function PlanViewer({ locale }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Export Panel */}
+      {exportOpen && (
+        <section
+          id="pv-export-panel"
+          className="pv-export-panel"
+          aria-label={text.exportAria}
+        >
+          <div className="pv-export-group">
+            <h3 className="pv-export-heading">{text.calendarHeading}</h3>
+            <div className="pv-export-buttons">
+              <button
+                type="button"
+                className="pv-export-action"
+                onClick={handleDownloadWeeklyIcs}
+              >
+                {text.calendarWeekly}
+              </button>
+              {hasMarathon && (
+                <button
+                  type="button"
+                  className="pv-export-action"
+                  onClick={handleDownloadMarathonIcs}
+                >
+                  {text.calendarMarathon}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="pv-export-group">
+            <h3 className="pv-export-heading">{text.watchHeading}</h3>
+            <div className="pv-workout-list">
+              {watchWorkouts.map((workout) => (
+                <div key={workout.id} className="pv-workout-row">
+                  <div className="pv-workout-info">
+                    <span className="pv-workout-title">{workout.title}</span>
+                    <span className="pv-workout-pace">
+                      {workout.targetPaceLabel}
+                    </span>
+                  </div>
+                  <div className="pv-workout-actions">
+                    <button
+                      type="button"
+                      className="pv-export-chip"
+                      onClick={() => handleDownloadZwo(workout)}
+                    >
+                      .zwo
+                    </button>
+                    <button
+                      type="button"
+                      className={`pv-export-chip ${copiedWorkoutId === workout.id ? 'is-copied' : ''}`}
+                      onClick={() => handleCopyIntervals(workout)}
+                    >
+                      {copiedWorkoutId === workout.id
+                        ? text.copied
+                        : text.copyIntervals}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Compact Post-Export Support Card */}
+      {postExportFormat && (
+        <aside
+          className="pv-post-export-support"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="pv-post-export-copy">
+            <strong className="pv-post-export-title">
+              {text.postExportTitle}
+            </strong>
+            <span className="pv-post-export-body">{text.postExportBody}</span>
+          </div>
+          <div className="pv-post-export-actions">
+            <a
+              className="pv-post-export-shop"
+              href="https://buymeacoffee.com/jramosg/extras"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="shop"
+              data-placement="post-export-shop"
+              data-item="bmc-shop"
+            >
+              {t('support.shopButton')}
+            </a>
+            <a
+              className="pv-post-export-monthly"
+              href="https://buymeacoffee.com/jramosg/membership"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="support"
+              data-placement="post-export-monthly"
+              data-item="bmc-monthly"
+            >
+              {t('support.monthlyButton')}
+            </a>
+            <button
+              type="button"
+              className="pv-post-export-dismiss"
+              onClick={() => setPostExportFormat(null)}
+              aria-label={text.dismiss}
+            >
+              ×
+            </button>
+          </div>
+        </aside>
+      )}
 
       <TrueLabsCard
         locale={locale}
@@ -716,14 +1077,198 @@ export default function PlanViewer({ locale }: Props) {
         .pv { max-width: 780px; margin: 0 auto; }
         .pv-header {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: flex-start;
+          gap: var(--space-3);
           margin-bottom: var(--space-6);
         }
         .pv-plan-name { font-size: var(--text-2xl); margin-bottom: var(--space-1); }
         .pv-5k { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
         .pv-5k-val { font-family: var(--font-mono); font-weight: var(--font-bold); color: var(--color-text-secondary); }
-        .pv-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+        .pv-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+        .pv-share-btn.is-active {
+          color: var(--color-on-accent);
+          background: var(--ink);
+          border-color: var(--ink);
+        }
+        .pv-export-panel {
+          display: grid;
+          gap: var(--space-5);
+          padding: var(--space-4) var(--space-5);
+          margin-bottom: var(--space-5);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+        }
+        .pv-export-group {
+          display: grid;
+          gap: var(--space-2);
+        }
+        .pv-export-heading {
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: var(--color-text-muted);
+          margin: 0;
+        }
+        .pv-export-buttons {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-2);
+        }
+        .pv-export-action {
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--ink);
+          background: var(--snow);
+          border: 1px solid var(--color-border-accent);
+          border-radius: var(--radius-md);
+          cursor: pointer;
+          transition: all var(--transition-fast);
+        }
+        .pv-export-action:hover {
+          background: var(--ink);
+          color: #fff;
+          border-color: var(--ink);
+        }
+        .pv-workout-list {
+          display: grid;
+          gap: var(--space-2);
+        }
+        .pv-workout-row {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: var(--space-2);
+          padding: var(--space-2) var(--space-3);
+          background: var(--snow);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-md);
+        }
+        .pv-workout-info {
+          display: flex;
+          align-items: baseline;
+          gap: var(--space-2);
+        }
+        .pv-workout-title {
+          font-size: var(--text-sm);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
+        .pv-workout-pace {
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+        }
+        .pv-workout-actions {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-export-chip {
+          padding: 0.25rem 0.65rem;
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          color: var(--color-text-secondary);
+          background: var(--paper);
+          border: 1px solid var(--color-border-accent);
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          transition: all var(--transition-fast);
+        }
+        .pv-export-chip:hover {
+          color: var(--color-accent-primary);
+          border-color: var(--color-accent-primary);
+        }
+        .pv-export-chip.is-copied {
+          color: var(--color-easy);
+          border-color: var(--color-easy);
+        }
+        .pv-post-export-support {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: var(--space-3);
+          padding: var(--space-3) var(--space-4);
+          margin-bottom: var(--space-5);
+          background: var(--ink);
+          color: #dbe5ee;
+          border-radius: var(--radius-lg);
+        }
+        .pv-post-export-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 200px;
+          flex: 1 1 240px;
+        }
+        .pv-post-export-title {
+          font-size: var(--text-sm);
+          color: #fff;
+        }
+        .pv-post-export-body {
+          font-size: var(--text-xs);
+          color: #a9bacb;
+        }
+        .pv-post-export-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-post-export-shop,
+        .pv-post-export-monthly {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.45rem 0.9rem;
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          white-space: nowrap;
+          text-decoration: none;
+          transition: transform var(--transition-fast);
+        }
+        .pv-post-export-shop {
+          background: #ffdd00;
+          color: var(--ink);
+        }
+        .pv-post-export-shop:hover {
+          color: var(--ink);
+          transform: translateY(-1px);
+        }
+        .pv-post-export-monthly {
+          background: rgba(255, 255, 255, 0.1);
+          color: #fff;
+          border: 1px solid rgba(255, 255, 255, 0.28);
+        }
+        .pv-post-export-monthly:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.18);
+          transform: translateY(-1px);
+        }
+        .pv-post-export-dismiss {
+          display: inline-grid;
+          place-items: center;
+          width: 1.75rem;
+          height: 1.75rem;
+          border: none;
+          border-radius: var(--radius-full);
+          background: transparent;
+          color: #a9bacb;
+          font-size: 1.1rem;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .pv-post-export-dismiss:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.12);
+        }
         .pv-share-btn {
           display: inline-flex;
           align-items: center;

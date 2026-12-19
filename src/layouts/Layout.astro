@@ -200,7 +200,12 @@ const allStructuredData = [
         if (!link) return;
 
         const kind = link.dataset.monetization;
-        if (kind !== 'affiliate' && kind !== 'support' && kind !== 'truelabs')
+        if (
+          kind !== 'affiliate' &&
+          kind !== 'support' &&
+          kind !== 'shop' &&
+          kind !== 'truelabs'
+        )
           return;
 
         const placement = link.dataset.placement || 'unknown';
