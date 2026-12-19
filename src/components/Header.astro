@@ -6,7 +6,11 @@ import {
   locales,
   useTranslations,
 } from '../i18n/ui';
-import { getAlternateSeoPath } from '../lib/seo-pages';
+import {
+  getAlternateSeoPath,
+  getSeoPageByEnglishSlug,
+  isVdotPage,
+} from '../lib/seo-pages';
 import Logo from './Logo.astro';
 
 interface Props {
@@ -16,6 +20,47 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
+
+const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
+const normalizedPath = normalizePath(currentPath);
+const pathSegments = normalizedPath.split('/').filter(Boolean);
+const currentSlug = pathSegments[0] === locale ? (pathSegments[1] ?? '') : '';
+
+const vdotPage = getSeoPageByEnglishSlug(locale, 'vdot-calculator');
+const guidesPage = getSeoPageByEnglishSlug(locale, 'nsm-training-method');
+
+const navItems = [
+  {
+    href: `/${locale}`,
+    label: t('nav.home'),
+    active: normalizedPath === `/${locale}`,
+  },
+  {
+    href: `/${locale}/plan`,
+    label: t('nav.plan'),
+    active: normalizedPath === `/${locale}/plan`,
+  },
+  ...(vdotPage
+    ? [
+        {
+          href: `/${locale}/${vdotPage.slug}/`,
+          label: t('nav.vdot'),
+          active:
+            normalizedPath === `/${locale}/${vdotPage.slug}` ||
+            isVdotPage(locale, currentSlug),
+        },
+      ]
+    : []),
+  ...(guidesPage
+    ? [
+        {
+          href: `/${locale}/${guidesPage.slug}/`,
+          label: t('nav.guides'),
+          active: normalizedPath === `/${locale}/${guidesPage.slug}`,
+        },
+      ]
+    : []),
+];
 
 const localizedPath = (lang: Locale) =>
   getAlternateSeoPath(currentPath, locale, lang) ||
@@ -37,8 +82,13 @@ const languageMenuLabel = {
     <Logo href={`/${locale}`} />
 
     <nav class="nav" aria-label="Main">
-      <a href={`/${locale}`} class="nav-link">{t('nav.home')}</a>
-      <a href={`/${locale}/plan`} class="nav-link">{t('nav.plan')}</a>
+      {navItems.map((item) => <a
+        href={item.href}
+        class:list={['nav-link', { 'is-active': item.active }]}
+        aria-current={item.active ? 'page' : undefined}
+      >
+        {item.label}
+      </a>)}
     </nav>
 
     <div class="header-actions">
@@ -118,8 +168,13 @@ const languageMenuLabel = {
   </div>
 
   <nav class="mobile-nav" aria-label="Main">
-    <a href={`/${locale}`} class="mobile-nav-link">{t('nav.home')}</a>
-    <a href={`/${locale}/plan`} class="mobile-nav-link">{t('nav.plan')}</a>
+    {navItems.map((item) => <a
+      href={item.href}
+      class:list={['mobile-nav-link', { 'is-active': item.active }]}
+      aria-current={item.active ? 'page' : undefined}
+    >
+      {item.label}
+    </a>)}
   </nav>
 
   <div class="mobile-lang">
@@ -170,7 +225,7 @@ const languageMenuLabel = {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-6);
+    gap: var(--space-3);
     height: 100%;
   }
 
@@ -218,17 +273,22 @@ const languageMenuLabel = {
 
   .nav {
     display: none;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: var(--space-1);
     margin-right: auto;
-    margin-left: var(--space-6);
+    margin-left: var(--space-3);
+    min-width: 0;
   }
 
   .nav-link {
-    padding: 0.5rem 0.85rem;
+    padding: 0.45rem 0.65rem;
     border-radius: var(--radius-full);
     color: var(--color-text-secondary);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition:
       background var(--transition-fast),
       color var(--transition-fast);
@@ -237,6 +297,18 @@ const languageMenuLabel = {
   .nav-link:hover {
     color: var(--ink);
     background: rgba(13, 34, 54, 0.06);
+  }
+
+  .nav-link.is-active,
+  .nav-link[aria-current='page'] {
+    color: var(--ink);
+    background: var(--mist);
+    font-weight: 600;
+  }
+
+  .nav-link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .header-actions {
@@ -280,7 +352,7 @@ const languageMenuLabel = {
     display: none;
   }
 
-  @media (min-width: 560px) {
+  @media (min-width: 560px) and (max-width: 767px) {
     .coffee-label {
       display: inline;
     }
@@ -297,8 +369,43 @@ const languageMenuLabel = {
       display: flex;
     }
 
+    .lang-trigger-name {
+      display: none;
+    }
+
+    .lang-trigger {
+      padding: 0.35rem 0.55rem 0.35rem 0.35rem;
+    }
+
     .mobile-menu-btn {
       display: none !important;
+    }
+  }
+
+  @media (min-width: 1120px) {
+    .header-container {
+      gap: var(--space-6);
+    }
+
+    .nav {
+      margin-left: var(--space-6);
+    }
+
+    .nav-link {
+      padding: 0.5rem 0.85rem;
+      font-size: 0.9375rem;
+    }
+
+    .coffee-label {
+      display: inline;
+    }
+
+    .lang-trigger-name {
+      display: inline;
+    }
+
+    .lang-trigger {
+      padding: 0.35rem 0.75rem 0.35rem 0.35rem;
     }
   }
 
@@ -503,6 +610,11 @@ const languageMenuLabel = {
     font-family: var(--font-display);
     font-size: var(--text-3xl);
     font-weight: 500;
+  }
+
+  .mobile-nav-link.is-active,
+  .mobile-nav-link[aria-current='page'] {
+    color: var(--flag);
   }
 
   .mobile-lang {

@@ -81,6 +81,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Inicio',
     'nav.plan': 'Mi Plan',
+    'nav.vdot': 'Calculadora VDOT',
+    'nav.guides': 'Guías',
     'nav.method': 'El Método',
 
     // Hero
@@ -231,6 +233,7 @@ export const ui = {
     'footer.disclaimer':
       'Herramienta no oficial. No tiene relación con los autores, entrenadores o marcas mencionadas. Consulta con un profesional antes de iniciar un plan.',
     'footer.dev': 'Desarrollado por',
+    'footer.toolsGuides': 'Herramientas y guías',
     'footer.support': 'Apoyar el proyecto',
     'footer.supportTagline':
       'Ayuda a financiar futuras funciones como envío al reloj, impresión de calendarios y más.',
@@ -287,6 +290,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Home',
     'nav.plan': 'My Plan',
+    'nav.vdot': 'VDOT Calculator',
+    'nav.guides': 'Guides',
     'nav.method': 'The Method',
 
     // Hero
@@ -436,6 +441,7 @@ export const ui = {
     'footer.disclaimer':
       'Unofficial planning tool. It has no relationship with the authors, coaches, or brands mentioned. Consult a professional before starting a plan.',
     'footer.dev': 'Built by',
+    'footer.toolsGuides': 'Tools & Guides',
     'footer.support': 'Support the project',
     'footer.supportTagline':
       'Help fund future features like sending to watch, calendar print, and more.',
@@ -492,6 +498,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Home',
     'nav.plan': 'Il mio piano',
+    'nav.vdot': 'Calcolatore VDOT',
+    'nav.guides': 'Guide',
     'nav.method': 'Il metodo',
 
     // Hero
@@ -648,6 +656,7 @@ export const ui = {
     'footer.disclaimer':
       'Strumento di pianificazione non ufficiale, senza legami con gli autori, gli allenatori o i marchi citati. Consulta un professionista prima di iniziare un piano.',
     'footer.dev': 'Sviluppato da',
+    'footer.toolsGuides': 'Strumenti e guide',
     'footer.support': 'Sostieni il progetto',
     'footer.supportTagline':
       'Aiuta a finanziare nuove funzioni, come l’invio all’orologio e la stampa del calendario.',
@@ -705,6 +714,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Início',
     'nav.plan': 'Meu plano',
+    'nav.vdot': 'Calculadora VDOT',
+    'nav.guides': 'Guias',
     'nav.method': 'O método',
 
     // Hero
@@ -858,6 +869,7 @@ export const ui = {
     'footer.disclaimer':
       'Ferramenta de planejamento não oficial, sem vínculo com os autores, treinadores ou marcas mencionados. Consulte um profissional antes de iniciar um plano.',
     'footer.dev': 'Desenvolvido por',
+    'footer.toolsGuides': 'Ferramentas e guias',
     'footer.support': 'Apoie o projeto',
     'footer.supportTagline':
       'Ajude a financiar novos recursos, como envio para o relógio e impressão do calendário.',
@@ -914,6 +926,8 @@ export const ui = {
     // Navigation
     'nav.home': '홈',
     'nav.plan': '내 플랜',
+    'nav.vdot': 'VDOT 계산기',
+    'nav.guides': '가이드',
     'nav.method': '훈련법',
 
     // Hero
@@ -1032,6 +1046,7 @@ export const ui = {
     'footer.disclaimer':
       '독립적인 비공식 플래닝 도구입니다. 언급된 저자, 코치, 브랜드와 제휴, 보증, 승인 관계가 없습니다. 훈련 프로그램을 시작하기 전에 전문가와 상담하세요.',
     'footer.dev': '제작',
+    'footer.toolsGuides': '도구 및 가이드',
     'footer.support': '프로젝트 후원',
     'footer.supportTagline':
       '워치 전송, 캘린더 출력 등 향후 기능 개발을 도와주세요.',
@@ -1088,6 +1103,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Start',
     'nav.plan': 'Mein Plan',
+    'nav.vdot': 'VDOT-Rechner',
+    'nav.guides': 'Guides',
     'nav.method': 'Die Methode',
 
     // Hero
@@ -1237,6 +1254,7 @@ export const ui = {
     'footer.disclaimer':
       'Inoffizielles Planungstool. Es steht in keiner Verbindung zu den genannten Autoren, Trainern oder Marken. Konsultiere vor Beginn eines Plans eine Fachperson.',
     'footer.dev': 'Entwickelt von',
+    'footer.toolsGuides': 'Tools & Guides',
     'footer.support': 'Projekt unterstützen',
     'footer.supportTagline':
       'Hilf, künftige Funktionen wie Senden an die Uhr, Kalenderdruck und mehr zu finanzieren.',
@@ -1293,6 +1311,8 @@ export const ui = {
     // Navigation
     'nav.home': 'Accueil',
     'nav.plan': 'Mon plan',
+    'nav.vdot': 'Calculateur VDOT',
+    'nav.guides': 'Guides',
     'nav.method': 'La méthode',
 
     // Hero
@@ -1444,6 +1464,7 @@ export const ui = {
     'footer.disclaimer':
       "Outil de planification non officiel. Il n'a aucun lien avec les auteurs, entraîneurs ou marques mentionnés. Consulte un professionnel avant de commencer un plan.",
     'footer.dev': 'Développé par',
+    'footer.toolsGuides': 'Outils et guides',
     'footer.support': 'Soutenir le projet',
     'footer.supportTagline':
       "Aide à financer les futures fonctions comme l'envoi à la montre, l'impression du calendrier et plus.",
