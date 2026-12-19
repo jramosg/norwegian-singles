@@ -16,6 +16,7 @@ import {
   type TranslationKey,
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
+import TrueLabsCard from './TrueLabsCard';
 import { loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
@@ -122,6 +123,10 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
 
 const subscribeNoop = () => () => {};
 
+function isTrueLabsPreview() {
+  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
+}
+
 function resolveClientPlan(): {
   plan: SavedPlan | null;
   fromUrl: boolean;
@@ -171,7 +176,7 @@ export default function PlanViewer({ locale }: Props) {
     const { plan: saved, fromUrl } = initialState;
 
     if (fromUrl) {
-      savePlan(saved);
+      if (!isTrueLabsPreview()) savePlan(saved);
     }
     document.documentElement.dataset.planReady = 'true';
     window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
@@ -553,6 +558,12 @@ export default function PlanViewer({ locale }: Props) {
           </div>
         </div>
       </div>
+
+      <TrueLabsCard
+        locale={locale}
+        placement="plan"
+        preview={isTrueLabsPreview()}
+      />
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist">
