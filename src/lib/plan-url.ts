@@ -23,7 +23,35 @@ export function encodePlanInput(input: UserInput): string {
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
   if (input.marathonDate) params.set('m', input.marathonDate);
+  if (typeof input.temp === 'number' && Number.isFinite(input.temp)) {
+    params.set('temp', String(input.temp));
+  }
+  if (typeof input.dew === 'number' && Number.isFinite(input.dew)) {
+    params.set('dew', String(input.dew));
+  } else if (typeof input.hum === 'number' && Number.isFinite(input.hum)) {
+    params.set('hum', String(input.hum));
+  }
+  if (
+    typeof input.alt === 'number' &&
+    Number.isFinite(input.alt) &&
+    input.alt > 0
+  ) {
+    params.set('alt', String(input.alt));
+  }
   return params.toString();
+}
+
+function parseFiniteParam(
+  params: URLSearchParams,
+  key: string,
+  min: number,
+  max: number,
+): number | undefined {
+  const raw = params.get(key);
+  if (raw === null || raw.trim() === '') return undefined;
+  const val = parseFloat(raw);
+  if (!Number.isFinite(val)) return undefined;
+  return Math.min(max, Math.max(min, val));
 }
 
 /**
@@ -48,8 +76,13 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
   const marathonDate = params.get('m') ?? undefined;
+  const temp = parseFiniteParam(params, 'temp', -20, 55);
+  const dew = parseFiniteParam(params, 'dew', -30, 40);
+  const hum =
+    dew === undefined ? parseFiniteParam(params, 'hum', 0, 100) : undefined;
+  const alt = parseFiniteParam(params, 'alt', 0, 6000);
 
-  return {
+  const decoded: UserInput = {
     time5K,
     time10K,
     raceDistance,
@@ -62,4 +95,11 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     unit,
     marathonDate,
   };
+
+  if (temp !== undefined) decoded.temp = temp;
+  if (dew !== undefined) decoded.dew = dew;
+  if (hum !== undefined) decoded.hum = hum;
+  if (alt !== undefined && alt > 0) decoded.alt = alt;
+
+  return decoded;
 }

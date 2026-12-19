@@ -15,6 +15,22 @@ export type Distance =
 export type RaceDistance = Distance | 'custom';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
+export type MoistureMode = 'dew' | 'hum';
+export type ConditionUnitSystem = 'metric' | 'imperial';
+
+/** Canonical metric environmental conditions for pace adjustment */
+export interface EnvironmentConditions {
+  /** Air temperature in °C */
+  tempC: number;
+  /** Whether the runner specifies dew point (°C) or relative humidity (%) */
+  moistureMode: MoistureMode;
+  /** Dew point in °C (used when moistureMode === 'dew') */
+  dewPointC: number;
+  /** Relative humidity in % 0–100 (used when moistureMode === 'hum') */
+  humidityPct: number;
+  /** Elevation above sea level in meters */
+  altitudeM: number;
+}
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -53,6 +69,14 @@ export interface UserInput {
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;
+  /** Optional air temperature in °C */
+  temp?: number;
+  /** Optional relative humidity in % (0–100) */
+  hum?: number;
+  /** Optional dew point in °C */
+  dew?: number;
+  /** Optional elevation above sea level in meters */
+  alt?: number;
 }
 
 /** Resolved NSA/NSM-style training paces. */
