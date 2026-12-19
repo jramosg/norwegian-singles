@@ -1,0 +1,66 @@
+.true-labs {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+.true-labs--home {
+  margin-top: var(--space-6);
+}
+.true-labs--plan {
+  margin-bottom: var(--space-4);
+}
+.true-labs h3 {
+  margin: 0 2rem 0 0;
+  color: var(--ink);
+  font-size: inherit;
+}
+.true-labs button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--slate);
+  font-size: 1.4rem;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.true-labs-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  margin-top: var(--space-1);
+}
+.true-labs-links a {
+  display: block;
+  padding: var(--space-1) 0;
+  color: inherit;
+  text-decoration: none;
+}
+.true-labs-links strong {
+  margin-right: var(--space-1);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.true-labs-links a:first-child strong {
+  color: var(--flag);
+}
+.true-labs summary {
+  width: fit-content;
+  padding-block: var(--space-1);
+  cursor: pointer;
+  color: var(--slate);
+}
+.true-labs :is(a, summary, button):hover {
+  color: var(--flag);
+}
+.true-labs p {
+  margin: var(--space-2) 0;
+  max-width: 80ch;
+}
