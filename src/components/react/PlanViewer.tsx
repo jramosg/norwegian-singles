@@ -131,6 +131,9 @@ export default function PlanViewer({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [postActionPrompt, setPostActionPrompt] = useState<
+    'share' | 'image' | null
+  >(null);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -173,11 +176,13 @@ export default function PlanViewer({ locale }: Props) {
       if (navigator.share) {
         await navigator.share({ url });
         trackEvent('plan_share', { locale, method: 'native' });
+        setPostActionPrompt('share');
         return;
       }
       await navigator.clipboard.writeText(url);
       trackEvent('plan_share', { locale, method: 'clipboard' });
       setCopied(true);
+      setPostActionPrompt('share');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // User cancelled the share sheet or clipboard is unavailable.
@@ -225,11 +230,14 @@ export default function PlanViewer({ locale }: Props) {
           color: r.color === 'var(--color-threshold)' ? '#f59e0b' : r.color,
         })),
       };
-      await sharePlanCard(card, locale, window.location.href);
-      trackEvent('plan_share_image', {
-        locale,
-        weeklyHours: plan.input.weeklyHours,
-      });
+      const result = await sharePlanCard(card, locale, window.location.href);
+      if (result !== 'failed') {
+        trackEvent('plan_share_image', {
+          locale,
+          weeklyHours: plan.input.weeklyHours,
+        });
+        setPostActionPrompt('image');
+      }
     } finally {
       setImgBusy(false);
     }
@@ -535,6 +543,53 @@ export default function PlanViewer({ locale }: Props) {
         </div>
       </div>
 
+      {/* Post-share / post-image support banner */}
+      {postActionPrompt && (
+        <aside
+          className="pv-support-banner"
+          role="status"
+          aria-live="polite"
+          data-post-action={postActionPrompt}
+        >
+          <p className="pv-support-banner-text">
+            {postActionPrompt === 'image'
+              ? t('support.postImage.message')
+              : t('support.postShare.message')}
+          </p>
+          <div className="pv-support-banner-actions">
+            <a
+              className="pv-support-banner-cta"
+              href="https://buymeacoffee.com/jramosg"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="support"
+              data-placement={
+                postActionPrompt === 'image'
+                  ? 'plan-post-image'
+                  : 'plan-post-share'
+              }
+              data-item="buy-me-a-coffee"
+            >
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z" />
+                <path d="M34 21h3a5 5 0 0 1 0 10h-3" />
+              </svg>
+              <span>{t('support.floatingButton')}</span>
+            </a>
+            <button
+              type="button"
+              className="pv-support-banner-dismiss"
+              onClick={() => setPostActionPrompt(null)}
+              aria-label={t('support.dismiss')}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+        </aside>
+      )}
+
       <TrueLabsCard
         locale={locale}
         placement="plan"
@@ -770,6 +825,84 @@ export default function PlanViewer({ locale }: Props) {
           transition: all var(--transition-fast);
         }
         .pv-unit-btn.is-active { background: var(--ink); color: var(--color-on-accent); }
+        .pv-support-banner {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3) var(--space-4);
+          margin-bottom: var(--space-6);
+          padding: var(--space-3) var(--space-4);
+          color: #dbe5ee;
+          background: var(--ink);
+          border-radius: var(--radius-xl);
+        }
+        .pv-support-banner-text {
+          flex: 1 1 240px;
+          margin: 0;
+          color: #fff;
+          font-size: var(--text-sm);
+          line-height: 1.45;
+        }
+        .pv-support-banner-actions {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          flex-shrink: 0;
+        }
+        .pv-support-banner-cta {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          min-height: 2.25rem;
+          padding: 0.45rem 0.95rem;
+          color: var(--ink);
+          background: #ffdd00;
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: 700;
+          white-space: nowrap;
+          text-decoration: none;
+          transition: transform var(--transition-fast);
+        }
+        .pv-support-banner-cta:hover {
+          color: var(--ink);
+          transform: translateY(-1px);
+        }
+        .pv-support-banner-cta svg {
+          width: 1rem;
+          height: 1rem;
+          flex-shrink: 0;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 3;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        .pv-support-banner-dismiss {
+          display: inline-grid;
+          place-items: center;
+          width: 2.25rem;
+          height: 2.25rem;
+          color: #dbe5ee;
+          background: rgba(255, 255, 255, 0.1);
+          border: none;
+          border-radius: var(--radius-full);
+          cursor: pointer;
+          flex-shrink: 0;
+          transition: background var(--transition-fast);
+        }
+        .pv-support-banner-dismiss:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+        .pv-support-banner-dismiss svg {
+          width: 0.95rem;
+          height: 0.95rem;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2;
+          stroke-linecap: round;
+        }
         .pv-tabs {
           display: flex;
           overflow-x: auto;
