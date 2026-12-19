@@ -1,5 +1,8 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
+import Recommendations from './Recommendations.astro';
+import RetestSignup from './RetestSignup.astro';
+import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
@@ -336,6 +339,13 @@ const sessionDetail = (session: DaySession): string => {
       </div>
     </section>
 
+    <section class="race-section">
+      <div class="container race-conversion">
+        <SupportCard locale={locale} placement="race-page" />
+        <RetestSignup locale={locale} placement="race-page" />
+      </div>
+    </section>
+
     <section class="race-section race-section-muted">
       <div class="container race-two-col">
         <div>
@@ -396,6 +406,8 @@ const sessionDetail = (session: DaySession): string => {
         </div>
       </div>
     </section>
+
+    <Recommendations locale={locale} placement="race-page" />
   </div>
 </AppLayout>
 
@@ -565,6 +577,11 @@ const sessionDetail = (session: DaySession): string => {
   .race-section-grid {
     display: grid;
     gap: var(--space-8);
+  }
+
+  .race-conversion {
+    display: grid;
+    gap: var(--space-6);
   }
 
   .race-section-head {
