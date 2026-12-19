@@ -28,6 +28,23 @@ export type VdotDistance = (typeof VDOT_DISTANCES)[number];
 export const VDOT_TABLE_MIN = 30;
 export const VDOT_TABLE_MAX = 85;
 
+/** Physiological running speed bounds in meters per second (walking to world-record pace). */
+export const MIN_RACE_SPEED_MPS = 1.2;
+export const MAX_RACE_SPEED_MPS = 6.6;
+
+/** Check whether a race distance and duration fall within realistic human running speeds. */
+export function isValidRaceSpeed(
+  distanceMeters: number,
+  seconds: number,
+): boolean {
+  if (!Number.isFinite(distanceMeters) || !Number.isFinite(seconds)) {
+    return false;
+  }
+  if (distanceMeters <= 0 || seconds <= 0) return false;
+  const speed = distanceMeters / seconds;
+  return speed >= MIN_RACE_SPEED_MPS && speed <= MAX_RACE_SPEED_MPS;
+}
+
 export interface VdotReport {
   vdot: number;
   paces: VDOTTrainingPaces;
@@ -63,8 +80,7 @@ export function computeVdotReport(
 
   const meters = DISTANCE_METERS[distance];
   // Reject results faster than world-record speed or slower than walking.
-  const speed = meters / seconds;
-  if (speed > 6.6 || speed < 1.2) return null;
+  if (!isValidRaceSpeed(meters, seconds)) return null;
 
   const vdot = calculateVDOT(meters, seconds);
   return {

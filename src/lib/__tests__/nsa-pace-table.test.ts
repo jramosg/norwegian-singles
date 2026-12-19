@@ -96,6 +96,22 @@ describe('getSubTPaces — extrapolation beyond table', () => {
     const p = getSubTPaces(780);
     expect(p.rep3min).toBeLessThanOrEqual(193);
   });
+
+  it('produces positive paces at the physiological speed boundaries', () => {
+    const fastest = getSubTPaces(758); // ~6.60 m/s
+    expect(fastest.rep3min).toBeGreaterThan(0);
+    expect(fastest.easy).toBeGreaterThan(fastest.rep10min);
+
+    const slowest = getSubTPaces(4166); // ~1.20 m/s
+    expect(slowest.rep3min).toBeGreaterThan(373);
+    expect(slowest.easy).toBeGreaterThan(slowest.rep10min);
+  });
+
+  it('rejects 5K times outside physiological speed bounds (1.2 to 6.6 m/s)', () => {
+    for (const invalidSeconds of [0, -100, NaN, 60, 500, 757, 4167, 10000]) {
+      expect(() => getSubTPaces(invalidSeconds)).toThrow();
+    }
+  });
 });
 
 describe('estimate5KFrom10K', () => {
