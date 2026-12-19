@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
@@ -33,10 +33,24 @@ export default function VdotCalculator({
     [distance, time],
   );
   // Keep the last valid result on screen while the visitor is mid-typing.
-  const lastValid = useRef(report);
-  if (report) lastValid.current = report;
-  const shown = report ?? lastValid.current;
+  const [lastValid, setLastValid] = useState(() =>
+    computeVdotReport(defaultDistance, defaultTime),
+  );
+  const shown = report ?? lastValid;
   const showError = time.length >= 4 && !report;
+
+  const handleDistanceChange = (nextDistance: VdotDistance) => {
+    setDistance(nextDistance);
+    const nextReport = computeVdotReport(nextDistance, time);
+    if (nextReport) setLastValid(nextReport);
+  };
+
+  const handleTimeChange = (rawTime: string) => {
+    const nextTime = formatTimeInput(rawTime, true);
+    setTime(nextTime);
+    const nextReport = computeVdotReport(distance, nextTime);
+    if (nextReport) setLastValid(nextReport);
+  };
 
   const unitLabel = unit === 'km' ? '/km' : '/mi';
   const pace = (secondsPerKm: number) => formatPace(secondsPerKm, unit);
@@ -98,7 +112,9 @@ export default function VdotCalculator({
               id={`${id}-distance`}
               className="form-select"
               value={distance}
-              onChange={(e) => setDistance(e.target.value as VdotDistance)}
+              onChange={(e) =>
+                handleDistanceChange(e.target.value as VdotDistance)
+              }
             >
               {VDOT_DISTANCES.map((d) => (
                 <option key={d} value={d}>
@@ -120,7 +136,7 @@ export default function VdotCalculator({
               value={time}
               aria-invalid={showError}
               aria-describedby={`${id}-hint`}
-              onChange={(e) => setTime(formatTimeInput(e.target.value, true))}
+              onChange={(e) => handleTimeChange(e.target.value)}
             />
           </div>
         </div>
