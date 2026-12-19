@@ -53,6 +53,10 @@ export interface UserInput {
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;
+  /** Optional maximum heart rate in BPM (100–230) */
+  maxHr?: number;
+  /** Optional lactate threshold heart rate in BPM (100–230) */
+  lthr?: number;
 }
 
 /** Resolved NSA/NSM-style training paces. */
