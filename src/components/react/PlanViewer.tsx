@@ -3,7 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -126,6 +126,12 @@ export default function PlanViewer({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const tabIdPrefix = useId();
+  const tabRefs = useRef<
+    Partial<
+      Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
+    >
+  >({});
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -336,12 +342,29 @@ export default function PlanViewer({ locale }: Props) {
   if (!plan) {
     return (
       <div className="pv-empty">
-        <div className="pv-empty-icon">📋</div>
+        <div className="pv-empty-icon" aria-hidden="true">
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+            <line x1="8" y1="11" x2="16" y2="11" />
+            <line x1="8" y1="15" x2="13" y2="15" />
+          </svg>
+        </div>
         <h3>{text.empty}</h3>
         <a href={`/${locale}`} className="btn btn-primary">
           {text.create}
         </a>
-        <style>{`.pv-empty{text-align:center;padding:var(--space-16) var(--space-4)}.pv-empty-icon{font-size:4rem;margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}`}</style>
+        <style>{`.pv-empty{text-align:center;padding:var(--space-16) var(--space-4)}.pv-empty-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--color-text-muted);margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}`}</style>
       </div>
     );
   }
@@ -433,6 +456,27 @@ export default function PlanViewer({ locale }: Props) {
       : []),
   ];
 
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = tabs.length - 1;
+    }
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = tabs[nextIndex].id;
+    setTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
+
   return (
     <div className="pv">
       {/* Header */}
@@ -515,15 +559,16 @@ export default function PlanViewer({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
           </button>
-          <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
+          <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
                 key={u}
+                type="button"
                 aria-pressed={unit === u}
-                className={`pv-unit-btn ${unit === u ? 'is-active' : ''}`}
+                className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
                 onClick={() => setUnit(u)}
               >
-                {u === 'km' ? 'KM' : 'MI'}
+                {u === 'km' ? 'km' : 'mi'}
               </button>
             ))}
           </div>
@@ -532,22 +577,35 @@ export default function PlanViewer({ locale }: Props) {
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist">
-        {tabs.map((t) => (
+        {tabs.map((item, index) => (
           <button
-            key={t.id}
+            key={item.id}
+            ref={(el) => {
+              tabRefs.current[item.id] = el;
+            }}
+            id={`${tabIdPrefix}-tab-${item.id}`}
+            type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={`pv-tab ${tab === t.id ? 'is-active' : ''}`}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === item.id}
+            aria-controls={`${tabIdPrefix}-panel-${item.id}`}
+            tabIndex={tab === item.id ? 0 : -1}
+            className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
+            onClick={() => setTab(item.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
 
       {/* Tab: Week */}
       {tab === 'week' && (
-        <div className="pv-week">
+        <div
+          id={`${tabIdPrefix}-panel-week`}
+          role="tabpanel"
+          aria-labelledby={`${tabIdPrefix}-tab-week`}
+          className="pv-week"
+        >
           {DAYS_OF_WEEK.map((day, i) => {
             const session = weekly.days[i];
             const pace = paceForSession(session);
@@ -601,7 +659,12 @@ export default function PlanViewer({ locale }: Props) {
 
       {/* Tab: Paces */}
       {tab === 'paces' && (
-        <div className="pv-paces">
+        <div
+          id={`${tabIdPrefix}-panel-paces`}
+          role="tabpanel"
+          aria-labelledby={`${tabIdPrefix}-tab-paces`}
+          className="pv-paces"
+        >
           <PaceCard
             label={t('plan.reps3Title')}
             pace={formatPace(paces.rep3min, unit)}
@@ -638,7 +701,22 @@ export default function PlanViewer({ locale }: Props) {
             note={t('plan.easyNote')}
           />
           <div className="pv-recovery-note">
-            <span className="pv-recovery-icon">⏱</span>
+            <svg
+              className="pv-recovery-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="10" y1="2" x2="14" y2="2" />
+              <line x1="12" y1="14" x2="15" y2="11" />
+              <circle cx="12" cy="14" r="8" />
+            </svg>
             {t('plan.recoveryNote')}
           </div>
         </div>
@@ -646,7 +724,12 @@ export default function PlanViewer({ locale }: Props) {
 
       {/* Tab: Taper */}
       {tab === 'taper' && (
-        <div className="pv-taper">
+        <div
+          id={`${tabIdPrefix}-panel-taper`}
+          role="tabpanel"
+          aria-labelledby={`${tabIdPrefix}-tab-taper`}
+          className="pv-taper"
+        >
           <TaperTable
             plan={TAPER_10K}
             weekly={weekly}
@@ -692,13 +775,19 @@ export default function PlanViewer({ locale }: Props) {
 
       {/* Tab: Marathon Build */}
       {tab === 'marathon' && input.marathonDate && (
-        <MarathonBuildTab
-          marathonDate={input.marathonDate}
-          paces={paces}
-          unit={unit}
-          unitLabel={unitLabel}
-          locale={locale}
-        />
+        <div
+          id={`${tabIdPrefix}-panel-marathon`}
+          role="tabpanel"
+          aria-labelledby={`${tabIdPrefix}-tab-marathon`}
+        >
+          <MarathonBuildTab
+            marathonDate={input.marathonDate}
+            paces={paces}
+            unit={unit}
+            unitLabel={unitLabel}
+            locale={locale}
+          />
+        </div>
       )}
 
       <style>{`
@@ -741,24 +830,15 @@ export default function PlanViewer({ locale }: Props) {
         @media (max-width: 420px) {
           .pv-share-label { display: none; }
         }
-        .pv-unit-toggle {
-          display: flex;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          overflow: hidden;
+        .pv-header-actions .unit-toggle {
+          align-self: center;
+          flex-shrink: 0;
         }
-        .pv-unit-btn {
+        .pv-header-actions .unit-toggle-btn {
+          min-width: 2.5rem;
           padding: var(--space-1) var(--space-3);
           font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-          color: var(--color-text-muted);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all var(--transition-fast);
         }
-        .pv-unit-btn.is-active { background: var(--ink); color: var(--color-on-accent); }
         .pv-tabs {
           display: flex;
           overflow-x: auto;
@@ -859,7 +939,7 @@ export default function PlanViewer({ locale }: Props) {
           color: var(--color-text-secondary);
           margin-top: var(--space-2);
         }
-        .pv-recovery-icon { font-size: var(--text-base); flex-shrink: 0; }
+        .pv-recovery-icon { flex-shrink: 0; color: var(--color-accent-primary); margin-top: 2px; }
         .pv-taper { display: grid; gap: var(--space-8); }
         .pv-taper-section {}
         .pv-taper-title { font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--space-3); }

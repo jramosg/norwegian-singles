@@ -130,12 +130,12 @@ export default function VdotCalculator({
         >
           {showError ? copy.invalidTime : copy.timeHint}
         </p>
-        <div className="vc-unit" role="group" aria-label={copy.unit}>
+        <div className="unit-toggle" role="group" aria-label={copy.unit}>
           {(['km', 'mile'] as const).map((u) => (
             <button
               key={u}
               type="button"
-              className={unit === u ? 'is-active' : undefined}
+              className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
               aria-pressed={unit === u}
               onClick={() => setUnit(u)}
             >
