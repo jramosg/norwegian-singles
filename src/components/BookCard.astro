@@ -2,7 +2,7 @@
 /** Inline offer for James Copeland's book on pages about him and it. */
 import { Image } from 'astro:assets';
 import { engagementCopy } from '../i18n/engagement';
-import { books } from '../lib/affiliate';
+import { amazonDisclosure, books, hasAmazonStorefront } from '../lib/affiliate';
 import type { Locale } from '../types';
 import cover from '../assets/book-nsm.jpg';
 
@@ -12,11 +12,12 @@ interface Props {
 }
 
 const { locale, placement } = Astro.props;
+const showAmazon = hasAmazonStorefront(locale);
 const copy = engagementCopy[locale].book;
 const book = books.find((b) => b.key === 'nsm')!;
 ---
 
-<aside class="book-card" aria-label={book.title}>
+{showAmazon && <aside class="book-card" aria-label={book.title}>
   <Image
     src={cover}
     alt=""
@@ -51,9 +52,9 @@ const book = books.find((b) => b.key === 'nsm')!;
         {copy.kindle}
       </a>}
     </div>
-    <small class="book-paid">{copy.paid}</small>
+    <small class="book-paid">{amazonDisclosure[locale]}</small>
   </div>
-</aside>
+</aside>}
 
 <style>
   .book-card {
