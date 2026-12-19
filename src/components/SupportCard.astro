@@ -93,16 +93,13 @@ const t = useTranslations(locale);
   .support-button {
     grid-column: 1 / -1;
     justify-self: start;
-    padding: 0.85rem 1.5rem;
+    padding: 0.9rem 1.6rem;
     color: var(--ink);
-    background: var(--paper);
+    background: #ffdd00;
     border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 700;
     white-space: nowrap;
-    transition:
-      transform var(--transition-fast),
-      background var(--transition-fast);
+    transition: transform var(--transition-fast);
   }
 
   @media (min-width: 768px) {
@@ -113,7 +110,6 @@ const t = useTranslations(locale);
 
   .support-button:hover {
     color: var(--ink);
-    background: var(--snow);
     transform: translateY(-1px);
   }
 </style>

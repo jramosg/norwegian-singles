@@ -4,6 +4,7 @@ import TrainingForm from './react/TrainingForm';
 import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
 import ThresholdChart from './ThresholdChart.astro';
+import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
 import { useTranslations } from '../i18n/ui';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
@@ -1360,6 +1361,10 @@ const sessionShapes = [
 
     <MethodologySection locale={locale} />
 
+    <div class="container landing-support">
+      <SupportCard locale={locale} placement="landing" />
+    </div>
+
     <Recommendations locale={locale} />
 
     {paceCard && <section class="pace-card-section">
@@ -1671,6 +1676,10 @@ const sessionShapes = [
     color: #fff;
     font-size: var(--text-lg);
     font-weight: 600;
+  }
+
+  .landing-support {
+    max-width: 920px;
   }
 
   /* ---------- Shared section rhythm ---------- */
