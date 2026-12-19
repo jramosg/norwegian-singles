@@ -11,6 +11,8 @@
     "check": "astro check",
     "format": "pnpm exec prettier . --write",
     "format:check": "pnpm exec prettier . --check",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -30,11 +32,19 @@
     "typescript": "^6.0.3"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-astro": "^1.7.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "prettier": "3.10.2",
     "prettier-plugin-astro": "^1.1.2",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }

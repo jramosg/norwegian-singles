@@ -353,6 +353,8 @@ export default function TrainingForm({ locale }: Props) {
   const raceTimePlaceholder =
     raceDistance === '42K' || raceDistance === '21K' ? 'h:mm:ss' : 'mm:ss';
 
+  const totalMinutesTemplate = t('plan.totalMinutes');
+
   const sessionPreview = useMemo(() => {
     if (!preview) return [];
 
@@ -394,7 +396,7 @@ export default function TrainingForm({ locale }: Props) {
         return {
           day,
           title: `${session.reps} x ${session.repDurationMin} min`,
-          detail: t('plan.totalMinutes').replace(
+          detail: totalMinutesTemplate.replace(
             '{minutes}',
             String(session.totalDurationMin),
           ),
@@ -402,7 +404,7 @@ export default function TrainingForm({ locale }: Props) {
         };
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  }, [locale, matchedPlan.days, preview]);
+  }, [locale, matchedPlan.days, preview, totalMinutesTemplate]);
 
   const vdotPreview = useMemo(() => {
     if (!raceTime) return null;
@@ -749,11 +751,11 @@ export default function TrainingForm({ locale }: Props) {
                 style={{ display: distanceOpen ? 'block' : 'none' }}
               >
                 {RACE_OPTIONS.map((option) => (
-                  <li key={option.value}>
-                    <a
+                  <li key={option.value} role="none">
+                    <button
+                      type="button"
                       className="dropdown-item"
-                      role="button"
-                      tabIndex={-1}
+                      role="menuitem"
                       data-unit={option.meters}
                       onClick={() => {
                         setRaceDistance(option.value);
@@ -761,7 +763,7 @@ export default function TrainingForm({ locale }: Props) {
                       }}
                     >
                       {option.labels[locale]}
-                    </a>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -1111,8 +1113,13 @@ export default function TrainingForm({ locale }: Props) {
         }
         .dropdown-item {
           display: block;
+          width: 100%;
           padding: var(--space-2) var(--space-3);
+          border: 0;
+          background: transparent;
           color: var(--color-text-primary);
+          font: inherit;
+          text-align: left;
           border-radius: var(--radius-sm);
           cursor: pointer;
         }

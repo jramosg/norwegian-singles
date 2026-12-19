@@ -3,7 +3,12 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -115,52 +120,71 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
+const subscribeNoop = () => () => {};
+
+function resolveClientPlan(): {
+  plan: SavedPlan | null;
+  fromUrl: boolean;
+} {
+  // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
+  // back to the locally cached plan.
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = decodePlanInput(params);
+
+  let saved: SavedPlan | null = null;
+  if (fromUrl) {
+    try {
+      saved = createPlan(fromUrl);
+    } catch {
+      saved = null;
+    }
+  }
+  if (!saved) saved = loadPlan();
+
+  return { plan: saved, fromUrl: Boolean(fromUrl) };
+}
+
 export default function PlanViewer({ locale }: Props) {
   const t = useTranslations(locale);
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
-  const [plan, setPlan] = useState<SavedPlan | null>(null);
-  const [unit, setUnit] = useState<'km' | 'mile'>('km');
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const initialState = useMemo(
+    () => (hydrated ? resolveClientPlan() : null),
+    [hydrated],
+  );
+  const plan = initialState?.plan ?? null;
+  const loading = !hydrated;
+  const [unitOverride, setUnit] = useState<'km' | 'mile' | null>(null);
+  const unit = unitOverride ?? plan?.input.unit ?? 'km';
   const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
     'week',
   );
-  const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
 
   useEffect(() => {
-    // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
-    // back to the locally cached plan.
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = decodePlanInput(params);
+    if (!initialState?.plan) return;
+    const { plan: saved, fromUrl } = initialState;
 
-    let saved: SavedPlan | null = null;
     if (fromUrl) {
-      try {
-        saved = createPlan(fromUrl);
-        savePlan(saved);
-      } catch {
-        saved = null;
-      }
+      savePlan(saved);
     }
-    if (!saved) saved = loadPlan();
-
-    if (saved) {
-      setPlan(saved);
-      setUnit(saved.input.unit);
-      document.documentElement.dataset.planReady = 'true';
-      window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
-      // Make sure the URL carries the plan so it can be shared from anywhere.
-      if (!fromUrl) {
-        const qs = encodePlanInput(saved.input);
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}?${qs}`,
-        );
-      }
+    document.documentElement.dataset.planReady = 'true';
+    window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
+    // Make sure the URL carries the plan so it can be shared from anywhere.
+    if (!fromUrl) {
+      const qs = encodePlanInput(saved.input);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?${qs}`,
+      );
     }
-    setLoading(false);
-  }, []);
+  }, [initialState]);
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -1007,8 +1031,12 @@ function mbSessionColor(day: MarathonBuildDay): string {
   return 'var(--color-threshold)';
 }
 
-function mbSessionLabel(day: MarathonBuildDay, locale: Locale): string {
-  if (day.kind === 'rest') return useTranslations(locale)('session.rest');
+function mbSessionLabel(
+  day: MarathonBuildDay,
+  locale: Locale,
+  t: ReturnType<typeof useTranslations>,
+): string {
+  if (day.kind === 'rest') return t('session.rest');
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
@@ -1029,8 +1057,8 @@ function mbSessionDetail(
   unit: 'km' | 'mile',
   unitLabel: string,
   locale: Locale,
+  t: ReturnType<typeof useTranslations>,
 ): React.ReactNode {
-  const t = useTranslations(locale);
   if (day.kind === 'rest')
     return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
 
@@ -1275,7 +1303,7 @@ function MarathonBuildTab({
                       style={{ background: mbSessionColor(day) }}
                     />
                     <span className="mb-strip-label">
-                      {mbSessionLabel(day, locale)}
+                      {mbSessionLabel(day, locale, t)}
                     </span>
                   </div>
                 ))}
@@ -1299,7 +1327,14 @@ function MarathonBuildTab({
                         />
                       </div>
                       <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                        {mbSessionDetail(
+                          day,
+                          paces,
+                          unit,
+                          unitLabel,
+                          locale,
+                          t,
+                        )}
                       </div>
                     </div>
                   ))}
