@@ -69,6 +69,34 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
 });
 
+describe('support copy localization across all seven locales', () => {
+  const supportKeys = [
+    'footer.support',
+    'footer.supportTagline',
+    'support.floatingMessage',
+    'support.floatingButton',
+    'support.shortButton',
+    'support.floatingAria',
+    'support.plan.message',
+    'support.plan.sub',
+    'support.vdot.message',
+    'support.vdot.sub',
+    'support.landing.message',
+    'support.landing.sub',
+    'support.postShare.message',
+    'support.postImage.message',
+    'support.dismiss',
+  ] as const;
+
+  it.each(locales)('defines non-empty support keys for %s', (locale) => {
+    const translations = getTranslations(locale) as Record<string, string>;
+    for (const key of supportKeys) {
+      expect(translations[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+    }
+    expect(translations['support.shortButton'].length).toBeLessThanOrEqual(8);
+  });
+});
+
 const rootSource = readFileSync(
   new URL('../../pages/index.astro', import.meta.url),
   'utf8',
