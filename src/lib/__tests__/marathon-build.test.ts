@@ -5,13 +5,13 @@ import {
   formatBuildDistance,
   formatLocalISODate,
   getAvailableBuildWeeks,
+  parseIsoDate,
   getBuildStartDate,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getWeekDurationMin,
   getMarathonSpecificDurationMin,
-  parseLocalISODate,
 } from '../marathon-build';
 import { PLAN_HOURS } from '../training-plans';
 import {
@@ -332,41 +332,113 @@ describe('Week 15 Taper', () => {
 });
 
 describe('Date helpers', () => {
+  it('parseIsoDate parses valid YYYY-MM-DD in local calendar time', () => {
+    const d = parseIsoDate('2026-10-18');
+    expect(d).not.toBeNull();
+    expect(d!.getFullYear()).toBe(2026);
+    expect(d!.getMonth()).toBe(9); // October (0-indexed)
+    expect(d!.getDate()).toBe(18);
+    expect(d!.getDay()).toBe(0); // Sunday
+    expect(d!.getHours()).toBe(0);
+  });
+
+  it('parseIsoDate accepts leap days and rejects invalid dates or formats', () => {
+    const leap = parseIsoDate('2028-02-29');
+    expect(leap).not.toBeNull();
+    expect(leap!.getMonth()).toBe(1);
+    expect(leap!.getDate()).toBe(29);
+
+    for (const invalid of [
+      '',
+      'foo',
+      '2026-02-29',
+      '2026-02-30',
+      '2026-04-31',
+      '2026-13-01',
+      '2026-00-10',
+      '2026-10-18T00:00:00Z',
+      '2026-1-5',
+    ]) {
+      expect(parseIsoDate(invalid), invalid).toBeNull();
+    }
+  });
+
   it('getBuildStartDate is 104 days before marathon', () => {
     const start = getBuildStartDate('2026-04-26');
-    const marathon = parseLocalISODate('2026-04-26');
+    const marathon = parseIsoDate('2026-04-26');
+    expect(start).not.toBeNull();
+    expect(marathon).not.toBeNull();
     const diff = Math.round(
-      (marathon.getTime() - start.getTime()) / 86_400_000,
+      (Date.UTC(
+        marathon!.getFullYear(),
+        marathon!.getMonth(),
+        marathon!.getDate(),
+      ) -
+        Date.UTC(start!.getFullYear(), start!.getMonth(), start!.getDate())) /
+        86_400_000,
     );
     expect(diff).toBe(104);
+  });
+
+  it('getBuildStartDate(2026-10-18) returns Monday 6 July 2026 and week 15 ends on Sunday 18 October 2026', () => {
+    const start = getBuildStartDate('2026-10-18');
+    expect(start).not.toBeNull();
+    expect(start!.getFullYear()).toBe(2026);
+    expect(start!.getMonth()).toBe(6); // July
+    expect(start!.getDate()).toBe(6);
+    expect(start!.getDay()).toBe(1); // Monday
+
+    const w15 = getWeekStartDate('2026-10-18', 15);
+    expect(w15).not.toBeNull();
+    const w15End = new Date(w15!);
+    w15End.setDate(w15End.getDate() + 6);
+    expect(w15End.getFullYear()).toBe(2026);
+    expect(w15End.getMonth()).toBe(9); // October
+    expect(w15End.getDate()).toBe(18);
+    expect(w15End.getDay()).toBe(0); // Sunday
   });
 
   it('week 1 start equals build start', () => {
     const w1 = getWeekStartDate('2026-04-26', 1);
     const start = getBuildStartDate('2026-04-26');
-    expect(w1.getTime()).toBe(start.getTime());
+    expect(w1).not.toBeNull();
+    expect(start).not.toBeNull();
+    expect(w1!.getTime()).toBe(start!.getTime());
   });
 
   it('week 15 Sunday equals marathon date', () => {
     const w15 = getWeekStartDate('2026-04-26', 15);
-    w15.setDate(w15.getDate() + 6);
-    const marathon = parseLocalISODate('2026-04-26');
-    expect(w15.getTime()).toBe(marathon.getTime());
+    const marathon = parseIsoDate('2026-04-26');
+    expect(w15).not.toBeNull();
+    expect(marathon).not.toBeNull();
+    w15!.setDate(w15!.getDate() + 6);
+    expect(w15!.getTime()).toBe(marathon!.getTime());
+  });
+
+  it('returns null or 0 safely for invalid marathon dates', () => {
+    expect(getBuildStartDate('foo')).toBeNull();
+    expect(getBuildStartDate('2026-02-30')).toBeNull();
+    expect(getWeekStartDate('foo', 1)).toBeNull();
+    expect(getCurrentBuildWeek('foo')).toBeNull();
+    expect(getWeeksToMarathon('foo')).toBe(0);
+    expect(getWeeksToMarathon('2026-02-30')).toBe(0);
   });
 
   it('2026-10-11 parses as Sunday 11 October 2026 and Week 1 starts Monday 29 June 2026', () => {
-    const marathon = parseLocalISODate('2026-10-11');
-    expect(marathon.getFullYear()).toBe(2026);
-    expect(marathon.getMonth()).toBe(9); // October (0-indexed)
-    expect(marathon.getDate()).toBe(11);
-    expect(marathon.getDay()).toBe(0); // Sunday
+    const marathon = parseIsoDate('2026-10-11');
+    expect(marathon).not.toBeNull();
+    expect(marathon!.getFullYear()).toBe(2026);
+    expect(marathon!.getMonth()).toBe(9); // October (0-indexed)
+    expect(marathon!.getDate()).toBe(11);
+    expect(marathon!.getDay()).toBe(0); // Sunday
 
     const week1 = getBuildStartDate('2026-10-11');
-    expect(week1.getFullYear()).toBe(2026);
-    expect(week1.getMonth()).toBe(5); // June (0-indexed)
-    expect(week1.getDate()).toBe(29);
-    expect(week1.getDay()).toBe(1); // Monday
-    expect(formatLocalISODate(week1)).toBe('2026-06-29');
+    expect(week1).not.toBeNull();
+    expect(week1!.getFullYear()).toBe(2026);
+    expect(week1!.getMonth()).toBe(5); // June (0-indexed)
+    expect(week1!.getDate()).toBe(29);
+    expect(week1!.getDay()).toBe(1); // Monday
+    expect(formatLocalISODate(week1!)).toBe('2026-06-29');
   });
 
   it('getCurrentBuildWeek returns null for past marathon', () => {
@@ -390,11 +462,12 @@ describe('Date helpers', () => {
   });
 
   it('getAvailableBuildWeeks returns 6 for a race 6 weeks away and 15 for 15+ weeks away', () => {
-    const base = parseLocalISODate('2026-05-03'); // Sunday
+    const base = parseIsoDate('2026-05-03')!; // Sunday
     expect(getAvailableBuildWeeks('2026-06-14', base)).toBe(6); // 42 days
     expect(getAvailableBuildWeeks('2026-06-28', base)).toBe(8); // 56 days
     expect(getAvailableBuildWeeks('2026-10-11', base)).toBe(15); // 23 weeks
     expect(getAvailableBuildWeeks('2026-01-01', base)).toBe(15); // past
+    expect(getAvailableBuildWeeks('foo', base)).toBe(15); // invalid
   });
 });
 

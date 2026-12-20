@@ -31,7 +31,7 @@ import { getPlanByHours } from '../../lib/training-plans';
 import {
   formatLocalISODate,
   getAvailableBuildWeeks,
-  parseLocalISODate,
+  parseIsoDate,
 } from '../../lib/marathon-build';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
@@ -282,10 +282,10 @@ export default function TrainingForm({ locale }: Props) {
 
   const shortBuildWeeks = useMemo(() => {
     if (!marathonDate) return null;
-    const target = parseLocalISODate(marathonDate);
+    const target = parseIsoDate(marathonDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    if (Number.isNaN(target.getTime()) || target < today) return null;
+    if (!target || target < today) return null;
     const weeks = getAvailableBuildWeeks(marathonDate, today);
     return weeks < 15 ? weeks : null;
   }, [marathonDate]);
