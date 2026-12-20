@@ -7,6 +7,7 @@ import {
   useTranslations,
 } from '../i18n/ui';
 import { getAlternateSeoPath } from '../lib/seo-pages';
+import { buildSupportUrl } from '../lib/support';
 import Logo from './Logo.astro';
 
 interface Props {
@@ -44,7 +45,7 @@ const languageMenuLabel = {
     <div class="header-actions">
       <a
         class="coffee-link"
-        href="https://buymeacoffee.com/jramosg"
+        href={buildSupportUrl('header', locale)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={t('support.floatingButton')}
@@ -56,6 +57,7 @@ const languageMenuLabel = {
           <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z"></path>
           <path d="M34 21h3a5 5 0 0 1 0 10h-3"></path>
         </svg>
+        <span class="coffee-label-compact">{t('support.compactButton')}</span>
         <span class="coffee-label">{t('support.floatingButton')}</span>
       </a>
       <details class="lang-menu">
@@ -121,6 +123,24 @@ const languageMenuLabel = {
     <a href={`/${locale}`} class="mobile-nav-link">{t('nav.home')}</a>
     <a href={`/${locale}/plan`} class="mobile-nav-link">{t('nav.plan')}</a>
   </nav>
+
+  <div class="mobile-support">
+    <a
+      class="mobile-coffee-link"
+      href={buildSupportUrl('mobile-menu', locale)}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-monetization="support"
+      data-placement="mobile-menu"
+      data-item="buy-me-a-coffee"
+    >
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z"></path>
+        <path d="M34 21h3a5 5 0 0 1 0 10h-3"></path>
+      </svg>
+      <span>{t('support.floatingButton')}</span>
+    </a>
+  </div>
 
   <div class="mobile-lang">
     <p class="mobile-lang-label">{languageMenuLabel}</p>
@@ -275,12 +295,41 @@ const languageMenuLabel = {
     stroke-linejoin: round;
   }
 
-  /* Icon only on small screens, so the logo and menu still fit. */
+  /* Compact label on small screens so the logo, support CTA, and menu fit without overflow. */
+  .coffee-label-compact {
+    display: inline;
+  }
+
   .coffee-label {
     display: none;
   }
 
+  @media (max-width: 559px) {
+    .header-container {
+      gap: var(--space-2);
+    }
+
+    .header-actions {
+      gap: var(--space-2);
+    }
+
+    .coffee-link {
+      gap: 0.35rem;
+      padding: 0 0.7rem;
+      font-size: var(--text-xs);
+    }
+
+    .coffee-link svg {
+      width: 1.05rem;
+      height: 1.05rem;
+    }
+  }
+
   @media (min-width: 560px) {
+    .coffee-label-compact {
+      display: none;
+    }
+
     .coffee-label {
       display: inline;
     }
@@ -519,6 +568,42 @@ const languageMenuLabel = {
     font-family: var(--font-display);
     font-size: var(--text-3xl);
     font-weight: 500;
+  }
+
+  .mobile-support {
+    padding-top: var(--space-6);
+  }
+
+  .mobile-coffee-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.7rem 1.25rem;
+    color: var(--ink);
+    background: #ffdd00;
+    border-radius: var(--radius-full);
+    font-size: var(--text-base);
+    font-weight: 700;
+    transition: transform var(--transition-fast);
+  }
+
+  .mobile-coffee-link:hover {
+    color: var(--ink);
+    transform: translateY(-1px);
+  }
+
+  .mobile-coffee-link svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
   }
 
   .mobile-lang {

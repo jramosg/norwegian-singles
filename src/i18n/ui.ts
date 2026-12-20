@@ -237,8 +237,24 @@ export const ui = {
     'support.floatingMessage':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
     'support.floatingButton': 'Invítame a un café',
+    'support.compactButton': 'Café',
     'support.floatingAria':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
+    'support.plan.message':
+      '¿Tu plan semanal está listo? Ayuda a mantener Norwegian Singles gratis con un café',
+    'support.plan.sub':
+      'Cada café financia mejoras del planificador como exportación al reloj y nuevos bloques de maratón.',
+    'support.vdotResults.message':
+      '¿Te sirvieron tus ritmos VDOT? Invítame a un café para seguir mejorando la calculadora',
+    'support.vdotResults.sub':
+      'Sin muros de pago ni anuncios: el apoyo de la comunidad mantiene gratis estas tablas.',
+    'support.landing.message':
+      '¿Te ayuda este planificador gratuito? Impulsa las próximas funciones con un café',
+    'support.landing.sub':
+      'Ayuda a financiar funciones como envío al reloj, impresión de calendarios y mejoras del método.',
+    'support.postSharePrompt':
+      '¿Disfrutando de tu plan de entrenamiento? Mantén Norwegian Singles gratis con un café.',
+    'support.dismiss': 'Cerrar aviso',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles, ritmos y planes NSA/NSM',
@@ -442,8 +458,24 @@ export const ui = {
     'support.floatingMessage':
       'Enjoying the free training planner? Fuel the next features with a coffee',
     'support.floatingButton': 'Buy me a coffee',
+    'support.compactButton': 'Coffee',
     'support.floatingAria':
       'Enjoying the free training planner? Fuel the next features with a coffee',
+    'support.plan.message':
+      'Ready to train with your weekly plan? Keep Norwegian Singles free with a coffee',
+    'support.plan.sub':
+      'Every coffee helps fund planner upgrades like send-to-watch workouts and new training blocks.',
+    'support.vdotResults.message':
+      'Found your VDOT training paces helpful? Support the calculator with a coffee',
+    'support.vdotResults.sub':
+      'No paywalls or clutter—reader support keeps these pace tables free for every runner.',
+    'support.landing.message':
+      'Enjoying the free training planner? Fuel the next features with a coffee',
+    'support.landing.sub':
+      'Help fund future features like sending to watch, calendar print, and more.',
+    'support.postSharePrompt':
+      'Enjoying your training plan? Keep Norwegian Singles free with a coffee.',
+    'support.dismiss': 'Dismiss banner',
 
     // SEO
     'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
@@ -654,8 +686,24 @@ export const ui = {
     'support.floatingMessage':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
     'support.floatingButton': 'Offrimi un caffè',
+    'support.compactButton': 'Caffè',
     'support.floatingAria':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
+    'support.plan.message':
+      'Il tuo piano settimanale è pronto? Mantieni gratuito Norwegian Singles con un caffè',
+    'support.plan.sub':
+      'Ogni caffè aiuta a finanziare novità del piano come l’invio all’orologio e nuovi blocchi.',
+    'support.vdotResults.message':
+      'Utili i tuoi ritmi VDOT? Sostieni il calcolatore con un caffè',
+    'support.vdotResults.sub':
+      'Niente paywall né abbonamenti: il supporto dei runner mantiene gratuite queste tabelle.',
+    'support.landing.message':
+      'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
+    'support.landing.sub':
+      'Aiuta a finanziare nuove funzioni, come l’invio all’orologio e la stampa del calendario.',
+    'support.postSharePrompt':
+      'Ti piace il tuo piano di allenamento? Mantieni gratuito Norwegian Singles con un caffè.',
+    'support.dismiss': 'Chiudi avviso',
 
     // SEO
     'seo.title': 'Calcolatore Norwegian Singles: ritmi e piani NSA / NSM',
@@ -864,8 +912,24 @@ export const ui = {
     'support.floatingMessage':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
     'support.floatingButton': 'Me pague um café',
+    'support.compactButton': 'Café',
     'support.floatingAria':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
+    'support.plan.message':
+      'Plano semanal pronto para treinar? Mantenha o Norwegian Singles gratuito com um café',
+    'support.plan.sub':
+      'Cada café ajuda a financiar melhorias como envio para o relógio e novos blocos de treino.',
+    'support.vdotResults.message':
+      'Os seus ritmos VDOT ajudaram? Apoie a calculadora com um café',
+    'support.vdotResults.sub':
+      'Sem paywalls nem assinaturas: o apoio da comunidade mantém estas tabelas gratuitas.',
+    'support.landing.message':
+      'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
+    'support.landing.sub':
+      'Ajude a financiar novos recursos, como envio para o relógio e impressão do calendário.',
+    'support.postSharePrompt':
+      'Curtindo o seu plano de treino? Mantenha o Norwegian Singles gratuito com um café.',
+    'support.dismiss': 'Fechar aviso',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles: ritmos e planos NSA / NSM',
@@ -1041,8 +1105,24 @@ export const ui = {
     'support.floatingMessage':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
     'support.floatingButton': '커피 후원',
+    'support.compactButton': '후원',
     'support.floatingAria':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
+    'support.plan.message':
+      '주간 훈련 플랜이 준비되셨나요? 커피 한 잔으로 Norwegian Singles를 무료로 유지해 주세요',
+    'support.plan.sub':
+      '후원금은 워치 전송과 새로운 훈련 블록 같은 플래너 기능 개선에 쓰입니다.',
+    'support.vdotResults.message':
+      'VDOT 훈련 페이스가 도움이 되셨나요? 커피 한 잔으로 계산기를 응원해 주세요',
+    'support.vdotResults.sub':
+      '유료 결제 없이 누구나 무료로 페이스 표를 이용할 수 있도록 러너들의 후원으로 운영됩니다.',
+    'support.landing.message':
+      '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
+    'support.landing.sub':
+      '워치 전송, 캘린더 출력 등 향후 기능 개발을 도와주세요.',
+    'support.postSharePrompt':
+      '훈련 플랜이 마음에 드시나요? 커피 한 잔으로 Norwegian Singles를 무료로 유지해 주세요.',
+    'support.dismiss': '배너 닫기',
 
     // SEO
     'seo.title': 'NSM 러닝 계산기, Norwegian Singles 페이스와 훈련 플랜',
@@ -1246,8 +1326,24 @@ export const ui = {
     'support.floatingMessage':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
     'support.floatingButton': 'Spendier mir einen Kaffee',
+    'support.compactButton': 'Kaffee',
     'support.floatingAria':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
+    'support.plan.message':
+      'Dein Wochenplan steht? Halte Norwegian Singles mit einem Kaffee kostenlos',
+    'support.plan.sub':
+      'Jeder Kaffee hilft, neue Planer-Funktionen wie den Uhren-Export und weitere Blöcke zu finanzieren.',
+    'support.vdotResults.message':
+      'Waren deine VDOT-Paces hilfreich? Unterstütze den Rechner mit einem Kaffee',
+    'support.vdotResults.sub':
+      'Keine Bezahlschranke: Dank Unterstützung aus der Community bleiben diese Tabellen kostenlos.',
+    'support.landing.message':
+      'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
+    'support.landing.sub':
+      'Hilf, künftige Funktionen wie Senden an die Uhr, Kalenderdruck und mehr zu finanzieren.',
+    'support.postSharePrompt':
+      'Gefällt dir dein Trainingsplan? Halte Norwegian Singles mit einem Kaffee kostenlos.',
+    'support.dismiss': 'Hinweis schließen',
 
     // SEO
     'seo.title': 'Norwegian Singles Rechner: NSA / NSM Paces und Pläne',
@@ -1453,8 +1549,24 @@ export const ui = {
     'support.floatingMessage':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
     'support.floatingButton': 'Offre-moi un café',
+    'support.compactButton': 'Café',
     'support.floatingAria':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
+    'support.plan.message':
+      'Ton plan hebdomadaire est prêt ? Garde Norwegian Singles gratuit avec un café',
+    'support.plan.sub':
+      "Chaque café aide à financer des nouveautés comme l'envoi vers la montre et de nouveaux blocs.",
+    'support.vdotResults.message':
+      'Tes allures VDOT te sont utiles ? Soutiens le calculateur avec un café',
+    'support.vdotResults.sub':
+      'Sans abonnement ni mur payant : ton soutien garde ces tableaux gratuits pour tous les coureurs.',
+    'support.landing.message':
+      'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
+    'support.landing.sub':
+      "Aide à financer les futures fonctions comme l'envoi à la montre, l'impression du calendrier et plus.",
+    'support.postSharePrompt':
+      'Ton plan te plaît ? Garde Norwegian Singles gratuit avec un café.',
+    'support.dismiss': 'Fermer la bannière',
 
     // SEO
     'seo.title': 'Calculateur Norwegian Singles : allures et plans NSA / NSM',
