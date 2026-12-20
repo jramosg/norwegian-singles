@@ -5,7 +5,8 @@ export type AnalyticsEvent =
   | 'plan_share'
   | 'plan_share_image'
   | 'affiliate_click'
-  | 'support_click';
+  | 'support_click'
+  | 'truelabs_click';
 
 type AnalyticsPayload = Record<string, string | number | boolean | undefined>;
 

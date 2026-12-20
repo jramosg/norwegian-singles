@@ -103,7 +103,7 @@ const languageMenuLabel = {
 </header>
 
 <!-- Mobile Menu -->
-<div class="mobile-menu" id="mobile-menu">
+<dialog class="mobile-menu" id="mobile-menu" aria-label={t('nav.mobileMenu')}>
   <div class="mobile-menu-header">
     <Logo href={`/${locale}`} />
     <button
@@ -139,7 +139,7 @@ const languageMenuLabel = {
       })}
     </div>
   </div>
-</div>
+</dialog>
 
 <style>
   .header {
@@ -433,31 +433,47 @@ const languageMenuLabel = {
     position: fixed;
     inset: 0;
     z-index: var(--z-modal);
-    display: flex;
-    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
     padding: 0 var(--space-4) var(--space-6);
     overflow-y: auto;
     background: var(--snow);
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(-8px);
-    transition:
-      opacity var(--transition-base),
-      transform var(--transition-base),
-      visibility 0s linear 200ms;
+    color: var(--ink);
   }
 
-  .mobile-menu.is-open {
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity var(--transition-base),
-      transform var(--transition-base);
+  .mobile-menu[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-menu::backdrop {
+    background: transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-menu[open] {
+      opacity: 1;
+      transform: none;
+      transition:
+        opacity var(--transition-base),
+        transform var(--transition-base);
+    }
+
+    @starting-style {
+      .mobile-menu[open] {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+    }
   }
 
   @media (min-width: 768px) {
-    .mobile-menu {
+    .mobile-menu,
+    .mobile-menu[open] {
       display: none;
     }
   }
@@ -546,26 +562,54 @@ const languageMenuLabel = {
 <script>
   import { trackEvent } from '../lib/analytics';
 
-  const menuToggle = document.getElementById('mobile-menu-toggle');
-  const menuClose = document.getElementById('mobile-menu-close');
-  const mobileMenu = document.getElementById('mobile-menu');
+  const menuToggle = document.getElementById(
+    'mobile-menu-toggle',
+  ) as HTMLButtonElement | null;
+  const menuClose = document.getElementById(
+    'mobile-menu-close',
+  ) as HTMLButtonElement | null;
+  const mobileMenu = document.getElementById(
+    'mobile-menu',
+  ) as HTMLDialogElement | null;
 
   const header = document.getElementById('site-header');
 
-  const setMenuOpen = (open: boolean) => {
-    mobileMenu?.classList.toggle('is-open', open);
-    menuToggle?.setAttribute('aria-expanded', String(open));
-    document.body.style.overflow = open ? 'hidden' : '';
-    if (open) menuClose?.focus();
+  let restoreFocusOnClose = true;
+
+  const openMenu = () => {
+    if (!mobileMenu || mobileMenu.open) return;
+    restoreFocusOnClose = true;
+    mobileMenu.showModal();
+    menuToggle?.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+    menuClose?.focus();
   };
 
-  menuToggle?.addEventListener('click', () => setMenuOpen(true));
-  menuClose?.addEventListener('click', () => setMenuOpen(false));
+  const closeMenu = ({ restoreFocus = true } = {}) => {
+    if (!mobileMenu || !mobileMenu.open) return;
+    restoreFocusOnClose = restoreFocus;
+    mobileMenu.close();
+  };
+
+  menuToggle?.addEventListener('click', openMenu);
+  menuClose?.addEventListener('click', () => closeMenu());
   mobileMenu?.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => setMenuOpen(false));
+    link.addEventListener('click', () => closeMenu({ restoreFocus: false }));
   });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') setMenuOpen(false);
+  mobileMenu?.addEventListener('close', () => {
+    menuToggle?.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+    if (restoreFocusOnClose) {
+      menuToggle?.focus();
+    }
+    restoreFocusOnClose = true;
+  });
+
+  const desktopQuery = window.matchMedia('(min-width: 768px)');
+  desktopQuery.addEventListener('change', (event) => {
+    if (event.matches) {
+      closeMenu({ restoreFocus: false });
+    }
   });
 
   const updateHeader = () =>
