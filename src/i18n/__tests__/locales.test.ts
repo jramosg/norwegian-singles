@@ -68,6 +68,7 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(languageLabels['pt-BR'].og).toBe('pt_BR');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'it')).toBe('6,5 h/settimana');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
+  expect(formatWeeklyPlanLabel('6.5 h/week', 'ko')).toBe('6.5 시간/주');
 });
 
 it('provides localized marathon.print labels for all seven locales', () => {

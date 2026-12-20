@@ -14,9 +14,17 @@ import {
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import {
+  isTrueLabsPreview,
+  commitPlanEdit,
+  resetPlan,
+  syncPlanLinks,
+} from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import { applyUnitToPlan } from '../../lib/form-defaults';
+import TrainingForm from './TrainingForm';
 import {
   sharePlanLink,
   sharePlanCard,
@@ -138,6 +146,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: string;
     copied: string;
     image: string;
+    editInputs: string;
+    reset: string;
+    confirmReset: string;
     sharePlan: string;
     shareImage: string;
     linkCopied: string;
@@ -158,6 +169,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Share',
     copied: 'Copied',
     image: 'Image',
+    editInputs: 'Edit inputs',
+    reset: 'Reset plan',
+    confirmReset: 'Delete your saved plan and start over?',
     sharePlan: 'Share plan',
     shareImage: 'Share as image',
     linkCopied: 'Plan link copied',
@@ -177,6 +191,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Condividi',
     copied: 'Copiato',
     image: 'Immagine',
+    editInputs: 'Modifica dati',
+    reset: 'Azzera piano',
+    confirmReset: 'Eliminare il piano salvato e ricominciare?',
     sharePlan: 'Condividi il piano',
     shareImage: 'Condividi come immagine',
     linkCopied: 'Link del piano copiato',
@@ -196,6 +213,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Compartilhar',
     copied: 'Copiado',
     image: 'Imagem',
+    editInputs: 'Editar dados',
+    reset: 'Redefinir plano',
+    confirmReset: 'Excluir o plano salvo e recomeçar?',
     sharePlan: 'Compartilhar plano',
     shareImage: 'Compartilhar como imagem',
     linkCopied: 'Link do plano copiado',
@@ -215,6 +235,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Compartir',
     copied: 'Copiado',
     image: 'Imagen',
+    editInputs: 'Editar datos',
+    reset: 'Restablecer plan',
+    confirmReset: '¿Borrar el plan guardado y empezar de nuevo?',
     sharePlan: 'Compartir plan',
     shareImage: 'Compartir como imagen',
     linkCopied: 'Enlace del plan copiado',
@@ -234,6 +257,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: '공유',
     copied: '복사됨',
     image: '이미지',
+    editInputs: '입력 수정',
+    reset: '계획 초기화',
+    confirmReset: '저장된 계획을 삭제하고 처음부터 시작할까요?',
     sharePlan: '플랜 공유',
     shareImage: '이미지로 공유',
     linkCopied: '플랜 링크가 복사되었습니다',
@@ -253,6 +279,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Teilen',
     copied: 'Kopiert',
     image: 'Bild',
+    editInputs: 'Eingaben ändern',
+    reset: 'Plan zurücksetzen',
+    confirmReset: 'Gespeicherten Plan löschen und neu beginnen?',
     sharePlan: 'Plan teilen',
     shareImage: 'Als Bild teilen',
     linkCopied: 'Planlink kopiert',
@@ -272,6 +301,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Partager',
     copied: 'Copié',
     image: 'Image',
+    editInputs: 'Modifier les données',
+    reset: 'Réinitialiser le plan',
+    confirmReset: 'Supprimer le plan enregistré et recommencer ?',
     sharePlan: 'Partager le plan',
     shareImage: 'Partager en image',
     linkCopied: 'Lien du plan copié',
@@ -388,10 +420,6 @@ const RECOVERY_COPY: Record<
   },
 };
 
-function isTrueLabsPreview() {
-  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
-}
-
 export default function PlanViewer({ locale }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -412,6 +440,10 @@ function PlanViewerContent({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const editing = draftUnit !== null;
+  const selectedUnit = draftUnit ?? unit;
+  const editorId = useId();
   const tabIdPrefix = useId();
   const tabRefs = useRef<
     Partial<
@@ -487,20 +519,17 @@ function PlanViewerContent({ locale }: Props) {
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
-      if (!urlSucceeded || droppedInvalidMarathonParam) {
-        const qs = encodePlanInput(saved.input);
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}?${qs}`,
-        );
-      }
+      syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
       if (urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
     } else {
       if (urlFailed) {
-        window.history.replaceState(null, '', window.location.pathname);
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.hash,
+        );
         setRecoveryReason('invalid-link');
       } else if (storageReason === 'corrupt-storage') {
         setRecoveryReason('corrupt-storage');
@@ -508,6 +537,33 @@ function PlanViewerContent({ locale }: Props) {
     }
     setLoading(false);
   }, []);
+
+  const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    if (editing) {
+      setDraftUnit(nextUnit);
+      return;
+    }
+    setUnit(nextUnit);
+    if (!plan) return;
+    const updatedPlan = applyUnitToPlan(plan, nextUnit);
+    setPlan(updatedPlan);
+    commitPlanEdit(updatedPlan);
+  };
+
+  const handlePlanUpdate = (updatedPlan: SavedPlan) => {
+    setPlan(updatedPlan);
+    setUnit(updatedPlan.input.unit);
+    commitPlanEdit(updatedPlan);
+    if (
+      (!updatedPlan.input.marathonDate ||
+        !parseIsoDate(updatedPlan.input.marathonDate)) &&
+      tab === 'marathon'
+    ) {
+      setTab('week');
+    }
+    setRecoveryReason(null);
+    setDraftUnit(null);
+  };
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -664,7 +720,7 @@ function PlanViewerContent({ locale }: Props) {
     return {
       nextPlan: getNextPlan(tier as PlanHours),
       nextPlanUrl: nextHours
-        ? `?${encodePlanInput({ ...input, weeklyHours: nextHours })}`
+        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
         : null,
     };
   })();
@@ -782,6 +838,31 @@ function PlanViewerContent({ locale }: Props) {
         <div className="pv-header-actions">
           <button
             type="button"
+            className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
+            onClick={() => setDraftUnit(editing ? null : unit)}
+            aria-expanded={editing}
+            aria-controls={editing ? editorId : undefined}
+            aria-label={text.editInputs}
+          >
+            <svg
+              className="pv-share-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
+            </svg>
+            <span className="pv-share-label">{text.editInputs}</span>
+          </button>
+          <button
+            type="button"
             className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
             onClick={handleShare}
             aria-label={text.sharePlan}
@@ -879,9 +960,9 @@ function PlanViewerContent({ locale }: Props) {
               <button
                 key={u}
                 type="button"
-                aria-pressed={unit === u}
-                className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
+                aria-pressed={selectedUnit === u}
+                className={`unit-toggle-btn ${selectedUnit === u ? 'is-active' : ''}`}
+                onClick={() => handleUnitChange(u)}
               >
                 {u === 'km' ? 'km' : 'mi'}
               </button>
@@ -898,6 +979,29 @@ function PlanViewerContent({ locale }: Props) {
           </p>
         )}
       </div>
+      {/* Inline Plan Editor */}
+      {editing && (
+        <section
+          id={editorId}
+          className="pv-editor"
+          aria-label={text.editInputs}
+        >
+          <TrainingForm
+            locale={locale}
+            compact
+            initialValues={{ ...input, unit: selectedUnit }}
+            onSubmitPlan={handlePlanUpdate}
+            onCancel={() => setDraftUnit(null)}
+          />
+          <button
+            type="button"
+            className="pv-reset"
+            onClick={() => resetPlan(locale, text.confirmReset)}
+          >
+            {text.reset}
+          </button>
+        </section>
+      )}
 
       <TrueLabsCard
         locale={locale}
@@ -1114,14 +1218,22 @@ function PlanViewerContent({ locale }: Props) {
         }
         .pv-header {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: flex-start;
+          gap: var(--space-3);
           margin-bottom: var(--space-6);
         }
         .pv-plan-name { font-size: var(--text-2xl); margin-bottom: var(--space-1); }
         .pv-5k { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
         .pv-5k-val { font-family: var(--font-mono); font-weight: var(--font-bold); color: var(--color-text-secondary); }
-        .pv-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+        .pv-header-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: flex-end;
+          gap: var(--space-2);
+        }
         .pv-share-btn {
           display: inline-flex;
           align-items: center;
@@ -1132,7 +1244,7 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-text-secondary);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-full);
           cursor: pointer;
           white-space: nowrap;
           transition: all var(--transition-fast);
@@ -1140,6 +1252,29 @@ function PlanViewerContent({ locale }: Props) {
         .pv-share-btn:hover {
           color: var(--color-accent-primary);
           border-color: var(--color-accent-primary);
+        }
+        .pv-edit-btn.is-active,
+        .pv-edit-btn.is-active:hover {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-reset {
+          margin-top: var(--space-3);
+          color: var(--ink);
+          text-decoration: underline;
+          font-size: var(--text-sm);
+        }
+        @media print {
+          .pv-editor { display: none; }
+        }
+        .pv-editor {
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          padding: var(--space-5);
+          margin-bottom: var(--space-6);
+          box-shadow: var(--shadow-sm);
         }
         .pv-share-btn.is-copied {
           color: var(--color-easy);
