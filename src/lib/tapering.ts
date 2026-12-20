@@ -8,7 +8,15 @@
  * dayIndex: 0=Mon … 6=Sun — used to look up the normal session.
  */
 
-export type TaperTargetRace = '10k' | 'half' | 'marathon';
+import type { TaperTargetRace } from '../types';
+import {
+  DAYS_OF_WEEK,
+  type DaySession,
+  type SubTSession,
+  type WeeklyPlan,
+} from './training-plans';
+
+export type { TaperTargetRace };
 
 export type TaperDayKind =
   | 'easy_normal' // same duration as the normal week day
@@ -37,6 +45,137 @@ export interface TaperPlan {
   race: TaperTargetRace;
   days: TaperDay[];
 }
+
+export interface AnchoredTaperDay {
+  day: TaperDay;
+  /** Local ISO date string (YYYY-MM-DD) */
+  isoDate: string;
+  /** Weekday key ('monday' … 'sunday') for the actual calendar date */
+  weekdayKey: (typeof DAYS_OF_WEEK)[number];
+  /** Weekday index (0 = Mon, 6 = Sun) for the actual calendar date */
+  weekdayIndex: number;
+}
+
+export interface AnchoredTaperPlan {
+  plan: TaperPlan;
+  targetRaceDate: string;
+  daysUntilRace: number;
+  startIsoDate: string;
+  endIsoDate: string;
+  days: AnchoredTaperDay[];
+}
+
+export type ResolvedTaperSession =
+  | { kind: 'rest' }
+  | { kind: 'easy'; durationMin: number }
+  | { kind: 'double'; morningMin: number; afternoonMin: number }
+  | { kind: 'subt_normal'; reps: number; repDurationMin: number }
+  | { kind: 'subt_modified'; description: string }
+  | { kind: 'race' }
+  | { kind: 'fallback'; description: string };
+
+// Taper leading into a 5 km Race (race on Sunday)
+export const TAPER_5K: TaperPlan = {
+  name: 'Taper into 5K',
+  race: '5k',
+  days: [
+    {
+      day: 'Monday',
+      dayIndex: 0,
+      kind: 'easy_normal',
+      description: 'taper.desc.easy_normal',
+    },
+    {
+      day: 'Tuesday',
+      dayIndex: 1,
+      kind: 'subt_normal',
+      description: 'taper.desc.subt_normal',
+    },
+    {
+      day: 'Wednesday',
+      dayIndex: 2,
+      kind: 'easy_normal',
+      description: 'taper.desc.easy_normal',
+    },
+    {
+      day: 'Thursday',
+      dayIndex: 3,
+      kind: 'subt_modified',
+      description: 'taper.desc.5k_taper_thursday',
+    },
+    {
+      day: 'Friday',
+      dayIndex: 4,
+      kind: 'easy_shorter',
+      factor: 0.7,
+      description: 'taper.desc.easy_shorter_30',
+    },
+    {
+      day: 'Saturday',
+      dayIndex: 5,
+      kind: 'easy_shorter',
+      factor: 0.6,
+      description: 'taper.desc.easy_shorter_40',
+    },
+    {
+      day: 'Sunday',
+      dayIndex: 6,
+      kind: 'race',
+      description: 'taper.desc.race',
+    },
+  ],
+};
+
+// Reverse Taper after a 5 km Race
+export const REVERSE_TAPER_5K: TaperPlan = {
+  name: 'Recovery after 5K',
+  race: '5k',
+  days: [
+    {
+      day: 'Monday',
+      dayIndex: 0,
+      kind: 'easy_shorter',
+      factor: 0.8,
+      description: 'taper.desc.easy_shorter_20',
+    },
+    {
+      day: 'Tuesday',
+      dayIndex: 1,
+      kind: 'subt_modified',
+      description: 'taper.desc.3x10_mp_reduced',
+    },
+    {
+      day: 'Wednesday',
+      dayIndex: 2,
+      kind: 'easy_normal',
+      description: 'taper.desc.easy_normal',
+    },
+    {
+      day: 'Thursday',
+      dayIndex: 3,
+      kind: 'subt_normal',
+      description: 'taper.desc.scheduled_normal_workout',
+    },
+    {
+      day: 'Friday',
+      dayIndex: 4,
+      kind: 'easy_normal',
+      description: 'taper.desc.easy_normal',
+    },
+    {
+      day: 'Saturday',
+      dayIndex: 5,
+      kind: 'subt_normal',
+      description: 'taper.desc.scheduled_normal_workout',
+    },
+    {
+      day: 'Sunday',
+      dayIndex: 6,
+      kind: 'easy_normal',
+      description: 'taper.desc.normal_long_run',
+    },
+  ],
+};
 
 // Table 3.1 — Taper leading into a 10 km Race (race on Sunday)
 export const TAPER_10K: TaperPlan = {
@@ -251,6 +390,7 @@ export const REVERSE_TAPER_HALF: TaperPlan = {
  * Get taper plan for a given race type.
  */
 export function getTaperPlan(race: TaperTargetRace): TaperPlan {
+  if (race === '5k') return TAPER_5K;
   if (race === '10k') return TAPER_10K;
   if (race === 'half') return TAPER_HALF;
   return TAPER_HALF; // marathon fallback (book covers separately)
@@ -260,6 +400,163 @@ export function getTaperPlan(race: TaperTargetRace): TaperPlan {
  * Get reverse taper (recovery) plan for a given race type.
  */
 export function getReverseTaperPlan(race: TaperTargetRace): TaperPlan {
+  if (race === '5k') return REVERSE_TAPER_5K;
   if (race === '10k') return REVERSE_TAPER_10K;
   return REVERSE_TAPER_HALF;
+}
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Parse a YYYY-MM-DD string as a local calendar Date (midnight local time)
+ * without UTC midnight drift. Returns null for invalid dates.
+ */
+export function parseLocalISODate(isoDate: string): Date | null {
+  const match = ISO_DATE_RE.exec(isoDate.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+/** Format a local Date as YYYY-MM-DD without converting through UTC. */
+export function formatLocalISODate(date: Date): string {
+  const y = date.getFullYear().toString().padStart(4, '0');
+  const m = (date.getMonth() + 1).toString().padStart(2, '0');
+  const d = date.getDate().toString().padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Return today's local calendar date as YYYY-MM-DD. */
+export function getTodayLocalISO(now: Date = new Date()): string {
+  return formatLocalISODate(now);
+}
+
+/** Add a signed number of calendar days in local time (DST-safe). */
+export function addLocalDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/**
+ * Compute whole calendar days from `today` (local) to `targetRaceDate` (YYYY-MM-DD).
+ * Positive = upcoming, 0 = race day, negative = past. Returns null if invalid.
+ */
+export function getDaysUntilRace(
+  targetRaceDate: string,
+  today: Date = new Date(),
+): number | null {
+  const race = parseLocalISODate(targetRaceDate);
+  if (!race) return null;
+  const raceUtc = Date.UTC(race.getFullYear(), race.getMonth(), race.getDate());
+  const todayUtc = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  return Math.round((raceUtc - todayUtc) / 86_400_000);
+}
+
+/**
+ * Anchor a 7-day taper or recovery plan to an exact target race date.
+ * - mode === 'taper': day index 6 lands on targetRaceDate (offsets -6..0).
+ * - mode === 'recovery': day index 0 lands on targetRaceDate + 1 day (offsets +1..+7).
+ */
+export function anchorTaperPlan(
+  plan: TaperPlan,
+  targetRaceDate: string,
+  mode: 'taper' | 'recovery',
+  today: Date = new Date(),
+): AnchoredTaperPlan | null {
+  const raceDate = parseLocalISODate(targetRaceDate);
+  if (!raceDate) return null;
+  const daysUntilRace = getDaysUntilRace(targetRaceDate, today);
+  if (daysUntilRace === null) return null;
+
+  const days: AnchoredTaperDay[] = plan.days.map((day, idx) => {
+    const offset = mode === 'taper' ? idx - 6 : idx + 1;
+    const date = addLocalDays(raceDate, offset);
+    const weekdayIndex = (date.getDay() + 6) % 7;
+    return {
+      day,
+      isoDate: formatLocalISODate(date),
+      weekdayKey: DAYS_OF_WEEK[weekdayIndex],
+      weekdayIndex,
+    };
+  });
+
+  return {
+    plan,
+    targetRaceDate: formatLocalISODate(raceDate),
+    daysUntilRace,
+    startIsoDate: days[0].isoDate,
+    endIsoDate: days[days.length - 1].isoDate,
+    days,
+  };
+}
+
+/**
+ * Resolve a TaperDay against a runner's normal weekly plan, preserving rest days
+ * (e.g. 4.5 h/week Monday) and scaling morning/afternoon runs on double-easy days
+ * (e.g. 9 h/week).
+ */
+export function resolveTaperSession(
+  day: TaperDay,
+  weekly: WeeklyPlan,
+): ResolvedTaperSession {
+  const normalSession: DaySession = weekly.days[day.dayIndex];
+
+  switch (day.kind) {
+    case 'rest':
+      return { kind: 'rest' };
+    case 'easy_normal':
+    case 'easy_shorter': {
+      const factor = day.kind === 'easy_shorter' ? (day.factor ?? 1) : 1;
+      if (normalSession.kind === 'rest') {
+        return { kind: 'rest' };
+      }
+      if (normalSession.kind === 'double') {
+        return {
+          kind: 'double',
+          morningMin: Math.round(normalSession.morning.durationMin * factor),
+          afternoonMin: Math.round(
+            normalSession.afternoon.durationMin * factor,
+          ),
+        };
+      }
+      const baseMin =
+        normalSession.kind === 'easy'
+          ? normalSession.durationMin
+          : normalSession.totalDurationMin;
+      return {
+        kind: 'easy',
+        durationMin: Math.round(baseMin * factor),
+      };
+    }
+    case 'subt_normal': {
+      if (normalSession.kind === 'subT') {
+        const s = normalSession as SubTSession;
+        return {
+          kind: 'subt_normal',
+          reps: s.reps,
+          repDurationMin: s.repDurationMin,
+        };
+      }
+      return { kind: 'fallback', description: day.description };
+    }
+    case 'subt_modified':
+      return { kind: 'subt_modified', description: day.description };
+    case 'race':
+      return { kind: 'race' };
+    default:
+      return { kind: 'fallback', description: day.description };
+  }
 }

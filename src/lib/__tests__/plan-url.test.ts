@@ -9,6 +9,8 @@ describe('plan-url', () => {
       raceTime: '1:30:00',
       weeklyHours: 6,
       unit: 'km',
+      targetRace: 'marathon',
+      targetRaceDate: '2027-04-18',
       marathonDate: '2027-04-18',
     };
 
@@ -17,6 +19,42 @@ describe('plan-url', () => {
     );
 
     expect(decoded).toEqual(input);
+  });
+
+  it('round-trips targetRace (tr) and targetRaceDate (td) for 5K, 10K, and Half Marathon', () => {
+    for (const targetRace of ['5k', '10k', 'half'] as const) {
+      const input: UserInput = {
+        raceDistance: '5K',
+        raceTime: '20:00',
+        weeklyHours: 4.5,
+        unit: 'km',
+        targetRace,
+        targetRaceDate: '2026-05-17',
+      };
+
+      const encoded = encodePlanInput(input);
+      expect(encoded).toContain(`tr=${targetRace}`);
+      expect(encoded).toContain('td=2026-05-17');
+
+      const decoded = decodePlanInput(new URLSearchParams(encoded));
+      expect(decoded).toEqual(input);
+    }
+  });
+
+  it('decodes legacy ?m=YYYY-MM-DD links as marathon targetRace plus targetRaceDate and marathonDate', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=21K&rt=1%3A30%3A00&h=6&u=km&m=2027-04-18'),
+    );
+
+    expect(decoded).toMatchObject({
+      raceDistance: '21K',
+      raceTime: '1:30:00',
+      weeklyHours: 6,
+      unit: 'km',
+      targetRace: 'marathon',
+      targetRaceDate: '2027-04-18',
+      marathonDate: '2027-04-18',
+    });
   });
 
   it('round-trips a custom distance result', () => {

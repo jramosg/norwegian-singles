@@ -145,14 +145,22 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Tapering',
+    'taper.title.5k': 'Taper 5K (semana de carrera)',
+    'taper.title.5kShort': 'Taper 5K',
+    'taper.title.recovery5k': 'Recuperación post 5K',
     'taper.title.10k': 'Taper 10K (semana de carrera)',
+    'taper.title.10kShort': 'Taper 10K',
     'taper.title.recovery10k': 'Recuperación post 10K',
     'taper.title.half': 'Taper Media Maratón (semana de carrera)',
+    'taper.title.halfShort': 'Taper Media Maratón',
     'taper.title.recoveryHalf': 'Recuperación post Media Maratón',
     'taper.desc.easy_normal': 'Rodaje fácil normal',
     'taper.desc.subt_normal': 'Entrenamiento sub-umbral normal',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~ritmo 10K (afinación ligera)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min @ ~ritmo HM, últimas 2 repeticiones a ritmo objetivo 10K',
+    'taper.desc.easy_shorter_20': 'Fácil, 20% más corto de lo normal',
     'taper.desc.easy_shorter_30': 'Muy fácil, 30% más corto de lo normal',
     'taper.desc.easy_shorter_40': 'Muy fácil, 40% más corto de lo normal',
     'taper.desc.race': 'Carrera',
@@ -351,14 +359,22 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Tapering',
+    'taper.title.5k': 'Taper into 5K (race week)',
+    'taper.title.5kShort': 'Taper into 5K',
+    'taper.title.recovery5k': 'Recovery after 5K',
     'taper.title.10k': 'Taper into 10K (race week)',
+    'taper.title.10kShort': 'Taper into 10K',
     'taper.title.recovery10k': 'Recovery after 10K',
     'taper.title.half': 'Taper into Half Marathon (race week)',
+    'taper.title.halfShort': 'Taper into Half Marathon',
     'taper.title.recoveryHalf': 'Recovery after Half Marathon',
     'taper.desc.easy_normal': 'Easy as per normal week',
     'taper.desc.subt_normal': 'Normal sub-T workout',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~10K pace (light sharpening)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min @ ~HM pace, last 2 reps at goal 10K pace',
+    'taper.desc.easy_shorter_20': 'Easy, 20% shorter than normal',
     'taper.desc.easy_shorter_30': 'Very easy, 30% shorter than normal',
     'taper.desc.easy_shorter_40': 'Very easy, 40% shorter than normal',
     'taper.desc.race': 'Race',
@@ -557,14 +573,23 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Scarico pre-gara',
+    'taper.title.5k': 'Scarico per i 5 km (settimana di gara)',
+    'taper.title.5kShort': 'Scarico per i 5 km',
+    'taper.title.recovery5k': 'Recupero dopo i 5 km',
     'taper.title.10k': 'Scarico per i 10 km (settimana di gara)',
+    'taper.title.10kShort': 'Scarico per i 10 km',
     'taper.title.recovery10k': 'Recupero dopo i 10 km',
     'taper.title.half': 'Scarico per la mezza maratona (settimana di gara)',
+    'taper.title.halfShort': 'Scarico per la mezza maratona',
     'taper.title.recoveryHalf': 'Recupero dopo la mezza maratona',
     'taper.desc.easy_normal': 'Corsa lenta come in una settimana normale',
     'taper.desc.subt_normal': 'Normale allenamento sotto soglia',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~ritmo 10 km (rifinitura leggera)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min a circa il ritmo della mezza, ultime 2 ripetute al ritmo obiettivo sui 10 km',
+    'taper.desc.easy_shorter_20':
+      'Lento, durata ridotta del 20% rispetto al solito',
     'taper.desc.easy_shorter_30':
       'Molto lento, durata ridotta del 30% rispetto al solito',
     'taper.desc.easy_shorter_40':
@@ -770,14 +795,22 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Polimento',
+    'taper.title.5k': 'Polimento para os 5 km (semana da prova)',
+    'taper.title.5kShort': 'Polimento para os 5 km',
+    'taper.title.recovery5k': 'Recuperação após os 5 km',
     'taper.title.10k': 'Polimento para os 10 km (semana da prova)',
+    'taper.title.10kShort': 'Polimento para os 10 km',
     'taper.title.recovery10k': 'Recuperação após os 10 km',
     'taper.title.half': 'Polimento para a meia maratona (semana da prova)',
+    'taper.title.halfShort': 'Polimento para a meia maratona',
     'taper.title.recoveryHalf': 'Recuperação após a meia maratona',
     'taper.desc.easy_normal': 'Rodagem leve como em uma semana normal',
     'taper.desc.subt_normal': 'Treino sub-limiar habitual',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~ritmo de 10 km (ajuste leve)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min em ritmo próximo ao de meia maratona, últimas 2 repetições no ritmo-alvo dos 10 km',
+    'taper.desc.easy_shorter_20': 'Leve, duração 20% menor que a habitual',
     'taper.desc.easy_shorter_30': 'Bem leve, duração 30% menor que a habitual',
     'taper.desc.easy_shorter_40': 'Bem leve, duração 40% menor que a habitual',
     'taper.desc.race': 'Prova',
@@ -971,6 +1004,38 @@ export const ui = {
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
 
+    // Tapering
+    'taper.tab': '테이퍼링',
+    'taper.title.5k': '5K 테이퍼링 (레이스 주간)',
+    'taper.title.5kShort': '5K 테이퍼링',
+    'taper.title.recovery5k': '5K 이후 회복',
+    'taper.title.10k': '10K 테이퍼링 (레이스 주간)',
+    'taper.title.10kShort': '10K 테이퍼링',
+    'taper.title.recovery10k': '10K 이후 회복',
+    'taper.title.half': '하프 마라톤 테이퍼링 (레이스 주간)',
+    'taper.title.halfShort': '하프 마라톤 테이퍼링',
+    'taper.title.recoveryHalf': '하프 마라톤 이후 회복',
+    'taper.desc.easy_normal': '평소와 같은 이지 런',
+    'taper.desc.subt_normal': '평소와 같은 Sub-T 훈련',
+    'taper.desc.5k_taper_thursday': '4–6 × 3분 @ ~10K 페이스 (가벼운 마무리)',
+    'taper.desc.10k_taper_thursday':
+      '6–8 × 3분 @ ~하프 페이스, 마지막 2회는 목표 10K 페이스',
+    'taper.desc.easy_shorter_20': '이지 런, 평소보다 20% 짧게',
+    'taper.desc.easy_shorter_30': '매우 가볍게, 평소보다 30% 짧게',
+    'taper.desc.easy_shorter_40': '매우 가볍게, 평소보다 40% 짧게',
+    'taper.desc.race': '레이스',
+    'taper.desc.easy_shorter_20_25': '이지 런, 평소보다 20–25% 짧게',
+    'taper.desc.3x10_mp_reduced': '3 × 10분 @ MP (강도 축소)',
+    'taper.desc.scheduled_normal_workout': '예정된 정상 훈련',
+    'taper.desc.normal_long_run': '평소와 같은 롱런',
+    'taper.desc.half_taper_thursday':
+      '6–8 × 3분 @ MP, 마지막 2회는 목표 하프 페이스',
+    'taper.desc.easy_shorter_50': '매우 가볍게, 평소보다 50% 짧게',
+    'taper.desc.easy_shorter_30_40': '매우 가볍게, 평소보다 30–40% 짧게',
+    'taper.desc.easy_or_shorter_30': '이지 런 또는 평소보다 30% 짧게',
+    'taper.desc.3x6_mp_reduced': '3 × 6분 @ MP (강도 축소)',
+    'taper.desc.long_run_or_15_shorter': '롱런 (피로 시 15% 짧게)',
+
     // Days
     'day.monday': '월요일',
     'day.tuesday': '화요일',
@@ -1152,14 +1217,22 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Tapering',
+    'taper.title.5k': 'Taper auf 5K (Rennwoche)',
+    'taper.title.5kShort': 'Taper auf 5K',
+    'taper.title.recovery5k': 'Erholung nach 5K',
     'taper.title.10k': 'Taper auf 10K (Rennwoche)',
+    'taper.title.10kShort': 'Taper auf 10K',
     'taper.title.recovery10k': 'Erholung nach 10K',
     'taper.title.half': 'Taper auf Halbmarathon (Rennwoche)',
+    'taper.title.halfShort': 'Taper auf Halbmarathon',
     'taper.title.recoveryHalf': 'Erholung nach Halbmarathon',
     'taper.desc.easy_normal': 'Locker wie in einer normalen Woche',
     'taper.desc.subt_normal': 'Normales Sub-T-Training',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~10K-Pace (leichtes Schärfen)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min @ ~HM-Pace, letzte 2 Wdh. im 10K-Zieltempo',
+    'taper.desc.easy_shorter_20': 'Locker, 20 % kürzer als normal',
     'taper.desc.easy_shorter_30': 'Sehr locker, 30 % kürzer als normal',
     'taper.desc.easy_shorter_40': 'Sehr locker, 40 % kürzer als normal',
     'taper.desc.race': 'Rennen',
@@ -1358,14 +1431,22 @@ export const ui = {
 
     // Tapering
     'taper.tab': 'Affûtage',
+    'taper.title.5k': 'Affûtage vers le 5K (semaine de course)',
+    'taper.title.5kShort': 'Affûtage vers le 5K',
+    'taper.title.recovery5k': 'Récupération après le 5K',
     'taper.title.10k': 'Affûtage vers le 10K (semaine de course)',
+    'taper.title.10kShort': 'Affûtage vers le 10K',
     'taper.title.recovery10k': 'Récupération après le 10K',
     'taper.title.half': 'Affûtage vers le semi (semaine de course)',
+    'taper.title.halfShort': 'Affûtage vers le semi',
     'taper.title.recoveryHalf': 'Récupération après le semi',
     'taper.desc.easy_normal': 'Facile comme une semaine normale',
     'taper.desc.subt_normal': 'Séance sous-seuil normale',
+    'taper.desc.5k_taper_thursday':
+      '4–6 × 3 min @ ~allure 10K (léger affûtage)',
     'taper.desc.10k_taper_thursday':
       '6–8 × 3 min @ ~allure semi, 2 dernières répét. à allure objectif 10K',
+    'taper.desc.easy_shorter_20': 'Facile, 20 % plus court que normal',
     'taper.desc.easy_shorter_30': 'Très facile, 30 % plus court que normal',
     'taper.desc.easy_shorter_40': 'Très facile, 40 % plus court que normal',
     'taper.desc.race': 'Course',

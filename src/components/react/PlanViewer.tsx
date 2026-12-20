@@ -4,7 +4,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import type { SavedPlan, Locale, TrainingPaces } from '../../types';
+import type {
+  SavedPlan,
+  Locale,
+  TrainingPaces,
+  TaperTargetRace,
+} from '../../types';
 import {
   formatWeeklyPlanLabel,
   useTranslations,
@@ -31,10 +36,14 @@ import type {
   PlanHours,
 } from '../../lib/training-plans';
 import {
-  TAPER_10K,
-  REVERSE_TAPER_10K,
-  TAPER_HALF,
-  REVERSE_TAPER_HALF,
+  getTaperPlan,
+  getReverseTaperPlan,
+  anchorTaperPlan,
+  parseLocalISODate,
+  getTodayLocalISO,
+  resolveTaperSession,
+  type AnchoredTaperPlan,
+  type TaperDay,
 } from '../../lib/tapering';
 import {
   MARATHON_BUILD,
@@ -120,6 +129,119 @@ function isTrueLabsPreview() {
   return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
 }
 
+type TaperFilterRace = '5k' | '10k' | 'half';
+
+const TARGET_RACE_LABELS: Record<TaperTargetRace, Record<Locale, string>> = {
+  '5k': {
+    en: '5K',
+    it: '5K',
+    'pt-BR': '5K',
+    es: '5K',
+    ko: '5K',
+    de: '5K',
+    fr: '5K',
+  },
+  '10k': {
+    en: '10K',
+    it: '10K',
+    'pt-BR': '10K',
+    es: '10K',
+    ko: '10K',
+    de: '10K',
+    fr: '10K',
+  },
+  half: {
+    en: 'Half Marathon',
+    it: 'Mezza maratona',
+    'pt-BR': 'Meia maratona',
+    es: 'Media Maratón',
+    ko: '하프 마라톤',
+    de: 'Halbmarathon',
+    fr: 'Semi-marathon',
+  },
+  marathon: {
+    en: 'Marathon',
+    it: 'Maratona',
+    'pt-BR': 'Maratona',
+    es: 'Maratón',
+    ko: '마라톤',
+    de: 'Marathon',
+    fr: 'Marathon',
+  },
+};
+
+function initialTaperRace(targetRace?: TaperTargetRace): TaperFilterRace {
+  if (targetRace === '5k' || targetRace === '10k' || targetRace === 'half') {
+    return targetRace;
+  }
+  return '5k';
+}
+
+function formatCountdown(days: number, locale: Locale): string {
+  const weeks = Math.floor(Math.max(0, days) / 7);
+  const remDays = Math.max(0, days) % 7;
+
+  const copy = {
+    en: {
+      today: 'Race day!',
+      past: 'Race completed',
+      w: (n: number) => `${n} ${n === 1 ? 'week' : 'weeks'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
+      toRace: (parts: string) => `${parts} to race`,
+    },
+    it: {
+      today: 'Giorno di gara!',
+      past: 'Gara completata',
+      w: (n: number) => `${n} ${n === 1 ? 'settimana' : 'settimane'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'giorno' : 'giorni'}`,
+      toRace: (parts: string) => `${parts} alla gara`,
+    },
+    'pt-BR': {
+      today: 'Dia da prova!',
+      past: 'Prova concluída',
+      w: (n: number) => `${n} ${n === 1 ? 'semana' : 'semanas'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`,
+      toRace: (parts: string) => `${parts} para a prova`,
+    },
+    es: {
+      today: '¡Día de carrera!',
+      past: 'Carrera completada',
+      w: (n: number) => `${n} ${n === 1 ? 'semana' : 'semanas'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`,
+      toRace: (parts: string) => `${parts} para la carrera`,
+    },
+    ko: {
+      today: '레이스 당일!',
+      past: '레이스 완료',
+      w: (n: number) => `${n}주`,
+      d: (n: number) => `${n}일`,
+      toRace: (parts: string) => `레이스까지 ${parts}`,
+    },
+    de: {
+      today: 'Renntag!',
+      past: 'Rennen abgeschlossen',
+      w: (n: number) => `${n} ${n === 1 ? 'Woche' : 'Wochen'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`,
+      toRace: (parts: string) => `${parts} bis zum Rennen`,
+    },
+    fr: {
+      today: 'Jour de course !',
+      past: 'Course terminée',
+      w: (n: number) => `${n} ${n === 1 ? 'semaine' : 'semaines'}`,
+      d: (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`,
+      toRace: (parts: string) => `${parts} avant la course`,
+    },
+  }[locale];
+
+  if (days < 0) return copy.past;
+  if (days === 0) return copy.today;
+  if (weeks > 0 && remDays > 0) {
+    return copy.toRace(`${copy.w(weeks)}, ${copy.d(remDays)}`);
+  }
+  if (weeks > 0) return copy.toRace(copy.w(weeks));
+  return copy.toRace(copy.d(remDays));
+}
+
 export default function PlanViewer({ locale }: Props) {
   const t = useTranslations(locale);
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
@@ -128,6 +250,9 @@ export default function PlanViewer({ locale }: Props) {
   const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
     'week',
   );
+  const [taperRace, setTaperRace] = useState<TaperFilterRace>('5k');
+  const [editingDate, setEditingDate] = useState(false);
+  const [draftRaceDate, setDraftRaceDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
@@ -152,6 +277,7 @@ export default function PlanViewer({ locale }: Props) {
     if (saved) {
       setPlan(saved);
       setUnit(saved.input.unit);
+      setTaperRace(initialTaperRace(saved.input.targetRace));
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the plan so it can be shared from anywhere.
@@ -251,6 +377,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Unit',
       wucd: 'WU+CD incl.',
       recovery: 'recovery',
+      targetRacePrefix: 'Target Race:',
+      editDate: 'Edit date',
+      saveDate: 'Save',
+      clearDate: 'Clear',
+      cancel: 'Cancel',
+      selectDistance: 'Select race distance',
     },
     it: {
       empty: 'Non hai ancora un piano',
@@ -265,6 +397,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Unità',
       wucd: 'risc. e defat. inclusi',
       recovery: 'recupero',
+      targetRacePrefix: 'Gara obiettivo:',
+      editDate: 'Modifica data',
+      saveDate: 'Salva',
+      clearDate: 'Rimuovi',
+      cancel: 'Annulla',
+      selectDistance: 'Seleziona distanza di gara',
     },
     'pt-BR': {
       empty: 'Você ainda não tem um plano',
@@ -279,6 +417,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Unidade',
       wucd: 'aquec. e desaquec. incluídos',
       recovery: 'recuperação',
+      targetRacePrefix: 'Prova alvo:',
+      editDate: 'Editar data',
+      saveDate: 'Salvar',
+      clearDate: 'Limpar',
+      cancel: 'Cancelar',
+      selectDistance: 'Selecionar distância da prova',
     },
     es: {
       empty: 'Aún no tienes un plan',
@@ -293,6 +437,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Unidad',
       wucd: 'cal.+vuelta a calma incl.',
       recovery: 'recup.',
+      targetRacePrefix: 'Carrera objetivo:',
+      editDate: 'Editar fecha',
+      saveDate: 'Guardar',
+      clearDate: 'Quitar',
+      cancel: 'Cancelar',
+      selectDistance: 'Seleccionar distancia de carrera',
     },
     ko: {
       empty: '아직 플랜이 없습니다',
@@ -307,6 +457,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: '단위',
       wucd: '워밍업+쿨다운 포함',
       recovery: '회복',
+      targetRacePrefix: '목표 레이스:',
+      editDate: '날짜 수정',
+      saveDate: '저장',
+      clearDate: '삭제',
+      cancel: '취소',
+      selectDistance: '레이스 거리 선택',
     },
     de: {
       empty: 'Du hast noch keinen Plan',
@@ -321,6 +477,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Einheit',
       wucd: 'inkl. Ein-/Auslaufen',
       recovery: 'Pause',
+      targetRacePrefix: 'Zielrennen:',
+      editDate: 'Datum ändern',
+      saveDate: 'Speichern',
+      clearDate: 'Entfernen',
+      cancel: 'Abbrechen',
+      selectDistance: 'Renndistanz wählen',
     },
     fr: {
       empty: "Tu n'as pas encore de plan",
@@ -335,6 +497,12 @@ export default function PlanViewer({ locale }: Props) {
       unit: 'Unité',
       wucd: 'éch.+retour au calme incl.',
       recovery: 'récup.',
+      targetRacePrefix: 'Course objectif :',
+      editDate: 'Modifier la date',
+      saveDate: 'Enregistrer',
+      clearDate: 'Effacer',
+      cancel: 'Annuler',
+      selectDistance: 'Choisir la distance de course',
     },
   }[locale];
 
@@ -422,7 +590,74 @@ export default function PlanViewer({ locale }: Props) {
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
 
-  const hasMarathon = Boolean(input.marathonDate);
+  const effectiveTargetRace: TaperTargetRace | undefined =
+    input.targetRace ?? (input.marathonDate ? 'marathon' : undefined);
+  const effectiveTargetRaceDate = input.targetRaceDate ?? input.marathonDate;
+  const effectiveMarathonDate =
+    input.targetRace === 'marathon' && input.targetRaceDate
+      ? input.targetRaceDate
+      : input.marathonDate;
+  const hasMarathon = Boolean(effectiveMarathonDate);
+
+  const todayISO = getTodayLocalISO();
+  const activeTaperPlan = getTaperPlan(taperRace);
+  const activeRecoveryPlan = getReverseTaperPlan(taperRace);
+  const anchoredTaper = effectiveTargetRaceDate
+    ? anchorTaperPlan(activeTaperPlan, effectiveTargetRaceDate, 'taper')
+    : null;
+  const anchoredRecovery = effectiveTargetRaceDate
+    ? anchorTaperPlan(activeRecoveryPlan, effectiveTargetRaceDate, 'recovery')
+    : null;
+
+  const dateLocaleCode = locale === 'en' ? 'en-US' : locale;
+  const parsedRaceDate = effectiveTargetRaceDate
+    ? parseLocalISODate(effectiveTargetRaceDate)
+    : null;
+  const formattedRaceDate = parsedRaceDate
+    ? parsedRaceDate.toLocaleDateString(dateLocaleCode, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : null;
+
+  const handleUpdateRaceDate = (nextDate: string) => {
+    const cleanDate = nextDate.trim() || undefined;
+    const nextTargetRace: TaperTargetRace | undefined = cleanDate
+      ? (effectiveTargetRace ?? taperRace)
+      : input.targetRace;
+    const updatedInput = {
+      ...input,
+      targetRace: nextTargetRace,
+      targetRaceDate: cleanDate,
+      marathonDate: nextTargetRace === 'marathon' ? cleanDate : undefined,
+    };
+    const updatedPlan: SavedPlan = {
+      ...plan,
+      input: updatedInput,
+      updatedAt: new Date().toISOString(),
+    };
+    setPlan(updatedPlan);
+    if (!isTrueLabsPreview()) savePlan(updatedPlan);
+    const qs = encodePlanInput(updatedInput);
+    window.history.replaceState(null, '', `${window.location.pathname}?${qs}`);
+    setEditingDate(false);
+    if (tab === 'marathon' && !(nextTargetRace === 'marathon' && cleanDate)) {
+      setTab('taper');
+    }
+  };
+
+  const taperTitleKey: Record<TaperFilterRace, TranslationKey> = {
+    '5k': anchoredTaper ? 'taper.title.5kShort' : 'taper.title.5k',
+    '10k': anchoredTaper ? 'taper.title.10kShort' : 'taper.title.10k',
+    half: anchoredTaper ? 'taper.title.halfShort' : 'taper.title.half',
+  };
+  const recoveryTitleKey: Record<TaperFilterRace, TranslationKey> = {
+    '5k': 'taper.title.recovery5k',
+    '10k': 'taper.title.recovery10k',
+    half: 'taper.title.recoveryHalf',
+  };
 
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
@@ -658,53 +893,122 @@ export default function PlanViewer({ locale }: Props) {
       {/* Tab: Taper */}
       {tab === 'taper' && (
         <div className="pv-taper">
+          {anchoredTaper && formattedRaceDate && (
+            <div className="pv-race-banner">
+              <div className="pv-race-banner-left">
+                <div className="pv-race-title">
+                  {text.targetRacePrefix}{' '}
+                  {TARGET_RACE_LABELS[effectiveTargetRace ?? taperRace][locale]}
+                </div>
+                <div className="pv-race-date">{formattedRaceDate}</div>
+              </div>
+              <div className="pv-race-banner-right">
+                {editingDate ? (
+                  <div className="pv-race-edit-form">
+                    <input
+                      type="date"
+                      className="form-input pv-race-date-input"
+                      min={todayISO}
+                      value={draftRaceDate}
+                      onChange={(e) => setDraftRaceDate(e.target.value)}
+                      aria-label={text.editDate}
+                    />
+                    <button
+                      type="button"
+                      className="pv-race-edit-btn pv-race-save-btn"
+                      onClick={() => handleUpdateRaceDate(draftRaceDate)}
+                    >
+                      {text.saveDate}
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-race-edit-btn"
+                      onClick={() => handleUpdateRaceDate('')}
+                    >
+                      {text.clearDate}
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-race-edit-btn"
+                      onClick={() => setEditingDate(false)}
+                    >
+                      {text.cancel}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span className="pv-race-countdown">
+                      {formatCountdown(anchoredTaper.daysUntilRace, locale)}
+                    </span>
+                    <button
+                      type="button"
+                      className="pv-race-edit-btn"
+                      onClick={() => {
+                        setDraftRaceDate(effectiveTargetRaceDate ?? '');
+                        setEditingDate(true);
+                      }}
+                    >
+                      {text.editDate}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="pv-taper-switcher-wrap">
+            <div
+              className="pv-taper-switcher"
+              role="group"
+              aria-label={text.selectDistance}
+            >
+              {(['5k', '10k', 'half'] as const).map((dist) => (
+                <button
+                  key={dist}
+                  type="button"
+                  aria-pressed={taperRace === dist}
+                  className={`pv-taper-pill ${taperRace === dist ? 'is-active' : ''}`}
+                  onClick={() => setTaperRace(dist)}
+                >
+                  {TARGET_RACE_LABELS[dist][locale]}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <TaperTable
-            plan={TAPER_10K}
+            plan={activeTaperPlan}
+            anchored={anchoredTaper}
             weekly={weekly}
             paces={paces}
             unit={unit}
             unitLabel={unitLabel}
             locale={locale}
-            title={t('taper.title.10k')}
+            dateLocaleCode={dateLocaleCode}
+            title={t(taperTitleKey[taperRace])}
+            raceLabel={TARGET_RACE_LABELS[taperRace][locale]}
             t={t}
           />
           <TaperTable
-            plan={REVERSE_TAPER_10K}
+            plan={activeRecoveryPlan}
+            anchored={anchoredRecovery}
             weekly={weekly}
             paces={paces}
             unit={unit}
             unitLabel={unitLabel}
             locale={locale}
-            title={t('taper.title.recovery10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.half')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recoveryHalf')}
+            dateLocaleCode={dateLocaleCode}
+            title={t(recoveryTitleKey[taperRace])}
+            raceLabel={TARGET_RACE_LABELS[taperRace][locale]}
             t={t}
           />
         </div>
       )}
 
       {/* Tab: Marathon Build */}
-      {tab === 'marathon' && input.marathonDate && (
+      {tab === 'marathon' && effectiveMarathonDate && (
         <MarathonBuildTab
-          marathonDate={input.marathonDate}
+          marathonDate={effectiveMarathonDate}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -871,13 +1175,119 @@ export default function PlanViewer({ locale }: Props) {
           margin-top: var(--space-2);
         }
         .pv-recovery-icon { font-size: var(--text-base); flex-shrink: 0; }
-        .pv-taper { display: grid; gap: var(--space-8); }
+        .pv-taper { display: grid; gap: var(--space-6); }
+        .pv-race-banner {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-4);
+          padding: var(--space-4) var(--space-5);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+        }
+        .pv-race-title {
+          font-family: var(--font-serif, Georgia, serif);
+          font-size: var(--text-lg);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
+        .pv-race-date {
+          font-size: var(--text-sm);
+          color: var(--color-text-muted);
+          margin-top: 2px;
+        }
+        .pv-race-banner-right {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-3);
+        }
+        .pv-race-countdown {
+          font-size: var(--text-sm);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          font-variant-numeric: tabular-nums;
+        }
+        .pv-race-edit-btn {
+          padding: var(--space-1) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-full);
+          cursor: pointer;
+          transition: border-color var(--transition-fast), background var(--transition-fast);
+        }
+        .pv-race-edit-btn:hover {
+          border-color: var(--ink);
+        }
+        .pv-race-save-btn {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-race-edit-form {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-race-date-input {
+          padding: var(--space-1) var(--space-2);
+          font-size: var(--text-xs);
+          font-family: var(--font-mono);
+          width: auto;
+        }
+        .pv-taper-switcher-wrap {
+          display: flex;
+          align-items: center;
+        }
+        .pv-taper-switcher {
+          display: inline-flex;
+          align-items: center;
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-full);
+          padding: 3px;
+          gap: 2px;
+        }
+        .pv-taper-pill {
+          padding: var(--space-1) var(--space-4);
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-muted);
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background var(--transition-fast), color var(--transition-fast);
+        }
+        .pv-taper-pill:hover {
+          color: var(--color-text-primary);
+        }
+        .pv-taper-pill.is-active {
+          background: var(--ink);
+          color: var(--color-on-accent);
+        }
         .pv-taper-section {}
-        .pv-taper-title { font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--space-3); }
+        .pv-taper-title {
+          font-family: var(--font-serif, Georgia, serif);
+          font-size: var(--text-lg);
+          font-weight: var(--font-semibold);
+          margin-bottom: var(--space-3);
+        }
         .pv-taper-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-        .pv-taper-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: top; }
-        .pv-taper-table td:first-child { font-weight: var(--font-semibold); color: var(--color-text-secondary); white-space: nowrap; width: 110px; }
+        .pv-taper-table td { padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: baseline; }
+        .pv-taper-date-col { color: var(--color-text-muted); white-space: nowrap; width: 78px; font-variant-numeric: tabular-nums; padding-left: 0; }
+        .pv-taper-day-col { font-weight: var(--font-semibold); color: var(--color-text-primary); white-space: nowrap; width: 115px; }
+        .pv-taper-table td:first-child { padding-left: 0; }
         .pv-taper-table td:last-child { color: var(--color-text-primary); }
+        .pv-taper-table td.pv-taper-rest { color: var(--color-text-muted); }
+        .pv-taper-table td.pv-taper-race { color: var(--color-accent-primary); font-weight: var(--font-semibold); }
         .pv-taper-table tr:last-child td { border-bottom: none; }
         @media (max-width: 520px) {
           .pv-tab {
@@ -928,77 +1338,131 @@ function PaceCard({
   );
 }
 
-function getEasyMinutes(session: DaySession): number {
-  if (session.kind === 'easy') return session.durationMin;
-  if (session.kind === 'double')
-    return session.morning.durationMin + session.afternoon.durationMin;
-  if (session.kind === 'subT') return session.totalDurationMin;
-  return 30; // rest day fallback
+function formatShortCalendarDate(
+  isoDate: string,
+  dateLocaleCode: string,
+): string {
+  const d = parseLocalISODate(isoDate);
+  if (!d) return isoDate;
+  return d.toLocaleDateString(dateLocaleCode, {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 function TaperTable({
   plan,
+  anchored,
   weekly,
   paces,
   unit,
   unitLabel,
   locale,
+  dateLocaleCode,
   title,
+  raceLabel,
   t,
 }: {
   plan: import('../../lib/tapering').TaperPlan;
+  anchored: AnchoredTaperPlan | null;
   weekly: import('../../lib/training-plans').WeeklyPlan;
   paces: import('../../types').TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
   locale: Locale;
+  dateLocaleCode: string;
   title: string;
+  raceLabel: string;
   t: (key: TranslationKey) => string;
 }) {
   const mpLabel = `${formatPace(paces.marathonPace, unit)} ${unitLabel}`;
-  const taperDayLabel = (day: string) =>
-    DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
+  const taperDayLabel = (dayKey: string) =>
+    DAY_LABELS[dayKey.toLowerCase()]?.[locale] ?? dayKey;
 
-  const descFor = (d: import('../../lib/tapering').TaperDay): string => {
-    const normalSession = weekly.days[d.dayIndex];
-    const normalMin = getEasyMinutes(normalSession);
+  const heading = anchored
+    ? `${title} (${formatShortCalendarDate(anchored.startIsoDate, dateLocaleCode)} – ${formatShortCalendarDate(anchored.endIsoDate, dateLocaleCode)})`
+    : title;
 
-    switch (d.kind) {
-      case 'easy_normal':
-        return `${t('plan.easyRun')} ${normalMin} min`;
-      case 'easy_shorter': {
-        const computed = Math.round(normalMin * (d.factor ?? 1));
-        return `${t('plan.easyRun')} ${computed} min`;
-      }
-      case 'subt_normal': {
-        if (normalSession.kind === 'subT') {
-          const s = normalSession as SubTSession;
-          return `${s.reps} × ${s.repDurationMin} min (${t('plan.normalWorkout')})`;
-        }
-        return t(d.description as TranslationKey);
-      }
+  const formatRow = (
+    d: TaperDay,
+  ): { text: string; tone: 'default' | 'rest' | 'race' } => {
+    const resolved = resolveTaperSession(d, weekly);
+
+    switch (resolved.kind) {
+      case 'rest':
+        return { text: t('session.rest'), tone: 'rest' };
+      case 'easy':
+        return {
+          text: `${t('plan.easyRun')} ${resolved.durationMin} min`,
+          tone: 'default',
+        };
+      case 'double':
+        return {
+          text: `${t('plan.doubleEasy')} (${t('plan.morning')} ${resolved.morningMin} min · ${t('plan.afternoon')} ${resolved.afternoonMin} min)`,
+          tone: 'default',
+        };
+      case 'subt_normal':
+        return {
+          text: `${resolved.reps} × ${resolved.repDurationMin} min (${t('plan.normalWorkout')})`,
+          tone: 'default',
+        };
       case 'subt_modified':
-        // Inject the actual MP pace into the description where it says "@ MP"
-        return t(d.description as TranslationKey).replace(
-          /@ (?:MP|AM)/,
-          `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
-        );
+        return {
+          text: t(resolved.description as TranslationKey).replace(
+            /@ (?:MP|AM)/,
+            `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
+          ),
+          tone: 'default',
+        };
       case 'race':
-        return t('session.race');
+        return {
+          text: `${t('session.race')} (${raceLabel})`,
+          tone: 'race',
+        };
       default:
-        return t(d.description as TranslationKey);
+        return {
+          text: t(resolved.description as TranslationKey),
+          tone: 'default',
+        };
     }
   };
 
+  const rows = anchored
+    ? anchored.days.map((entry) => ({
+        key: `${entry.isoDate}-${entry.day.dayIndex}`,
+        dateLabel: formatShortCalendarDate(entry.isoDate, dateLocaleCode),
+        dayName: taperDayLabel(entry.weekdayKey),
+        ...formatRow(entry.day),
+      }))
+    : plan.days.map((d) => ({
+        key: d.day,
+        dateLabel: null as string | null,
+        dayName: taperDayLabel(d.day),
+        ...formatRow(d),
+      }));
+
   return (
     <div className="pv-taper-section">
-      <h3 className="pv-taper-title">{title}</h3>
+      <h3 className="pv-taper-title">{heading}</h3>
       <table className="pv-taper-table">
         <tbody>
-          {plan.days.map((d) => (
-            <tr key={d.day}>
-              <td>{taperDayLabel(d.day)}</td>
-              <td>{descFor(d)}</td>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              {row.dateLabel !== null && (
+                <td className="pv-taper-date-col">{row.dateLabel}</td>
+              )}
+              <td className="pv-taper-day-col">{row.dayName}</td>
+              <td
+                className={
+                  row.tone === 'rest'
+                    ? 'pv-taper-rest'
+                    : row.tone === 'race'
+                      ? 'pv-taper-race'
+                      : undefined
+                }
+              >
+                {row.text}
+              </td>
             </tr>
           ))}
         </tbody>

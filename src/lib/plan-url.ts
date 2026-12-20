@@ -3,9 +3,20 @@
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
  */
 
-import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
+import {
+  DISTANCE_METERS,
+  type TaperTargetRace,
+  type UserInput,
+  type Unit,
+} from '../types';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
+const taperTargetRaces = new Set<TaperTargetRace>([
+  '5k',
+  '10k',
+  'half',
+  'marathon',
+]);
 
 /** Build a query string (without leading "?") from the user's plan input. */
 export function encodePlanInput(input: UserInput): string {
@@ -22,6 +33,8 @@ export function encodePlanInput(input: UserInput): string {
   if (input.time10K) params.set('t10', input.time10K);
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
+  if (input.targetRace) params.set('tr', input.targetRace);
+  if (input.targetRaceDate) params.set('td', input.targetRaceDate);
   if (input.marathonDate) params.set('m', input.marathonDate);
   return params.toString();
 }
@@ -47,7 +60,23 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
 
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
-  const marathonDate = params.get('m') ?? undefined;
+  const rawTargetRace = params.get('tr');
+  let targetRace: TaperTargetRace | undefined = taperTargetRaces.has(
+    (rawTargetRace || '') as TaperTargetRace,
+  )
+    ? (rawTargetRace as TaperTargetRace)
+    : undefined;
+  let targetRaceDate = params.get('td') ?? undefined;
+  const legacyMarathonDate = params.get('m') ?? undefined;
+
+  let marathonDate = legacyMarathonDate;
+  if (!targetRace && !targetRaceDate && legacyMarathonDate) {
+    targetRace = 'marathon';
+    targetRaceDate = legacyMarathonDate;
+    marathonDate = legacyMarathonDate;
+  } else if (targetRace === 'marathon' && targetRaceDate && !marathonDate) {
+    marathonDate = targetRaceDate;
+  }
 
   return {
     time5K,
@@ -60,6 +89,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       customDistance && !params.has('cu') ? customDistance : undefined,
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
+    targetRace,
+    targetRaceDate,
     marathonDate,
   };
 }

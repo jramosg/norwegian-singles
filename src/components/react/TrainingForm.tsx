@@ -7,12 +7,14 @@ import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
+  type TaperTargetRace,
   type UserInput,
   type Locale,
   type RaceDistance,
   type Unit,
   type Distance,
 } from '../../types';
+import { getTodayLocalISO } from '../../lib/tapering';
 import {
   parseTime,
   formatPace,
@@ -251,6 +253,67 @@ const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
+const TARGET_RACE_OPTIONS: ReadonlyArray<{
+  value: TaperTargetRace;
+  labels: Record<Locale, string>;
+}> = [
+  {
+    value: '5k',
+    labels: {
+      en: '5K',
+      it: '5K',
+      'pt-BR': '5K',
+      es: '5K',
+      ko: '5K',
+      de: '5K',
+      fr: '5K',
+    },
+  },
+  {
+    value: '10k',
+    labels: {
+      en: '10K',
+      it: '10K',
+      'pt-BR': '10K',
+      es: '10K',
+      ko: '10K',
+      de: '10K',
+      fr: '10K',
+    },
+  },
+  {
+    value: 'half',
+    labels: {
+      en: 'Half Marathon',
+      it: 'Mezza maratona',
+      'pt-BR': 'Meia maratona',
+      es: 'Media Maratón',
+      ko: '하프 마라톤',
+      de: 'Halbmarathon',
+      fr: 'Semi-marathon',
+    },
+  },
+  {
+    value: 'marathon',
+    labels: {
+      en: 'Marathon',
+      it: 'Maratona',
+      'pt-BR': 'Maratona',
+      es: 'Maratón',
+      ko: '마라톤',
+      de: 'Marathon',
+      fr: 'Marathon',
+    },
+  },
+];
+
+function defaultTargetRaceFor(raceDistance: RaceDistance): TaperTargetRace {
+  if (raceDistance === '10K') return '10k';
+  if (raceDistance === '21K') return 'half';
+  if (raceDistance === '42K') return 'marathon';
+  return '5k';
+}
+
 export default function TrainingForm({ locale }: Props) {
   const t = useTranslations(locale);
   const [raceDistance, setRaceDistance] = useState<RaceDistance>('5K');
@@ -259,7 +322,8 @@ export default function TrainingForm({ locale }: Props) {
   const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>('km');
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState('6');
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
-  const [marathonDate, setMarathonDate] = useState('');
+  const [targetRace, setTargetRace] = useState<TaperTargetRace | ''>('');
+  const [targetRaceDate, setTargetRaceDate] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [distanceOpen, setDistanceOpen] = useState(false);
@@ -269,11 +333,12 @@ export default function TrainingForm({ locale }: Props) {
   const raceDistanceId = useId();
   const raceTimeId = useId();
   const customDistanceId = useId();
-  const marathonDateId = useId();
+  const targetRaceLabelId = useId();
+  const targetRaceDateId = useId();
   const unitLabelId = useId();
 
-  // Earliest selectable marathon date: today (no past dates).
-  const todayISO = new Date().toISOString().slice(0, 10);
+  // Earliest selectable target race date: today in local time (no past dates).
+  const todayISO = getTodayLocalISO();
 
   const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
   const matchedPlan = getPlanByHours(weeklyHours);
@@ -308,15 +373,21 @@ export default function TrainingForm({ locale }: Props) {
           : undefined,
       weeklyHours: matchedPlan.hours,
       unit,
-      marathonDate: marathonDate || undefined,
+      targetRace: targetRace || undefined,
+      targetRaceDate: targetRaceDate || undefined,
+      marathonDate:
+        targetRace === 'marathon' && targetRaceDate
+          ? targetRaceDate
+          : undefined,
     }),
     [
       customDistance,
       customDistanceUnit,
-      marathonDate,
       matchedPlan.hours,
       raceDistance,
       raceTime,
+      targetRace,
+      targetRaceDate,
       unit,
     ],
   );
@@ -498,7 +569,9 @@ export default function TrainingForm({ locale }: Props) {
         locale,
         raceDistance,
         weeklyHours: matchedPlan.hours,
-        hasMarathonDate: Boolean(marathonDate),
+        hasTargetRaceDate: Boolean(targetRaceDate),
+        targetRace: targetRace || undefined,
+        hasMarathonDate: Boolean(targetRace === 'marathon' && targetRaceDate),
         seoPage,
       });
       // Encode the input in the URL so the plan is shareable / bookmarkable.
@@ -527,8 +600,10 @@ export default function TrainingForm({ locale }: Props) {
       rep6: '6-min reps',
       rep10: '10-min reps',
       easyLabel: 'Easy pace',
-      marathonDateLabel: 'Marathon date (optional)',
-      marathonDateHint: 'Generates a 15-week build plan.',
+      targetRaceLabel: 'Target race (optional)',
+      targetRaceDateLabel: 'Target race date',
+      targetRaceHint: 'Adds a countdown and calendar-dated taper week.',
+      marathonDateHint: 'Generates a 15-week marathon build plan.',
       vdotTraining: 'Training',
       vdotEquivalent: 'Equivalent',
       vdotType: 'Type',
@@ -557,8 +632,12 @@ export default function TrainingForm({ locale }: Props) {
       rep6: 'Ripetute di 6 min',
       rep10: 'Ripetute di 10 min',
       easyLabel: 'Ritmo lento',
-      marathonDateLabel: 'Data della maratona (facoltativa)',
-      marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+      targetRaceLabel: 'Gara obiettivo (facoltativa)',
+      targetRaceDateLabel: 'Data della gara obiettivo',
+      targetRaceHint:
+        'Aggiunge il conto alla rovescia e lo scarico con date sul calendario.',
+      marathonDateHint:
+        'Genera un programma di preparazione maratona di 15 settimane.',
       vdotTraining: 'Allenamento',
       vdotEquivalent: 'Equivalenze',
       vdotType: 'Tipo',
@@ -587,8 +666,11 @@ export default function TrainingForm({ locale }: Props) {
       rep6: 'Repetições de 6 min',
       rep10: 'Repetições de 10 min',
       easyLabel: 'Ritmo leve',
-      marathonDateLabel: 'Data da maratona (opcional)',
-      marathonDateHint: 'Gera uma preparação de 15 semanas.',
+      targetRaceLabel: 'Prova alvo (opcional)',
+      targetRaceDateLabel: 'Data da prova alvo',
+      targetRaceHint:
+        'Adiciona contagem regressiva e semana de polimento com datas.',
+      marathonDateHint: 'Gera uma preparação de maratona de 15 semanas.',
       vdotTraining: 'Treino',
       vdotEquivalent: 'Equivalências',
       vdotType: 'Tipo',
@@ -617,8 +699,11 @@ export default function TrainingForm({ locale }: Props) {
       rep6: 'Intervalos 6 min',
       rep10: 'Intervalos 10 min',
       easyLabel: 'Ritmo fácil',
-      marathonDateLabel: 'Fecha del maratón (opcional)',
-      marathonDateHint: 'Genera un plan de 15 semanas.',
+      targetRaceLabel: 'Carrera objetivo (opcional)',
+      targetRaceDateLabel: 'Fecha de la carrera objetivo',
+      targetRaceHint:
+        'Añade cuenta atrás y semana de tapering con fechas en calendario.',
+      marathonDateHint: 'Genera un plan de maratón de 15 semanas.',
       vdotTraining: 'Entrenamiento',
       vdotEquivalent: 'Equivalente',
       vdotType: 'Tipo',
@@ -647,8 +732,10 @@ export default function TrainingForm({ locale }: Props) {
       rep6: '6분 반복',
       rep10: '10분 반복',
       easyLabel: '이지 페이스',
-      marathonDateLabel: '마라톤 날짜(선택)',
-      marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+      targetRaceLabel: '목표 레이스 (선택)',
+      targetRaceDateLabel: '목표 레이스 날짜',
+      targetRaceHint: '카운트다운과 날짜별 테이퍼링 주간을 추가합니다.',
+      marathonDateHint: '15주 마라톤 빌드업 플랜을 생성합니다.',
       vdotTraining: '훈련',
       vdotEquivalent: '등가',
       vdotType: '유형',
@@ -677,8 +764,10 @@ export default function TrainingForm({ locale }: Props) {
       rep6: '6-min-Intervalle',
       rep10: '10-min-Intervalle',
       easyLabel: 'Lockeres Tempo',
-      marathonDateLabel: 'Marathon-Datum (optional)',
-      marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+      targetRaceLabel: 'Zielrennen (optional)',
+      targetRaceDateLabel: 'Datum des Zielrennens',
+      targetRaceHint: 'Fügt einen Countdown und datierte Taper-Wochen hinzu.',
+      marathonDateHint: 'Erstellt einen 15-Wochen-Marathon-Aufbauplan.',
       vdotTraining: 'Training',
       vdotEquivalent: 'Äquivalent',
       vdotType: 'Typ',
@@ -707,8 +796,11 @@ export default function TrainingForm({ locale }: Props) {
       rep6: 'Répét. 6 min',
       rep10: 'Répét. 10 min',
       easyLabel: 'Allure facile',
-      marathonDateLabel: 'Date du marathon (optionnel)',
-      marathonDateHint: 'Génère un plan de 15 semaines.',
+      targetRaceLabel: 'Course objectif (optionnel)',
+      targetRaceDateLabel: 'Date de la course objectif',
+      targetRaceHint:
+        "Ajoute un compte à rebours et une semaine d'affûtage datée.",
+      marathonDateHint: 'Génère un plan marathon de 15 semaines.',
       vdotTraining: 'Entraînement',
       vdotEquivalent: 'Équivalent',
       vdotType: 'Type',
@@ -859,20 +951,57 @@ export default function TrainingForm({ locale }: Props) {
           </p>
         </div>
 
-        {/* Marathon date */}
+        {/* Target race (optional) */}
         <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-          <label className="form-label" htmlFor={marathonDateId}>
-            {T.marathonDateLabel}
-          </label>
-          <input
-            id={marathonDateId}
-            type="date"
-            className="form-input tf-date-input"
-            min={todayISO}
-            value={marathonDate}
-            onChange={(e) => setMarathonDate(e.target.value)}
-          />
-          <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
+          <span className="form-label" id={targetRaceLabelId}>
+            {T.targetRaceLabel}
+          </span>
+          <div className="tf-target-race-controls">
+            <div
+              className="tf-unit tf-target-race-pills"
+              role="group"
+              aria-labelledby={targetRaceLabelId}
+            >
+              {TARGET_RACE_OPTIONS.map((option) => {
+                const active = targetRace === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    className={`tf-unit-btn tf-target-race-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      if (active && !targetRaceDate) {
+                        setTargetRace('');
+                      } else {
+                        setTargetRace(option.value);
+                      }
+                    }}
+                  >
+                    {option.labels[locale]}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              id={targetRaceDateId}
+              type="date"
+              aria-label={T.targetRaceDateLabel}
+              className="form-input tf-date-input"
+              min={todayISO}
+              value={targetRaceDate}
+              onChange={(e) => {
+                const nextDate = e.target.value;
+                setTargetRaceDate(nextDate);
+                if (nextDate && !targetRace) {
+                  setTargetRace(defaultTargetRaceFor(raceDistance));
+                }
+              }}
+            />
+          </div>
+          <p className="form-hint tf-hours-hint">
+            {targetRace === 'marathon' ? T.marathonDateHint : T.targetRaceHint}
+          </p>
         </div>
 
         {/* Unit */}
@@ -1143,6 +1272,20 @@ export default function TrainingForm({ locale }: Props) {
         .tf-hours-hint strong {
           color: var(--ink);
           font-weight: var(--font-semibold);
+        }
+        .tf-target-race-controls {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-3);
+        }
+        .tf-target-race-pills {
+          flex-wrap: wrap;
+        }
+        .tf-target-race-btn {
+          min-width: auto;
+          padding: var(--space-2) var(--space-3);
+          white-space: nowrap;
         }
         .tf-date-input {
           max-width: 200px;
