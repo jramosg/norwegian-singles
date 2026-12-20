@@ -12,9 +12,10 @@ interface Props {
   description?: string;
   locale?: Locale;
   structuredData?: Record<string, unknown>[];
+  noindex?: boolean;
 }
 
-const { locale = 'en' } = Astro.props;
+const { locale = 'en', noindex = false } = Astro.props;
 
 const t = useTranslations(locale);
 
@@ -102,7 +103,10 @@ const allStructuredData = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="robots" content="index, follow" />
+    <meta
+      name="robots"
+      content={noindex ? 'noindex, nofollow' : 'index, follow'}
+    />
     <meta name="theme-color" content="#f2f5f8" />
     <meta name="author" content="Jon Ramos" />
 
@@ -114,16 +118,20 @@ const allStructuredData = [
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="describedby" href="/llms.txt" />
 
-    <!-- Canonical & Alternates -->
-    <link rel="canonical" href={canonicalURL.href} />
-    {localeUrls.map(({ lang, url }) => (
-      <link
-        rel="alternate"
-        hreflang={languageLabels[lang].hreflang}
-        href={url.href}
-      />
-    ))}
-    <link rel="alternate" hreflang="x-default" href={defaultURL.href} />
+    {!noindex && (
+      <>
+        <!-- Canonical & Alternates -->
+        <link rel="canonical" href={canonicalURL.href} />
+        {localeUrls.map(({ lang, url }) => (
+          <link
+            rel="alternate"
+            hreflang={languageLabels[lang].hreflang}
+            href={url.href}
+          />
+        ))}
+        <link rel="alternate" hreflang="x-default" href={defaultURL.href} />
+      </>
+    )}
 
     <!-- Open Graph -->
     <meta property="og:title" content={title} />
