@@ -560,6 +560,8 @@ const languageMenuLabel = {
 </style>
 
 <script>
+  import { trackEvent } from '../lib/analytics';
+
   const menuToggle = document.getElementById(
     'mobile-menu-toggle',
   ) as HTMLButtonElement | null;
@@ -621,13 +623,8 @@ const languageMenuLabel = {
       const current = document.documentElement.dataset.locale;
       if (!target || target === current) return;
 
-      const analyticsWindow = window as Window & {
-        dataLayer?: Record<string, string | undefined>[];
-      };
-      analyticsWindow.dataLayer = analyticsWindow.dataLayer || [];
-      analyticsWindow.dataLayer.push({
-        event: 'language_change',
-        from: current,
+      trackEvent('language_change', {
+        locale: current,
         to: target,
         path: window.location.pathname,
       });
