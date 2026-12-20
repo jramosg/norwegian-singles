@@ -125,6 +125,7 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'share.caption': 'Mis ritmos sub-umbral 🇳🇴',
+  'marathon.print': 'Imprimir',
 } satisfies AppUi;
 
 export const appUiDe = {
