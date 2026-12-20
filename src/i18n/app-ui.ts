@@ -87,6 +87,51 @@ export const appUiEn = {
   'strength.lifting': 'lifting',
   'strength.plyometrics': 'plyometrics',
   'strength.hill_sprints': 'hill sprints',
+  'progress.tab': 'Progress',
+  'progress.thisWeek': 'This week',
+  'progress.lastWeek': 'Last week',
+  'progress.weekOf': 'Week of {date}',
+  'progress.weekSummary': '{completed} / {total} workouts · {minutes} min',
+  'progress.markComplete': 'Mark {day} workout as completed',
+  'progress.markMarathonComplete':
+    'Mark week {week} {day} workout as completed',
+  'progress.cycleTitle': '6-week retest cycle',
+  'progress.cycleStatus':
+    'Day {elapsed} of {total} · Retest in {remaining} days',
+  'progress.cycleDue': 'Day {total} of {total} · Retest due',
+  'progress.cycleProgressAria': '6-week retest cycle progress',
+  'progress.logRetest': 'Log retest',
+  'progress.retestDistance': 'Race distance',
+  'progress.retestCustomDistance': 'Custom distance',
+  'progress.retestTime': 'Race time',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Update paces',
+  'progress.retestCancel': 'Cancel',
+  'progress.retestError': 'Enter a valid race distance and time.',
+  'progress.retestSaved': 'Retest logged and training paces updated.',
+  'progress.adherenceTitle': 'Weekly adherence',
+  'progress.adherenceBarAria':
+    '{week}: {completed} of {total} workouts completed',
+  'progress.historyTitle': 'Retest history',
+  'progress.colDate': 'Date',
+  'progress.col5k': '5K Time',
+  'progress.colSubT10': '10-min Sub-T',
+  'progress.colChange': 'Change',
+  'progress.baseline': 'Baseline',
+  'progress.storedLocally': 'Stored locally in this browser',
+  'progress.exportJson': 'Export JSON',
+  'progress.importJson': 'Import JSON',
+  'progress.importSuccess': 'Backup restored.',
+  'progress.importErrorInvalidJson':
+    'Invalid JSON file. Could not read backup.',
+  'progress.importErrorInvalidSchema':
+    'This file is not a valid Norwegian Singles backup.',
+  'progress.importErrorInvalidTimestamp':
+    'Backup contains invalid date values.',
+  'progress.importErrorInvalidRange':
+    'Backup contains pace or volume values outside the supported range.',
+  'progress.storageWarning':
+    'Browser storage is unavailable. Changes apply for this session only.',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -123,6 +168,51 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'share.caption': 'Mis ritmos sub-umbral 🇳🇴',
+  'progress.tab': 'Progreso',
+  'progress.thisWeek': 'Esta semana',
+  'progress.lastWeek': 'Semana pasada',
+  'progress.weekOf': 'Semana del {date}',
+  'progress.weekSummary': '{completed} / {total} sesiones · {minutes} min',
+  'progress.markComplete': 'Marcar la sesión del {day} como completada',
+  'progress.markMarathonComplete':
+    'Marcar la sesión de la semana {week} ({day}) como completada',
+  'progress.cycleTitle': 'Ciclo de retest de 6 semanas',
+  'progress.cycleStatus':
+    'Día {elapsed} de {total} · Retest en {remaining} días',
+  'progress.cycleDue': 'Día {total} de {total} · Toca retest',
+  'progress.cycleProgressAria': 'Progreso del ciclo de retest de 6 semanas',
+  'progress.logRetest': 'Registrar retest',
+  'progress.retestDistance': 'Distancia',
+  'progress.retestCustomDistance': 'Distancia personalizada',
+  'progress.retestTime': 'Tiempo de carrera',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Actualizar ritmos',
+  'progress.retestCancel': 'Cancelar',
+  'progress.retestError': 'Introduce una distancia y un tiempo válidos.',
+  'progress.retestSaved': 'Retest registrado y ritmos actualizados.',
+  'progress.adherenceTitle': 'Adherencia semanal',
+  'progress.adherenceBarAria':
+    '{week}: {completed} de {total} sesiones completadas',
+  'progress.historyTitle': 'Historial de retests',
+  'progress.colDate': 'Fecha',
+  'progress.col5k': 'Tiempo 5K',
+  'progress.colSubT10': 'Sub-T 10 min',
+  'progress.colChange': 'Cambio',
+  'progress.baseline': 'Referencia',
+  'progress.storedLocally': 'Guardado localmente en este navegador',
+  'progress.exportJson': 'Exportar JSON',
+  'progress.importJson': 'Importar JSON',
+  'progress.importSuccess': 'Copia de seguridad restaurada.',
+  'progress.importErrorInvalidJson':
+    'Archivo JSON no válido. No se pudo leer la copia.',
+  'progress.importErrorInvalidSchema':
+    'Este archivo no es una copia válida de Norwegian Singles.',
+  'progress.importErrorInvalidTimestamp':
+    'La copia contiene fechas no válidas.',
+  'progress.importErrorInvalidRange':
+    'La copia contiene ritmos o volúmenes fuera del rango permitido.',
+  'progress.storageWarning':
+    'El almacenamiento del navegador no está disponible. Los cambios solo se aplicarán en esta sesión.',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -215,6 +305,51 @@ export const appUiDe = {
   'strength.lifting': 'Krafttraining',
   'strength.plyometrics': 'Plyometrie',
   'strength.hill_sprints': 'Bergsprints',
+  'progress.tab': 'Fortschritt',
+  'progress.thisWeek': 'Diese Woche',
+  'progress.lastWeek': 'Letzte Woche',
+  'progress.weekOf': 'Woche ab {date}',
+  'progress.weekSummary': '{completed} / {total} Einheiten · {minutes} min',
+  'progress.markComplete': 'Einheit am {day} als erledigt markieren',
+  'progress.markMarathonComplete':
+    'Einheit in Woche {week} ({day}) als erledigt markieren',
+  'progress.cycleTitle': '6-Wochen-Retest-Zyklus',
+  'progress.cycleStatus':
+    'Tag {elapsed} von {total} · Retest in {remaining} Tagen',
+  'progress.cycleDue': 'Tag {total} von {total} · Retest fällig',
+  'progress.cycleProgressAria': 'Fortschritt des 6-Wochen-Retest-Zyklus',
+  'progress.logRetest': 'Retest eintragen',
+  'progress.retestDistance': 'Wettkampfdistanz',
+  'progress.retestCustomDistance': 'Eigene Distanz',
+  'progress.retestTime': 'Wettkampfzeit',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Paces aktualisieren',
+  'progress.retestCancel': 'Abbrechen',
+  'progress.retestError': 'Gib eine gültige Distanz und Zeit ein.',
+  'progress.retestSaved': 'Retest gespeichert und Trainingspaces aktualisiert.',
+  'progress.adherenceTitle': 'Wöchentliche Umsetzung',
+  'progress.adherenceBarAria':
+    '{week}: {completed} von {total} Einheiten absolviert',
+  'progress.historyTitle': 'Retest-Verlauf',
+  'progress.colDate': 'Datum',
+  'progress.col5k': '5K-Zeit',
+  'progress.colSubT10': '10-Min-Sub-T',
+  'progress.colChange': 'Veränderung',
+  'progress.baseline': 'Ausgangswert',
+  'progress.storedLocally': 'Lokal in diesem Browser gespeichert',
+  'progress.exportJson': 'JSON exportieren',
+  'progress.importJson': 'JSON importieren',
+  'progress.importSuccess': 'Backup wiederhergestellt.',
+  'progress.importErrorInvalidJson':
+    'Ungültige JSON-Datei. Backup konnte nicht gelesen werden.',
+  'progress.importErrorInvalidSchema':
+    'Diese Datei ist kein gültiges Norwegian-Singles-Backup.',
+  'progress.importErrorInvalidTimestamp':
+    'Das Backup enthält ungültige Datumsangaben.',
+  'progress.importErrorInvalidRange':
+    'Das Backup enthält Pace- oder Umfangswerte außerhalb des gültigen Bereichs.',
+  'progress.storageWarning':
+    'Der Browserspeicher ist nicht verfügbar. Änderungen gelten nur für diese Sitzung.',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -308,6 +443,51 @@ export const appUiFr = {
   'strength.lifting': 'Musculation',
   'strength.plyometrics': 'Pliométrie',
   'strength.hill_sprints': 'Sprints en côte',
+  'progress.tab': 'Progrès',
+  'progress.thisWeek': 'Cette semaine',
+  'progress.lastWeek': 'Semaine dernière',
+  'progress.weekOf': 'Semaine du {date}',
+  'progress.weekSummary': '{completed} / {total} séances · {minutes} min',
+  'progress.markComplete': 'Marquer la séance du {day} comme terminée',
+  'progress.markMarathonComplete':
+    'Marquer la séance de la semaine {week} ({day}) comme terminée',
+  'progress.cycleTitle': 'Cycle de retest de 6 semaines',
+  'progress.cycleStatus':
+    'Jour {elapsed} sur {total} · Retest dans {remaining} jours',
+  'progress.cycleDue': 'Jour {total} sur {total} · Retest à faire',
+  'progress.cycleProgressAria': 'Progression du cycle de retest de 6 semaines',
+  'progress.logRetest': 'Enregistrer un retest',
+  'progress.retestDistance': 'Distance',
+  'progress.retestCustomDistance': 'Distance personnalisée',
+  'progress.retestTime': 'Temps de course',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Mettre à jour les allures',
+  'progress.retestCancel': 'Annuler',
+  'progress.retestError': 'Saisis une distance et un temps valides.',
+  'progress.retestSaved': 'Retest enregistré et allures mises à jour.',
+  'progress.adherenceTitle': 'Assiduité hebdomadaire',
+  'progress.adherenceBarAria':
+    '{week} : {completed} sur {total} séances terminées',
+  'progress.historyTitle': 'Historique des retests',
+  'progress.colDate': 'Date',
+  'progress.col5k': 'Temps 5K',
+  'progress.colSubT10': 'Sub-T 10 min',
+  'progress.colChange': 'Évolution',
+  'progress.baseline': 'Référence',
+  'progress.storedLocally': 'Stocké localement dans ce navigateur',
+  'progress.exportJson': 'Exporter JSON',
+  'progress.importJson': 'Importer JSON',
+  'progress.importSuccess': 'Sauvegarde restaurée.',
+  'progress.importErrorInvalidJson':
+    'Fichier JSON invalide. Impossible de lire la sauvegarde.',
+  'progress.importErrorInvalidSchema':
+    'Ce fichier n’est pas une sauvegarde Norwegian Singles valide.',
+  'progress.importErrorInvalidTimestamp':
+    'La sauvegarde contient des dates invalides.',
+  'progress.importErrorInvalidRange':
+    'La sauvegarde contient des allures ou volumes hors limites.',
+  'progress.storageWarning':
+    'Le stockage du navigateur est indisponible. Les changements s’appliquent uniquement à cette session.',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -400,6 +580,51 @@ export const appUiIt = {
   'strength.lifting': 'allenamento di forza',
   'strength.plyometrics': 'pliometria',
   'strength.hill_sprints': 'sprint in salita',
+  'progress.tab': 'Progressi',
+  'progress.thisWeek': 'Questa settimana',
+  'progress.lastWeek': 'Settimana scorsa',
+  'progress.weekOf': 'Settimana del {date}',
+  'progress.weekSummary': '{completed} / {total} sedute · {minutes} min',
+  'progress.markComplete': 'Segna la seduta di {day} come completata',
+  'progress.markMarathonComplete':
+    'Segna la seduta della settimana {week} ({day}) come completata',
+  'progress.cycleTitle': 'Ciclo di retest di 6 settimane',
+  'progress.cycleStatus':
+    'Giorno {elapsed} di {total} · Retest tra {remaining} giorni',
+  'progress.cycleDue': 'Giorno {total} di {total} · Retest consigliato',
+  'progress.cycleProgressAria':
+    'Avanzamento del ciclo di retest di 6 settimane',
+  'progress.logRetest': 'Registra retest',
+  'progress.retestDistance': 'Distanza di gara',
+  'progress.retestCustomDistance': 'Distanza personalizzata',
+  'progress.retestTime': 'Tempo di gara',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Aggiorna i ritmi',
+  'progress.retestCancel': 'Annulla',
+  'progress.retestError': 'Inserisci una distanza e un tempo validi.',
+  'progress.retestSaved': 'Retest registrato e ritmi aggiornati.',
+  'progress.adherenceTitle': 'Costanza settimanale',
+  'progress.adherenceBarAria':
+    '{week}: {completed} di {total} sedute completate',
+  'progress.historyTitle': 'Storico dei retest',
+  'progress.colDate': 'Data',
+  'progress.col5k': 'Tempo 5K',
+  'progress.colSubT10': 'Sub-T 10 min',
+  'progress.colChange': 'Variazione',
+  'progress.baseline': 'Riferimento',
+  'progress.storedLocally': 'Salvato localmente in questo browser',
+  'progress.exportJson': 'Esporta JSON',
+  'progress.importJson': 'Importa JSON',
+  'progress.importSuccess': 'Backup ripristinato.',
+  'progress.importErrorInvalidJson':
+    'File JSON non valido. Impossibile leggere il backup.',
+  'progress.importErrorInvalidSchema':
+    'Questo file non è un backup valido di Norwegian Singles.',
+  'progress.importErrorInvalidTimestamp': 'Il backup contiene date non valide.',
+  'progress.importErrorInvalidRange':
+    'Il backup contiene ritmi o volumi fuori dall’intervallo consentito.',
+  'progress.storageWarning':
+    'La memoria del browser non è disponibile. Le modifiche valgono solo per questa sessione.',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -493,4 +718,95 @@ export const appUiPtBr = {
   'strength.lifting': 'musculação',
   'strength.plyometrics': 'pliometria',
   'strength.hill_sprints': 'tiros em subida',
+  'progress.tab': 'Progresso',
+  'progress.thisWeek': 'Esta semana',
+  'progress.lastWeek': 'Semana passada',
+  'progress.weekOf': 'Semana de {date}',
+  'progress.weekSummary': '{completed} / {total} treinos · {minutes} min',
+  'progress.markComplete': 'Marcar treino de {day} como concluído',
+  'progress.markMarathonComplete':
+    'Marcar treino da semana {week} ({day}) como concluído',
+  'progress.cycleTitle': 'Ciclo de reteste de 6 semanas',
+  'progress.cycleStatus':
+    'Dia {elapsed} de {total} · Reteste em {remaining} dias',
+  'progress.cycleDue': 'Dia {total} de {total} · Hora do reteste',
+  'progress.cycleProgressAria': 'Progresso do ciclo de reteste de 6 semanas',
+  'progress.logRetest': 'Registrar reteste',
+  'progress.retestDistance': 'Distância da prova',
+  'progress.retestCustomDistance': 'Distância personalizada',
+  'progress.retestTime': 'Tempo da prova',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': 'Atualizar ritmos',
+  'progress.retestCancel': 'Cancelar',
+  'progress.retestError': 'Informe uma distância e um tempo válidos.',
+  'progress.retestSaved': 'Reteste registrado e ritmos atualizados.',
+  'progress.adherenceTitle': 'Consistência semanal',
+  'progress.adherenceBarAria':
+    '{week}: {completed} de {total} treinos concluídos',
+  'progress.historyTitle': 'Histórico de retestes',
+  'progress.colDate': 'Data',
+  'progress.col5k': 'Tempo 5K',
+  'progress.colSubT10': 'Sub-T 10 min',
+  'progress.colChange': 'Variação',
+  'progress.baseline': 'Referência',
+  'progress.storedLocally': 'Salvo localmente neste navegador',
+  'progress.exportJson': 'Exportar JSON',
+  'progress.importJson': 'Importar JSON',
+  'progress.importSuccess': 'Backup restaurado.',
+  'progress.importErrorInvalidJson':
+    'Arquivo JSON inválido. Não foi possível ler o backup.',
+  'progress.importErrorInvalidSchema':
+    'Este arquivo não é um backup válido do Norwegian Singles.',
+  'progress.importErrorInvalidTimestamp': 'O backup contém datas inválidas.',
+  'progress.importErrorInvalidRange':
+    'O backup contém ritmos ou volumes fora do intervalo permitido.',
+  'progress.storageWarning':
+    'O armazenamento do navegador está indisponível. As alterações valem apenas nesta sessão.',
+} satisfies AppUi;
+
+export const appUiKo = {
+  ...appUiEn,
+  'progress.tab': '진행 현황',
+  'progress.thisWeek': '이번 주',
+  'progress.lastWeek': '지난주',
+  'progress.weekOf': '{date} 주간',
+  'progress.weekSummary': '{completed} / {total}회 완료 · {minutes}분',
+  'progress.markComplete': '{day} 훈련 완료로 표시',
+  'progress.markMarathonComplete': '{week}주차 {day} 훈련 완료로 표시',
+  'progress.cycleTitle': '6주 재테스트 주기',
+  'progress.cycleStatus':
+    '{total}일 중 {elapsed}일째 · 재테스트까지 {remaining}일',
+  'progress.cycleDue': '{total}일 중 {total}일째 · 재테스트 시기',
+  'progress.cycleProgressAria': '6주 재테스트 주기 진행률',
+  'progress.logRetest': '재테스트 기록',
+  'progress.retestDistance': '레이스 거리',
+  'progress.retestCustomDistance': '직접 입력 거리',
+  'progress.retestTime': '레이스 기록',
+  'progress.retestTimePlaceholder': 'mm:ss',
+  'progress.retestSubmit': '페이스 업데이트',
+  'progress.retestCancel': '취소',
+  'progress.retestError': '올바른 레이스 거리와 기록을 입력하세요.',
+  'progress.retestSaved': '재테스트가 기록되었고 페이스가 업데이트되었습니다.',
+  'progress.adherenceTitle': '주간 달성률',
+  'progress.adherenceBarAria': '{week}: {total}회 중 {completed}회 완료',
+  'progress.historyTitle': '재테스트 기록',
+  'progress.colDate': '날짜',
+  'progress.col5k': '5K 기록',
+  'progress.colSubT10': '10분 Sub-T',
+  'progress.colChange': '변화',
+  'progress.baseline': '기준',
+  'progress.storedLocally': '이 브라우저에 로컬로 저장됨',
+  'progress.exportJson': 'JSON 내보내기',
+  'progress.importJson': 'JSON 가져오기',
+  'progress.importSuccess': '백업을 복원했습니다.',
+  'progress.importErrorInvalidJson':
+    '잘못된 JSON 파일입니다. 백업을 읽을 수 없습니다.',
+  'progress.importErrorInvalidSchema':
+    '올바른 Norwegian Singles 백업 파일이 아닙니다.',
+  'progress.importErrorInvalidTimestamp':
+    '백업에 올바르지 않은 날짜 값이 포함되어 있습니다.',
+  'progress.importErrorInvalidRange':
+    '백업에 지원 범위를 벗어난 페이스 또는 훈련량 값이 포함되어 있습니다.',
+  'progress.storageWarning':
+    '브라우저 저장소를 사용할 수 없습니다. 변경 사항은 이번 세션에만 적용됩니다.',
 } satisfies AppUi;

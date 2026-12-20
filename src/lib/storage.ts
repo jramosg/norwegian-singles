@@ -6,14 +6,16 @@ import type { SavedPlan } from '../types';
 
 const KEY = 'nsm-plan-v2';
 
-export function savePlan(plan: SavedPlan): void {
+export function savePlan(plan: SavedPlan): boolean {
   try {
     localStorage.setItem(
       KEY,
       JSON.stringify({ ...plan, updatedAt: new Date().toISOString() }),
     );
+    return true;
   } catch {
-    // Storage unavailable (SSR or private mode)
+    // Storage unavailable (SSR, quota exceeded, or private mode)
+    return false;
   }
 }
 

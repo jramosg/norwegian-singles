@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import type { SavedPlan, Locale, TrainingPaces } from '../../types';
+import type { SavedPlan, Locale, TrainingPaces, WorkoutLog } from '../../types';
 import {
   formatWeeklyPlanLabel,
   useTranslations,
@@ -12,9 +12,18 @@ import {
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
+import ProgressTab from './ProgressTab';
 import { loadPlan, savePlan } from '../../lib/storage';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import {
+  getIsoWeekKey,
+  getMarathonWeekAdherence,
+  getWeekAdherence,
+  inputsMatch,
+  toggleMarathonWorkout,
+  toggleWeekWorkout,
+} from '../../lib/training-log';
 import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
@@ -125,29 +134,44 @@ export default function PlanViewer({ locale }: Props) {
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(null);
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
-  const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
-    'week',
-  );
+  const [tab, setTab] = useState<
+    'week' | 'paces' | 'taper' | 'progress' | 'marathon'
+  >('week');
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
-    // back to the locally cached plan.
+    // back to the locally cached plan. Preserve local history when the URL
+    // matches the saved plan.
     const params = new URLSearchParams(window.location.search);
     const fromUrl = decodePlanInput(params);
+    const existing = loadPlan();
 
     let saved: SavedPlan | null = null;
     if (fromUrl) {
-      try {
-        saved = createPlan(fromUrl);
-        if (!isTrueLabsPreview()) savePlan(saved);
-      } catch {
-        saved = null;
+      if (existing && inputsMatch(fromUrl, existing.input)) {
+        saved = {
+          ...existing,
+          input: { ...existing.input, unit: fromUrl.unit },
+        };
+        if (!isTrueLabsPreview() && fromUrl.unit !== existing.input.unit) {
+          setStorageWarning(!savePlan(saved));
+        }
+      } else {
+        try {
+          saved = createPlan(fromUrl);
+          if (!isTrueLabsPreview()) {
+            setStorageWarning(!savePlan(saved));
+          }
+        } catch {
+          saved = null;
+        }
       }
     }
-    if (!saved) saved = loadPlan();
+    if (!saved) saved = existing;
 
     if (saved) {
       setPlan(saved);
@@ -166,6 +190,45 @@ export default function PlanViewer({ locale }: Props) {
     }
     setLoading(false);
   }, []);
+
+  const persistPlan = (nextPlan: SavedPlan, syncUrl = false) => {
+    setPlan(nextPlan);
+    if (!isTrueLabsPreview()) {
+      setStorageWarning(!savePlan(nextPlan));
+    }
+    if (syncUrl) {
+      const qs = encodePlanInput(nextPlan.input);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?${qs}`,
+      );
+    }
+  };
+
+  const handleToggleWeekWorkout = (weekKey: string, dayIndex: number) => {
+    if (!plan) return;
+    const nextLog = toggleWeekWorkout(plan.workoutLog, weekKey, dayIndex);
+    persistPlan({ ...plan, workoutLog: nextLog });
+  };
+
+  const handleToggleMarathonWorkout = (
+    weekNumber: number,
+    dayIndex: number,
+  ) => {
+    if (!plan) return;
+    const nextLog = toggleMarathonWorkout(
+      plan.workoutLog,
+      weekNumber,
+      dayIndex,
+    );
+    persistPlan({ ...plan, workoutLog: nextLog });
+  };
+
+  const handlePlanUpdated = (nextPlan: SavedPlan) => {
+    setUnit(nextPlan.input.unit);
+    persistPlan(nextPlan, true);
+  };
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -423,11 +486,19 @@ export default function PlanViewer({ locale }: Props) {
   };
 
   const hasMarathon = Boolean(input.marathonDate);
+  const currentIsoWeek = getIsoWeekKey();
+  const currentWeekCompleted = plan.workoutLog?.weeks?.[currentIsoWeek] ?? [];
+  const currentWeekStats = getWeekAdherence(weekly, currentWeekCompleted);
+  const currentWeekSummaryText = t('progress.weekSummary')
+    .replace('{completed}', String(currentWeekStats.completedCount))
+    .replace('{total}', String(currentWeekStats.totalWorkouts))
+    .replace('{minutes}', String(currentWeekStats.completedMinutes));
 
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
     { id: 'paces' as const, label: text.paces },
     { id: 'taper' as const, label: t('taper.tab') },
+    { id: 'progress' as const, label: t('progress.tab') },
     ...(hasMarathon
       ? [
           {
@@ -559,12 +630,46 @@ export default function PlanViewer({ locale }: Props) {
       {/* Tab: Week */}
       {tab === 'week' && (
         <div className="pv-week">
+          {/* Compact current-week adherence summary strip */}
+          <div className="pv-week-summary">
+            <div className="pv-week-summary-top">
+              <span className="pv-week-summary-label">
+                {t('progress.thisWeek')}
+              </span>
+              <span className="pv-week-summary-stats">
+                {currentWeekSummaryText}
+              </span>
+            </div>
+            <div
+              className="pv-week-bar-track"
+              role="progressbar"
+              aria-label={t('progress.adherenceBarAria')
+                .replace('{week}', t('progress.thisWeek'))
+                .replace('{completed}', String(currentWeekStats.completedCount))
+                .replace('{total}', String(currentWeekStats.totalWorkouts))}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={currentWeekStats.percent}
+            >
+              <div
+                className="pv-week-bar-fill"
+                style={{ width: `${currentWeekStats.percent}%` }}
+              />
+            </div>
+          </div>
+
           {DAYS_OF_WEEK.map((day, i) => {
             const session = weekly.days[i];
             const pace = paceForSession(session);
+            const isRest = session.kind === 'rest';
+            const isCompleted = !isRest && currentWeekCompleted.includes(i);
+            const label = dayLabel(day);
             return (
-              <div key={day} className={`pv-day pv-day--${session.kind}`}>
-                <div className="pv-day-name">{dayLabel(day)}</div>
+              <div
+                key={day}
+                className={`pv-day pv-day--${session.kind} ${isCompleted ? 'pv-day--done' : ''}`}
+              >
+                <div className="pv-day-name">{label}</div>
                 <div className="pv-day-content">
                   <span
                     className="pv-day-title"
@@ -582,6 +687,22 @@ export default function PlanViewer({ locale }: Props) {
                     </span>
                   )}
                 </div>
+                {!isRest && (
+                  <label className="pv-day-check-wrap">
+                    <input
+                      type="checkbox"
+                      className="pv-day-check"
+                      checked={isCompleted}
+                      onChange={() =>
+                        handleToggleWeekWorkout(currentIsoWeek, i)
+                      }
+                      aria-label={t('progress.markComplete').replace(
+                        '{day}',
+                        label,
+                      )}
+                    />
+                  </label>
+                )}
               </div>
             );
           })}
@@ -701,6 +822,19 @@ export default function PlanViewer({ locale }: Props) {
         </div>
       )}
 
+      {/* Tab: Progress */}
+      {tab === 'progress' && (
+        <ProgressTab
+          plan={plan}
+          weekly={weekly}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          storageWarning={storageWarning}
+          onPlanUpdated={handlePlanUpdated}
+        />
+      )}
+
       {/* Tab: Marathon Build */}
       {tab === 'marathon' && input.marathonDate && (
         <MarathonBuildTab
@@ -709,6 +843,8 @@ export default function PlanViewer({ locale }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           locale={locale}
+          workoutLog={plan.workoutLog}
+          onToggleWorkout={handleToggleMarathonWorkout}
         />
       )}
 
@@ -795,17 +931,74 @@ export default function PlanViewer({ locale }: Props) {
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
         .pv-week { display: grid; gap: var(--space-3); }
+        .pv-week-summary {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          padding: var(--space-3) var(--space-4);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+        }
+        .pv-week-summary-top {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: var(--space-2);
+          font-size: var(--text-xs);
+        }
+        .pv-week-summary-label {
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
+        .pv-week-summary-stats {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+          color: var(--color-text-secondary);
+        }
+        .pv-week-bar-track {
+          width: 100%;
+          height: 6px;
+          background: var(--mist);
+          border-radius: var(--radius-full);
+          overflow: hidden;
+        }
+        .pv-week-bar-fill {
+          height: 100%;
+          background: var(--spruce);
+          border-radius: var(--radius-full);
+          transition: width var(--transition-base);
+        }
         .pv-day {
           display: grid;
-          grid-template-columns: 110px 1fr;
+          grid-template-columns: 110px 1fr auto;
           gap: var(--space-4);
           padding: var(--space-4);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
           border-radius: var(--radius-lg);
           align-items: start;
+          transition: border-color var(--transition-fast), background var(--transition-fast);
         }
-        .pv-day--rest { opacity: 0.5; }
+        .pv-day--rest { opacity: 0.5; grid-template-columns: 110px 1fr; }
+        .pv-day--done {
+          border-color: rgba(46, 107, 90, 0.35);
+          background: rgba(46, 107, 90, 0.04);
+        }
+        .pv-day-check-wrap {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding-top: 2px;
+          cursor: pointer;
+        }
+        .pv-day-check {
+          width: 18px;
+          height: 18px;
+          accent-color: var(--spruce);
+          cursor: pointer;
+        }
         .pv-day-name {
           font-size: var(--text-xs);
           font-weight: var(--font-semibold);
@@ -884,8 +1077,9 @@ export default function PlanViewer({ locale }: Props) {
             padding: var(--space-2) var(--space-3);
             font-size: var(--text-xs);
           }
-          .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
-          .pv-day-name { font-size: var(--text-xs); }
+          .pv-day { grid-template-columns: 1fr auto; gap: var(--space-2); }
+          .pv-day--rest { grid-template-columns: 1fr; }
+          .pv-day-name { font-size: var(--text-xs); grid-column: 1 / -1; }
         }
       `}</style>
     </div>
@@ -1135,12 +1329,16 @@ function MarathonBuildTab({
   unit,
   unitLabel,
   locale,
+  workoutLog,
+  onToggleWorkout,
 }: {
   marathonDate: string;
   paces: TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
   locale: Locale;
+  workoutLog?: WorkoutLog;
+  onToggleWorkout: (weekNumber: number, dayIndex: number) => void;
 }) {
   const t = useTranslations(locale);
   const dayNames = DAYS_OF_WEEK.map((day) => DAY_LABELS[day][locale]);
@@ -1248,6 +1446,9 @@ function MarathonBuildTab({
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : !notStarted;
           const isOpen = expandedWeek === week.weekNumber;
+          const completedDays =
+            workoutLog?.marathonWeeks?.[String(week.weekNumber)] ?? [];
+          const weekStats = getMarathonWeekAdherence(week, completedDays);
 
           return (
             <div
@@ -1269,6 +1470,11 @@ function MarathonBuildTab({
                   </span>
                 </div>
                 <div className="mb-week-right">
+                  {weekStats.completedCount > 0 && (
+                    <span className="mb-week-progress">
+                      {weekStats.completedCount}/{weekStats.totalWorkouts}
+                    </span>
+                  )}
                   <span className="mb-week-dates">
                     {fmt(weekStart)} – {fmt(weekEnd)}
                   </span>
@@ -1278,42 +1484,71 @@ function MarathonBuildTab({
 
               {/* Compact day strip (always visible) */}
               <div className="mb-day-strip">
-                {week.days.map((day, i) => (
-                  <div key={i} className="mb-strip-cell" title={dayNames[i]}>
-                    <span className="mb-strip-abbr">{shortDayNames[i]}</span>
-                    <span
-                      className="mb-strip-dot"
-                      style={{ background: mbSessionColor(day) }}
-                    />
-                    <span className="mb-strip-label">
-                      {mbSessionLabel(day, locale)}
-                    </span>
-                  </div>
-                ))}
+                {week.days.map((day, i) => {
+                  const isDone =
+                    day.kind !== 'rest' && completedDays.includes(i);
+                  return (
+                    <div
+                      key={i}
+                      className={`mb-strip-cell ${isDone ? 'mb-strip-cell--done' : ''}`}
+                      title={dayNames[i]}
+                    >
+                      <span className="mb-strip-abbr">{shortDayNames[i]}</span>
+                      <span
+                        className="mb-strip-dot"
+                        style={{
+                          background: isDone
+                            ? 'var(--spruce)'
+                            : mbSessionColor(day),
+                        }}
+                      />
+                      <span className="mb-strip-label">
+                        {mbSessionLabel(day, locale)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Expanded day details */}
               {isOpen && (
                 <div className="mb-day-grid">
-                  {week.days.map((day, i) => (
-                    <div
-                      key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
-                    >
-                      <div className="mb-day-card-header">
-                        <span className="mb-day-card-name">
-                          {shortDayNames[i]}
-                        </span>
-                        <span
-                          className="mb-day-card-dot"
-                          style={{ background: mbSessionColor(day) }}
-                        />
+                  {week.days.map((day, i) => {
+                    const isRest = day.kind === 'rest';
+                    const isDone = !isRest && completedDays.includes(i);
+                    return (
+                      <div
+                        key={i}
+                        className={`mb-day-card mb-day-card--${day.kind} ${isDone ? 'mb-day-card--done' : ''}`}
+                      >
+                        <div className="mb-day-card-header">
+                          <span className="mb-day-card-name">
+                            {shortDayNames[i]}
+                          </span>
+                          <span
+                            className="mb-day-card-dot"
+                            style={{ background: mbSessionColor(day) }}
+                          />
+                          {!isRest && (
+                            <input
+                              type="checkbox"
+                              className="mb-day-check"
+                              checked={isDone}
+                              onChange={() =>
+                                onToggleWorkout(week.weekNumber, i)
+                              }
+                              aria-label={t('progress.markMarathonComplete')
+                                .replace('{week}', String(week.weekNumber))
+                                .replace('{day}', dayNames[i])}
+                            />
+                          )}
+                        </div>
+                        <div className="mb-day-card-body">
+                          {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                        </div>
                       </div>
-                      <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1421,6 +1656,15 @@ function MarathonBuildTab({
           gap: var(--space-3);
           flex-shrink: 0;
         }
+        .mb-week-progress {
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--spruce);
+          background: rgba(46, 107, 90, 0.1);
+          padding: 2px 6px;
+          border-radius: var(--radius-full);
+        }
         .mb-week-dates {
           font-size: var(--text-xs);
           color: var(--color-text-muted);
@@ -1476,11 +1720,21 @@ function MarathonBuildTab({
         }
         .mb-day-card:last-child { border-right: none; }
         .mb-day-card--rest { opacity: 0.4; }
+        .mb-day-card--done {
+          background: rgba(46, 107, 90, 0.05);
+        }
         .mb-day-card-header {
           display: flex;
           align-items: center;
           gap: var(--space-1);
           margin-bottom: var(--space-2);
+        }
+        .mb-day-check {
+          margin-left: auto;
+          width: 14px;
+          height: 14px;
+          accent-color: var(--spruce);
+          cursor: pointer;
         }
         .mb-day-card-name {
           font-size: 10px;
