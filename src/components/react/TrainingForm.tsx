@@ -3,7 +3,15 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type SubmitEvent, useState, useId, useMemo, useRef } from 'react';
+import {
+  type SubmitEvent,
+  type KeyboardEvent,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -217,6 +225,7 @@ const RACE_OPTIONS = [
 }>;
 
 const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
+const VDOT_TABS = ['training', 'equivalent'] as const;
 
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   '42K': {
@@ -277,9 +286,14 @@ export default function TrainingForm({ locale }: Props) {
   const [marathonDate, setMarathonDate] = useState('');
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [distanceOpen, setDistanceOpen] = useState(false);
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
+  const vdotTabRefs = useRef<
+    Record<'training' | 'equivalent', HTMLButtonElement | null>
+  >({
+    training: null,
+    equivalent: null,
+  });
   const raceTimeRef = useRef<HTMLInputElement>(null);
   const customDistanceRef = useRef<HTMLInputElement>(null);
   const marathonDateRef = useRef<HTMLInputElement>(null);
@@ -294,6 +308,7 @@ export default function TrainingForm({ locale }: Props) {
   const marathonDateId = useId();
   const marathonDateErrorId = useId();
   const unitLabelId = useId();
+  const vdotTabIdPrefix = useId();
 
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
@@ -306,9 +321,17 @@ export default function TrainingForm({ locale }: Props) {
   const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
 
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
-  const selectedDistance = RACE_OPTIONS.find(
-    (option) => option.value === raceDistance,
-  );
+  const handleVdotTabKeyDown = (
+    e: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = tabIndexForKey(e.key, index, VDOT_TABS.length);
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = VDOT_TABS[nextIndex];
+    setVdotTab(nextTab);
+    vdotTabRefs.current[nextTab]?.focus();
+  };
   const seoPage = useMemo(
     () =>
       typeof document === 'undefined'
@@ -488,7 +511,9 @@ export default function TrainingForm({ locale }: Props) {
   const raceTimeError = fieldErrors.raceTime
     ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
         distance: raceDistance,
-        distanceLabel: selectedDistance?.labels[locale],
+        distanceLabel: RACE_OPTIONS.find(
+          (option) => option.value === raceDistance,
+        )?.labels[locale],
       })
     : '';
   const customDistanceError = fieldErrors.customDistance
@@ -766,42 +791,21 @@ export default function TrainingForm({ locale }: Props) {
             <label className="form-label" htmlFor={raceDistanceId}>
               {T.raceDistance}
             </label>
-            <div className="tf-distance-dropdown">
-              <button
-                id={raceDistanceId}
-                type="button"
-                className="form-select tf-distance-btn"
-                aria-haspopup="menu"
-                aria-expanded={distanceOpen}
-                onClick={() => setDistanceOpen((open) => !open)}
-              >
-                {selectedDistance?.labels[locale] ?? '5K'}
-              </button>
-              <ul
-                className="dropdown-menu"
-                role="menu"
-                aria-labelledby={raceDistanceId}
-                style={{ display: distanceOpen ? 'block' : 'none' }}
-              >
-                {RACE_OPTIONS.map((option) => (
-                  <li key={option.value}>
-                    <a
-                      className="dropdown-item"
-                      role="button"
-                      tabIndex={-1}
-                      data-unit={option.meters}
-                      onClick={() => {
-                        setRaceDistance(option.value);
-                        setDistanceOpen(false);
-                        clearFieldError('raceTime', 'customDistance');
-                      }}
-                    >
-                      {option.labels[locale]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <select
+              id={raceDistanceId}
+              className="form-select"
+              value={raceDistance}
+              onChange={(e) => {
+                setRaceDistance(e.target.value as RaceDistance);
+                clearFieldError('raceTime', 'customDistance');
+              }}
+            >
+              {RACE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.labels[locale]}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor={raceTimeId}>
@@ -867,7 +871,7 @@ export default function TrainingForm({ locale }: Props) {
               </p>
             )}
             <div
-              className="tf-unit tf-custom-unit"
+              className="unit-toggle tf-custom-unit"
               role="group"
               aria-label={T.customDistanceUnit}
             >
@@ -876,7 +880,7 @@ export default function TrainingForm({ locale }: Props) {
                   key={u}
                   type="button"
                   aria-pressed={customDistanceUnit === u}
-                  className={`tf-unit-btn ${
+                  className={`unit-toggle-btn ${
                     customDistanceUnit === u ? 'is-active' : ''
                   }`}
                   onClick={() => {
@@ -967,13 +971,17 @@ export default function TrainingForm({ locale }: Props) {
           <span className="form-label" id={unitLabelId}>
             {T.unitLabel}
           </span>
-          <div className="tf-unit" role="group" aria-labelledby={unitLabelId}>
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-labelledby={unitLabelId}
+          >
             {(['km', 'mile'] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 aria-pressed={unit === u}
-                className={`tf-unit-btn ${unit === u ? 'is-active' : ''}`}
+                className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
                 onClick={() => setUnit(u)}
               >
                 {u === 'km' ? 'km' : 'mi'}
@@ -990,25 +998,31 @@ export default function TrainingForm({ locale }: Props) {
                 <span className="tf-vdot-num">{vdotPreview.vdot}</span>
                 <span className="tf-vdot-badge-label">VDOT</span>
               </div>
-              <div className="tf-vdot-tabs">
-                <button
-                  type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'training' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('training')}
-                >
-                  {T.vdotTraining}
-                </button>
-                <button
-                  type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'equivalent' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('equivalent')}
-                >
-                  {T.vdotEquivalent}
-                </button>
+              <div className="tf-vdot-tabs" role="tablist" aria-label="VDOT">
+                {VDOT_TABS.map((tabKey, index) => {
+                  const isActive = vdotTab === tabKey;
+                  const label =
+                    tabKey === 'training' ? T.vdotTraining : T.vdotEquivalent;
+                  return (
+                    <button
+                      key={tabKey}
+                      ref={(el) => {
+                        vdotTabRefs.current[tabKey] = el;
+                      }}
+                      {...tabProps(vdotTabIdPrefix, tabKey, vdotTab)}
+                      type="button"
+                      className={`tf-vdot-tab ${isActive ? 'is-active' : ''}`}
+                      onClick={() => setVdotTab(tabKey)}
+                      onKeyDown={(e) => handleVdotTabKeyDown(e, index)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {vdotTab === 'training' && (
+            <div {...panelProps(vdotTabIdPrefix, 'training', vdotTab)}>
               <table className="tf-vdot-table">
                 <thead>
                   <tr>
@@ -1050,9 +1064,9 @@ export default function TrainingForm({ locale }: Props) {
                   </tr>
                 </tbody>
               </table>
-            )}
+            </div>
 
-            {vdotTab === 'equivalent' && (
+            <div {...panelProps(vdotTabIdPrefix, 'equivalent', vdotTab)}>
               <table className="tf-vdot-table">
                 <thead>
                   <tr>
@@ -1075,7 +1089,7 @@ export default function TrainingForm({ locale }: Props) {
                   )}
                 </tbody>
               </table>
-            )}
+            </div>
           </div>
         )}
 
@@ -1155,53 +1169,6 @@ export default function TrainingForm({ locale }: Props) {
           align-items: center;
           align-self: flex-start;
         }
-        .tf-distance-dropdown {
-          position: relative;
-        }
-        .tf-distance-btn {
-          width: 100%;
-          text-align: left;
-          background-image: none;
-        }
-        .tf-distance-btn::after {
-          content: "";
-          position: absolute;
-          right: var(--space-4);
-          top: 50%;
-          width: 0.5rem;
-          height: 0.5rem;
-          border-right: 2px solid currentColor;
-          border-bottom: 2px solid currentColor;
-          transform: translateY(-65%) rotate(45deg);
-        }
-        .dropdown-menu {
-          position: absolute;
-          z-index: 30;
-          top: calc(100% + var(--space-2));
-          left: 0;
-          right: 0;
-          max-height: 18rem;
-          overflow: auto;
-          padding: var(--space-2);
-          margin: 0;
-          list-style: none;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          box-shadow: var(--shadow-xl);
-        }
-        .dropdown-item {
-          display: block;
-          padding: var(--space-2) var(--space-3);
-          color: var(--color-text-primary);
-          border-radius: var(--radius-sm);
-          cursor: pointer;
-        }
-        .dropdown-item:hover,
-        .dropdown-item:focus-visible {
-          background: var(--mist);
-          color: var(--color-text-primary);
-        }
         .tf-hours-input {
           width: 120px;
           padding-right: var(--space-10);
@@ -1228,33 +1195,8 @@ export default function TrainingForm({ locale }: Props) {
           max-width: 200px;
           font-family: var(--font-mono);
         }
-        .tf-unit {
-          display: inline-flex;
-          align-self: flex-start;
-          gap: 2px;
-          padding: 3px;
-          background: var(--mist);
-          border-radius: var(--radius-full);
-        }
         .tf-custom-unit {
           margin-top: var(--space-3);
-        }
-        .tf-unit-btn {
-          min-width: 3.5rem;
-          padding: var(--space-2) var(--space-4);
-          font-size: var(--text-sm);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-secondary);
-          background: transparent;
-          border: 0;
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          transition: background var(--transition-fast), color var(--transition-fast);
-        }
-        .tf-unit-btn.is-active {
-          background: var(--paper);
-          color: var(--ink);
-          box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-border);
         }
         .tf-preview {
           margin-top: var(--space-6);
