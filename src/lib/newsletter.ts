@@ -136,6 +136,7 @@ export function bindRetestSignup(root: HTMLElement): void {
     show(root.dataset.msgSending);
 
     let succeeded = false;
+    let delivery: 'opaque' | 'verified' = 'opaque';
     try {
       // Embedded provider forms do not send CORS headers, so the response
       // is opaque. The provider confirms by email (double opt-in).
@@ -147,6 +148,7 @@ export function bindRetestSignup(root: HTMLElement): void {
       if (res.type !== 'opaque' && !res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
+      delivery = res.type === 'opaque' ? 'opaque' : 'verified';
       form.reset();
       show(root.dataset.msgSuccess);
       succeeded = true;
@@ -160,11 +162,12 @@ export function bindRetestSignup(root: HTMLElement): void {
       try {
         navigator.sendBeacon?.(
           `/events/outbound?${new URLSearchParams({
-            type: 'newsletter',
+            type: 'newsletter_attempt',
             placement: root.dataset.placement ?? 'unknown',
             item: 'retest-reminder',
             locale: root.dataset.locale ?? 'unknown',
             path: window.location.pathname,
+            delivery,
           })}`,
         );
       } catch {

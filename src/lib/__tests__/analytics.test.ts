@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  observeMonetizationImpressions,
   sendBeaconWithFallback,
   trackEvent,
   type AnalyticsEvent,
@@ -117,6 +118,16 @@ describe('analytics', () => {
         payload: { locale: 'ja', weeklyHours: 8 },
         expectedDetail: 'weeklyHours=8',
       },
+      {
+        event: 'monetization_impression',
+        payload: {
+          locale: 'en',
+          block: 'support-card',
+          placement: 'plan',
+          email: 'ignored@example.com',
+        },
+        expectedDetail: 'block=support-card,placement=plan',
+      },
     ];
 
     for (const { event, payload, expectedDetail } of cases) {
@@ -134,9 +145,9 @@ describe('analytics', () => {
       expect(params.get('detail')).toBe(expectedDetail);
     }
 
-    expect(sendBeacon).toHaveBeenCalledTimes(6);
-    expect(win.dataLayer).toHaveLength(6);
-    expect(dispatched).toHaveLength(6);
+    expect(sendBeacon).toHaveBeenCalledTimes(7);
+    expect(win.dataLayer).toHaveLength(7);
+    expect(dispatched).toHaveLength(7);
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 
@@ -206,5 +217,155 @@ describe('analytics', () => {
 
     // Flush microtasks to verify no unhandled rejection escapes.
     await Promise.resolve();
+  });
+
+  it('observes monetization blocks at 50% visibility and beacons once per block', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    mockBrowser({
+      pathname: '/en/plan/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    const blocks = [
+      {
+        hidden: false,
+        dataset: { monetizationBlock: 'gear-strip', placement: 'plan-strip' },
+      },
+      {
+        hidden: false,
+        dataset: { monetizationBlock: 'support-card', placement: 'plan' },
+      },
+      {
+        hidden: false,
+        dataset: { monetizationBlock: 'recommendations', placement: 'plan' },
+      },
+    ] as unknown as HTMLElement[];
+
+    let visibilityHandler: (() => void) | undefined;
+    const doc = {
+      hidden: false,
+      documentElement: { dataset: { locale: 'en' } },
+      querySelectorAll: vi.fn(() =>
+        blocks.filter((block) => !block.dataset.impressionSeen),
+      ),
+      addEventListener: vi.fn((type: string, cb: () => void) => {
+        if (type === 'visibilitychange') visibilityHandler = cb;
+      }),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal('document', doc);
+
+    let observerCallback:
+      ((entries: Partial<IntersectionObserverEntry>[]) => void) | undefined;
+    let observerOptions: IntersectionObserverInit | undefined;
+    const observed = new Set<Element>();
+    const unobserve = vi.fn((el: Element) => observed.delete(el));
+    const disconnect = vi.fn(() => observed.clear());
+
+    class MockIntersectionObserver {
+      constructor(
+        cb: (entries: Partial<IntersectionObserverEntry>[]) => void,
+        options?: IntersectionObserverInit,
+      ) {
+        observerCallback = cb;
+        observerOptions = options;
+      }
+      observe(el: Element) {
+        observed.add(el);
+      }
+      unobserve = unobserve;
+      disconnect = disconnect;
+    }
+
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+
+    const cleanup = observeMonetizationImpressions(
+      doc as unknown as ParentNode,
+    );
+
+    expect(observerOptions).toEqual({ threshold: 0.5 });
+    expect(observed.size).toBe(3);
+
+    // Below 50% visibility should not trigger an impression.
+    observerCallback?.([
+      {
+        target: blocks[0],
+        isIntersecting: true,
+        intersectionRatio: 0.49,
+      },
+    ]);
+    expect(sendBeacon).not.toHaveBeenCalled();
+
+    // Hidden tab should not trigger an impression.
+    doc.hidden = true;
+    observerCallback?.([
+      {
+        target: blocks[0],
+        isIntersecting: true,
+        intersectionRatio: 0.75,
+      },
+    ]);
+    expect(sendBeacon).not.toHaveBeenCalled();
+
+    // Becoming visible re-observes unseen blocks and fires once per block.
+    doc.hidden = false;
+    visibilityHandler?.();
+    observerCallback?.([
+      {
+        target: blocks[0],
+        isIntersecting: true,
+        intersectionRatio: 0.5,
+      },
+      {
+        target: blocks[1],
+        isIntersecting: true,
+        intersectionRatio: 0.8,
+      },
+    ]);
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+    expect(unobserve).toHaveBeenCalledTimes(2);
+
+    const firstParams = new URL(
+      sendBeacon.mock.calls[0][0],
+      'https://norwegian-singles.app',
+    ).searchParams;
+    expect(firstParams.get('event')).toBe('monetization_impression');
+    expect(firstParams.get('detail')).toBe(
+      'block=gear-strip,placement=plan-strip',
+    );
+
+    const secondParams = new URL(
+      sendBeacon.mock.calls[1][0],
+      'https://norwegian-singles.app',
+    ).searchParams;
+    expect(secondParams.get('event')).toBe('monetization_impression');
+    expect(secondParams.get('detail')).toBe(
+      'block=support-card,placement=plan',
+    );
+
+    // Re-firing intersection for an already-seen block does not duplicate.
+    observerCallback?.([
+      {
+        target: blocks[0],
+        isIntersecting: true,
+        intersectionRatio: 1,
+      },
+    ]);
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    expect(disconnect).toHaveBeenCalled();
+    expect(doc.removeEventListener).toHaveBeenCalledWith(
+      'visibilitychange',
+      visibilityHandler,
+    );
+  });
+
+  it('exits safely when IntersectionObserver is unavailable', () => {
+    mockBrowser();
+    vi.stubGlobal('IntersectionObserver', undefined);
+
+    expect(() => observeMonetizationImpressions()).not.toThrow();
   });
 });

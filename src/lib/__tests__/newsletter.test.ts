@@ -303,7 +303,7 @@ describe('bindRetestSignup', () => {
     );
     expect(status.classList.contains('is-error')).toBe(false);
     expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
-      '/events/outbound?type=newsletter&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F',
+      '/events/outbound?type=newsletter_attempt&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F&delivery=opaque',
     );
   });
 

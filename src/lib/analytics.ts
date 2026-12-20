@@ -5,6 +5,7 @@ export type AnalyticsEvent =
   | 'plan_share'
   | 'plan_share_image'
   | 'plan_print'
+  | 'monetization_impression'
   | 'affiliate_click'
   | 'support_click'
   | 'truelabs_click';
@@ -28,6 +29,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
   ['plan_print', ['tab', 'weeklyHours']],
+  ['monetization_impression', ['block', 'placement']],
 ]);
 
 export function sendBeaconWithFallback(url: string): void {
@@ -96,4 +98,64 @@ export function trackEvent(
   }
 
   sendBeaconWithFallback(`/events/funnel?${params.toString()}`);
+}
+
+export function observeMonetizationImpressions(
+  root: ParentNode | null = typeof document !== 'undefined' ? document : null,
+): () => void {
+  if (
+    !root ||
+    typeof document === 'undefined' ||
+    typeof IntersectionObserver === 'undefined'
+  ) {
+    return () => {};
+  }
+
+  const selector = '[data-monetization-block]:not([data-impression-seen])';
+  if (root.querySelectorAll<HTMLElement>(selector).length === 0) {
+    return () => {};
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        if (
+          !entry.isIntersecting ||
+          entry.intersectionRatio < 0.5 ||
+          document.hidden ||
+          el.hidden ||
+          el.dataset.impressionSeen
+        ) {
+          continue;
+        }
+
+        el.dataset.impressionSeen = '1';
+        observer.unobserve(el);
+
+        trackEvent('monetization_impression', {
+          block: el.dataset.monetizationBlock || 'unknown',
+          placement: el.dataset.placement || 'unknown',
+        });
+      }
+    },
+    { threshold: 0.5 },
+  );
+
+  const refresh = () => {
+    observer.disconnect();
+    if (!document.hidden) {
+      root
+        .querySelectorAll<HTMLElement>(selector)
+        .forEach((el) => observer.observe(el));
+    }
+  };
+
+  refresh();
+  document.addEventListener('visibilitychange', refresh);
+
+  return () => {
+    document.removeEventListener('visibilitychange', refresh);
+    observer.disconnect();
+  };
 }

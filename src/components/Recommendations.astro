@@ -13,7 +13,7 @@ import { productImage } from '../lib/product-images';
 
 interface Props {
   locale: Locale;
-  placement?: 'landing' | 'plan' | 'vdot-results' | 'race-page';
+  placement?: 'landing' | 'plan' | 'vdot' | 'vdot-results' | 'race-page';
 }
 
 const { locale, placement = 'landing' } = Astro.props;
@@ -458,6 +458,8 @@ const copy = {
     { 'recs-section--plan': placement === 'plan' },
   ]}
   aria-labelledby={`recs-title-${placement}`}
+  data-monetization-block="recommendations"
+  data-placement={placement}
 >
   <div class="container recs-container">
     <div class="recs-head">
