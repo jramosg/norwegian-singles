@@ -3,7 +3,15 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
+import {
+  type SubmitEvent,
+  type KeyboardEvent,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -26,19 +34,36 @@ import {
   estimateRaceTime,
 } from '../../lib/vdot';
 import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
+import {
+  getLocalTodayISO,
+  isValidRaceSpeed,
+  PlanValidationError,
+} from '../../lib/race-validation';
+import {
+  focusFirstInvalidField,
+  mapErrorCodeToField,
+  maxCustomDistanceForUnit,
+  minCustomDistanceForUnit,
+  isValidWeeklyHours,
+  MIN_PLAN_HOURS,
+  MAX_PLAN_HOURS,
+  validateTrainingFormInput,
+  type TrainingFormField,
+  type TrainingFormFieldErrors,
+} from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getPlanByHours } from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
+import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
 interface Props {
   locale: Locale;
   initialValues?: Partial<UserInput>;
   onSubmitPlan?: (plan: SavedPlan) => void;
   onCancel?: () => void;
-  submitLabel?: string;
   compact?: boolean;
 }
 
@@ -205,10 +230,8 @@ const RACE_OPTIONS = [
   meters: number;
 }>;
 
-const minCustomDistance = (unit: Unit) =>
-  unit === 'mile' ? MIN_CUSTOM_DISTANCE_METERS / 1609.344 : 0.8;
-
 const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
+const VDOT_TABS = ['training', 'equivalent'] as const;
 
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   '42K': {
@@ -263,7 +286,6 @@ export default function TrainingForm({
   initialValues,
   onSubmitPlan,
   onCancel,
-  submitLabel,
   compact = false,
 }: Props) {
   const t = useTranslations(locale);
@@ -282,35 +304,54 @@ export default function TrainingForm({
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [distanceOpen, setDistanceOpen] = useState(false);
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
+  const vdotTabRefs = useRef<
+    Record<'training' | 'equivalent', HTMLButtonElement | null>
+  >({
+    training: null,
+    equivalent: null,
+  });
+  const raceTimeRef = useRef<HTMLInputElement>(null);
+  const customDistanceRef = useRef<HTMLInputElement>(null);
+  const marathonDateRef = useRef<HTMLInputElement>(null);
+  const hoursRef = useRef<HTMLInputElement>(null);
+  const hoursErrorId = useId();
   const hoursId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
+  const raceTimeErrorId = useId();
   const customDistanceId = useId();
+  const customDistanceErrorId = useId();
   const marathonDateId = useId();
+  const marathonDateErrorId = useId();
   const unitLabelId = useId();
+  const vdotTabIdPrefix = useId();
 
-  // Earliest selectable marathon date: today (no past dates), unless editing
-  // an existing plan that already has an earlier date.
-  const todayISO = new Date().toISOString().slice(0, 10);
-  const minMarathonDate =
-    initial.marathonDate && initial.marathonDate < todayISO
-      ? undefined
-      : todayISO;
+  // Earliest selectable marathon date: today in the user's local calendar.
+  const todayISO = getLocalTodayISO();
 
-  const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
+  const weeklyHours = Number(weeklyHoursRaw);
+  const validHours = isValidWeeklyHours(weeklyHours);
   const matchedPlan = getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
-  const customDistanceMin = minCustomDistance(customDistanceUnit);
+  const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
+  const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
 
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
-  const selectedDistance = RACE_OPTIONS.find(
-    (option) => option.value === raceDistance,
-  );
+  const handleVdotTabKeyDown = (
+    e: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = tabIndexForKey(e.key, index, VDOT_TABS.length);
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = VDOT_TABS[nextIndex];
+    setVdotTab(nextTab);
+    vdotTabRefs.current[nextTab]?.focus();
+  };
   const seoPage = useMemo(
     () =>
       typeof document === 'undefined'
@@ -350,7 +391,7 @@ export default function TrainingForm({
 
   // Live pace preview
   const preview = useMemo(() => {
-    if (!raceTime) return null;
+    if (!raceTime || !validHours) return null;
     try {
       const fiveK = resolve5KSeconds(baseInput);
       if (!fiveK || fiveK <= 0) return null;
@@ -365,7 +406,7 @@ export default function TrainingForm({
     } catch {
       return null;
     }
-  }, [baseInput, raceTime, unit]);
+  }, [baseInput, raceTime, unit, validHours]);
 
   const trackFormStart = () => {
     if (startedRef.current) return;
@@ -377,8 +418,7 @@ export default function TrainingForm({
     });
   };
 
-  const raceTimePlaceholder =
-    raceDistance === '42K' || raceDistance === '21K' ? 'h:mm:ss' : 'mm:ss';
+  const raceTimePlaceholder = 'mm:ss / h:mm:ss';
 
   const sessionPreview = useMemo(() => {
     if (!preview) return [];
@@ -447,6 +487,7 @@ export default function TrainingForm({
         distMeters = DISTANCE_METERS[raceDistance];
       }
       if (distMeters < MIN_CUSTOM_DISTANCE_METERS) return null;
+      if (!isValidRaceSpeed(distMeters, totalSeconds)) return null;
 
       const vdot = calculateVDOT(distMeters, totalSeconds);
       if (!vdot || vdot <= 0) return null;
@@ -464,58 +505,66 @@ export default function TrainingForm({
     }
   }, [raceDistance, raceTime, customDistance, customDistanceUnit, locale]);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const clearFieldError = (...fields: TrainingFormField[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const field of fields) {
+        if (next[field]) {
+          delete next[field];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const focusField = (field: TrainingFormField | null) => {
+    focusFirstInvalidField(field, {
+      raceTime: raceTimeRef.current,
+      customDistance: customDistanceRef.current,
+      weeklyHours: hoursRef.current,
+      marathonDate: marathonDateRef.current,
+    });
+  };
+
+  const raceTimeError = fieldErrors.raceTime
+    ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
+        distance: raceDistance,
+        distanceLabel: RACE_OPTIONS.find(
+          (option) => option.value === raceDistance,
+        )?.labels[locale],
+      })
+    : '';
+  const customDistanceError = fieldErrors.customDistance
+    ? getTrainingFormErrorMessage(fieldErrors.customDistance, locale)
+    : '';
+  const hoursError = validHours
+    ? ''
+    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+  const marathonDateError = fieldErrors.marathonDate
+    ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
+    : '';
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
 
-    if (!raceTime) {
-      setError(
-        {
-          en: 'Enter a recent race time',
-          it: 'Inserisci un tempo di gara recente',
-          'pt-BR': 'Informe um tempo de prova recente',
-          es: 'Introduce una marca reciente',
-          ko: '최근 레이스 기록을 입력하세요',
-          de: 'Gib eine aktuelle Rennzeit ein',
-          fr: 'Saisis un temps de course récent',
-        }[locale],
-      );
-      return;
-    }
-    if (!parseTime(raceTime)) {
-      setError(
-        {
-          en: 'Invalid time format',
-          it: 'Formato del tempo non valido',
-          'pt-BR': 'Formato de tempo inválido',
-          es: 'Formato inválido',
-          ko: '시간 형식이 올바르지 않습니다',
-          de: 'Ungültiges Zeitformat',
-          fr: 'Format de temps invalide',
-        }[locale],
-      );
-      return;
-    }
-    if (
-      raceDistance === 'custom' &&
-      (!Number.isFinite(customDistance) ||
-        customDistance < customDistanceMin ||
-        customDistance > (customDistanceUnit === 'mile' ? 300 : 500))
-    ) {
-      setError(
-        {
-          en: 'Enter a valid custom distance',
-          it: 'Inserisci una distanza personalizzata valida',
-          'pt-BR': 'Informe uma distância personalizada válida',
-          es: 'Introduce una distancia personalizada válida',
-          ko: '올바른 사용자 지정 거리를 입력하세요',
-          de: 'Gib eine gültige eigene Distanz ein',
-          fr: 'Saisis une distance personnalisée valide',
-        }[locale],
-      );
+    const { errors, firstInvalidField } = validateTrainingFormInput({
+      raceDistance,
+      raceTime,
+      customDistanceRaw,
+      customDistanceUnit,
+      weeklyHoursRaw,
+      marathonDate,
+    });
+
+    if (firstInvalidField) {
+      setFieldErrors(errors);
+      focusField(firstInvalidField);
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const input: UserInput = baseInput;
@@ -536,8 +585,12 @@ export default function TrainingForm({
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      const code =
+        err instanceof PlanValidationError ? err.code : 'INVALID_RACE_TIME';
+      const field = mapErrorCodeToField(code);
+      setFieldErrors({ [field]: code });
       setSubmitting(false);
+      focusField(field);
     }
   };
 
@@ -768,251 +821,200 @@ export default function TrainingForm({
     },
   }[locale];
 
-  const resolvedSubmitLabel =
-    submitLabel ?? (onSubmitPlan ? T.updatePlan : T.submit);
-
-  const distanceField = (
-    <div className="form-group">
-      <label className="form-label" htmlFor={raceDistanceId}>
-        {T.raceDistance}
-      </label>
-      <div className="tf-distance-dropdown">
-        <button
-          id={raceDistanceId}
-          type="button"
-          className="form-select tf-distance-btn"
-          aria-haspopup="menu"
-          aria-expanded={distanceOpen}
-          onClick={() => setDistanceOpen((open) => !open)}
-        >
-          {selectedDistance?.labels[locale] ?? '5K'}
-        </button>
-        <ul
-          className="dropdown-menu"
-          role="menu"
-          aria-labelledby={raceDistanceId}
-          style={{ display: distanceOpen ? 'block' : 'none' }}
-        >
-          {RACE_OPTIONS.map((option) => (
-            <li key={option.value}>
-              <a
-                className="dropdown-item"
-                role="button"
-                tabIndex={-1}
-                data-unit={option.meters}
-                onClick={() => {
-                  setRaceDistance(option.value);
-                  setDistanceOpen(false);
-                }}
-              >
-                {option.labels[locale]}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-
-  const raceTimeField = (
-    <div className="form-group">
-      <label className="form-label" htmlFor={raceTimeId}>
-        {T.raceTime}
-      </label>
-      <input
-        id={raceTimeId}
-        type="text"
-        inputMode="numeric"
-        className="form-input"
-        placeholder={raceTimePlaceholder}
-        value={raceTime}
-        onChange={(e) =>
-          setRaceTime(
-            formatTimeInput(
-              e.target.value,
-              raceDistance === '42K' || raceDistance === '21K',
-            ),
-          )
-        }
-      />
-    </div>
-  );
-
-  const customDistanceField = raceDistance === 'custom' && (
-    <div
-      className={`form-group tf-custom-distance ${compact ? 'tf-compact-custom' : ''}`}
-    >
-      <label className="form-label" htmlFor={customDistanceId}>
-        {T.customDistance}
-      </label>
-      <div className={compact ? 'tf-compact-custom-row' : undefined}>
-        <div className="tf-hours-input-wrap">
-          <input
-            id={customDistanceId}
-            type="number"
-            inputMode="decimal"
-            className="form-input tf-hours-input"
-            min={customDistanceMin}
-            max={customDistanceUnit === 'mile' ? 300 : 500}
-            step={0.1}
-            value={customDistanceRaw}
-            onChange={(e) => setCustomDistanceRaw(e.target.value)}
-            placeholder="15"
-          />
-          <span className="tf-hours-unit">
-            {customDistanceUnit === 'mile' ? 'mi' : 'km'}
-          </span>
-        </div>
-        <div
-          className={`tf-unit ${compact ? '' : 'tf-custom-unit'}`}
-          role="group"
-          aria-label={T.customDistanceUnit}
-        >
-          {(['km', 'mile'] as const).map((u) => (
-            <button
-              key={u}
-              type="button"
-              aria-pressed={customDistanceUnit === u}
-              className={`tf-unit-btn ${
-                customDistanceUnit === u ? 'is-active' : ''
-              }`}
-              onClick={() => setCustomDistanceUnit(u)}
-            >
-              {u === 'km' ? 'km' : 'mi'}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <div className={`tf ${compact ? 'tf--compact' : ''}`}>
-      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
-        {compact ? (
-          <>
-            <div className="tf-compact-grid">
-              {distanceField}
-              {raceTimeField}
-              <div className="form-group">
-                <label className="form-label" htmlFor={hoursId}>
-                  {T.hours}
-                </label>
-                <input
-                  id={hoursId}
-                  type="number"
-                  className="form-input tf-compact-hours"
-                  min={4}
-                  max={12}
-                  step={0.5}
-                  value={weeklyHoursRaw}
-                  onChange={(e) => setWeeklyHoursRaw(e.target.value)}
-                  placeholder="6"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor={marathonDateId}>
-                  {T.marathonDateLabel}
-                </label>
-                <input
-                  id={marathonDateId}
-                  type="date"
-                  className="form-input tf-compact-date"
-                  min={minMarathonDate}
-                  value={marathonDate}
-                  onChange={(e) => setMarathonDate(e.target.value)}
-                />
-              </div>
-            </div>
-            {customDistanceField}
-            {error && (
-              <p
-                className="form-error"
-                role="alert"
-                style={{ marginTop: 'var(--space-3)' }}
-              >
-                {error}
+    <div className={compact ? 'tf tf--compact' : 'tf'}>
+      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart} noValidate>
+        {/* Race Result */}
+        <div className="tf-row">
+          <div className="form-group">
+            <label className="form-label" htmlFor={raceDistanceId}>
+              {T.raceDistance}
+            </label>
+            <select
+              id={raceDistanceId}
+              className="form-select"
+              value={raceDistance}
+              onChange={(e) => {
+                setRaceDistance(e.target.value as RaceDistance);
+                clearFieldError('raceTime', 'customDistance');
+              }}
+            >
+              {RACE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.labels[locale]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor={raceTimeId}>
+              {T.raceTime}
+            </label>
+            <input
+              ref={raceTimeRef}
+              id={raceTimeId}
+              type="text"
+              inputMode="numeric"
+              className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
+              placeholder={raceTimePlaceholder}
+              aria-invalid={raceTimeError ? 'true' : undefined}
+              aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
+              value={raceTime}
+              onChange={(e) => {
+                clearFieldError('raceTime');
+                setRaceTime(formatTimeInput(e.target.value, true));
+              }}
+            />
+            {raceTimeError && (
+              <p id={raceTimeErrorId} className="form-error" role="alert">
+                {raceTimeError}
               </p>
             )}
-            <div className="tf-compact-actions">
-              {onCancel && (
+          </div>
+        </div>
+        {raceDistance === 'custom' && (
+          <div className="form-group tf-custom-distance">
+            <label className="form-label" htmlFor={customDistanceId}>
+              {T.customDistance}
+            </label>
+            <div className="tf-hours-input-wrap">
+              <input
+                ref={customDistanceRef}
+                id={customDistanceId}
+                type="number"
+                inputMode="decimal"
+                className={`form-input tf-hours-input${
+                  customDistanceError ? ' is-invalid' : ''
+                }`}
+                min={customDistanceMin}
+                max={customDistanceMax}
+                step={0.1}
+                aria-invalid={customDistanceError ? 'true' : undefined}
+                aria-describedby={
+                  customDistanceError ? customDistanceErrorId : undefined
+                }
+                value={customDistanceRaw}
+                onChange={(e) => {
+                  clearFieldError('customDistance', 'raceTime');
+                  setCustomDistanceRaw(e.target.value);
+                }}
+                placeholder="15"
+              />
+              <span className="tf-hours-unit">
+                {customDistanceUnit === 'mile' ? 'mi' : 'km'}
+              </span>
+            </div>
+            {customDistanceError && (
+              <p id={customDistanceErrorId} className="form-error" role="alert">
+                {customDistanceError}
+              </p>
+            )}
+            <div
+              className="unit-toggle tf-custom-unit"
+              role="group"
+              aria-label={T.customDistanceUnit}
+            >
+              {(['km', 'mile'] as const).map((u) => (
                 <button
+                  key={u}
                   type="button"
-                  className="tf-cancel-btn"
-                  onClick={onCancel}
+                  aria-pressed={customDistanceUnit === u}
+                  className={`unit-toggle-btn ${
+                    customDistanceUnit === u ? 'is-active' : ''
+                  }`}
+                  onClick={() => {
+                    clearFieldError('customDistance', 'raceTime');
+                    setCustomDistanceUnit(u);
+                  }}
                 >
-                  {T.cancel}
+                  {u === 'km' ? 'km' : 'mi'}
                 </button>
-              )}
-              <button
-                type="submit"
-                className="tf-update-btn"
-                disabled={submitting}
-              >
-                {submitting ? '...' : resolvedSubmitLabel}
-              </button>
+              ))}
             </div>
-          </>
-        ) : (
-          <>
-            {/* Race Result */}
-            <div className="tf-row">
-              {distanceField}
-              {raceTimeField}
-            </div>
-            {customDistanceField}
-            <p className="form-hint">{T.hint}</p>
+          </div>
+        )}
+        {!compact && <p className="form-hint">{T.hint}</p>}
 
-            {/* Weekly Hours */}
-            <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-              <label className="form-label" htmlFor={hoursId}>
-                {T.hours}
-              </label>
-              <div className="tf-hours-input-wrap">
-                <input
-                  id={hoursId}
-                  type="number"
-                  className="form-input tf-hours-input"
-                  min={4}
-                  max={12}
-                  step={0.5}
-                  value={weeklyHoursRaw}
-                  onChange={(e) => setWeeklyHoursRaw(e.target.value)}
-                  placeholder="6"
-                />
-                <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
-              </div>
+        <div className={compact ? 'tf-row' : undefined}>
+          {/* Weekly Hours */}
+          <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
+            <label className="form-label" htmlFor={hoursId}>
+              {T.hours}
+            </label>
+            <div className="tf-hours-input-wrap">
+              <input
+                ref={hoursRef}
+                aria-invalid={hoursError ? 'true' : undefined}
+                aria-describedby={hoursError ? hoursErrorId : undefined}
+                id={hoursId}
+                type="number"
+                className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
+                min={MIN_PLAN_HOURS}
+                max={MAX_PLAN_HOURS}
+                step={0.5}
+                value={weeklyHoursRaw}
+                onChange={(e) => {
+                  clearFieldError('weeklyHours');
+                  setWeeklyHoursRaw(e.target.value);
+                }}
+                placeholder="6"
+              />
+              <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
+            </div>
+            {hoursError ? (
+              <p className="form-error" id={hoursErrorId} role="alert">
+                {hoursError}
+              </p>
+            ) : (
               <p className="form-hint tf-hours-hint">
                 {T.hoursHint}{' '}
                 <strong>
                   {formatWeeklyPlanLabel(matchedPlan.label, locale)}
                 </strong>
               </p>
-            </div>
+            )}
+          </div>
 
-            {/* Marathon date */}
-            <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-              <label className="form-label" htmlFor={marathonDateId}>
-                {T.marathonDateLabel}
-              </label>
-              <input
-                id={marathonDateId}
-                type="date"
-                className="form-input tf-date-input"
-                min={minMarathonDate}
-                value={marathonDate}
-                onChange={(e) => setMarathonDate(e.target.value)}
-              />
-              <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
-            </div>
-
+          {/* Marathon date */}
+          <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
+            <label className="form-label" htmlFor={marathonDateId}>
+              {T.marathonDateLabel}
+            </label>
+            <input
+              ref={marathonDateRef}
+              id={marathonDateId}
+              type="date"
+              className={`form-input tf-date-input${
+                marathonDateError ? ' is-invalid' : ''
+              }`}
+              min={todayISO}
+              aria-invalid={marathonDateError ? 'true' : undefined}
+              aria-describedby={
+                marathonDateError ? marathonDateErrorId : undefined
+              }
+              value={marathonDate}
+              onChange={(e) => {
+                clearFieldError('marathonDate');
+                setMarathonDate(e.target.value);
+              }}
+            />
+            {marathonDateError && (
+              <p id={marathonDateErrorId} className="form-error" role="alert">
+                {marathonDateError}
+              </p>
+            )}
+            <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
+          </div>
+        </div>
+        {!compact && (
+          <>
             {/* Unit */}
             <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
               <span className="form-label" id={unitLabelId}>
                 {T.unitLabel}
               </span>
               <div
-                className="tf-unit"
+                className="unit-toggle"
                 role="group"
                 aria-labelledby={unitLabelId}
               >
@@ -1021,7 +1023,7 @@ export default function TrainingForm({
                     key={u}
                     type="button"
                     aria-pressed={unit === u}
-                    className={`tf-unit-btn ${unit === u ? 'is-active' : ''}`}
+                    className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
                     onClick={() => setUnit(u)}
                   >
                     {u === 'km' ? 'km' : 'mi'}
@@ -1038,25 +1040,37 @@ export default function TrainingForm({
                     <span className="tf-vdot-num">{vdotPreview.vdot}</span>
                     <span className="tf-vdot-badge-label">VDOT</span>
                   </div>
-                  <div className="tf-vdot-tabs">
-                    <button
-                      type="button"
-                      className={`tf-vdot-tab ${vdotTab === 'training' ? 'is-active' : ''}`}
-                      onClick={() => setVdotTab('training')}
-                    >
-                      {T.vdotTraining}
-                    </button>
-                    <button
-                      type="button"
-                      className={`tf-vdot-tab ${vdotTab === 'equivalent' ? 'is-active' : ''}`}
-                      onClick={() => setVdotTab('equivalent')}
-                    >
-                      {T.vdotEquivalent}
-                    </button>
+                  <div
+                    className="tf-vdot-tabs"
+                    role="tablist"
+                    aria-label="VDOT"
+                  >
+                    {VDOT_TABS.map((tabKey, index) => {
+                      const isActive = vdotTab === tabKey;
+                      const label =
+                        tabKey === 'training'
+                          ? T.vdotTraining
+                          : T.vdotEquivalent;
+                      return (
+                        <button
+                          key={tabKey}
+                          ref={(el) => {
+                            vdotTabRefs.current[tabKey] = el;
+                          }}
+                          {...tabProps(vdotTabIdPrefix, tabKey, vdotTab)}
+                          type="button"
+                          className={`tf-vdot-tab ${isActive ? 'is-active' : ''}`}
+                          onClick={() => setVdotTab(tabKey)}
+                          onKeyDown={(e) => handleVdotTabKeyDown(e, index)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                {vdotTab === 'training' && (
+                <div {...panelProps(vdotTabIdPrefix, 'training', vdotTab)}>
                   <table className="tf-vdot-table">
                     <thead>
                       <tr>
@@ -1098,9 +1112,9 @@ export default function TrainingForm({
                       </tr>
                     </tbody>
                   </table>
-                )}
+                </div>
 
-                {vdotTab === 'equivalent' && (
+                <div {...panelProps(vdotTabIdPrefix, 'equivalent', vdotTab)}>
                   <table className="tf-vdot-table">
                     <thead>
                       <tr>
@@ -1123,7 +1137,7 @@ export default function TrainingForm({
                       )}
                     </tbody>
                   </table>
-                )}
+                </div>
               </div>
             )}
 
@@ -1176,23 +1190,26 @@ export default function TrainingForm({
                 </div>
               </div>
             )}
-
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="btn btn-primary btn-lg"
-              style={{ width: '100%', marginTop: 'var(--space-6)' }}
-              disabled={submitting}
-            >
-              {submitting ? '...' : resolvedSubmitLabel}
-            </button>
           </>
         )}
+        <div className="tf-actions">
+          {onCancel && (
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={onCancel}
+            >
+              {T.cancel}
+            </button>
+          )}
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg"
+            disabled={submitting}
+          >
+            {submitting ? '...' : onSubmitPlan ? T.updatePlan : T.submit}
+          </button>
+        </div>
       </form>
 
       <style>{`
@@ -1200,6 +1217,15 @@ export default function TrainingForm({
           from { opacity: 0; transform: translateY(-6px); }
           to   { opacity: 1; transform: translateY(0); }
         }
+        .tf-actions {
+          display: flex;
+          gap: var(--space-3);
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          margin-top: var(--space-6);
+        }
+        .tf-actions button:only-child { width: 100%; }
+        .tf--compact .form-group { min-width: 0; }
         .tf-row {
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -1210,53 +1236,6 @@ export default function TrainingForm({
           display: inline-flex;
           align-items: center;
           align-self: flex-start;
-        }
-        .tf-distance-dropdown {
-          position: relative;
-        }
-        .tf-distance-btn {
-          width: 100%;
-          text-align: left;
-          background-image: none;
-        }
-        .tf-distance-btn::after {
-          content: "";
-          position: absolute;
-          right: var(--space-4);
-          top: 50%;
-          width: 0.5rem;
-          height: 0.5rem;
-          border-right: 2px solid currentColor;
-          border-bottom: 2px solid currentColor;
-          transform: translateY(-65%) rotate(45deg);
-        }
-        .dropdown-menu {
-          position: absolute;
-          z-index: 30;
-          top: calc(100% + var(--space-2));
-          left: 0;
-          right: 0;
-          max-height: 18rem;
-          overflow: auto;
-          padding: var(--space-2);
-          margin: 0;
-          list-style: none;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          box-shadow: var(--shadow-xl);
-        }
-        .dropdown-item {
-          display: block;
-          padding: var(--space-2) var(--space-3);
-          color: var(--color-text-primary);
-          border-radius: var(--radius-sm);
-          cursor: pointer;
-        }
-        .dropdown-item:hover,
-        .dropdown-item:focus-visible {
-          background: var(--mist);
-          color: var(--color-text-primary);
         }
         .tf-hours-input {
           width: 120px;
@@ -1284,33 +1263,8 @@ export default function TrainingForm({
           max-width: 200px;
           font-family: var(--font-mono);
         }
-        .tf-unit {
-          display: inline-flex;
-          align-self: flex-start;
-          gap: 2px;
-          padding: 3px;
-          background: var(--mist);
-          border-radius: var(--radius-full);
-        }
         .tf-custom-unit {
           margin-top: var(--space-3);
-        }
-        .tf-unit-btn {
-          min-width: 3.5rem;
-          padding: var(--space-2) var(--space-4);
-          font-size: var(--text-sm);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-secondary);
-          background: transparent;
-          border: 0;
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          transition: background var(--transition-fast), color var(--transition-fast);
-        }
-        .tf-unit-btn.is-active {
-          background: var(--paper);
-          color: var(--ink);
-          box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-border);
         }
         .tf-preview {
           margin-top: var(--space-6);
@@ -1504,107 +1458,6 @@ export default function TrainingForm({
         .tf-vdot-zone-threshold .tf-vdot-pace { color: var(--color-threshold); }
         .tf-vdot-zone-interval td { background: rgba(200, 16, 46, 0.045); }
         .tf-vdot-zone-interval .tf-vdot-pace { color: var(--color-accent-primary); }
-        /* ── Compact inline mode (PlanViewer) ─────────────────── */
-        .tf--compact .form-group {
-          gap: var(--space-1);
-          min-width: 0;
-        }
-        .tf--compact .form-label {
-          font-size: var(--text-xs);
-          font-weight: var(--font-medium);
-          color: var(--color-text-secondary);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .tf--compact .form-input,
-        .tf--compact .form-select {
-          min-height: 2.5rem;
-          padding: var(--space-2) var(--space-3);
-          font-size: var(--text-sm);
-          background: var(--paper);
-          border-radius: var(--radius-sm);
-        }
-        .tf--compact .tf-distance-btn {
-          padding-right: var(--space-8);
-        }
-        .tf--compact .tf-distance-btn::after {
-          right: var(--space-3);
-          width: 0.4rem;
-          height: 0.4rem;
-        }
-        .tf-compact-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: var(--space-4);
-          align-items: end;
-        }
-        .tf-compact-hours,
-        .tf-compact-date {
-          width: 100%;
-          max-width: none;
-          font-family: var(--font-mono);
-        }
-        .tf-compact-custom {
-          margin-top: var(--space-3);
-        }
-        .tf-compact-custom-row {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: var(--space-3);
-        }
-        .tf-compact-actions {
-          display: flex;
-          align-items: center;
-          justify-content: flex-end;
-          gap: var(--space-3);
-          margin-top: var(--space-4);
-        }
-        .tf-cancel-btn {
-          padding: var(--space-2) var(--space-3);
-          font-family: var(--font-sans);
-          font-size: var(--text-xs);
-          font-weight: var(--font-medium);
-          color: var(--color-text-muted);
-          background: transparent;
-          border: none;
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          transition: color var(--transition-fast);
-        }
-        .tf-cancel-btn:hover {
-          color: var(--ink);
-        }
-        .tf-update-btn {
-          padding: var(--space-2) var(--space-4);
-          font-family: var(--font-sans);
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--color-on-accent);
-          background: var(--ink);
-          border: 1px solid var(--ink);
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          transition: opacity var(--transition-fast), transform var(--transition-fast);
-        }
-        .tf-update-btn:hover:not(:disabled) {
-          opacity: 0.9;
-        }
-        .tf-update-btn:disabled {
-          opacity: 0.55;
-          cursor: not-allowed;
-        }
-        @media (max-width: 680px) {
-          .tf-compact-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-        @media (max-width: 440px) {
-          .tf-compact-grid {
-            grid-template-columns: 1fr;
-          }
-        }
         @media (max-width: 560px) {
           .tf-row,
           .tf-preview-grid {
