@@ -6,17 +6,25 @@ import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
   type Locale,
+  type LongRunDay,
   type RaceDistance,
   type RetestEntry,
+  type RunDays,
   type SavedPlan,
   type TrainingPaces,
   type Unit,
   type UserInput,
+  type WeekStart,
   type WorkoutLog,
 } from '../types';
 import { RETEST_AFTER_DAYS } from './newsletter';
 import { createPlan, resolve5KSeconds } from './plan-generator';
-import type { DaySession, WeeklyPlan } from './training-plans';
+import {
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+  type DaySession,
+  type WeeklyPlan,
+} from './training-plans';
 import type { MarathonBuildWeek } from './marathon-build';
 
 const KM_PER_MILE = 1.60934;
@@ -405,6 +413,18 @@ export function applyRetest(
     weeklyHours: plan.input.weeklyHours,
     unit: plan.input.unit,
     marathonDate: plan.input.marathonDate,
+    ...(plan.input.runDays !== undefined
+      ? { runDays: plan.input.runDays }
+      : {}),
+    ...(plan.input.longRunDay !== undefined
+      ? { longRunDay: plan.input.longRunDay }
+      : {}),
+    ...(plan.input.weekStart !== undefined
+      ? { weekStart: plan.input.weekStart }
+      : {}),
+    ...(plan.input.dayOrder !== undefined
+      ? { dayOrder: [...plan.input.dayOrder] }
+      : {}),
     raceDistance: submission.raceDistance,
     raceTime: submission.raceTime.trim(),
     ...(submission.raceDistance === 'custom'
@@ -688,6 +708,29 @@ export function parseAndValidateBackup(
   ) {
     return { ok: false, errorCode: 'invalid_timestamp' };
   }
+  if (
+    rawInput.runDays !== undefined &&
+    !VALID_RUN_DAYS.some((days) => days === rawInput.runDays)
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.longRunDay !== undefined &&
+    rawInput.longRunDay !== 'saturday' &&
+    rawInput.longRunDay !== 'sunday'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.weekStart !== undefined &&
+    rawInput.weekStart !== 'monday' &&
+    rawInput.weekStart !== 'sunday'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (rawInput.dayOrder !== undefined && !isValidDayOrder(rawInput.dayOrder)) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
 
   const paces = validatePaces(candidate.paces);
   if (!paces) {
@@ -764,6 +807,18 @@ export function parseAndValidateBackup(
     ...(rawInput.time5K ? { time5K: rawInput.time5K } : {}),
     ...(rawInput.time10K ? { time10K: rawInput.time10K } : {}),
     ...(rawInput.marathonDate ? { marathonDate: rawInput.marathonDate } : {}),
+    ...(rawInput.runDays !== undefined
+      ? { runDays: rawInput.runDays as RunDays }
+      : {}),
+    ...(rawInput.longRunDay !== undefined
+      ? { longRunDay: rawInput.longRunDay as LongRunDay }
+      : {}),
+    ...(rawInput.weekStart !== undefined
+      ? { weekStart: rawInput.weekStart as WeekStart }
+      : {}),
+    ...(rawInput.dayOrder !== undefined
+      ? { dayOrder: [...(rawInput.dayOrder as number[])] }
+      : {}),
   };
 
   return {
