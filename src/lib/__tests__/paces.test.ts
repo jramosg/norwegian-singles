@@ -47,6 +47,13 @@ describe('formatPace', () => {
     expect(formatPace(183)).toBe('3:03');
     expect(formatPace(300)).toBe('5:00');
   });
+
+  it('clamps negative and non-finite paces to 0:00', () => {
+    expect(formatPace(-5)).toBe('0:00');
+    expect(formatPace(-33, 'mile')).toBe('0:00');
+    expect(formatPace(Number.NaN)).toBe('0:00');
+    expect(formatPace(Number.NEGATIVE_INFINITY)).toBe('0:00');
+  });
 });
 
 describe('parseTime', () => {

@@ -980,7 +980,6 @@ export const ui: Record<Locale, Record<TranslationKey, string>> = {
     'plan.intervals': 'NS 인터벌',
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
-
     // Tapering
     'taper.tab': '테이퍼링',
     'taper.title.10k': '10K 테이퍼 (레이스 주간)',
