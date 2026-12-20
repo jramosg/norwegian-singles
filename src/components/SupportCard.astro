@@ -2,6 +2,7 @@
 /** Buy Me a Coffee panel, shown at the moments the tool has just helped. */
 import type { Locale } from '../types';
 import { useTranslations } from '../i18n/ui';
+import { buildBuyMeACoffeeUrl } from '../lib/support';
 
 interface Props {
   locale: Locale;
@@ -27,7 +28,7 @@ const t = useTranslations(locale);
   </div>
   <a
     class="support-button"
-    href="https://buymeacoffee.com/jramosg"
+    href={buildBuyMeACoffeeUrl(placement, locale)}
     target="_blank"
     rel="noopener noreferrer"
     data-monetization="support"

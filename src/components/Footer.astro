@@ -3,6 +3,7 @@ import type { Locale } from '../types';
 import { useTranslations } from '../i18n/ui';
 import Logo from './Logo.astro';
 import { engagementCopy } from '../i18n/engagement';
+import { buildBuyMeACoffeeUrl } from '../lib/support';
 
 interface Props {
   locale: Locale;
@@ -34,7 +35,7 @@ const t = useTranslations(locale);
         <p class="footer-heading">{t('footer.support')}</p>
         <p class="support-text">{t('footer.supportTagline')}</p>
         <a
-          href="https://buymeacoffee.com/jramosg"
+          href={buildBuyMeACoffeeUrl('footer', locale)}
           target="_blank"
           rel="noopener noreferrer"
           class="support-button"
