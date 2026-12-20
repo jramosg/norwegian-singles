@@ -5,7 +5,14 @@
 
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
-import type { SavedPlan, Locale, TrainingPaces } from '../../types';
+import type {
+  SavedPlan,
+  Locale,
+  TrainingPaces,
+  RunDays,
+  LongRunDay,
+  WeekStart,
+} from '../../types';
 import {
   formatWeeklyPlanLabel,
   useTranslations,
@@ -29,14 +36,22 @@ import {
   sharePlanLink,
   sharePlanCard,
   type PlanCardData,
+  type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { buildSupportUrl } from '../../lib/support';
 import { formatPace } from '../../lib/paces';
 import {
   DAYS_OF_WEEK,
+  DEFAULT_DAY_ORDER,
+  VALID_RUN_DAYS,
+  buildAdaptedWeeklyPlan,
+  findAdjacentSubTDays,
+  getDefaultRunDays,
+  getDisplayDayIndices,
   getPlanByHours,
-  getNextPlan,
+  isDefaultDayOrder,
+  isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
 import type {
@@ -132,6 +147,22 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
+interface ScheduleSnapshot {
+  runDays?: RunDays;
+  longRunDay?: LongRunDay;
+  weekStart?: WeekStart;
+  dayOrder?: number[];
+}
+
+const SHORT_DAY_KEYS: TranslationKey[] = [
+  'day.mon',
+  'day.tue',
+  'day.wed',
+  'day.thu',
+  'day.fri',
+  'day.sat',
+  'day.sun',
+];
 interface ShareStatus {
   message: string;
   tone: 'success' | 'error';
@@ -334,7 +365,21 @@ const PLAN_VIEWER_TEXT: Record<
 type RecoveryReason =
   'invalid-link' | 'invalid-link-fallback' | 'corrupt-storage';
 
-const PLAN_QUERY_KEYS = ['d', 'rt', 'cd', 'cu', 't5', 't10', 'h', 'u', 'm'];
+const PLAN_QUERY_KEYS = [
+  'd',
+  'rt',
+  'cd',
+  'cu',
+  't5',
+  't10',
+  'h',
+  'u',
+  'm',
+  'rd',
+  'lr',
+  'ws',
+  'o',
+];
 
 const RECOVERY_COPY: Record<
   Locale,
@@ -454,6 +499,10 @@ function PlanViewerContent({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
+  const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
+  const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
   const editing = draftUnit !== null;
   const selectedUnit = draftUnit ?? unit;
@@ -497,6 +546,15 @@ function PlanViewerContent({ locale }: Props) {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (swapSourceDay === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwapSourceDay(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [swapSourceDay]);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -554,6 +612,59 @@ function PlanViewerContent({ locale }: Props) {
     setLoading(false);
   }, []);
 
+  const syncPlanInput = (nextInput: SavedPlan['input']) => {
+    if (!plan) return;
+    const updated: SavedPlan = {
+      ...plan,
+      input: nextInput,
+      updatedAt: new Date().toISOString(),
+    };
+    setPlan(updated);
+    commitPlanEdit(updated);
+  };
+
+  const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
+    if (!plan) return;
+    const basePlan = getPlanByHours(plan.input.weeklyHours);
+    const defaultRunDays = getDefaultRunDays(basePlan);
+
+    if (pushHistory) {
+      setHistory((prev) => [
+        ...prev.slice(-29),
+        {
+          runDays: plan.input.runDays,
+          longRunDay: plan.input.longRunDay,
+          weekStart: plan.input.weekStart,
+          dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
+        },
+      ]);
+    }
+
+    const normalizedRunDays =
+      next.runDays && next.runDays !== defaultRunDays
+        ? next.runDays
+        : undefined;
+    const normalizedLongRun =
+      next.longRunDay === 'saturday' ? 'saturday' : undefined;
+    const normalizedWeekStart =
+      next.weekStart === 'sunday' ? 'sunday' : undefined;
+    const normalizedDayOrder =
+      next.dayOrder &&
+      isValidDayOrder(next.dayOrder) &&
+      !isDefaultDayOrder(next.dayOrder)
+        ? [...next.dayOrder]
+        : undefined;
+
+    syncPlanInput({
+      ...plan.input,
+      runDays: normalizedRunDays,
+      longRunDay: normalizedLongRun,
+      weekStart: normalizedWeekStart,
+      dayOrder: normalizedDayOrder,
+    });
+    setSwapSourceDay(null);
+  };
+
   const handleUnitChange = (nextUnit: 'km' | 'mile') => {
     if (editing) {
       setDraftUnit(nextUnit);
@@ -566,7 +677,15 @@ function PlanViewerContent({ locale }: Props) {
     commitPlanEdit(updatedPlan);
   };
 
-  const handlePlanUpdate = (updatedPlan: SavedPlan) => {
+  const handlePlanUpdate = (edited: SavedPlan) => {
+    if (!plan) return;
+    const { runDays, longRunDay, weekStart, dayOrder } = plan.input;
+    const updatedPlan = {
+      ...edited,
+      input: { ...edited.input, runDays, longRunDay, weekStart, dayOrder },
+    };
+    setHistory([]);
+    setSwapSourceDay(null);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     commitPlanEdit(updatedPlan);
@@ -616,11 +735,41 @@ function PlanViewerContent({ locale }: Props) {
     if (!plan || imgBusy) return;
     setImgBusy(true);
     try {
-      const { paces } = plan;
+      const { paces, input: planInput } = plan;
+      const adapted = buildAdaptedWeeklyPlan(planInput.weeklyHours, {
+        runDays: planInput.runDays,
+        longRunDay: planInput.longRunDay,
+        dayOrder: planInput.dayOrder,
+      });
+      const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
+      const displayIndices = getDisplayDayIndices(activeWeekStart);
+      const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
+        const s = adapted.days[idx];
+        let label = t('session.rest');
+        if (s.kind === 'easy') label = `${s.durationMin}m`;
+        else if (s.kind === 'double')
+          label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
+        else if (s.kind === 'subT') label = `${s.reps}×${s.repDurationMin}'`;
+        return {
+          dayShort: t(SHORT_DAY_KEYS[idx]),
+          label,
+          kind: s.kind,
+        };
+      });
+      const activeDays =
+        planInput.runDays ??
+        getDefaultRunDays(getPlanByHours(planInput.weeklyHours));
+      const basePlanLabel = planLabel(adapted.label);
+      const cardPlanLabel = planInput.runDays
+        ? `${basePlanLabel} · ${t('schedule.daysShort').replace('{days}', String(activeDays))}`
+        : basePlanLabel;
+
       const card: PlanCardData = {
-        planLabel: planLabel(getPlanByHours(plan.input.weeklyHours).label),
+        planLabel: cardPlanLabel,
         fiveKLabel: formatTime(paces.fiveKSeconds),
         unitLabel: unit === 'km' ? 'min/km' : 'min/mi',
+        schedule: scheduleStrip,
+        scheduleTitle: t('schedule.cardTitle'),
         rows: [
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
@@ -736,7 +885,102 @@ function PlanViewerContent({ locale }: Props) {
 
   const { paces, input } = plan;
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
-  const weekly = getPlanByHours(input.weeklyHours);
+  const baseWeekly = getPlanByHours(input.weeklyHours);
+  const defaultRunDays = getDefaultRunDays(baseWeekly);
+  const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
+  const activeLongRunDay: LongRunDay = input.longRunDay ?? 'sunday';
+  const activeWeekStart: WeekStart = input.weekStart ?? 'monday';
+  const activeDayOrder: number[] =
+    input.dayOrder && isValidDayOrder(input.dayOrder)
+      ? input.dayOrder
+      : [...DEFAULT_DAY_ORDER];
+
+  const weekly = buildAdaptedWeeklyPlan(input.weeklyHours, {
+    runDays: activeRunDays,
+    longRunDay: activeLongRunDay,
+    dayOrder: activeDayOrder,
+  });
+  const displayDayIndices = getDisplayDayIndices(activeWeekStart);
+  const adjacentSubTPairs = findAdjacentSubTDays(weekly.days);
+  const isDefaultSchedule =
+    activeRunDays === defaultRunDays &&
+    activeLongRunDay === 'sunday' &&
+    activeWeekStart === 'monday' &&
+    isDefaultDayOrder(activeDayOrder);
+
+  const handleRunDaysChange = (days: RunDays) => {
+    if (days === activeRunDays) return;
+    applyScheduleChange({
+      runDays: days,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: undefined,
+    });
+  };
+
+  const longRunIndex = activeDayOrder.indexOf(
+    activeLongRunDay === 'saturday' ? 5 : 6,
+  );
+  const handleLongRunChange = (day: LongRunDay) => {
+    const target = day === 'saturday' ? 5 : 6;
+    if (target === longRunIndex) return;
+    const order = [...activeDayOrder];
+    [order[target], order[longRunIndex]] = [order[longRunIndex], order[target]];
+    if (day !== activeLongRunDay) {
+      for (let i = 0; i < order.length; i++)
+        if (order[i] >= 5) order[i] = 11 - order[i];
+    }
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: day,
+      weekStart: activeWeekStart,
+      dayOrder: order,
+    });
+  };
+
+  const handleWeekStartChange = (ws: WeekStart) => {
+    if (ws === activeWeekStart) return;
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      weekStart: ws,
+      dayOrder: activeDayOrder,
+    });
+  };
+
+  const handleSwapDays = (dayA: number, dayB: number) => {
+    if (dayA === dayB) {
+      setSwapSourceDay(null);
+      return;
+    }
+    const nextOrder = [...activeDayOrder];
+    const tmp = nextOrder[dayA];
+    nextOrder[dayA] = nextOrder[dayB];
+    nextOrder[dayB] = tmp;
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: nextOrder,
+    });
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    applyScheduleChange(previous, false);
+  };
+
+  const handleReset = () => {
+    if (isDefaultSchedule) return;
+    applyScheduleChange({
+      runDays: undefined,
+      longRunDay: undefined,
+      weekStart: undefined,
+      dayOrder: undefined,
+    });
+  };
   const { nextPlan, nextPlanUrl } = (() => {
     const tier = PLAN_HOURS.reduce((p, c) =>
       Math.abs(c - input.weeklyHours) < Math.abs(p - input.weeklyHours) ? c : p,
@@ -745,7 +989,7 @@ function PlanViewerContent({ locale }: Props) {
     const nextHours =
       idx >= 0 && idx < PLAN_HOURS.length - 1 ? PLAN_HOURS[idx + 1] : null;
     return {
-      nextPlan: getNextPlan(tier as PlanHours),
+      nextPlan: nextHours ? buildAdaptedWeeklyPlan(nextHours, input) : null,
       nextPlanUrl: nextHours
         ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
         : null,
@@ -856,7 +1100,9 @@ function PlanViewerContent({ locale }: Props) {
       {/* Header */}
       <div className="pv-header">
         <div>
-          <h2 className="pv-plan-name">{planLabel(weekly.label)}</h2>
+          <h2 className="pv-plan-name" aria-live="polite">
+            {planLabel(weekly.label)}
+          </h2>
           <p className="pv-5k">
             5K:{' '}
             <span className="pv-5k-val">{formatTime(paces.fiveKSeconds)}</span>
@@ -1122,12 +1368,230 @@ function PlanViewerContent({ locale }: Props) {
 
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
-        {DAYS_OF_WEEK.map((day, i) => {
-          const session = weekly.days[i];
+        {/* Schedule Toolbar */}
+        <section
+          className="pv-schedule-toolbar"
+          aria-label={t('schedule.controls')}
+        >
+          <div className="pv-toolbar-groups">
+            {/* Days segmented control */}
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">{t('schedule.days')}</span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={t('schedule.daysAria')}
+              >
+                {VALID_RUN_DAYS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={activeRunDays === d}
+                    className={`pv-seg-btn ${activeRunDays === d ? 'is-active' : ''}`}
+                    onClick={() => handleRunDaysChange(d)}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Long run segmented control */}
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">{t('schedule.longRun')}</span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={t('schedule.longRunAria')}
+              >
+                {(
+                  [
+                    { value: 'saturday' as const, label: t('day.sat') },
+                    { value: 'sunday' as const, label: t('day.sun') },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={
+                      longRunIndex === (opt.value === 'saturday' ? 5 : 6)
+                    }
+                    className={`pv-seg-btn ${longRunIndex === (opt.value === 'saturday' ? 5 : 6) ? 'is-active' : ''}`}
+                    onClick={() => handleLongRunChange(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Week start segmented control */}
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">
+                {t('schedule.weekStart')}
+              </span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={t('schedule.weekStartAria')}
+              >
+                {(
+                  [
+                    { value: 'monday' as const, label: t('day.mon') },
+                    { value: 'sunday' as const, label: t('day.sun') },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={activeWeekStart === opt.value}
+                    className={`pv-seg-btn ${activeWeekStart === opt.value ? 'is-active' : ''}`}
+                    onClick={() => handleWeekStartChange(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="pv-toolbar-actions">
+            <button
+              type="button"
+              className="pv-ghost-btn"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+            >
+              {t('schedule.undo')}
+            </button>
+            <button
+              type="button"
+              className="pv-ghost-btn"
+              onClick={handleReset}
+              disabled={isDefaultSchedule}
+            >
+              {t('schedule.reset')}
+            </button>
+          </div>
+        </section>
+
+        {/* Non-blocking NSM recovery warning when Sub-T days are adjacent */}
+        {adjacentSubTPairs.length > 0 && (
+          <div className="pv-recovery-warning" role="status">
+            <svg
+              className="pv-warning-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <div className="pv-warning-text">
+              <strong className="pv-warning-title">
+                {t('schedule.adjacentWarningTitle')}
+              </strong>
+              <span className="pv-warning-body">
+                {t('schedule.adjacentWarningBody').replace(
+                  '{days}',
+                  adjacentSubTPairs
+                    .map(
+                      ([a, b]) =>
+                        `${dayLabel(DAYS_OF_WEEK[a])} & ${dayLabel(DAYS_OF_WEEK[b])}`,
+                    )
+                    .join(', '),
+                )}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {displayDayIndices.map((weekdayIdx) => {
+          const day = DAYS_OF_WEEK[weekdayIdx];
+          const session = weekly.days[weekdayIdx];
           const pace = paceForSession(session);
+          const isSelected = swapSourceDay === weekdayIdx;
+          const isSwapTarget =
+            swapSourceDay !== null && swapSourceDay !== weekdayIdx;
+          const isDragging = dragSourceDay === weekdayIdx;
+          const isDropTarget =
+            dragOverDay === weekdayIdx &&
+            dragSourceDay !== null &&
+            dragSourceDay !== weekdayIdx;
+          const desc =
+            session.kind === 'rest'
+              ? t('schedule.restSubtitle')
+              : sessionDesc(session);
+
           return (
-            <div key={day} className={`pv-day pv-day--${session.kind}`}>
-              <div className="pv-day-name">{dayLabel(day)}</div>
+            <div
+              key={day}
+              draggable
+              onDragStart={(e) => {
+                setDragSourceDay(weekdayIdx);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(weekdayIdx));
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverDay !== weekdayIdx) setDragOverDay(weekdayIdx);
+              }}
+              onDragLeave={() => {
+                if (dragOverDay === weekdayIdx) setDragOverDay(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const sourceIdx = dragSourceDay;
+                setDragSourceDay(null);
+                setDragOverDay(null);
+                if (
+                  sourceIdx !== null &&
+                  Number.isInteger(sourceIdx) &&
+                  sourceIdx >= 0 &&
+                  sourceIdx <= 6
+                ) {
+                  handleSwapDays(sourceIdx, weekdayIdx);
+                }
+              }}
+              onDragEnd={() => {
+                setDragSourceDay(null);
+                setDragOverDay(null);
+              }}
+              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+            >
+              <div className="pv-day-lead">
+                <span
+                  className="pv-drag-handle"
+                  aria-hidden="true"
+                  title={t('schedule.reorderAria').replace(
+                    '{day}',
+                    dayLabel(day),
+                  )}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="currentColor"
+                  >
+                    <circle cx="5.5" cy="3.5" r="1.2" />
+                    <circle cx="10.5" cy="3.5" r="1.2" />
+                    <circle cx="5.5" cy="8" r="1.2" />
+                    <circle cx="10.5" cy="8" r="1.2" />
+                    <circle cx="5.5" cy="12.5" r="1.2" />
+                    <circle cx="10.5" cy="12.5" r="1.2" />
+                  </svg>
+                </span>
+                <div className="pv-day-name">{dayLabel(day)}</div>
+              </div>
               <div className="pv-day-content">
                 <span
                   className="pv-day-title"
@@ -1135,19 +1599,54 @@ function PlanViewerContent({ locale }: Props) {
                 >
                   {sessionTitle(session)}
                 </span>
-                {sessionDesc(session) && (
-                  <span className="pv-day-desc">{sessionDesc(session)}</span>
-                )}
+                {desc && <span className="pv-day-desc">{desc}</span>}
                 {pace && (
                   <span className="pv-day-pace">
                     {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
                 )}
               </div>
+              <div className="pv-day-action">
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={
+                    isSelected
+                      ? t('schedule.cancelSwap')
+                      : isSwapTarget
+                        ? t('schedule.swapWithAria')
+                            .replace(
+                              '{from}',
+                              dayLabel(DAYS_OF_WEEK[swapSourceDay]),
+                            )
+                            .replace('{to}', dayLabel(day))
+                        : t('schedule.selectSwapAria').replace(
+                            '{day}',
+                            dayLabel(day),
+                          )
+                  }
+                  className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
+                  onClick={() => {
+                    if (swapSourceDay === null) {
+                      setSwapSourceDay(weekdayIdx);
+                    } else if (swapSourceDay === weekdayIdx) {
+                      setSwapSourceDay(null);
+                    } else {
+                      handleSwapDays(swapSourceDay, weekdayIdx);
+                    }
+                  }}
+                >
+                  {isSelected
+                    ? t('schedule.cancelSwap')
+                    : isSwapTarget
+                      ? t('schedule.swapHere')
+                      : t('schedule.swap')}
+                </button>
+              </div>
             </div>
           );
         })}
-        {nextPlan && nextPlanUrl && (
+        {nextPlan && nextPlanUrl && nextPlan.hours > weekly.hours && (
           <a href={nextPlanUrl} className="pv-next">
             <div className="pv-next-content">
               <span className="pv-next-label">{t('plan.nextLevel')}</span>
@@ -1233,7 +1732,7 @@ function PlanViewerContent({ locale }: Props) {
       <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
         <TaperTable
           plan={TAPER_10K}
-          weekly={weekly}
+          weekly={baseWeekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -1243,7 +1742,7 @@ function PlanViewerContent({ locale }: Props) {
         />
         <TaperTable
           plan={REVERSE_TAPER_10K}
-          weekly={weekly}
+          weekly={baseWeekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -1253,7 +1752,7 @@ function PlanViewerContent({ locale }: Props) {
         />
         <TaperTable
           plan={TAPER_HALF}
-          weekly={weekly}
+          weekly={baseWeekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -1263,7 +1762,7 @@ function PlanViewerContent({ locale }: Props) {
         />
         <TaperTable
           plan={REVERSE_TAPER_HALF}
-          weekly={weekly}
+          weekly={baseWeekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
@@ -1305,7 +1804,7 @@ function PlanViewerContent({ locale }: Props) {
         .pv-recovery-banner-title { font-weight: var(--font-semibold); color: var(--color-text-primary); }
         .pv-recovery-banner-body { margin: 0; font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.5; }
         .pv-recovery-cta { flex-shrink: 0; white-space: nowrap; }
-        @media (max-width: 520px) {
+        @media screen and (max-width: 520px) {
           .pv-recovery-banner { flex-direction: column; align-items: flex-start; }
         }
         .pv-header {
@@ -1508,28 +2007,195 @@ function PlanViewerContent({ locale }: Props) {
           background: rgba(255, 255, 255, 0.1);
         }
         .pv-week { display: grid; gap: var(--space-3); }
+        .pv-schedule-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
+          padding: var(--space-3) var(--space-4);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          margin-bottom: var(--space-2);
+        }
+        .pv-toolbar-groups {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-4);
+        }
+        .pv-toolbar-group {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-toolbar-label {
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+          white-space: nowrap;
+        }
+        .pv-seg {
+          display: inline-flex;
+          align-items: center;
+          background: var(--snow);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          padding: 2px;
+        }
+        .pv-seg-btn {
+          min-width: 32px;
+          min-height: 32px;
+          padding: 4px 8px;
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-secondary);
+          background: transparent;
+          border: none;
+          border-radius: 5px;
+          cursor: pointer;
+          transition: all var(--transition-fast);
+          white-space: nowrap;
+        }
+        .pv-seg-btn:hover { color: var(--color-text-primary); }
+        .pv-seg-btn.is-active {
+          background: var(--ink);
+          color: var(--color-on-accent);
+        }
+        .pv-toolbar-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1);
+        }
+        .pv-ghost-btn, .pv-swap-btn { min-height: 32px; }
+        .pv-ghost-btn {
+          padding: var(--space-1) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+          background: transparent;
+          border: none;
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          transition: all var(--transition-fast);
+        }
+        .pv-ghost-btn:hover:not(:disabled) {
+          color: var(--color-text-primary);
+          background: var(--mist);
+        }
+        .pv-ghost-btn:disabled {
+          opacity: 0.42;
+          cursor: default;
+        }
+        .pv-recovery-warning {
+          display: flex;
+          align-items: flex-start;
+          gap: var(--space-3);
+          padding: var(--space-3) var(--space-4);
+          background: rgba(181, 101, 13, 0.08);
+          border: 1px solid rgba(181, 101, 13, 0.32);
+          border-radius: var(--radius-md);
+          color: var(--color-text-primary);
+        }
+        .pv-warning-icon {
+          flex-shrink: 0;
+          color: var(--color-threshold);
+          margin-top: 2px;
+        }
+        .pv-warning-text {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          font-size: var(--text-xs);
+          line-height: 1.45;
+        }
+        .pv-warning-title {
+          font-weight: var(--font-semibold);
+          color: var(--color-threshold);
+        }
+        .pv-warning-body {
+          color: var(--color-text-secondary);
+        }
         .pv-day {
           display: grid;
-          grid-template-columns: 110px 1fr;
+          grid-template-columns: 136px 1fr auto;
           gap: var(--space-4);
-          padding: var(--space-4);
+          padding: var(--space-4) var(--space-5);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
           border-radius: var(--radius-lg);
           align-items: start;
+          transition: border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
         }
-        .pv-day--rest { opacity: 0.5; }
-        .pv-day-name {
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-muted);
+        .pv-day.is-swap-source {
+          border-color: var(--ink);
+          box-shadow: 0 0 0 2px rgba(13, 34, 54, 0.14);
+        }
+        .pv-day.is-dragging {
+          opacity: 0.45;
+        }
+        .pv-day.is-drop-target {
+          border-color: var(--color-accent-primary);
+          border-style: dashed;
+          background: rgba(200, 16, 46, 0.03);
+        }
+        .pv-day-lead {
+          display: flex;
+          align-items: center;
+          gap: var(--space-3);
           padding-top: 2px;
         }
-        .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); }
-        .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-base); }
-        .pv-day-desc { font-size: var(--text-sm); color: var(--color-text-secondary); }
-        .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: var(--font-bold); color: var(--color-text-primary); }
+        .pv-drag-handle {
+          display: inline-flex;
+          align-items: center;
+          color: rgba(86, 103, 122, 0.45);
+          cursor: grab;
+          flex-shrink: 0;
+          transition: color var(--transition-fast);
+        }
+        .pv-day:hover .pv-drag-handle {
+          color: var(--color-text-muted);
+        }
+        .pv-drag-handle:active { cursor: grabbing; }
+        .pv-day-name {
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+        }
+        .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+        .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
+        .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
+        .pv-day-action { display: flex; align-items: flex-start; }
+        .pv-swap-btn {
+          padding: var(--space-1) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-secondary);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all var(--transition-fast);
+        }
+        .pv-swap-btn:hover {
+          color: var(--color-text-primary);
+          border-color: var(--color-border-accent);
+          background: var(--snow);
+        }
+        .pv-swap-btn.is-selected {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-swap-btn.is-target {
+          color: var(--color-accent-primary);
+          border-color: var(--color-accent-primary);
+          background: rgba(200, 16, 46, 0.04);
+        }
         .pv-next {
           display: flex;
           align-items: center;
@@ -1592,12 +2258,35 @@ function PlanViewerContent({ locale }: Props) {
         .pv-taper-table td:first-child { font-weight: var(--font-semibold); color: var(--color-text-secondary); white-space: nowrap; width: 110px; }
         .pv-taper-table td:last-child { color: var(--color-text-primary); }
         .pv-taper-table tr:last-child td { border-bottom: none; }
-        @media (max-width: 520px) {
+        @media screen and (max-width: 520px) {
           .pv-tab {
             padding: var(--space-2) var(--space-3);
             font-size: var(--text-xs);
           }
-          .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
+          .pv-schedule-toolbar {
+            padding: var(--space-3);
+          }
+          .pv-toolbar-groups {
+            gap: var(--space-2) var(--space-3);
+          }
+          .pv-day {
+            grid-template-columns: 1fr auto;
+            gap: var(--space-2) var(--space-3);
+            padding: var(--space-4);
+          }
+          .pv-day-lead {
+            grid-column: 1;
+            grid-row: 1;
+          }
+          .pv-day-action {
+            grid-column: 2;
+            grid-row: 1;
+          }
+          .pv-day-content {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            padding-left: 26px;
+          }
           .pv-day-name { font-size: var(--text-xs); }
         }
         @media print {
@@ -1606,6 +2295,9 @@ function PlanViewerContent({ locale }: Props) {
           .pv-header-actions,
           .pv-tabs,
           .pv-post-share,
+          .pv-schedule-toolbar,
+          .pv-drag-handle,
+          .pv-day-action,
           .pv-next { display: none; }
           .pv-day {
             grid-template-columns: 110px 1fr;
