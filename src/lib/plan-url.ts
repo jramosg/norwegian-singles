@@ -4,7 +4,7 @@
  */
 
 import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
-import { parseIsoDate } from './marathon-build';
+import { isBuildLength, parseIsoDate } from './marathon-build';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 
@@ -23,7 +23,11 @@ export function encodePlanInput(input: UserInput): string {
   if (input.time10K) params.set('t10', input.time10K);
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
-  if (input.marathonDate) params.set('m', input.marathonDate);
+  if (input.marathonDate) {
+    params.set('m', input.marathonDate);
+    if (isBuildLength(input.marathonWeeks))
+      params.set('mw', String(input.marathonWeeks));
+  }
   return params.toString();
 }
 
@@ -54,7 +58,9 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       ? rawMarathonDate
       : undefined;
 
+  const weeks = Number(params.get('mw'));
   return {
+    ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     time5K,
     time10K,
     raceDistance,

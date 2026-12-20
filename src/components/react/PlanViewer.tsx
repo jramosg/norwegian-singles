@@ -3,7 +3,8 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -17,10 +18,22 @@ import {
 } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import {
+  isTrueLabsPreview,
+  commitPlanEdit,
+  resetPlan,
+  syncPlanLinks,
+} from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
-import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
+import { applyUnitToPlan } from '../../lib/form-defaults';
+import TrainingForm from './TrainingForm';
+import {
+  sharePlanLink,
+  sharePlanCard,
+  type PlanCardData,
+} from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
@@ -44,13 +57,13 @@ import {
 import {
   buildMarathonPlan,
   formatBuildDistance,
-  getAvailableBuildWeeks,
   parseIsoDate,
   getBuildStartDate,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getWeekDurationMin,
+  getSubTDurationMin,
   getMarathonSpecificDurationMin,
 } from '../../lib/marathon-build';
 import type { MarathonBuildDay } from '../../lib/marathon-build';
@@ -122,6 +135,192 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
     ko: '일요일',
     de: 'Sonntag',
     fr: 'Dimanche',
+  },
+};
+
+interface ShareStatus {
+  message: string;
+  tone: 'success' | 'error';
+}
+
+const PLAN_VIEWER_TEXT: Record<
+  Locale,
+  {
+    empty: string;
+    create: string;
+    paces: string;
+    marathon: string;
+    share: string;
+    copied: string;
+    image: string;
+    editInputs: string;
+    reset: string;
+    confirmReset: string;
+    sharePlan: string;
+    shareImage: string;
+    linkCopied: string;
+    shareFailed: string;
+    imageShared: string;
+    imageDownloaded: string;
+    imageFailed: string;
+    unit: string;
+    wucd: string;
+    recovery: string;
+  }
+> = {
+  en: {
+    empty: "You don't have a plan yet",
+    create: 'Create my plan',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Share',
+    copied: 'Copied',
+    image: 'Image',
+    editInputs: 'Edit inputs',
+    reset: 'Reset plan',
+    confirmReset: 'Delete your saved plan and start over?',
+    sharePlan: 'Share plan',
+    shareImage: 'Share as image',
+    linkCopied: 'Plan link copied',
+    shareFailed: 'Could not share plan link',
+    imageShared: 'Pace card shared',
+    imageDownloaded: 'Pace card downloaded',
+    imageFailed: 'Could not create pace card image',
+    unit: 'Unit',
+    wucd: 'WU+CD incl.',
+    recovery: 'recovery',
+  },
+  it: {
+    empty: 'Non hai ancora un piano',
+    create: 'Crea il mio piano',
+    paces: 'Ritmi',
+    marathon: 'Maratona',
+    share: 'Condividi',
+    copied: 'Copiato',
+    image: 'Immagine',
+    editInputs: 'Modifica dati',
+    reset: 'Azzera piano',
+    confirmReset: 'Eliminare il piano salvato e ricominciare?',
+    sharePlan: 'Condividi il piano',
+    shareImage: 'Condividi come immagine',
+    linkCopied: 'Link del piano copiato',
+    shareFailed: 'Impossibile condividere il link del piano',
+    imageShared: 'Scheda ritmi condivisa',
+    imageDownloaded: 'Scheda ritmi scaricata',
+    imageFailed: "Impossibile creare l'immagine dei ritmi",
+    unit: 'Unità',
+    wucd: 'risc. e defat. inclusi',
+    recovery: 'recupero',
+  },
+  'pt-BR': {
+    empty: 'Você ainda não tem um plano',
+    create: 'Criar meu plano',
+    paces: 'Ritmos',
+    marathon: 'Maratona',
+    share: 'Compartilhar',
+    copied: 'Copiado',
+    image: 'Imagem',
+    editInputs: 'Editar dados',
+    reset: 'Redefinir plano',
+    confirmReset: 'Excluir o plano salvo e recomeçar?',
+    sharePlan: 'Compartilhar plano',
+    shareImage: 'Compartilhar como imagem',
+    linkCopied: 'Link do plano copiado',
+    shareFailed: 'Não foi possível compartilhar o link do plano',
+    imageShared: 'Imagem dos ritmos compartilhada',
+    imageDownloaded: 'Imagem dos ritmos baixada',
+    imageFailed: 'Não foi possível gerar a imagem dos ritmos',
+    unit: 'Unidade',
+    wucd: 'aquec. e desaquec. incluídos',
+    recovery: 'recuperação',
+  },
+  es: {
+    empty: 'Aún no tienes un plan',
+    create: 'Crear mi plan',
+    paces: 'Ritmos',
+    marathon: 'Maratón',
+    share: 'Compartir',
+    copied: 'Copiado',
+    image: 'Imagen',
+    editInputs: 'Editar datos',
+    reset: 'Restablecer plan',
+    confirmReset: '¿Borrar el plan guardado y empezar de nuevo?',
+    sharePlan: 'Compartir plan',
+    shareImage: 'Compartir como imagen',
+    linkCopied: 'Enlace del plan copiado',
+    shareFailed: 'No se pudo compartir el enlace del plan',
+    imageShared: 'Tarjeta de ritmos compartida',
+    imageDownloaded: 'Tarjeta de ritmos descargada',
+    imageFailed: 'No se pudo crear la imagen de ritmos',
+    unit: 'Unidad',
+    wucd: 'cal.+vuelta a calma incl.',
+    recovery: 'recup.',
+  },
+  ko: {
+    empty: '아직 플랜이 없습니다',
+    create: '플랜 만들기',
+    paces: '페이스',
+    marathon: '마라톤',
+    share: '공유',
+    copied: '복사됨',
+    image: '이미지',
+    editInputs: '입력 수정',
+    reset: '계획 초기화',
+    confirmReset: '저장된 계획을 삭제하고 처음부터 시작할까요?',
+    sharePlan: '플랜 공유',
+    shareImage: '이미지로 공유',
+    linkCopied: '플랜 링크가 복사되었습니다',
+    shareFailed: '플랜 링크를 공유할 수 없습니다',
+    imageShared: '페이스 카드가 공유되었습니다',
+    imageDownloaded: '페이스 카드가 저장되었습니다',
+    imageFailed: '페이스 카드 이미지를 만들 수 없습니다',
+    unit: '단위',
+    wucd: '워밍업+쿨다운 포함',
+    recovery: '회복',
+  },
+  de: {
+    empty: 'Du hast noch keinen Plan',
+    create: 'Plan erstellen',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Teilen',
+    copied: 'Kopiert',
+    image: 'Bild',
+    editInputs: 'Eingaben ändern',
+    reset: 'Plan zurücksetzen',
+    confirmReset: 'Gespeicherten Plan löschen und neu beginnen?',
+    sharePlan: 'Plan teilen',
+    shareImage: 'Als Bild teilen',
+    linkCopied: 'Planlink kopiert',
+    shareFailed: 'Planlink konnte nicht geteilt werden',
+    imageShared: 'Pace-Karte geteilt',
+    imageDownloaded: 'Pace-Karte heruntergeladen',
+    imageFailed: 'Pace-Karte konnte nicht erstellt werden',
+    unit: 'Einheit',
+    wucd: 'inkl. Ein-/Auslaufen',
+    recovery: 'Pause',
+  },
+  fr: {
+    empty: "Tu n'as pas encore de plan",
+    create: 'Créer mon plan',
+    paces: 'Allures',
+    marathon: 'Marathon',
+    share: 'Partager',
+    copied: 'Copié',
+    image: 'Image',
+    editInputs: 'Modifier les données',
+    reset: 'Réinitialiser le plan',
+    confirmReset: 'Supprimer le plan enregistré et recommencer ?',
+    sharePlan: 'Partager le plan',
+    shareImage: 'Partager en image',
+    linkCopied: 'Lien du plan copié',
+    shareFailed: 'Impossible de partager le lien du plan',
+    imageShared: "Carte d'allures partagée",
+    imageDownloaded: "Carte d'allures téléchargée",
+    imageFailed: "Impossible de créer l'image des allures",
+    unit: 'Unité',
+    wucd: 'éch.+retour au calme incl.',
+    recovery: 'récup.',
   },
 };
 
@@ -228,10 +427,6 @@ const RECOVERY_COPY: Record<
   },
 };
 
-function isTrueLabsPreview() {
-  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
-}
-
 export default function PlanViewer({ locale }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -242,6 +437,7 @@ export default function PlanViewer({ locale }: Props) {
 
 function PlanViewerContent({ locale }: Props) {
   const t = useTranslations(locale);
+  const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(null);
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
@@ -251,9 +447,47 @@ function PlanViewerContent({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const editing = draftUnit !== null;
+  const selectedUnit = draftUnit ?? unit;
+  const editorId = useId();
+  const tabIdPrefix = useId();
+  const tabRefs = useRef<
+    Partial<
+      Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
+    >
+  >({});
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
+  const copiedTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showShareStatus = (
+    message: string,
+    tone: ShareStatus['tone'],
+  ): void => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setShareStatus({ message, tone });
+    statusTimerRef.current = window.setTimeout(() => {
+      setShareStatus(null);
+      statusTimerRef.current = null;
+    }, 3500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -292,20 +526,17 @@ function PlanViewerContent({ locale }: Props) {
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
-      if (!urlSucceeded || droppedInvalidMarathonParam) {
-        const qs = encodePlanInput(saved.input);
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}?${qs}`,
-        );
-      }
+      syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
       if (urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
     } else {
       if (urlFailed) {
-        window.history.replaceState(null, '', window.location.pathname);
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.hash,
+        );
         setRecoveryReason('invalid-link');
       } else if (storageReason === 'corrupt-storage') {
         setRecoveryReason('corrupt-storage');
@@ -314,20 +545,51 @@ function PlanViewerContent({ locale }: Props) {
     setLoading(false);
   }, []);
 
+  const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    if (editing) {
+      setDraftUnit(nextUnit);
+      return;
+    }
+    setUnit(nextUnit);
+    if (!plan) return;
+    const updatedPlan = applyUnitToPlan(plan, nextUnit);
+    setPlan(updatedPlan);
+    commitPlanEdit(updatedPlan);
+  };
+
+  const handlePlanUpdate = (updatedPlan: SavedPlan) => {
+    setPlan(updatedPlan);
+    setUnit(updatedPlan.input.unit);
+    commitPlanEdit(updatedPlan);
+    if (
+      (!updatedPlan.input.marathonDate ||
+        !parseIsoDate(updatedPlan.input.marathonDate)) &&
+      tab === 'marathon'
+    ) {
+      setTab('week');
+    }
+    setRecoveryReason(null);
+    setDraftUnit(null);
+  };
+
   const handleShare = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) {
-        await navigator.share({ url });
-        trackEvent('plan_share', { locale, method: 'native' });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      trackEvent('plan_share', { locale, method: 'clipboard' });
+      const method = await sharePlanLink(url);
+      if (method === 'cancelled') return;
+      trackEvent('plan_share', { locale, method });
+      if (method === 'native') return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+      showShareStatus(text.linkCopied, 'success');
     } catch {
-      // User cancelled the share sheet or clipboard is unavailable.
+      showShareStatus(text.shareFailed, 'error');
     }
   };
 
@@ -344,146 +606,59 @@ function PlanViewerContent({ locale }: Props) {
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
             value: formatPace(paces.rep3min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
             value: formatPace(paces.rep6min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
             value: formatPace(paces.rep10min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
             value: formatPace(paces.marathonPace, unit),
-            color: '#ef4444',
+            color: '#c8102e',
           },
           {
             label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
             value: formatPace(paces.easy, unit),
-            color: '#22c55e',
+            color: '#2e6b5a',
           },
-        ].map((r) => ({
-          ...r,
-          // Resolve the two CSS-var colors to hex for the canvas.
-          color: r.color === 'var(--color-threshold)' ? '#f59e0b' : r.color,
-        })),
+        ],
       };
-      await sharePlanCard(card, locale, window.location.href);
-      trackEvent('plan_share_image', {
-        locale,
-        weeklyHours: plan.input.weeklyHours,
-      });
+      const outcome = await sharePlanCard(card, locale, window.location.href);
+      if (outcome === 'cancelled') return;
+      if (outcome === 'shared' || outcome === 'downloaded') {
+        trackEvent('plan_share_image', {
+          locale,
+          weeklyHours: plan.input.weeklyHours,
+        });
+        showShareStatus(
+          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
+          'success',
+        );
+      } else {
+        showShareStatus(text.imageFailed, 'error');
+      }
     } finally {
       setImgBusy(false);
     }
   };
 
-  if (loading) return <div className="skeleton" style={{ height: 300 }} />;
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan?.input.weeklyHours,
+    });
+    window.print();
+  };
 
-  const text = {
-    en: {
-      empty: "You don't have a plan yet",
-      create: 'Create my plan',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Share',
-      copied: 'Copied',
-      image: 'Image',
-      sharePlan: 'Share plan',
-      shareImage: 'Share as image',
-      unit: 'Unit',
-      wucd: 'WU+CD incl.',
-      recovery: 'recovery',
-    },
-    it: {
-      empty: 'Non hai ancora un piano',
-      create: 'Crea il mio piano',
-      paces: 'Ritmi',
-      marathon: 'Maratona',
-      share: 'Condividi',
-      copied: 'Copiato',
-      image: 'Immagine',
-      sharePlan: 'Condividi il piano',
-      shareImage: 'Condividi come immagine',
-      unit: 'Unità',
-      wucd: 'risc. e defat. inclusi',
-      recovery: 'recupero',
-    },
-    'pt-BR': {
-      empty: 'Você ainda não tem um plano',
-      create: 'Criar meu plano',
-      paces: 'Ritmos',
-      marathon: 'Maratona',
-      share: 'Compartilhar',
-      copied: 'Copiado',
-      image: 'Imagem',
-      sharePlan: 'Compartilhar plano',
-      shareImage: 'Compartilhar como imagem',
-      unit: 'Unidade',
-      wucd: 'aquec. e desaquec. incluídos',
-      recovery: 'recuperação',
-    },
-    es: {
-      empty: 'Aún no tienes un plan',
-      create: 'Crear mi plan',
-      paces: 'Ritmos',
-      marathon: 'Maratón',
-      share: 'Compartir',
-      copied: 'Copiado',
-      image: 'Imagen',
-      sharePlan: 'Compartir plan',
-      shareImage: 'Compartir como imagen',
-      unit: 'Unidad',
-      wucd: 'cal.+vuelta a calma incl.',
-      recovery: 'recup.',
-    },
-    ko: {
-      empty: '아직 플랜이 없습니다',
-      create: '플랜 만들기',
-      paces: '페이스',
-      marathon: '마라톤',
-      share: '공유',
-      copied: '복사됨',
-      image: '이미지',
-      sharePlan: '플랜 공유',
-      shareImage: '이미지로 공유',
-      unit: '단위',
-      wucd: '워밍업+쿨다운 포함',
-      recovery: '회복',
-    },
-    de: {
-      empty: 'Du hast noch keinen Plan',
-      create: 'Plan erstellen',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Teilen',
-      copied: 'Kopiert',
-      image: 'Bild',
-      sharePlan: 'Plan teilen',
-      shareImage: 'Als Bild teilen',
-      unit: 'Einheit',
-      wucd: 'inkl. Ein-/Auslaufen',
-      recovery: 'Pause',
-    },
-    fr: {
-      empty: "Tu n'as pas encore de plan",
-      create: 'Créer mon plan',
-      paces: 'Allures',
-      marathon: 'Marathon',
-      share: 'Partager',
-      copied: 'Copié',
-      image: 'Image',
-      sharePlan: 'Partager le plan',
-      shareImage: 'Partager en image',
-      unit: 'Unité',
-      wucd: 'éch.+retour au calme incl.',
-      recovery: 'récup.',
-    },
-  }[locale];
+  if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
 
@@ -510,14 +685,31 @@ function PlanViewerContent({ locale }: Props) {
           </div>
         ) : (
           <>
-            <div className="pv-empty-icon">📋</div>
+            <div className="pv-empty-icon" aria-hidden="true">
+              <svg
+                width="48"
+                height="48"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                <line x1="8" y1="11" x2="16" y2="11" />
+                <line x1="8" y1="15" x2="13" y2="15" />
+              </svg>
+            </div>
             <h3>{text.empty}</h3>
           </>
         )}
         <a href={`/${locale}`} className="btn btn-primary">
           {noticeTitle ? recoveryCopy.createNew : text.create}
         </a>
-        <style>{`.pv-empty{text-align:center;padding:var(--space-12) var(--space-4);max-width:580px;margin:0 auto}.pv-empty-icon{font-size:4rem;margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}.pv-recovery-banner{text-align:left;padding:var(--space-4) var(--space-5);margin-bottom:var(--space-8);background:rgba(200,16,46,0.06);border:1px solid rgba(200,16,46,0.3);border-radius:var(--radius-lg)}.pv-recovery-banner-title{font-weight:var(--font-semibold);color:var(--color-text-primary);margin-bottom:var(--space-1)}.pv-recovery-banner-body{margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);line-height:1.5}`}</style>
+        <style>{`.pv-empty{text-align:center;padding:var(--space-12) var(--space-4);max-width:580px;margin:0 auto}.pv-empty-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--color-text-muted);margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}.pv-recovery-banner{text-align:left;padding:var(--space-4) var(--space-5);margin-bottom:var(--space-8);background:rgba(200,16,46,0.06);border:1px solid rgba(200,16,46,0.3);border-radius:var(--radius-lg)}.pv-recovery-banner-title{font-weight:var(--font-semibold);color:var(--color-text-primary);margin-bottom:var(--space-1)}.pv-recovery-banner-body{margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);line-height:1.5}`}</style>
       </div>
     );
   }
@@ -535,7 +727,7 @@ function PlanViewerContent({ locale }: Props) {
     return {
       nextPlan: getNextPlan(tier as PlanHours),
       nextPlanUrl: nextHours
-        ? `?${encodePlanInput({ ...input, weeklyHours: nextHours })}`
+        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
         : null,
     };
   })();
@@ -611,6 +803,18 @@ function PlanViewerContent({ locale }: Props) {
       : []),
   ];
 
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = tabIndexForKey(e.key, index, tabs.length);
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = tabs[nextIndex].id;
+    setTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
+
   return (
     <div className="pv">
       {recoveryReason === 'invalid-link-fallback' && (
@@ -639,6 +843,31 @@ function PlanViewerContent({ locale }: Props) {
           </p>
         </div>
         <div className="pv-header-actions">
+          <button
+            type="button"
+            className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
+            onClick={() => setDraftUnit(editing ? null : unit)}
+            aria-expanded={editing}
+            aria-controls={editing ? editorId : undefined}
+            aria-label={text.editInputs}
+          >
+            <svg
+              className="pv-share-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
+            </svg>
+            <span className="pv-share-label">{text.editInputs}</span>
+          </button>
           <button
             type="button"
             className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
@@ -709,20 +938,77 @@ function PlanViewerContent({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
           </button>
-          <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={t('marathon.print')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{t('marathon.print')}</span>
+          </button>
+          <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
                 key={u}
-                aria-pressed={unit === u}
-                className={`pv-unit-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
+                type="button"
+                aria-pressed={selectedUnit === u}
+                className={`unit-toggle-btn ${selectedUnit === u ? 'is-active' : ''}`}
+                onClick={() => handleUnitChange(u)}
               >
-                {u === 'km' ? 'KM' : 'MI'}
+                {u === 'km' ? 'km' : 'mi'}
               </button>
             ))}
           </div>
         </div>
       </div>
+
+      {/* Share status feedback */}
+      <div className="pv-share-status-wrap" role="status" aria-live="polite">
+        {shareStatus && (
+          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
+            {shareStatus.message}
+          </p>
+        )}
+      </div>
+      {/* Inline Plan Editor */}
+      {editing && (
+        <section
+          id={editorId}
+          className="pv-editor"
+          aria-label={text.editInputs}
+        >
+          <TrainingForm
+            locale={locale}
+            compact
+            initialValues={{ ...input, unit: selectedUnit }}
+            onSubmitPlan={handlePlanUpdate}
+            onCancel={() => setDraftUnit(null)}
+          />
+          <button
+            type="button"
+            className="pv-reset"
+            onClick={() => resetPlan(locale, text.confirmReset)}
+          >
+            {text.reset}
+          </button>
+        </section>
+      )}
 
       <TrueLabsCard
         locale={locale}
@@ -731,175 +1017,193 @@ function PlanViewerContent({ locale }: Props) {
       />
 
       {/* Tabs */}
-      <div className="pv-tabs" role="tablist">
-        {tabs.map((t) => (
+      <div className="pv-tabs" role="tablist" aria-label={t('plan.title')}>
+        {tabs.map((item, index) => (
           <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`pv-tab ${tab === t.id ? 'is-active' : ''}`}
-            onClick={() => setTab(t.id)}
+            key={item.id}
+            ref={(el) => {
+              tabRefs.current[item.id] = el;
+            }}
+            {...tabProps(tabIdPrefix, item.id, tab)}
+            type="button"
+            className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
+            onClick={() => setTab(item.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
 
       {/* Tab: Week */}
-      {tab === 'week' && (
-        <div className="pv-week">
-          {DAYS_OF_WEEK.map((day, i) => {
-            const session = weekly.days[i];
-            const pace = paceForSession(session);
-            return (
-              <div key={day} className={`pv-day pv-day--${session.kind}`}>
-                <div className="pv-day-name">{dayLabel(day)}</div>
-                <div className="pv-day-content">
-                  <span
-                    className="pv-day-title"
-                    style={{ color: sessionColor(session) }}
-                  >
-                    {sessionTitle(session)}
+      <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
+        {DAYS_OF_WEEK.map((day, i) => {
+          const session = weekly.days[i];
+          const pace = paceForSession(session);
+          return (
+            <div key={day} className={`pv-day pv-day--${session.kind}`}>
+              <div className="pv-day-name">{dayLabel(day)}</div>
+              <div className="pv-day-content">
+                <span
+                  className="pv-day-title"
+                  style={{ color: sessionColor(session) }}
+                >
+                  {sessionTitle(session)}
+                </span>
+                {sessionDesc(session) && (
+                  <span className="pv-day-desc">{sessionDesc(session)}</span>
+                )}
+                {pace && (
+                  <span className="pv-day-pace">
+                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
-                  {sessionDesc(session) && (
-                    <span className="pv-day-desc">{sessionDesc(session)}</span>
-                  )}
-                  {pace && (
-                    <span className="pv-day-pace">
-                      {pace}{' '}
-                      <span className="pv-day-pace-unit">{unitLabel}</span>
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
-            );
-          })}
-          {nextPlan && nextPlanUrl && (
-            <a href={nextPlanUrl} className="pv-next">
-              <div className="pv-next-content">
-                <span className="pv-next-label">{t('plan.nextLevel')}</span>
-                <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
-              </div>
-              <svg
-                className="pv-next-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </a>
-          )}
-        </div>
-      )}
+            </div>
+          );
+        })}
+        {nextPlan && nextPlanUrl && (
+          <a href={nextPlanUrl} className="pv-next">
+            <div className="pv-next-content">
+              <span className="pv-next-label">{t('plan.nextLevel')}</span>
+              <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
+            </div>
+            <svg
+              className="pv-next-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </a>
+        )}
+      </div>
 
       {/* Tab: Paces */}
-      {tab === 'paces' && (
-        <div className="pv-paces">
-          <PaceCard
-            label={t('plan.reps3Title')}
-            pace={formatPace(paces.rep3min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps3Note')}
-          />
-          <PaceCard
-            label={t('plan.reps6Title')}
-            pace={formatPace(paces.rep6min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps6Note')}
-          />
-          <PaceCard
-            label={t('plan.reps10Title')}
-            pace={formatPace(paces.rep10min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps10Note')}
-          />
-          <PaceCard
-            label={t('plan.mpTitle')}
-            pace={formatPace(paces.marathonPace, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.mpNote')}
-          />
-          <PaceCard
-            label={t('plan.easyRun')}
-            pace={formatPace(paces.easy, unit)}
-            unit={unitLabel}
-            color="var(--color-easy)"
-            note={t('plan.easyNote')}
-          />
-          <div className="pv-recovery-note">
-            <span className="pv-recovery-icon">⏱</span>
-            {t('plan.recoveryNote')}
-          </div>
+      <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <PaceCard
+          label={t('plan.reps3Title')}
+          pace={formatPace(paces.rep3min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps3Note')}
+        />
+        <PaceCard
+          label={t('plan.reps6Title')}
+          pace={formatPace(paces.rep6min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps6Note')}
+        />
+        <PaceCard
+          label={t('plan.reps10Title')}
+          pace={formatPace(paces.rep10min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps10Note')}
+        />
+        <PaceCard
+          label={t('plan.mpTitle')}
+          pace={formatPace(paces.marathonPace, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.mpNote')}
+        />
+        <PaceCard
+          label={t('plan.easyRun')}
+          pace={formatPace(paces.easy, unit)}
+          unit={unitLabel}
+          color="var(--color-easy)"
+          note={t('plan.easyNote')}
+        />
+        <div className="pv-recovery-note">
+          <svg
+            className="pv-recovery-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="10" y1="2" x2="14" y2="2" />
+            <line x1="12" y1="14" x2="15" y2="11" />
+            <circle cx="12" cy="14" r="8" />
+          </svg>
+          {t('plan.recoveryNote')}
         </div>
-      )}
+      </div>
 
       {/* Tab: Taper */}
-      {tab === 'taper' && (
-        <div className="pv-taper">
-          <TaperTable
-            plan={TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recovery10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.half')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recoveryHalf')}
-            t={t}
-          />
-        </div>
-      )}
-
-      {/* Tab: Marathon Build */}
-      {tab === 'marathon' && hasMarathon && input.marathonDate && (
-        <MarathonBuildTab
-          marathonDate={input.marathonDate}
-          weeklyHours={weekly.hours}
+      <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
+        <TaperTable
+          plan={TAPER_10K}
+          weekly={weekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
           locale={locale}
+          title={t('taper.title.10k')}
+          t={t}
         />
+        <TaperTable
+          plan={REVERSE_TAPER_10K}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recovery10k')}
+          t={t}
+        />
+        <TaperTable
+          plan={TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.half')}
+          t={t}
+        />
+        <TaperTable
+          plan={REVERSE_TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recoveryHalf')}
+          t={t}
+        />
+      </div>
+
+      {/* Tab: Marathon Build */}
+      {hasMarathon && input.marathonDate && (
+        <div {...panelProps(tabIdPrefix, 'marathon', tab)}>
+          {tab === 'marathon' && (
+            <MarathonBuildTab
+              key={input.marathonDate}
+              marathonDate={input.marathonDate}
+              weeklyHours={input.weeklyHours}
+              availableWeeks={input.marathonWeeks}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              locale={locale}
+            />
+          )}
+        </div>
       )}
 
       <style>{`
@@ -924,14 +1228,22 @@ function PlanViewerContent({ locale }: Props) {
         }
         .pv-header {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: flex-start;
+          gap: var(--space-3);
           margin-bottom: var(--space-6);
         }
         .pv-plan-name { font-size: var(--text-2xl); margin-bottom: var(--space-1); }
         .pv-5k { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
         .pv-5k-val { font-family: var(--font-mono); font-weight: var(--font-bold); color: var(--color-text-secondary); }
-        .pv-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+        .pv-header-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: flex-end;
+          gap: var(--space-2);
+        }
         .pv-share-btn {
           display: inline-flex;
           align-items: center;
@@ -942,7 +1254,7 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-text-secondary);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-full);
           cursor: pointer;
           white-space: nowrap;
           transition: all var(--transition-fast);
@@ -951,33 +1263,68 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-accent-primary);
           border-color: var(--color-accent-primary);
         }
+        .pv-edit-btn.is-active,
+        .pv-edit-btn.is-active:hover {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-reset {
+          margin-top: var(--space-3);
+          color: var(--ink);
+          text-decoration: underline;
+          font-size: var(--text-sm);
+        }
+        @media print {
+          .pv-editor { display: none; }
+        }
+        .pv-editor {
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          padding: var(--space-5);
+          margin-bottom: var(--space-6);
+          box-shadow: var(--shadow-sm);
+        }
         .pv-share-btn.is-copied {
           color: var(--color-easy);
           border-color: var(--color-easy);
         }
         .pv-share-btn:disabled { opacity: 0.6; cursor: default; }
         .pv-share-icon { flex-shrink: 0; }
-        @media (max-width: 420px) {
-          .pv-share-label { display: none; }
-        }
-        .pv-unit-toggle {
-          display: flex;
+        .pv-share-status-wrap { margin-bottom: 0; }
+        .pv-share-status {
+          display: inline-flex;
+          align-items: center;
+          margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
           border-radius: var(--radius-md);
-          overflow: hidden;
+          box-shadow: var(--shadow-sm);
         }
-        .pv-unit-btn {
+        .pv-share-status--success {
+          color: var(--color-easy);
+          border-color: rgba(46, 107, 90, 0.35);
+        }
+        .pv-share-status--error {
+          color: var(--color-accent-primary);
+          border-color: rgba(200, 16, 46, 0.35);
+        }
+        @media (max-width: 420px) {
+          .pv-share-label { display: none; }
+        }
+        .pv-header-actions .unit-toggle {
+          align-self: center;
+          flex-shrink: 0;
+        }
+        .pv-header-actions .unit-toggle-btn {
+          min-width: 2.5rem;
           padding: var(--space-1) var(--space-3);
           font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-          color: var(--color-text-muted);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all var(--transition-fast);
         }
-        .pv-unit-btn.is-active { background: var(--ink); color: var(--color-on-accent); }
         .pv-tabs {
           display: flex;
           overflow-x: auto;
@@ -1078,7 +1425,7 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-text-secondary);
           margin-top: var(--space-2);
         }
-        .pv-recovery-icon { font-size: var(--text-base); flex-shrink: 0; }
+        .pv-recovery-icon { flex-shrink: 0; color: var(--color-accent-primary); margin-top: 2px; }
         .pv-taper { display: grid; gap: var(--space-8); }
         .pv-taper-section {}
         .pv-taper-title { font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--space-3); }
@@ -1094,6 +1441,26 @@ function PlanViewerContent({ locale }: Props) {
           }
           .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
           .pv-day-name { font-size: var(--text-xs); }
+        }
+        @media print {
+          .pv { max-width: none; margin: 0; }
+          .pv-header { margin-bottom: var(--space-4); }
+          .pv-header-actions,
+          .pv-tabs,
+          .pv-next { display: none; }
+          .pv-day {
+            grid-template-columns: 110px 1fr;
+            gap: var(--space-4);
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pv-day--rest { opacity: 1; }
+          .pv-pace-card,
+          .pv-recovery-note,
+          .pv-taper-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
         }
       `}</style>
     </div>
@@ -1299,7 +1666,7 @@ function mbSessionDetail(
         <div className="mb-day-meta">
           {t('plan.totalMinutes').replace(
             '{minutes}',
-            String(day.totalDurationMin),
+            String(getSubTDurationMin(day, paces[day.paceColumn])),
           )}
         </div>
       </>
@@ -1339,6 +1706,7 @@ function mbSessionDetail(
 
 function MarathonBuildTab({
   marathonDate,
+  availableWeeks,
   weeklyHours,
   paces,
   unit,
@@ -1346,6 +1714,7 @@ function MarathonBuildTab({
   locale,
 }: {
   marathonDate: string;
+  availableWeeks?: number;
   weeklyHours: number;
   paces: TrainingPaces;
   unit: 'km' | 'mile';
@@ -1356,11 +1725,6 @@ function MarathonBuildTab({
   const copy = getMarathonBuildCopy(locale);
   const matchedPlan = getPlanByHours(weeklyHours);
   const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
-  const dayNames = DAYS_OF_WEEK.map((day) => DAY_LABELS[day][locale]);
-  const shortDayNames = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(
-    (day) => t(`day.${day}` as TranslationKey),
-  );
-  const availableWeeks = getAvailableBuildWeeks(marathonDate);
   const weeks = buildMarathonPlan(weeklyHours, availableWeeks);
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
@@ -1382,6 +1746,18 @@ function MarathonBuildTab({
   if (!marathonDateObj || !startDate) return null;
 
   const localeCode = locale === 'en' ? 'en-GB' : locale;
+  // Weeks end on race day, which need not be a Sunday.
+  const dayDates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(startDate);
+    date.setDate(startDate.getDate() + index);
+    return date;
+  });
+  const dayNames = dayDates.map((date) =>
+    date.toLocaleDateString(localeCode, { weekday: 'long' }),
+  );
+  const shortDayNames = dayDates.map((date) =>
+    date.toLocaleDateString(localeCode, { weekday: 'short' }),
+  );
 
   const fmt = (d: Date) =>
     d.toLocaleDateString(localeCode, {
@@ -1450,7 +1826,8 @@ function MarathonBuildTab({
           if (!weekStart) return null;
           const weekEnd = new Date(weekStart);
           weekEnd.setDate(weekEnd.getDate() + 6);
-          const weekHours = getWeekDurationMin(week, paces.marathonPace) / 60;
+          const weekHours =
+            getWeekDurationMin(week, paces.marathonPace, paces) / 60;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -1459,7 +1836,7 @@ function MarathonBuildTab({
           return (
             <div
               key={week.weekNumber}
-              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''}`}
+              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''} ${isOpen ? 'is-open' : ''}`}
             >
               {/* Week header (always visible, clickable) */}
               <button
@@ -1502,30 +1879,28 @@ function MarathonBuildTab({
                 ))}
               </div>
 
-              {/* Expanded day details */}
-              {isOpen && (
-                <div className="mb-day-grid">
-                  {week.days.map((day, i) => (
-                    <div
-                      key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
-                    >
-                      <div className="mb-day-card-header">
-                        <span className="mb-day-card-name">
-                          {shortDayNames[i]}
-                        </span>
-                        <span
-                          className="mb-day-card-dot"
-                          style={{ background: mbSessionColor(day) }}
-                        />
-                      </div>
-                      <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                      </div>
+              {/* Expanded day details (always mounted; screen accordion controlled by CSS so @media print shows all weeks) */}
+              <div className="mb-day-grid">
+                {week.days.map((day, i) => (
+                  <div
+                    key={i}
+                    className={`mb-day-card mb-day-card--${day.kind}`}
+                  >
+                    <div className="mb-day-card-header">
+                      <span className="mb-day-card-name">
+                        {shortDayNames[i]}
+                      </span>
+                      <span
+                        className="mb-day-card-dot"
+                        style={{ background: mbSessionColor(day) }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="mb-day-card-body">
+                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}
@@ -1659,12 +2034,13 @@ function MarathonBuildTab({
         }
         .mb-day-strip {
           display: grid;
-          grid-template-columns: repeat(7, 1fr);
+          grid-template-columns: repeat(7, minmax(0, 1fr));
           border-top: 1px solid var(--color-border);
           padding: var(--space-2) var(--space-3);
           gap: var(--space-1);
         }
         .mb-strip-cell {
+          min-width: 0;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -1693,10 +2069,11 @@ function MarathonBuildTab({
         }
         .mb-day-grid {
           display: grid;
-          grid-template-columns: repeat(7, 1fr);
+          grid-template-columns: repeat(7, minmax(0, 1fr));
           border-top: 1px solid var(--color-border);
           gap: 0;
         }
+        .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
@@ -1758,6 +2135,38 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-sm); }
           .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
+        }
+        @media print {
+          .mb-header,
+          .mb-week {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .mb-week--past,
+          .mb-day-card--rest { opacity: 1; }
+          .mb-week-header { cursor: default; }
+          .mb-week-chevron,
+          .mb-day-strip { display: none; }
+          .mb-week-dates { display: inline; }
+          .mb-week .mb-day-grid,
+          .mb-week:not(.is-open) .mb-day-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+          }
+          .mb-day-card {
+            padding: var(--space-2);
+            border-top: none;
+            border-right: 1px solid var(--color-border);
+          }
+          .mb-day-card:nth-child(even) { border-right: 1px solid var(--color-border); }
+          .mb-day-card:last-child { border-right: none; }
+          .mb-day-card-dot {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+          .mb-day-main { font-size: var(--text-xs); }
+          .mb-day-pace { font-size: 10px; }
+          .mb-day-meta { font-size: 9px; }
         }
       `}</style>
     </div>

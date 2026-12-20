@@ -712,11 +712,18 @@ function estimateRaceDurationMin(
 export function getWeekDurationMin(
   week: MarathonBuildWeek,
   marathonPaceSecondsPerKm?: number,
+  paces?: Record<MBSubTDay['paceColumn'], number>,
 ): number {
   return week.days.reduce((total, day) => {
     if (day.kind === 'rest') return total;
     if (day.kind === 'easy') return total + day.durationMin;
-    if (day.kind === 'subT') return total + day.totalDurationMin;
+    if (day.kind === 'subT')
+      return (
+        total +
+        (paces
+          ? getSubTDurationMin(day, paces[day.paceColumn])
+          : day.totalDurationMin)
+      );
     if (day.kind === 'marathon_specific') {
       return (
         total +
@@ -895,23 +902,32 @@ export function formatBuildDistance(
   return compact ? `${distanceM}m` : `${distanceM} m`;
 }
 
-/**
- * Estimate a marathon-specific session duration from the current MP.
- * Sessions without a fixed warm-up/cool-down value retain their plan total.
- */
+function workDurationMin(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  secondsPerKm: number,
+) {
+  const running = (day.reps * day.distanceM * secondsPerKm) / 1000;
+  return (running + (day.reps - 1) * day.recoverySeconds) / 60;
+}
+
+/** Never display less than the actual reps, recoveries and the book's minimum 16 minutes of easy running. */
+export function getSubTDurationMin(day: MBSubTDay, secondsPerKm: number) {
+  return Math.max(
+    day.totalDurationMin,
+    Math.ceil(workDurationMin(day, secondsPerKm) + 16),
+  );
+}
+
 export function getMarathonSpecificDurationMin(
   day: MBMarathonSpecificDay,
   marathonPaceSecondsPerKm: number,
 ): number {
-  if (day.warmupCooldownMin === undefined) return day.totalDurationMin;
-
-  const workSeconds =
-    (day.reps * day.distanceM * marathonPaceSecondsPerKm) / 1000;
-  const recoverySeconds = Math.max(0, day.reps - 1) * day.recoverySeconds;
-
-  return Math.round(
-    day.warmupCooldownMin + (workSeconds + recoverySeconds) / 60,
-  );
+  const work = workDurationMin(day, marathonPaceSecondsPerKm);
+  if (day.warmupCooldownMin !== undefined)
+    return Math.round(day.warmupCooldownMin + work);
+  // Progressive and goal-pace sessions include explicit warm-up/cool-down instructions.
+  const easy = day.paceNote ? (day.recoverySeconds === 0 ? 35 : 60) : 0;
+  return Math.max(day.totalDurationMin, Math.ceil(work + easy));
 }
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -944,6 +960,15 @@ export function parseIsoDate(dateStr: string): Date | null {
   return d;
 }
 
+export function isBuildLength(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MARATHON_BUILD.length
+  );
+}
+
 function diffCalendarDays(later: Date, earlier: Date): number {
   const laterUtc = Date.UTC(
     later.getFullYear(),
@@ -969,8 +994,8 @@ export function formatLocalISODate(date: Date): string {
 }
 
 /**
- * Calculate the Monday of week 1 for a given marathon date.
- * Final week Sunday = marathon day → Week 1 Monday = marathon − (totalWeeks * 7 − 1) days.
+ * Calculate the first day of week 1 for a given marathon date.
+ * Final day = marathon day → Week 1 start = marathon − (totalWeeks * 7 − 1) days.
  */
 export function getBuildStartDate(
   marathonDateStr: string,
@@ -983,7 +1008,7 @@ export function getBuildStartDate(
   return d;
 }
 
-/** Monday of the given week number (1-based). */
+/** First day of the given week number (1-based). */
 export function getWeekStartDate(
   marathonDateStr: string,
   weekNumber: number,

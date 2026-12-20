@@ -622,3 +622,37 @@ describe('marathon-build i18n coverage', () => {
     }
   });
 });
+
+describe('stable build history', () => {
+  it('keeps the original start when revisiting a Saturday race across DST', () => {
+    const race = '2027-04-03';
+    const weeks = getAvailableBuildWeeks(race, parseIsoDate('2027-02-20')!);
+    expect(weeks).toBe(6);
+    expect(formatLocalISODate(getBuildStartDate(race, weeks)!)).toBe(
+      '2027-02-21',
+    );
+    expect(getCurrentBuildWeek(race, weeks, parseIsoDate('2027-03-28')!)).toBe(
+      6,
+    );
+    expect(getCurrentBuildWeek(race, weeks, parseIsoDate(race)!)).toBe(6);
+    expect(
+      getCurrentBuildWeek(race, weeks, parseIsoDate('2027-04-04')!),
+    ).toBeNull();
+  });
+  it.each(PLAN_HOURS)(
+    'preserves the tail of every %s h plan for each shorter lead time',
+    (tier) => {
+      const weeks = buildMarathonPlan(tier);
+      for (let n = 1; n < 15; n++) {
+        expect(buildMarathonPlan(tier, n)).toEqual(
+          weeks.slice(-n).map((w, i) => ({ ...w, weekNumber: i + 1 })),
+        );
+      }
+    },
+  );
+  it('includes the actual duration of MP work when slower than the template', () => {
+    const day = MARATHON_BUILD[13].days[6];
+    if (day.kind !== 'marathon_specific') throw Error('Expected MP workout');
+    expect(getMarathonSpecificDurationMin(day, 420)).toBe(127);
+  });
+});
