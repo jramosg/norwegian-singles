@@ -8,6 +8,7 @@ import {
   getTranslations,
   languageLabels,
   locales,
+  t,
   ui,
 } from '../ui';
 import { getAlternateSeoPath, getSeoPages } from '../../lib/seo-pages';
@@ -67,6 +68,25 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(languageLabels['pt-BR'].og).toBe('pt_BR');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'it')).toBe('6,5 h/settimana');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
+  expect(formatWeeklyPlanLabel('6.5 h/week', 'ko')).toBe('6.5 시간/주');
+});
+
+it('provides localized marathon.print labels for all seven locales', () => {
+  const expected: Record<(typeof locales)[number], string> = {
+    en: 'Print',
+    es: 'Imprimir',
+    de: 'Drucken',
+    fr: 'Imprimer',
+    it: 'Stampa',
+    'pt-BR': 'Imprimir',
+    ko: '인쇄',
+  };
+
+  for (const locale of locales) {
+    const label = t(locale, 'marathon.print');
+    expect(label.trim(), locale).not.toBe('');
+    expect(label, locale).toBe(expected[locale]);
+  }
 });
 
 it('provides HR calibration, NSM rules, and jargon tooltip strings in all 7 locales', () => {
@@ -170,5 +190,187 @@ describe('static homepage language selection', () => {
         hash: '#calculator',
       }),
     ).toHaveBeenCalledWith('/pt-BR/?utm_source=test#calculator');
+  });
+});
+
+const notFoundSource = readFileSync(
+  new URL('../../pages/404.astro', import.meta.url),
+  'utf8',
+);
+const notFoundScript = notFoundSource.match(
+  /<script\b[^>]*>([\s\S]*?)<\/script>/,
+)?.[1];
+if (!notFoundScript)
+  throw new Error('The 404 page locale detection script is missing.');
+
+const notFoundTranslations = Object.fromEntries(
+  locales.map((locale) => [
+    locale,
+    {
+      title: `404 (${locale})`,
+      badge: `Error 404 (${locale})`,
+      heading: `Heading (${locale})`,
+      description: `Description (${locale})`,
+      calculatorLabel: `Calculator (${locale})`,
+      calculatorHref: `/${locale}/`,
+      planLabel: `Plan (${locale})`,
+      planHref: `/${locale}/plan/`,
+      vdotLabel: `VDOT (${locale})`,
+      vdotHref:
+        getAlternateSeoPath('/en/vdot-calculator/', 'en', locale) ||
+        '/en/vdot-calculator/',
+    },
+  ]),
+);
+
+function visitNotFound({
+  pathname = '/missing',
+  saved = null,
+  languages = [],
+  language = '',
+  blocked = false,
+}: {
+  pathname?: string;
+  saved?: string | null;
+  languages?: string[];
+  language?: string;
+  blocked?: boolean;
+} = {}) {
+  const elements = new Map<
+    string,
+    {
+      textContent: string;
+      attrs: Record<string, string>;
+      setAttribute: (k: string, v: string) => void;
+    }
+  >();
+  for (const selector of [
+    '[data-404-badge]',
+    '[data-404-heading]',
+    '[data-404-description]',
+    '[data-404-calculator]',
+    '[data-404-plan]',
+    '[data-404-vdot]',
+  ]) {
+    const attrs: Record<string, string> = {};
+    elements.set(selector, {
+      textContent: '',
+      attrs,
+      setAttribute(k: string, v: string) {
+        attrs[k] = v;
+      },
+    });
+  }
+
+  const doc = {
+    documentElement: { lang: 'en', dataset: { locale: 'en' } },
+    title: '',
+    querySelector: (selector: string) => elements.get(selector) ?? null,
+  };
+
+  runInNewContext(notFoundScript!, {
+    supportedLocales: locales,
+    fallbackLocale: defaultLocale,
+    translations: notFoundTranslations,
+    document: doc,
+    localStorage: {
+      getItem() {
+        if (blocked) throw new Error('Storage disabled');
+        return saved;
+      },
+    },
+    navigator: { languages, language },
+    window: { location: { pathname } },
+  });
+
+  return {
+    lang: doc.documentElement.lang,
+    datasetLocale: doc.documentElement.dataset.locale,
+    title: doc.title,
+    badge: elements.get('[data-404-badge]')!.textContent,
+    heading: elements.get('[data-404-heading]')!.textContent,
+    description: elements.get('[data-404-description]')!.textContent,
+    calculatorHref: elements.get('[data-404-calculator]')!.attrs.href,
+    planHref: elements.get('[data-404-plan]')!.attrs.href,
+    vdotHref: elements.get('[data-404-vdot]')!.attrs.href,
+  };
+}
+
+describe('404 page locale detection', () => {
+  it('resolves the locale from the first path segment across all locales', () => {
+    for (const locale of locales) {
+      const result = visitNotFound({
+        pathname: `/${locale}/missing-route`,
+        saved: 'en',
+        languages: ['en-US'],
+      });
+      expect(result.lang).toBe(locale);
+      expect(result.datasetLocale).toBe(locale);
+      expect(result.heading).toBe(`Heading (${locale})`);
+      expect(result.calculatorHref).toBe(`/${locale}/`);
+      expect(result.planHref).toBe(`/${locale}/plan/`);
+      expect(result.vdotHref).toBe(
+        getAlternateSeoPath('/en/vdot-calculator/', 'en', locale),
+      );
+    }
+
+    expect(visitNotFound({ pathname: '/pt-br/unknown' }).lang).toBe('pt-BR');
+  });
+
+  it('ignores non-locale path prefixes and prefers saved locale over browser settings', () => {
+    expect(
+      visitNotFound({
+        pathname: '/plan',
+        saved: 'es',
+        languages: ['fr-FR'],
+      }).lang,
+    ).toBe('es');
+    expect(
+      visitNotFound({
+        pathname: '/de-facto',
+        saved: 'it',
+        languages: ['de-DE'],
+      }).lang,
+    ).toBe('it');
+  });
+
+  it('falls back to browser languages when path and storage do not match', () => {
+    expect(
+      visitNotFound({
+        pathname: '/unknown',
+        saved: 'xx',
+        languages: ['nl-NL', 'ko-KR', 'es-ES'],
+      }).lang,
+    ).toBe('ko');
+    expect(
+      visitNotFound({
+        pathname: '/404.html',
+        languages: ['pt-PT'],
+      }).lang,
+    ).toBe('pt-BR');
+    expect(
+      visitNotFound({
+        pathname: '/unknown',
+        language: 'de-AT',
+      }).lang,
+    ).toBe('de');
+  });
+
+  it('handles blocked storage and falls back to English when nothing matches', () => {
+    expect(
+      visitNotFound({
+        pathname: '/unknown',
+        blocked: true,
+        languages: ['fr-CA'],
+      }).lang,
+    ).toBe('fr');
+    expect(
+      visitNotFound({
+        pathname: '/unknown',
+        blocked: true,
+        languages: ['nl-NL'],
+      }).lang,
+    ).toBe('en');
+    expect(visitNotFound({ pathname: '/unknown' }).lang).toBe('en');
   });
 });

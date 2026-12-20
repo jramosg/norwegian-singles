@@ -5,6 +5,7 @@
 
 import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
 import { parseHrBpm } from './paces';
+import { parseIsoDate } from './marathon-build';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 
@@ -52,7 +53,11 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
 
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
-  const marathonDate = params.get('m') ?? undefined;
+  const rawMarathonDate = params.get('m');
+  const marathonDate =
+    rawMarathonDate && parseIsoDate(rawMarathonDate)
+      ? rawMarathonDate
+      : undefined;
   const maxHr = parseHrBpm(params.get('mhr'));
   const lthr = parseHrBpm(params.get('lthr'));
 

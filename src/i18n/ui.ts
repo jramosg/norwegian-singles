@@ -1035,6 +1035,7 @@ export const ui = {
     'nav.home': '홈',
     'nav.plan': '내 플랜',
     'nav.method': '훈련법',
+    'nav.mobileMenu': '내비게이션 메뉴',
 
     // Hero
     'hero.title': 'Norwegian Singles',
@@ -1090,6 +1091,8 @@ export const ui = {
     'plan.intervals': 'NS 인터벌',
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
+    'marathon.print': '인쇄',
+    'plan.hoursPerWeek': '시간/주',
 
     // HR calibration, NSM rules & jargon tooltips
     'hr.groupLabel': '심박 기준 선택',

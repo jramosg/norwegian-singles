@@ -1,5 +1,8 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
+import Recommendations from './Recommendations.astro';
+import RetestSignup from './RetestSignup.astro';
+import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
@@ -294,8 +297,10 @@ const sessionDetail = (session: DaySession): string => {
           <h1>{page.h1}</h1>
           <p set:html={page.intro} />
           <div class="race-actions">
-            <a class="race-primary" href={planUrl}>{labels.planCta}</a>
-            <a class="race-secondary" href="#calculator">{labels.formTitle}</a>
+            <a class="btn btn-primary" href={planUrl}>{labels.planCta}</a>
+            <a class="btn btn-secondary" href="#calculator"
+              >{labels.formTitle}</a
+            >
           </div>
         </div>
 
@@ -333,6 +338,13 @@ const sessionDetail = (session: DaySession): string => {
             {sessionPace(session) && <em>{sessionPace(session)}</em>}
           </article>)}
         </div>
+      </div>
+    </section>
+
+    <section class="race-section">
+      <div class="container race-conversion">
+        <SupportCard locale={locale} placement="race-page" />
+        <RetestSignup locale={locale} placement="race-page" planUrl={planUrl} />
       </div>
     </section>
 
@@ -383,10 +395,21 @@ const sessionDetail = (session: DaySession): string => {
           <div class="race-form-head">
             <h3>{labels.formTitle}</h3>
           </div>
-          <TrainingForm locale={locale} client:idle />
+          <TrainingForm
+            locale={locale}
+            initialValues={{
+              raceDistance: page.raceDistance,
+              raceTime: page.raceTime,
+              weeklyHours: samplePlan.hours,
+              unit: 'km',
+            }}
+            client:idle
+          />
         </div>
       </div>
     </section>
+
+    <Recommendations locale={locale} placement="race-page" />
   </div>
 </AppLayout>
 
@@ -450,29 +473,6 @@ const sessionDetail = (session: DaySession): string => {
     flex-wrap: wrap;
     gap: var(--space-3);
     margin-top: var(--space-7);
-  }
-
-  .race-primary,
-  .race-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 3rem;
-    padding: 0 var(--space-5);
-    border-radius: var(--radius-md);
-    font-weight: var(--font-bold);
-    text-decoration: none;
-  }
-
-  .race-primary {
-    color: var(--color-on-accent);
-    background: var(--ink);
-  }
-
-  .race-secondary {
-    color: var(--color-text-primary);
-    background: rgba(13, 34, 54, 0.061);
-    border: 1px solid var(--color-border);
   }
 
   .race-pace-panel,
@@ -556,6 +556,11 @@ const sessionDetail = (session: DaySession): string => {
   .race-section-grid {
     display: grid;
     gap: var(--space-8);
+  }
+
+  .race-conversion {
+    display: grid;
+    gap: var(--space-6);
   }
 
   .race-section-head {
