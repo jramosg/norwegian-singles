@@ -125,6 +125,26 @@
   border-color: var(--ink);
 }
 
+.form-input[aria-invalid='true'],
+.form-input.is-invalid {
+  background: var(--paper);
+  border-color: var(--flag);
+  border-width: 1.5px;
+  box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.14);
+}
+
+.form-input[aria-invalid='true']:hover,
+.form-input.is-invalid:hover {
+  border-color: var(--flag);
+}
+
+.form-input[aria-invalid='true']:focus,
+.form-input.is-invalid:focus {
+  background: var(--paper);
+  border-color: var(--flag);
+  box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.2);
+}
+
 .form-select {
   cursor: pointer;
   appearance: none;
@@ -141,7 +161,10 @@
 
 .form-error {
   font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  line-height: 1.4;
   color: var(--color-accent-primary);
+  margin-bottom: 0;
 }
 
 /* ---------- Unit Toggle ---------- */
