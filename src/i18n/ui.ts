@@ -915,6 +915,7 @@ export const ui = {
     'nav.home': '홈',
     'nav.plan': '내 플랜',
     'nav.method': '훈련법',
+    'nav.mobileMenu': '내비게이션 메뉴',
 
     // Hero
     'hero.title': 'Norwegian Singles',

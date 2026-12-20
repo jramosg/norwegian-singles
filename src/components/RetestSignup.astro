@@ -11,13 +11,18 @@ interface Props {
   locale: Locale;
   /** Recorded with signups so placements can be compared in the logs. */
   placement: string;
+  /** Optional relative or absolute plan URL to submit instead of the page URL. */
+  planUrl?: string;
+  /** Optional selector for a live link whose href provides the plan URL. */
+  planUrlSelector?: string;
 }
 
-const { locale, placement } = Astro.props;
+const { locale, placement, planUrl, planUrlSelector } = Astro.props;
 const copy = engagementCopy[locale].reminder;
 const [before, rest = ''] = copy.consent.split('{link}');
 const [linkText, after = ''] = rest.split('{/link}');
 const id = `retest-${placement}`;
+const statusId = `${id}-status`;
 ---
 
 {NEWSLETTER.action && <section
@@ -26,10 +31,13 @@ const id = `retest-${placement}`;
   data-retest
   data-locale={locale}
   data-placement={placement}
+  data-plan-url={planUrl}
+  data-plan-url-selector={planUrlSelector}
   data-msg-sending={copy.sending}
   data-msg-success={copy.success}
   data-msg-email={copy.invalidEmail}
   data-msg-consent={copy.consentRequired}
+  data-msg-error={copy.submitError}
 >
   <div class="retest-copy">
     <h2 id={`${id}-title`}>{copy.title}</h2>
@@ -47,6 +55,7 @@ const id = `retest-${placement}`;
         name="email"
         autocomplete="email"
         placeholder={copy.emailPlaceholder}
+        aria-describedby={statusId}
         required
       />
       <button class="btn btn-primary" type="submit">
@@ -54,77 +63,26 @@ const id = `retest-${placement}`;
       </button>
     </div>
     <label class="retest-consent">
-      <input type="checkbox" name="consent" required />
+      <input
+        type="checkbox"
+        name="consent"
+        aria-describedby={statusId}
+        required
+      />
       <span>
         {[before, <a href={`/${locale}/privacy/`}>{linkText}</a>, after]}
       </span>
     </label>
-    <p class="retest-status" role="status" aria-live="polite" />
+    <p id={statusId} class="retest-status" role="status" aria-live="polite" />
   </form>
 </section>}
 
 <script>
-  import { NEWSLETTER, isValidEmail, retestDate } from '../lib/newsletter';
+  import { bindRetestSignup } from '../lib/newsletter';
 
-  document.querySelectorAll<HTMLElement>('[data-retest]').forEach((root) => {
-    const form = root.querySelector('form');
-    const status = root.querySelector<HTMLElement>('.retest-status');
-    if (!form || !status) return;
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const email = form.querySelector<HTMLInputElement>('[name=email]')!;
-      const consent = form.querySelector<HTMLInputElement>('[name=consent]')!;
-      const show = (message = '', isError = false) => {
-        status.textContent = message;
-        status.classList.toggle('is-error', isError);
-      };
-
-      if (!isValidEmail(email.value)) {
-        show(root.dataset.msgEmail, true);
-        email.focus();
-        return;
-      }
-      if (!consent.checked) {
-        show(root.dataset.msgConsent, true);
-        consent.focus();
-        return;
-      }
-
-      const body = new URLSearchParams(NEWSLETTER.extra);
-      body.set(NEWSLETTER.fields.email, email.value.trim());
-      body.set(NEWSLETTER.fields.locale, root.dataset.locale ?? '');
-      body.set(NEWSLETTER.fields.planUrl, window.location.href);
-      body.set(NEWSLETTER.fields.retestDate, retestDate(new Date()));
-
-      const button = form.querySelector('button')!;
-      button.disabled = true;
-      show(root.dataset.msgSending);
-      try {
-        // Embedded provider forms do not send CORS headers, so the response
-        // is opaque. The provider confirms by email (double opt-in).
-        await fetch(NEWSLETTER.action, {
-          method: 'POST',
-          mode: 'no-cors',
-          body,
-        });
-        form.reset();
-        show(root.dataset.msgSuccess);
-        navigator.sendBeacon(
-          `/events/outbound?${new URLSearchParams({
-            type: 'newsletter',
-            placement: root.dataset.placement ?? 'unknown',
-            item: 'retest-reminder',
-            locale: root.dataset.locale ?? 'unknown',
-            path: window.location.pathname,
-          })}`,
-        );
-      } catch {
-        button.disabled = false;
-        show(root.dataset.msgEmail, true);
-      }
-    });
-  });
+  document
+    .querySelectorAll<HTMLElement>('[data-retest]')
+    .forEach(bindRetestSignup);
 </script>
 
 <style>

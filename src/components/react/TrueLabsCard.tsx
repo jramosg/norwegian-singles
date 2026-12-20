@@ -1,9 +1,24 @@
-import { useEffect, useState } from 'react';
-import { dismissTrueLabs, shouldShowTrueLabs } from '../../lib/truelabs';
+import { useEffect, useRef, useState } from 'react';
+import {
+  dismissTrueLabs,
+  observeLinks,
+  shouldShowTrueLabs,
+} from '../../lib/truelabs';
 import './TrueLabsCard.css';
 import type { Locale } from '../../types';
 
-const copy = {
+type TrueLabsCopy = {
+  title: string;
+  hrv: string;
+  recovery: string;
+  easy: string;
+  more: string;
+  alpha: string;
+  close: string;
+  langNote?: string;
+};
+
+const copy: Record<Locale, TrueLabsCopy> = {
   en: {
     title:
       'Two free Garmin apps from TrueLabs, the developer of Norwegian Singles',
@@ -36,6 +51,7 @@ const copy = {
     alpha:
       'Il DFA α1 in tempo reale aiuta a stimare la prima soglia del lattato (LT1). Usala come riferimento per restare sotto soglia nelle corse facili del metodo NSM. Analizza i file FIT sul web.',
     close: 'Chiudi i suggerimenti di TrueLabs',
+    langNote: 'In inglese',
   },
   'pt-BR': {
     title:
@@ -47,6 +63,7 @@ const copy = {
     alpha:
       'O DFA α1 ao vivo ajuda a estimar o primeiro limiar de lactato (LT1). Use essa referência para correr abaixo dele nos dias leves do NSM. Analise arquivos FIT na web.',
     close: 'Fechar recomendações da TrueLabs',
+    langNote: 'Em inglês',
   },
   fr: {
     title:
@@ -58,6 +75,7 @@ const copy = {
     alpha:
       'Le DFA α1 en direct aide à estimer le premier seuil lactique (LT1). Ce repère vous aide à rester sous ce seuil lors des footings faciles du NSM. Analysez vos fichiers FIT en ligne.',
     close: 'Masquer les recommandations de TrueLabs',
+    langNote: 'En anglais',
   },
   de: {
     title:
@@ -69,6 +87,7 @@ const copy = {
     alpha:
       'Der Live-Wert von DFA α1 hilft dir, deine erste Laktatschwelle (LT1) abzuschätzen. Orientiere dich daran, um bei lockeren NSM-Läufen darunter zu bleiben. Analysiere FIT-Dateien online.',
     close: 'TrueLabs-Empfehlungen ausblenden',
+    langNote: 'Auf Englisch',
   },
   ko: {
     title: 'Norwegian Singles를 만든 TrueLabs의 무료 Garmin 앱 두 가지',
@@ -79,6 +98,7 @@ const copy = {
     alpha:
       '실시간 DFA α1으로 첫 번째 젖산 역치(LT1)를 추정해 보세요. NSM의 가벼운 달리기 날에는 이 역치 아래로 강도를 유지하는 데 참고하세요. 웹에서 FIT 파일도 분석할 수 있습니다.',
     close: 'TrueLabs 추천 닫기',
+    langNote: '영어',
   },
 };
 
@@ -91,10 +111,18 @@ export default function TrueLabsCard({
   placement: 'home' | 'plan';
   preview?: boolean;
 }) {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    const sync = () => setVisible(preview || shouldShowTrueLabs());
+    const sync = () => {
+      const show = shouldShowTrueLabs();
+      if (show) {
+        delete document.documentElement.dataset.truelabsDismissed;
+      } else {
+        document.documentElement.dataset.truelabsDismissed = '1';
+      }
+      setVisible(preview || show);
+    };
     sync();
     // Back navigation can restore the homepage from the browser cache.
     window.addEventListener('pageshow', sync);
@@ -105,9 +133,18 @@ export default function TrueLabsCard({
     };
   }, [preview]);
 
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (visible && !preview && card.current && shouldShowTrueLabs())
+      return observeLinks(card.current, locale);
+  }, [visible, preview, locale]);
+
   function onDismiss() {
     setVisible(false);
-    if (!preview) dismissTrueLabs();
+    if (!preview) {
+      dismissTrueLabs();
+      document.documentElement.dataset.truelabsDismissed = '1';
+    }
   }
 
   const t = copy[locale];
@@ -121,7 +158,9 @@ export default function TrueLabsCard({
   };
   return (
     <aside
+      ref={card}
       hidden={!visible}
+      data-preview={preview ? '1' : undefined}
       className={`true-labs true-labs--${placement}`}
       aria-labelledby="true-labs-title"
     >
@@ -133,16 +172,28 @@ export default function TrueLabsCard({
         <a
           {...outbound}
           data-item="truehrv"
-          href={`https://truelabs.jonramos.dev/${lang}/`}
+          href={`https://truelabs.jonramos.dev/${lang}/#nsm=${placement}.truehrv.${locale}`}
         >
           <strong>TrueHRV ↗</strong> {t.recovery}
+          {t.langNote && (
+            <>
+              {' '}
+              <span className="true-labs-lang">{t.langNote}</span>
+            </>
+          )}
         </a>
         <a
           {...outbound}
           data-item="truealpha1"
-          href={`https://truelabs.jonramos.dev/alpha1/${lang}/`}
+          href={`https://truelabs.jonramos.dev/alpha1/${lang}/#nsm=${placement}.truealpha1.${locale}`}
         >
           <strong>TrueAlpha1 ↗</strong> {t.easy}
+          {t.langNote && (
+            <>
+              {' '}
+              <span className="true-labs-lang">{t.langNote}</span>
+            </>
+          )}
         </a>
       </div>
       <details>
