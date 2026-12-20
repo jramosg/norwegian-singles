@@ -170,6 +170,16 @@ const allStructuredData = [
         }, 3500);
       }
     </script>
+    <script is:inline>
+      // Hide dismissed TrueLabs card before paint to avoid layout shift.
+      try {
+        if (localStorage.getItem('nsm-truelabs-dismissed') === '1') {
+          document.documentElement.dataset.truelabsDismissed = '1';
+        }
+      } catch {
+        document.documentElement.dataset.truelabsDismissed = '1';
+      }
+    </script>
   </head>
   <body>
     <slot />
