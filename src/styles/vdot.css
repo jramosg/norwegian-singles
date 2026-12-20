@@ -119,35 +119,6 @@
   gap: var(--space-3);
 }
 
-.vc-unit {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--mist);
-  border-radius: var(--radius-full);
-}
-
-.vc-unit button {
-  min-width: 3.5rem;
-  padding: var(--space-2) var(--space-4);
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-full);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.vc-unit button.is-active {
-  color: var(--ink);
-  background: var(--paper);
-  box-shadow:
-    var(--shadow-sm),
-    0 0 0 1px var(--color-border);
-}
-
 /* The score: the one number visitors came for. */
 .vc-score {
   display: grid;

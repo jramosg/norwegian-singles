@@ -13,7 +13,7 @@ import { productImage } from '../lib/product-images';
 
 interface Props {
   locale: Locale;
-  placement?: 'landing' | 'plan';
+  placement?: 'landing' | 'plan' | 'vdot-results' | 'race-page';
 }
 
 const { locale, placement = 'landing' } = Astro.props;
@@ -646,11 +646,6 @@ const copy = {
     border-color: rgba(200, 16, 46, 0.45);
     box-shadow: var(--shadow-lg);
     transform: translateY(-3px);
-  }
-
-  .rec-card:focus-visible {
-    outline: 3px solid rgba(200, 16, 46, 0.32);
-    outline-offset: 3px;
   }
 
   .rec-cover-wrap {

@@ -123,4 +123,27 @@ describe('plan-url', () => {
 
     expect(encoded).toBe('d=5K&rt=20%3A00&h=6&u=km');
   });
+
+  it('drops malformed or impossible ?m= marathon dates', () => {
+    for (const badDate of [
+      'foo',
+      '2026-02-30',
+      '2026-13-01',
+      '2026-10-18T00:00:00Z',
+      '2026-1-5',
+    ]) {
+      const decoded = decodePlanInput(
+        new URLSearchParams(`d=5K&rt=20%3A00&h=6&u=km&m=${badDate}`),
+      );
+      expect(decoded).not.toBeNull();
+      expect(decoded?.marathonDate).toBeUndefined();
+    }
+  });
+
+  it('keeps valid ?m= marathon dates including leap days', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&m=2028-02-29'),
+    );
+    expect(decoded?.marathonDate).toBe('2028-02-29');
+  });
 });
