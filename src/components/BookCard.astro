@@ -2,7 +2,11 @@
 /** Inline offer for James Copeland's book on pages about him and it. */
 import { Image } from 'astro:assets';
 import { engagementCopy } from '../i18n/engagement';
-import { books } from '../lib/affiliate';
+import {
+  books,
+  getAffiliateDisclosure,
+  resolveAffiliateUrl,
+} from '../lib/affiliate';
 import type { Locale } from '../types';
 import cover from '../assets/book-nsm.jpg';
 
@@ -13,7 +17,12 @@ interface Props {
 
 const { locale, placement } = Astro.props;
 const copy = engagementCopy[locale].book;
+const disclosure = getAffiliateDisclosure(locale);
 const book = books.find((b) => b.key === 'nsm')!;
+const bookHref = resolveAffiliateUrl(book, locale);
+const kindleHref = book.kindleAsin
+  ? resolveAffiliateUrl(book, locale, { edition: 'kindle' })
+  : undefined;
 ---
 
 <aside class="book-card" aria-label={book.title}>
@@ -30,7 +39,7 @@ const book = books.find((b) => b.key === 'nsm')!;
     <div class="book-actions">
       <a
         class="btn btn-primary"
-        href={book.link}
+        href={bookHref}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
@@ -39,9 +48,9 @@ const book = books.find((b) => b.key === 'nsm')!;
       >
         {copy.paperback}
       </a>
-      {book.kindleLink && <a
+      {kindleHref && <a
         class="book-kindle"
-        href={book.kindleLink}
+        href={kindleHref}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
@@ -51,7 +60,7 @@ const book = books.find((b) => b.key === 'nsm')!;
         {copy.kindle}
       </a>}
     </div>
-    <small class="book-paid">{copy.paid}</small>
+    <small class="book-paid">{disclosure}</small>
   </div>
 </aside>
 
@@ -104,9 +113,10 @@ const book = books.find((b) => b.key === 'nsm')!;
 
   .book-paid {
     display: block;
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
     color: var(--slate);
     font-size: 0.7rem;
+    line-height: 1.45;
   }
 
   @media (max-width: 480px) {

@@ -159,8 +159,8 @@ const ko: EngagementCopy = {
   book: {
     title: '메서드 전체를 읽어 보세요',
     text: 'James Copeland의 책은 모든 세션의 근거를 설명합니다. 이 계산기는 계산을 대신해 줍니다.',
-    paperback: 'Amazon 종이책',
-    kindle: 'Kindle 전자책',
+    paperback: '네이버 쇼핑에서 보기',
+    kindle: '전자책 검색',
     paid: '유료 링크',
   },
   reminder: {
