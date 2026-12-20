@@ -19,6 +19,11 @@ import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
+  computeWeeklyVolume,
+  formatEstimatedDistance,
+  formatWeeklyDuration,
+} from '../../lib/weekly-volume';
+import {
   DAYS_OF_WEEK,
   getPlanByHours,
   getNextPlan,
@@ -354,6 +359,11 @@ export default function PlanViewer({ locale }: Props) {
   const { paces, input } = plan;
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
   const weekly = getPlanByHours(input.weeklyHours);
+  const weeklySummary = computeWeeklyVolume(weekly, paces);
+  const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
+  const easyPct = Number((100 - subTPct).toFixed(1));
+  const subTPctLabel = subTPct.toFixed(1);
+  const easyPctLabel = easyPct.toFixed(1);
   const { nextPlan, nextPlanUrl } = (() => {
     const tier = PLAN_HOURS.reduce((p, c) =>
       Math.abs(c - input.weeklyHours) < Math.abs(p - input.weeklyHours) ? c : p,
@@ -559,6 +569,82 @@ export default function PlanViewer({ locale }: Props) {
       {/* Tab: Week */}
       {tab === 'week' && (
         <div className="pv-week">
+          <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
+            <div className="pv-summary-metrics">
+              <div className="pv-summary-metric">
+                <span className="pv-summary-label">
+                  {t('plan.summaryWeeklyTime')}
+                </span>
+                <span className="pv-summary-val">
+                  {formatWeeklyDuration(weeklySummary.totalMinutes)}
+                </span>
+                <span className="pv-summary-sub">
+                  {t('plan.summaryMinutes').replace(
+                    '{minutes}',
+                    String(weeklySummary.totalMinutes),
+                  )}
+                </span>
+              </div>
+              <div className="pv-summary-metric">
+                <span className="pv-summary-label">
+                  {t('plan.summaryEstDistance')}
+                </span>
+                <span className="pv-summary-val">
+                  {formatEstimatedDistance(weeklySummary, unit)}
+                </span>
+                <span className="pv-summary-sub">
+                  {t('plan.summaryAtTargetPaces')}
+                </span>
+              </div>
+              <div className="pv-summary-metric pv-summary-metric--quality">
+                <span className="pv-summary-label">
+                  {t('plan.summarySubTQuality')}
+                </span>
+                <span className="pv-summary-val pv-summary-val--subt">
+                  {subTPctLabel}%
+                </span>
+                <span className="pv-summary-sub">
+                  {t('plan.summarySubTSub').replace(
+                    '{minutes}',
+                    String(weeklySummary.subTMinutes),
+                  )}
+                </span>
+              </div>
+            </div>
+            <div className="pv-summary-bar-wrap">
+              <div
+                className="pv-summary-bar"
+                role="progressbar"
+                aria-label={t('plan.summaryBarAria')}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={subTPct}
+              >
+                <div
+                  className="pv-summary-bar-subt"
+                  style={{ width: `${subTPct}%` }}
+                />
+                <div
+                  className="pv-summary-bar-easy"
+                  style={{ width: `${easyPct}%` }}
+                />
+              </div>
+              <div className="pv-summary-bar-labels">
+                <span>
+                  {t('plan.summarySubTShare').replace(
+                    '{percent}',
+                    subTPctLabel,
+                  )}
+                </span>
+                <span>
+                  {t('plan.summaryEasyShare').replace(
+                    '{percent}',
+                    easyPctLabel,
+                  )}
+                </span>
+              </div>
+            </div>
+          </section>
           {DAYS_OF_WEEK.map((day, i) => {
             const session = weekly.days[i];
             const pace = paceForSession(session);
@@ -795,6 +881,79 @@ export default function PlanViewer({ locale }: Props) {
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
         .pv-week { display: grid; gap: var(--space-3); }
+        .pv-summary {
+          padding: var(--space-5);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-sm);
+          margin-bottom: var(--space-1);
+        }
+        .pv-summary-metrics {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .pv-summary-metric {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+          padding-right: var(--space-4);
+        }
+        .pv-summary-metric + .pv-summary-metric {
+          padding-left: var(--space-5);
+          border-left: 1px solid var(--color-border);
+        }
+        .pv-summary-metric:last-child {
+          padding-right: 0;
+        }
+        .pv-summary-label {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          line-height: 1.3;
+        }
+        .pv-summary-val {
+          font-family: var(--font-mono);
+          font-size: var(--text-xl);
+          font-weight: var(--font-bold);
+          color: var(--color-text-primary);
+          line-height: 1.2;
+        }
+        .pv-summary-val--subt {
+          color: var(--color-threshold);
+        }
+        .pv-summary-sub {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          line-height: 1.35;
+        }
+        .pv-summary-bar-wrap {
+          margin-top: var(--space-4);
+        }
+        .pv-summary-bar {
+          display: flex;
+          width: 100%;
+          height: 8px;
+          border-radius: var(--radius-full);
+          overflow: hidden;
+          background: var(--mist);
+        }
+        .pv-summary-bar-subt {
+          height: 100%;
+          background: var(--color-threshold);
+        }
+        .pv-summary-bar-easy {
+          height: 100%;
+          background: var(--color-easy);
+        }
+        .pv-summary-bar-labels {
+          display: flex;
+          justify-content: space-between;
+          gap: var(--space-2);
+          margin-top: var(--space-2);
+          font-size: 0.6875rem;
+          color: var(--color-text-muted);
+        }
         .pv-day {
           display: grid;
           grid-template-columns: 110px 1fr;
@@ -883,6 +1042,29 @@ export default function PlanViewer({ locale }: Props) {
           .pv-tab {
             padding: var(--space-2) var(--space-3);
             font-size: var(--text-xs);
+          }
+          .pv-summary {
+            padding: var(--space-4);
+          }
+          .pv-summary-metrics {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--space-3);
+          }
+          .pv-summary-metric {
+            padding-right: 0;
+          }
+          .pv-summary-metric + .pv-summary-metric {
+            padding-left: 0;
+            border-left: none;
+          }
+          .pv-summary-metric:nth-child(2) {
+            padding-left: var(--space-3);
+            border-left: 1px solid var(--color-border);
+          }
+          .pv-summary-metric--quality {
+            grid-column: 1 / -1;
+            padding-top: var(--space-3);
+            border-top: 1px solid var(--color-border);
           }
           .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
           .pv-day-name { font-size: var(--text-xs); }

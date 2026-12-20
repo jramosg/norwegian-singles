@@ -69,6 +69,36 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
 });
 
+describe('weekly volume summary localization across all 7 locales', () => {
+  const summaryKeys = [
+    'plan.summaryRegion',
+    'plan.summaryWeeklyTime',
+    'plan.summaryMinutes',
+    'plan.summaryEstDistance',
+    'plan.summaryAtTargetPaces',
+    'plan.summarySubTQuality',
+    'plan.summarySubTSub',
+    'plan.summaryBarAria',
+    'plan.summarySubTShare',
+    'plan.summaryEasyShare',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty summary translations and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of summaryKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
+});
+
 const rootSource = readFileSync(
   new URL('../../pages/index.astro', import.meta.url),
   'utf8',

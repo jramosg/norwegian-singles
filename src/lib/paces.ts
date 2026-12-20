@@ -2,7 +2,7 @@
  * Pace utilities for Norwegian Singles
  */
 
-const KM_PER_MILE = 1.60934;
+export const KM_PER_MILE = 1.60934;
 
 /**
  * Format seconds-per-km as a mm:ss string.

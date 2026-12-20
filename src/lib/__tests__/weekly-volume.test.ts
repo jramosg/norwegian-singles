@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computeWeeklyVolume,
+  formatEstimatedDistance,
+  formatWeeklyDuration,
+} from '../weekly-volume';
+import { createPlan } from '../plan-generator';
+import { KM_PER_MILE } from '../paces';
+import { PLAN_HOURS, WEEKLY_PLANS, type WeeklyPlan } from '../training-plans';
+
+const paces20min5k = createPlan({
+  time5K: '20:00',
+  weeklyHours: 6,
+  unit: 'km',
+}).paces;
+
+describe('computeWeeklyVolume', () => {
+  it('matches the 6 h/week 20:00 5K acceptance criteria', () => {
+    const summary = computeWeeklyVolume(WEEKLY_PLANS[6], paces20min5k);
+
+    expect(summary.totalMinutes).toBe(360);
+    expect(summary.subTMinutes).toBe(87);
+    expect(summary.easyMinutes).toBe(273);
+    expect(summary.subTPercent.toFixed(1)).toBe('24.2');
+    expect(summary.easyPercent.toFixed(1)).toBe('75.8');
+    expect(formatWeeklyDuration(summary.totalMinutes)).toBe('6h 00m');
+    expect(formatEstimatedDistance(summary, 'km')).toBe('~67.7 km');
+    expect(formatEstimatedDistance(summary, 'mile')).toBe('~42.1 mi');
+  });
+
+  it('computes exact minutes, Sub-T percentage, and distance across all 8 tiers', () => {
+    const expectedMinutes: Record<
+      (typeof PLAN_HOURS)[number],
+      { total: number; subT: number }
+    > = {
+      4.5: { total: 250, subT: 61 }, // Includes rest day on Monday
+      5.5: { total: 335, subT: 79 },
+      6: { total: 360, subT: 87 },
+      6.5: { total: 390, subT: 90 },
+      7: { total: 420, subT: 90 },
+      7.5: { total: 450, subT: 96 },
+      8: { total: 480, subT: 106 },
+      9: { total: 530, subT: 106 }, // Includes double-easy days on Wed, Fri, Sun
+    };
+
+    for (const hours of PLAN_HOURS) {
+      const plan = WEEKLY_PLANS[hours];
+      const summary = computeWeeklyVolume(plan, paces20min5k);
+      const expected = expectedMinutes[hours];
+
+      expect(summary.totalMinutes, `${hours}h totalMinutes`).toBe(
+        expected.total,
+      );
+      expect(summary.subTMinutes, `${hours}h subTMinutes`).toBe(expected.subT);
+      expect(summary.easyMinutes, `${hours}h easyMinutes`).toBe(
+        expected.total - expected.subT,
+      );
+      expect(
+        summary.subTPercent,
+        `${hours}h subTPercent min`,
+      ).toBeGreaterThanOrEqual(20);
+      expect(
+        summary.subTPercent,
+        `${hours}h subTPercent max`,
+      ).toBeLessThanOrEqual(25);
+      expect(
+        summary.subTPercent + summary.easyPercent,
+        `${hours}h percent sum`,
+      ).toBeCloseTo(100, 10);
+      expect(summary.distanceKm, `${hours}h distanceKm`).toBeGreaterThan(0);
+      expect(summary.distanceMi, `${hours}h distanceMi`).toBeCloseTo(
+        summary.distanceKm / KM_PER_MILE,
+        6,
+      );
+    }
+  });
+
+  it('handles the rest day on 4.5 h/week without adding time or distance', () => {
+    expect(WEEKLY_PLANS[4.5].days[0].kind).toBe('rest');
+    const summary = computeWeeklyVolume(WEEKLY_PLANS[4.5], paces20min5k);
+    expect(summary.totalMinutes).toBe(250);
+    expect(summary.subTMinutes).toBe(61);
+    expect(summary.subTPercent.toFixed(1)).toBe('24.4');
+    expect(formatWeeklyDuration(summary.totalMinutes)).toBe('4h 10m');
+  });
+
+  it('sums both morning and afternoon easy runs on double-easy days for 9 h/week', () => {
+    const plan9 = WEEKLY_PLANS[9];
+    expect(plan9.days[2].kind).toBe('double');
+    expect(plan9.days[4].kind).toBe('double');
+    expect(plan9.days[6].kind).toBe('double');
+
+    const summary = computeWeeklyVolume(plan9, paces20min5k);
+    // Mon 60 + Tue 70 + Wed (35+40) + Thu 65 + Fri (35+40) + Sat 60 + Sun (90+35) = 530
+    expect(summary.totalMinutes).toBe(530);
+    // Tue 4×10 (40) + Thu 6×6 (36) + Sat 10×3 (30) = 106
+    expect(summary.subTMinutes).toBe(106);
+    expect(summary.subTPercent.toFixed(1)).toBe('20.0');
+    expect(formatWeeklyDuration(summary.totalMinutes)).toBe('8h 50m');
+  });
+
+  it('handles an all-rest plan without NaN', () => {
+    const restPlan: WeeklyPlan = {
+      label: '0 h/week',
+      hours: 0,
+      days: [
+        { kind: 'rest' },
+        { kind: 'rest' },
+        { kind: 'rest' },
+        { kind: 'rest' },
+        { kind: 'rest' },
+        { kind: 'rest' },
+        { kind: 'rest' },
+      ],
+    };
+
+    const summary = computeWeeklyVolume(restPlan, paces20min5k);
+    expect(summary.totalMinutes).toBe(0);
+    expect(summary.subTMinutes).toBe(0);
+    expect(summary.easyMinutes).toBe(0);
+    expect(summary.subTPercent).toBe(0);
+    expect(summary.easyPercent).toBe(0);
+    expect(summary.distanceKm).toBe(0);
+    expect(summary.distanceMi).toBe(0);
+    expect(formatWeeklyDuration(0)).toBe('0h 00m');
+    expect(formatEstimatedDistance(summary, 'km')).toBe('~0.0 km');
+    expect(formatEstimatedDistance(summary, 'mile')).toBe('~0.0 mi');
+  });
+});
