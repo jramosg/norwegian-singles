@@ -871,7 +871,7 @@ export default function TrainingForm({ locale, title }: Props) {
 
       {/* Right column: Single dark navy live output panel */}
       <aside
-        className="tf-output-panel"
+        className="tf-output-panel surface-dark"
         aria-live="polite"
         aria-atomic="false"
         aria-label={outputTab === 'nsa' ? T.tabNsa : T.tabVdot}
@@ -1193,8 +1193,7 @@ export default function TrainingForm({ locale, title }: Props) {
         .dropdown-item:focus-visible,
         .dropdown-item.is-selected {
           background: var(--mist);
-          color: var(--ink);
-          outline: none;
+          color: var(--color-text-primary);
         }
         .dropdown-item.is-selected {
           font-weight: var(--font-semibold);

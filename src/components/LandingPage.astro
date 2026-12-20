@@ -1,5 +1,6 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
+import TrueLabsCard from './react/TrueLabsCard';
 import TrainingForm from './react/TrainingForm';
 import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
@@ -1164,6 +1165,10 @@ const sessionShapes = [
         <ThresholdChart class="hero-chart" label={chartLabel} />
       </div>
     </section>
+
+    {!seoHeading && <div class="container">
+      <TrueLabsCard locale={locale} placement="home" client:idle />
+    </div>}
 
     <section class="sessions" aria-labelledby="sessions-title">
       <div class="container">
