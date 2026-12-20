@@ -1182,7 +1182,6 @@ export default function TrainingForm({ locale }: Props) {
         .dropdown-item:focus-visible {
           background: var(--mist);
           color: var(--color-text-primary);
-          outline: none;
         }
         .tf-hours-input {
           width: 120px;

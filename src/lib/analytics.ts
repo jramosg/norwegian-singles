@@ -4,8 +4,10 @@ export type AnalyticsEvent =
   | 'language_change'
   | 'plan_share'
   | 'plan_share_image'
+  | 'plan_print'
   | 'affiliate_click'
-  | 'support_click';
+  | 'support_click'
+  | 'truelabs_click';
 
 type AnalyticsPayload = Record<string, string | number | boolean | undefined>;
 
