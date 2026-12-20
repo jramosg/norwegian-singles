@@ -62,7 +62,7 @@ describe('analytics', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends /events/funnel beacons for all 5 funnel events while preserving dataLayer and nsm:analytics', () => {
+  it('sends /events/funnel beacons for all 6 funnel events while preserving dataLayer and nsm:analytics', () => {
     const sendBeacon = vi.fn((_url: string) => true);
     const { win, dispatched } = mockBrowser({
       pathname: '/en/plan',
@@ -92,13 +92,25 @@ describe('analytics', () => {
       },
       {
         event: 'language_change',
-        payload: { locale: 'en', to: 'de', path: '/en/' },
+        payload: { locale: 'en', to: 'de', path: '/en/?rt=20:00#private' },
         expectedDetail: 'to=de',
       },
       {
         event: 'plan_share',
         payload: { locale: 'fr', method: 'clipboard' },
         expectedDetail: 'method=clipboard',
+      },
+      {
+        event: 'plan_print',
+        payload: {
+          locale: 'es',
+          tab: 'week',
+          weeklyHours: 6,
+          email: 'private',
+          raceTime: '20:00',
+          method: 'private',
+        },
+        expectedDetail: 'tab=week,weeklyHours=6',
       },
       {
         event: 'plan_share_image',
@@ -117,14 +129,14 @@ describe('analytics', () => {
       expect(params.get('event')).toBe(event);
       expect(params.get('locale')).toBe(String(payload.locale));
       expect(params.get('path')).toBe(
-        payload.path ? String(payload.path) : '/en/plan',
+        payload.path ? String(payload.path).split('?')[0] : '/en/plan',
       );
       expect(params.get('detail')).toBe(expectedDetail);
     }
 
-    expect(sendBeacon).toHaveBeenCalledTimes(5);
-    expect(win.dataLayer).toHaveLength(5);
-    expect(dispatched).toHaveLength(5);
+    expect(sendBeacon).toHaveBeenCalledTimes(6);
+    expect(win.dataLayer).toHaveLength(6);
+    expect(dispatched).toHaveLength(6);
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 

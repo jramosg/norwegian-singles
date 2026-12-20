@@ -17,12 +17,17 @@ declare global {
   }
 }
 
-const FUNNEL_EVENTS = new Set<AnalyticsEvent>([
-  'training_form_start',
-  'training_plan_generate',
-  'language_change',
-  'plan_share',
-  'plan_share_image',
+// Outbound events use /events/outbound exclusively.
+const funnelFields = new Map<AnalyticsEvent, string[]>([
+  ['training_form_start', ['raceDistance', 'seoPage']],
+  [
+    'training_plan_generate',
+    ['raceDistance', 'weeklyHours', 'hasMarathonDate', 'seoPage'],
+  ],
+  ['language_change', ['to']],
+  ['plan_share', ['method']],
+  ['plan_share_image', ['weeklyHours']],
+  ['plan_print', ['tab', 'weeklyHours']],
 ]);
 
 export function sendBeaconWithFallback(url: string): void {
@@ -63,7 +68,8 @@ export function trackEvent(
   window.dataLayer.push(detail);
   window.dispatchEvent(new CustomEvent('nsm:analytics', { detail }));
 
-  if (!FUNNEL_EVENTS.has(event)) return;
+  const fields = funnelFields.get(event);
+  if (!fields) return;
 
   const locale =
     payload.locale !== undefined
@@ -76,17 +82,14 @@ export function trackEvent(
       ? String(payload.path)
       : window.location?.pathname || '/';
 
-  const detailEntries = Object.entries(payload)
-    .filter(
-      ([key, value]) =>
-        key !== 'locale' && key !== 'path' && value !== undefined,
-    )
-    .map(([key, value]) => `${key}=${String(value)}`);
+  const detailEntries = fields
+    .filter((key) => payload[key] !== undefined)
+    .map((key) => `${key}=${String(payload[key])}`);
 
   const params = new URLSearchParams({
     event,
     locale,
-    path,
+    path: path.split(/[?#]/, 1)[0],
   });
   if (detailEntries.length > 0) {
     params.set('detail', detailEntries.join(','));
