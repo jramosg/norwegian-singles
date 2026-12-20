@@ -53,6 +53,7 @@ import {
 } from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
+import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
   buildAdaptedWeeklyPlan,
   getPlanByHours,
@@ -335,6 +336,11 @@ export default function TrainingForm({
 
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
+  const marathonWeeks = marathonDate
+    ? marathonDate === initialValues?.marathonDate
+      ? (initialValues.marathonWeeks ?? 15)
+      : getAvailableBuildWeeks(marathonDate)
+    : undefined;
 
   const weeklyHours = Number(weeklyHoursRaw);
   const validHours = isValidWeeklyHours(weeklyHours);
@@ -380,11 +386,13 @@ export default function TrainingForm({
       weeklyHours: matchedPlan.hours,
       unit,
       marathonDate: marathonDate || undefined,
+      marathonWeeks,
     }),
     [
       customDistance,
       customDistanceUnit,
       marathonDate,
+      marathonWeeks,
       matchedPlan.hours,
       raceDistance,
       raceTime,
@@ -619,6 +627,8 @@ export default function TrainingForm({
       easyLabel: 'Easy pace',
       marathonDateLabel: 'Marathon date (optional)',
       marathonDateHint: 'Generates a 15-week build plan.',
+      marathonLeadTime: (weeks: number) =>
+        `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
       vdotTraining: 'Training',
       vdotEquivalent: 'Equivalent',
       vdotType: 'Type',
@@ -651,6 +661,8 @@ export default function TrainingForm({
       easyLabel: 'Ritmo lento',
       marathonDateLabel: 'Data della maratona (facoltativa)',
       marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+      marathonLeadTime: (weeks: number) =>
+        `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
       vdotTraining: 'Allenamento',
       vdotEquivalent: 'Equivalenze',
       vdotType: 'Tipo',
@@ -683,6 +695,8 @@ export default function TrainingForm({
       easyLabel: 'Ritmo leve',
       marathonDateLabel: 'Data da maratona (opcional)',
       marathonDateHint: 'Gera uma preparação de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
       vdotTraining: 'Treino',
       vdotEquivalent: 'Equivalências',
       vdotType: 'Tipo',
@@ -715,6 +729,8 @@ export default function TrainingForm({
       easyLabel: 'Ritmo fácil',
       marathonDateLabel: 'Fecha del maratón (opcional)',
       marathonDateHint: 'Genera un plan de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
       vdotTraining: 'Entrenamiento',
       vdotEquivalent: 'Equivalente',
       vdotType: 'Tipo',
@@ -747,6 +763,8 @@ export default function TrainingForm({
       easyLabel: '이지 페이스',
       marathonDateLabel: '마라톤 날짜(선택)',
       marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+      marathonLeadTime: (weeks: number) =>
+        `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
       vdotTraining: '훈련',
       vdotEquivalent: '등가',
       vdotType: '유형',
@@ -779,6 +797,8 @@ export default function TrainingForm({
       easyLabel: 'Lockeres Tempo',
       marathonDateLabel: 'Marathon-Datum (optional)',
       marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+      marathonLeadTime: (weeks: number) =>
+        `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
       vdotTraining: 'Training',
       vdotEquivalent: 'Äquivalent',
       vdotType: 'Typ',
@@ -811,6 +831,8 @@ export default function TrainingForm({
       easyLabel: 'Allure facile',
       marathonDateLabel: 'Date du marathon (optionnel)',
       marathonDateHint: 'Génère un plan de 15 semaines.',
+      marathonLeadTime: (weeks: number) =>
+        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
       vdotTraining: 'Entraînement',
       vdotEquivalent: 'Équivalent',
       vdotType: 'Type',
@@ -1011,7 +1033,11 @@ export default function TrainingForm({
                 {marathonDateError}
               </p>
             )}
-            <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
+            <p className="form-hint tf-hours-hint">
+              {marathonWeeks && marathonWeeks < 15
+                ? T.marathonLeadTime(marathonWeeks)
+                : T.marathonDateHint}
+            </p>
           </div>
         </div>
         {!compact && (
