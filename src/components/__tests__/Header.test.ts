@@ -20,6 +20,7 @@ if (!scriptMatch) {
 
 const compiledScript = transformSync(scriptMatch[1], {
   loader: 'ts',
+  format: 'cjs',
   target: 'es2022',
 }).code;
 
@@ -128,9 +129,18 @@ function setupHeaderScript() {
     addEventListener: documentAddEventListener,
   };
 
+  const trackEvent = vi.fn();
+
   runInNewContext(compiledScript, {
     document: mockDocument,
     window: mockWindow,
+    exports: {},
+    require: (id: string) => {
+      if (id === '../lib/analytics') {
+        return { trackEvent };
+      }
+      throw new Error(`Unexpected require in Header.astro script: ${id}`);
+    },
   });
 
   return {
