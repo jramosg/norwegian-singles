@@ -30,3 +30,146 @@ export function retestDate(from: Date, days = RETEST_AFTER_DAYS): string {
 export function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 }
+
+export interface ResolvePlanUrlOptions {
+  planUrlSelector?: string;
+  planUrl?: string;
+  fallbackUrl: string;
+  origin: string;
+  querySelector?: (
+    selector: string,
+  ) => { href?: string; getAttribute?: (name: string) => string | null } | null;
+}
+
+function toAbsoluteUrl(raw: string | null | undefined, origin: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return '';
+  try {
+    return new URL(trimmed, origin).href;
+  } catch {
+    return '';
+  }
+}
+
+export function resolvePlanUrl({
+  planUrlSelector,
+  planUrl,
+  fallbackUrl,
+  origin,
+  querySelector,
+}: ResolvePlanUrlOptions): string {
+  const selector = planUrlSelector?.trim();
+  if (selector && querySelector) {
+    try {
+      const link = querySelector(selector);
+      const rawHref = link?.getAttribute?.('href') ?? link?.href;
+      const resolved = toAbsoluteUrl(rawHref, origin);
+      if (resolved) return resolved;
+    } catch {
+      // Ignore invalid selectors and fall through to static planUrl or fallbackUrl.
+    }
+  }
+
+  const staticResolved = toAbsoluteUrl(planUrl, origin);
+  if (staticResolved) return staticResolved;
+
+  return fallbackUrl;
+}
+
+export function bindRetestSignup(root: HTMLElement): void {
+  const form = root.querySelector<HTMLFormElement>('form');
+  const status = root.querySelector<HTMLElement>('.retest-status');
+  const email = form?.querySelector<HTMLInputElement>('[name=email]');
+  const consent = form?.querySelector<HTMLInputElement>('[name=consent]');
+  const button = form?.querySelector<HTMLButtonElement>('button');
+  if (!form || !status || !email || !consent || !button) return;
+
+  const show = (message = '', isError = false) => {
+    status.textContent = message;
+    status.classList.toggle('is-error', isError);
+  };
+
+  email.addEventListener('input', () => {
+    email.removeAttribute('aria-invalid');
+  });
+  consent.addEventListener('change', () => {
+    consent.removeAttribute('aria-invalid');
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    if (!isValidEmail(email.value)) {
+      email.setAttribute('aria-invalid', 'true');
+      consent.removeAttribute('aria-invalid');
+      show(root.dataset.msgEmail, true);
+      email.focus();
+      return;
+    }
+    if (!consent.checked) {
+      email.removeAttribute('aria-invalid');
+      consent.setAttribute('aria-invalid', 'true');
+      show(root.dataset.msgConsent, true);
+      consent.focus();
+      return;
+    }
+
+    email.removeAttribute('aria-invalid');
+    consent.removeAttribute('aria-invalid');
+
+    const resolvedPlanUrl = resolvePlanUrl({
+      planUrlSelector: root.dataset.planUrlSelector,
+      planUrl: root.dataset.planUrl,
+      fallbackUrl: window.location.href,
+      origin: window.location.origin,
+      querySelector: (selector) =>
+        document.querySelector<HTMLAnchorElement>(selector),
+    });
+
+    const body = new URLSearchParams(NEWSLETTER.extra);
+    body.set(NEWSLETTER.fields.email, email.value.trim());
+    body.set(NEWSLETTER.fields.locale, root.dataset.locale ?? '');
+    body.set(NEWSLETTER.fields.planUrl, resolvedPlanUrl);
+    body.set(NEWSLETTER.fields.retestDate, retestDate(new Date()));
+
+    button.disabled = true;
+    show(root.dataset.msgSending);
+
+    let succeeded = false;
+    try {
+      // Embedded provider forms do not send CORS headers, so the response
+      // is opaque. The provider confirms by email (double opt-in).
+      const res = await fetch(NEWSLETTER.action, {
+        method: 'POST',
+        mode: 'no-cors',
+        body,
+      });
+      if (res.type !== 'opaque' && !res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      form.reset();
+      show(root.dataset.msgSuccess);
+      succeeded = true;
+    } catch {
+      show(root.dataset.msgError, true);
+    } finally {
+      button.disabled = false;
+    }
+
+    if (succeeded) {
+      try {
+        navigator.sendBeacon?.(
+          `/events/outbound?${new URLSearchParams({
+            type: 'newsletter',
+            placement: root.dataset.placement ?? 'unknown',
+            item: 'retest-reminder',
+            locale: root.dataset.locale ?? 'unknown',
+            path: window.location.pathname,
+          })}`,
+        );
+      } catch {
+        // Ignore analytics beacon failures after a successful signup.
+      }
+    }
+  });
+}

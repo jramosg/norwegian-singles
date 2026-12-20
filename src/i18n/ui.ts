@@ -984,6 +984,7 @@ export const ui = {
     'nav.home': '홈',
     'nav.plan': '내 플랜',
     'nav.method': '훈련법',
+    'nav.mobileMenu': '내비게이션 메뉴',
 
     // Hero
     'hero.title': 'Norwegian Singles',
@@ -1039,6 +1040,29 @@ export const ui = {
     'plan.intervals': 'NS 인터벌',
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
+    'schedule.controls': '일정 설정',
+    'schedule.days': '훈련 일수',
+    'schedule.daysAria': '주간 훈련 일수',
+    'schedule.longRun': '롱런',
+    'schedule.longRunAria': '롱런 요일',
+    'schedule.weekStart': '주 시작',
+    'schedule.weekStartAria': '한 주의 시작 요일',
+    'schedule.undo': '실행 취소',
+    'schedule.reset': '초기화',
+    'schedule.swap': '교환',
+    'schedule.swapHere': '여기로 교환',
+    'schedule.cancelSwap': '취소',
+    'schedule.swapWithAria': '{from}과(와) {to} 교환',
+    'schedule.selectSwapAria': '교환할 {day} 선택',
+    'schedule.reorderAria': '{day} 드래그하여 교환',
+    'schedule.restSubtitle': '회복',
+    'schedule.adjacentWarningTitle': '연속 Sub-T 훈련 주의',
+    'schedule.adjacentWarningBody':
+      'Sub-T 훈련이 연속된 요일({days})에 배치되었습니다. Norwegian Singles에서는 회복을 위해 Sub-T 세션 사이에 최소 하루의 이지 런 또는 휴식을 권장합니다.',
+    'schedule.cardTitle': '주간 일정',
+    'schedule.daysShort': '{days}일',
+    'marathon.print': '인쇄',
+    'plan.hoursPerWeek': '시간/주',
 
     // Days
     'day.monday': '월요일',

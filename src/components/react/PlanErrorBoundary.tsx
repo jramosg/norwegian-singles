@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Locale } from '../../types';
+import { isTrueLabsPreview } from '../../lib/plan-session';
 import { clearPlan } from '../../lib/storage';
 
 interface Props {
@@ -64,7 +65,7 @@ export default class PlanErrorBoundary extends React.Component<Props, State> {
   }
 
   handleReset = (): void => {
-    clearPlan();
+    if (!isTrueLabsPreview()) clearPlan();
   };
 
   render() {
