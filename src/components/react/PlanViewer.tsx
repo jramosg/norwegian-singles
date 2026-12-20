@@ -3,6 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
+import CalendarExport from './CalendarExport';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
@@ -1281,6 +1282,15 @@ function PlanViewerContent({ locale }: Props) {
         ))}
       </div>
 
+      <CalendarExport
+        key={tab + (input.marathonDate ?? '')}
+        locale={locale}
+        weekly={weekly}
+        paces={paces}
+        unit={unit}
+        input={input}
+        tab={tab}
+      />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
         {/* Schedule Toolbar */}
