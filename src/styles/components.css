@@ -167,6 +167,44 @@
   margin-bottom: 0;
 }
 
+/* ---------- Unit Toggle ---------- */
+.unit-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  background: var(--mist);
+  border-radius: var(--radius-full);
+}
+
+.unit-toggle-btn {
+  min-width: 3.5rem;
+  padding: var(--space-2) var(--space-4);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.unit-toggle-btn:hover {
+  color: var(--ink);
+}
+
+.unit-toggle-btn.is-active {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 1px var(--color-border);
+}
+
 /* ---------- Cards ---------- */
 .card {
   background: var(--color-surface);
@@ -569,4 +607,9 @@
   max-width: 62ch;
   padding-bottom: var(--space-5);
   margin: 0;
+}
+
+/* Layout rules such as display: grid must never reveal inactive panels. */
+[role='tabpanel'][hidden] {
+  display: none !important;
 }

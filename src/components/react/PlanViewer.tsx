@@ -3,7 +3,8 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -13,9 +14,17 @@ import {
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import {
+  isTrueLabsPreview,
+  commitPlanEdit,
+  resetPlan,
+  syncPlanLinks,
+} from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import { applyUnitToPlan } from '../../lib/form-defaults';
+import TrainingForm from './TrainingForm';
 import {
   sharePlanLink,
   sharePlanCard,
@@ -154,6 +163,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: string;
     copied: string;
     image: string;
+    editInputs: string;
+    reset: string;
+    confirmReset: string;
     sharePlan: string;
     shareImage: string;
     linkCopied: string;
@@ -174,6 +186,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Share',
     copied: 'Copied',
     image: 'Image',
+    editInputs: 'Edit inputs',
+    reset: 'Reset plan',
+    confirmReset: 'Delete your saved plan and start over?',
     sharePlan: 'Share plan',
     shareImage: 'Share as image',
     linkCopied: 'Plan link copied',
@@ -193,6 +208,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Condividi',
     copied: 'Copiato',
     image: 'Immagine',
+    editInputs: 'Modifica dati',
+    reset: 'Azzera piano',
+    confirmReset: 'Eliminare il piano salvato e ricominciare?',
     sharePlan: 'Condividi il piano',
     shareImage: 'Condividi come immagine',
     linkCopied: 'Link del piano copiato',
@@ -212,6 +230,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Compartilhar',
     copied: 'Copiado',
     image: 'Imagem',
+    editInputs: 'Editar dados',
+    reset: 'Redefinir plano',
+    confirmReset: 'Excluir o plano salvo e recomeçar?',
     sharePlan: 'Compartilhar plano',
     shareImage: 'Compartilhar como imagem',
     linkCopied: 'Link do plano copiado',
@@ -231,6 +252,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Compartir',
     copied: 'Copiado',
     image: 'Imagen',
+    editInputs: 'Editar datos',
+    reset: 'Restablecer plan',
+    confirmReset: '¿Borrar el plan guardado y empezar de nuevo?',
     sharePlan: 'Compartir plan',
     shareImage: 'Compartir como imagen',
     linkCopied: 'Enlace del plan copiado',
@@ -250,6 +274,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: '공유',
     copied: '복사됨',
     image: '이미지',
+    editInputs: '입력 수정',
+    reset: '계획 초기화',
+    confirmReset: '저장된 계획을 삭제하고 처음부터 시작할까요?',
     sharePlan: '플랜 공유',
     shareImage: '이미지로 공유',
     linkCopied: '플랜 링크가 복사되었습니다',
@@ -269,6 +296,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Teilen',
     copied: 'Kopiert',
     image: 'Bild',
+    editInputs: 'Eingaben ändern',
+    reset: 'Plan zurücksetzen',
+    confirmReset: 'Gespeicherten Plan löschen und neu beginnen?',
     sharePlan: 'Plan teilen',
     shareImage: 'Als Bild teilen',
     linkCopied: 'Planlink kopiert',
@@ -288,6 +318,9 @@ const PLAN_VIEWER_TEXT: Record<
     share: 'Partager',
     copied: 'Copié',
     image: 'Image',
+    editInputs: 'Modifier les données',
+    reset: 'Réinitialiser le plan',
+    confirmReset: 'Supprimer le plan enregistré et recommencer ?',
     sharePlan: 'Partager le plan',
     shareImage: 'Partager en image',
     linkCopied: 'Lien du plan copié',
@@ -404,10 +437,6 @@ const RECOVERY_COPY: Record<
   },
 };
 
-function isTrueLabsPreview() {
-  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
-}
-
 export default function PlanViewer({ locale }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -433,6 +462,16 @@ function PlanViewerContent({ locale }: Props) {
   const [startDate, setStartDate] = useState<string>(() => getUpcomingMonday());
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const [intervalsCopied, setIntervalsCopied] = useState(false);
+  const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const editing = draftUnit !== null;
+  const selectedUnit = draftUnit ?? unit;
+  const editorId = useId();
+  const tabIdPrefix = useId();
+  const tabRefs = useRef<
+    Partial<
+      Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
+    >
+  >({});
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
@@ -502,20 +541,17 @@ function PlanViewerContent({ locale }: Props) {
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
-      if (!urlSucceeded || droppedInvalidMarathonParam) {
-        const qs = encodePlanInput(saved.input);
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}?${qs}`,
-        );
-      }
+      syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
       if (urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
     } else {
       if (urlFailed) {
-        window.history.replaceState(null, '', window.location.pathname);
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.hash,
+        );
         setRecoveryReason('invalid-link');
       } else if (storageReason === 'corrupt-storage') {
         setRecoveryReason('corrupt-storage');
@@ -523,6 +559,33 @@ function PlanViewerContent({ locale }: Props) {
     }
     setLoading(false);
   }, []);
+
+  const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    if (editing) {
+      setDraftUnit(nextUnit);
+      return;
+    }
+    setUnit(nextUnit);
+    if (!plan) return;
+    const updatedPlan = applyUnitToPlan(plan, nextUnit);
+    setPlan(updatedPlan);
+    commitPlanEdit(updatedPlan);
+  };
+
+  const handlePlanUpdate = (updatedPlan: SavedPlan) => {
+    setPlan(updatedPlan);
+    setUnit(updatedPlan.input.unit);
+    commitPlanEdit(updatedPlan);
+    if (
+      (!updatedPlan.input.marathonDate ||
+        !parseIsoDate(updatedPlan.input.marathonDate)) &&
+      tab === 'marathon'
+    ) {
+      setTab('week');
+    }
+    setRecoveryReason(null);
+    setDraftUnit(null);
+  };
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -637,14 +700,31 @@ function PlanViewerContent({ locale }: Props) {
           </div>
         ) : (
           <>
-            <div className="pv-empty-icon">📋</div>
+            <div className="pv-empty-icon" aria-hidden="true">
+              <svg
+                width="48"
+                height="48"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                <line x1="8" y1="11" x2="16" y2="11" />
+                <line x1="8" y1="15" x2="13" y2="15" />
+              </svg>
+            </div>
             <h3>{text.empty}</h3>
           </>
         )}
         <a href={`/${locale}`} className="btn btn-primary">
           {noticeTitle ? recoveryCopy.createNew : text.create}
         </a>
-        <style>{`.pv-empty{text-align:center;padding:var(--space-12) var(--space-4);max-width:580px;margin:0 auto}.pv-empty-icon{font-size:4rem;margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}.pv-recovery-banner{text-align:left;padding:var(--space-4) var(--space-5);margin-bottom:var(--space-8);background:rgba(200,16,46,0.06);border:1px solid rgba(200,16,46,0.3);border-radius:var(--radius-lg)}.pv-recovery-banner-title{font-weight:var(--font-semibold);color:var(--color-text-primary);margin-bottom:var(--space-1)}.pv-recovery-banner-body{margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);line-height:1.5}`}</style>
+        <style>{`.pv-empty{text-align:center;padding:var(--space-12) var(--space-4);max-width:580px;margin:0 auto}.pv-empty-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--color-text-muted);margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}.pv-recovery-banner{text-align:left;padding:var(--space-4) var(--space-5);margin-bottom:var(--space-8);background:rgba(200,16,46,0.06);border:1px solid rgba(200,16,46,0.3);border-radius:var(--radius-lg)}.pv-recovery-banner-title{font-weight:var(--font-semibold);color:var(--color-text-primary);margin-bottom:var(--space-1)}.pv-recovery-banner-body{margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);line-height:1.5}`}</style>
       </div>
     );
   }
@@ -662,7 +742,7 @@ function PlanViewerContent({ locale }: Props) {
     return {
       nextPlan: getNextPlan(tier as PlanHours),
       nextPlanUrl: nextHours
-        ? `?${encodePlanInput({ ...input, weeklyHours: nextHours })}`
+        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
         : null,
     };
   })();
@@ -927,6 +1007,18 @@ function PlanViewerContent({ locale }: Props) {
       : []),
   ];
 
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = tabIndexForKey(e.key, index, tabs.length);
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = tabs[nextIndex].id;
+    setTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
+
   return (
     <div className="pv">
       {recoveryReason === 'invalid-link-fallback' && (
@@ -955,6 +1047,31 @@ function PlanViewerContent({ locale }: Props) {
           </p>
         </div>
         <div className="pv-header-actions">
+          <button
+            type="button"
+            className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
+            onClick={() => setDraftUnit(editing ? null : unit)}
+            aria-expanded={editing}
+            aria-controls={editing ? editorId : undefined}
+            aria-label={text.editInputs}
+          >
+            <svg
+              className="pv-share-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
+            </svg>
+            <span className="pv-share-label">{text.editInputs}</span>
+          </button>
           <button
             type="button"
             className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
@@ -1075,15 +1192,16 @@ function PlanViewerContent({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{t('marathon.print')}</span>
           </button>
-          <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
+          <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
                 key={u}
-                aria-pressed={unit === u}
-                className={`pv-unit-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
+                type="button"
+                aria-pressed={selectedUnit === u}
+                className={`unit-toggle-btn ${selectedUnit === u ? 'is-active' : ''}`}
+                onClick={() => handleUnitChange(u)}
               >
-                {u === 'km' ? 'KM' : 'MI'}
+                {u === 'km' ? 'km' : 'mi'}
               </button>
             ))}
           </div>
@@ -1098,6 +1216,29 @@ function PlanViewerContent({ locale }: Props) {
           </p>
         )}
       </div>
+      {/* Inline Plan Editor */}
+      {editing && (
+        <section
+          id={editorId}
+          className="pv-editor"
+          aria-label={text.editInputs}
+        >
+          <TrainingForm
+            locale={locale}
+            compact
+            initialValues={{ ...input, unit: selectedUnit }}
+            onSubmitPlan={handlePlanUpdate}
+            onCancel={() => setDraftUnit(null)}
+          />
+          <button
+            type="button"
+            className="pv-reset"
+            onClick={() => resetPlan(locale, text.confirmReset)}
+          >
+            {text.reset}
+          </button>
+        </section>
+      )}
 
       <TrueLabsCard
         locale={locale}
@@ -1106,16 +1247,20 @@ function PlanViewerContent({ locale }: Props) {
       />
 
       {/* Tabs */}
-      <div className="pv-tabs" role="tablist">
-        {tabs.map((t) => (
+      <div className="pv-tabs" role="tablist" aria-label={t('plan.title')}>
+        {tabs.map((item, index) => (
           <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`pv-tab ${tab === t.id ? 'is-active' : ''}`}
-            onClick={() => setTab(t.id)}
+            key={item.id}
+            ref={(el) => {
+              tabRefs.current[item.id] = el;
+            }}
+            {...tabProps(tabIdPrefix, item.id, tab)}
+            type="button"
+            className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
+            onClick={() => setTab(item.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
@@ -1191,212 +1336,217 @@ function PlanViewerContent({ locale }: Props) {
       )}
 
       {/* Tab: Week */}
-      {tab === 'week' && (
-        <div className="pv-week">
-          {DAYS_OF_WEEK.map((day, i) => {
-            const session = weekly.days[i];
-            const pace = paceForSession(session);
-            return (
-              <div key={day} className={`pv-day pv-day--${session.kind}`}>
-                <div className="pv-day-name">{dayLabel(day)}</div>
-                <div className="pv-day-content">
-                  <span
-                    className="pv-day-title"
-                    style={{ color: sessionColor(session) }}
-                  >
-                    {sessionTitle(session)}
+      <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
+        {DAYS_OF_WEEK.map((day, i) => {
+          const session = weekly.days[i];
+          const pace = paceForSession(session);
+          return (
+            <div key={day} className={`pv-day pv-day--${session.kind}`}>
+              <div className="pv-day-name">{dayLabel(day)}</div>
+              <div className="pv-day-content">
+                <span
+                  className="pv-day-title"
+                  style={{ color: sessionColor(session) }}
+                >
+                  {sessionTitle(session)}
+                </span>
+                {sessionDesc(session) && (
+                  <span className="pv-day-desc">{sessionDesc(session)}</span>
+                )}
+                {pace && (
+                  <span className="pv-day-pace">
+                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
-                  {sessionDesc(session) && (
-                    <span className="pv-day-desc">{sessionDesc(session)}</span>
-                  )}
-                  {pace && (
-                    <span className="pv-day-pace">
-                      {pace}{' '}
-                      <span className="pv-day-pace-unit">{unitLabel}</span>
-                    </span>
-                  )}
-                </div>
-                {session.kind === 'subT' && (
-                  <button
-                    type="button"
-                    className={`pv-copy-btn ${copiedDay === day ? 'is-copied' : ''}`}
-                    onClick={() => handleCopySession(day, session)}
-                    aria-label={`${t('export.copyWorkout')} (${dayLabel(day)})`}
-                  >
-                    {copiedDay === day ? (
-                      <svg
-                        className="pv-copy-icon"
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    ) : (
-                      <svg
-                        className="pv-copy-icon"
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <rect
-                          x="9"
-                          y="9"
-                          width="13"
-                          height="13"
-                          rx="2"
-                          ry="2"
-                        />
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                      </svg>
-                    )}
-                    <span>
-                      {copiedDay === day
-                        ? t('export.copied')
-                        : t('export.copyWorkout')}
-                    </span>
-                  </button>
                 )}
               </div>
-            );
-          })}
-          {nextPlan && nextPlanUrl && (
-            <a href={nextPlanUrl} className="pv-next">
-              <div className="pv-next-content">
-                <span className="pv-next-label">{t('plan.nextLevel')}</span>
-                <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
-              </div>
-              <svg
-                className="pv-next-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </a>
-          )}
-        </div>
-      )}
+              {session.kind === 'subT' && (
+                <button
+                  type="button"
+                  className={`pv-copy-btn ${copiedDay === day ? 'is-copied' : ''}`}
+                  onClick={() => handleCopySession(day, session)}
+                  aria-label={`${t('export.copyWorkout')} (${dayLabel(day)})`}
+                >
+                  {copiedDay === day ? (
+                    <svg
+                      className="pv-copy-icon"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg
+                      className="pv-copy-icon"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  )}
+                  <span>
+                    {copiedDay === day
+                      ? t('export.copied')
+                      : t('export.copyWorkout')}
+                  </span>
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {nextPlan && nextPlanUrl && (
+          <a href={nextPlanUrl} className="pv-next">
+            <div className="pv-next-content">
+              <span className="pv-next-label">{t('plan.nextLevel')}</span>
+              <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
+            </div>
+            <svg
+              className="pv-next-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </a>
+        )}
+      </div>
 
       {/* Tab: Paces */}
-      {tab === 'paces' && (
-        <div className="pv-paces">
-          <PaceCard
-            label={t('plan.reps3Title')}
-            pace={formatPace(paces.rep3min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps3Note')}
-          />
-          <PaceCard
-            label={t('plan.reps6Title')}
-            pace={formatPace(paces.rep6min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps6Note')}
-          />
-          <PaceCard
-            label={t('plan.reps10Title')}
-            pace={formatPace(paces.rep10min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps10Note')}
-          />
-          <PaceCard
-            label={t('plan.mpTitle')}
-            pace={formatPace(paces.marathonPace, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.mpNote')}
-          />
-          <PaceCard
-            label={t('plan.easyRun')}
-            pace={formatPace(paces.easy, unit)}
-            unit={unitLabel}
-            color="var(--color-easy)"
-            note={t('plan.easyNote')}
-          />
-          <div className="pv-recovery-note">
-            <span className="pv-recovery-icon">⏱</span>
-            {t('plan.recoveryNote')}
-          </div>
+      <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <PaceCard
+          label={t('plan.reps3Title')}
+          pace={formatPace(paces.rep3min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps3Note')}
+        />
+        <PaceCard
+          label={t('plan.reps6Title')}
+          pace={formatPace(paces.rep6min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps6Note')}
+        />
+        <PaceCard
+          label={t('plan.reps10Title')}
+          pace={formatPace(paces.rep10min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps10Note')}
+        />
+        <PaceCard
+          label={t('plan.mpTitle')}
+          pace={formatPace(paces.marathonPace, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.mpNote')}
+        />
+        <PaceCard
+          label={t('plan.easyRun')}
+          pace={formatPace(paces.easy, unit)}
+          unit={unitLabel}
+          color="var(--color-easy)"
+          note={t('plan.easyNote')}
+        />
+        <div className="pv-recovery-note">
+          <svg
+            className="pv-recovery-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="10" y1="2" x2="14" y2="2" />
+            <line x1="12" y1="14" x2="15" y2="11" />
+            <circle cx="12" cy="14" r="8" />
+          </svg>
+          {t('plan.recoveryNote')}
         </div>
-      )}
+      </div>
 
       {/* Tab: Taper */}
-      {tab === 'taper' && (
-        <div className="pv-taper">
-          <TaperTable
-            plan={TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recovery10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.half')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recoveryHalf')}
-            t={t}
-          />
-        </div>
-      )}
-
-      {/* Tab: Marathon Build */}
-      {tab === 'marathon' && hasMarathon && input.marathonDate && (
-        <MarathonBuildTab
-          marathonDate={input.marathonDate}
+      <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
+        <TaperTable
+          plan={TAPER_10K}
+          weekly={weekly}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
           locale={locale}
+          title={t('taper.title.10k')}
+          t={t}
         />
+        <TaperTable
+          plan={REVERSE_TAPER_10K}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recovery10k')}
+          t={t}
+        />
+        <TaperTable
+          plan={TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.half')}
+          t={t}
+        />
+        <TaperTable
+          plan={REVERSE_TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recoveryHalf')}
+          t={t}
+        />
+      </div>
+
+      {/* Tab: Marathon Build */}
+      {hasMarathon && input.marathonDate && (
+        <div {...panelProps(tabIdPrefix, 'marathon', tab)}>
+          {tab === 'marathon' && (
+            <MarathonBuildTab
+              marathonDate={input.marathonDate}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              locale={locale}
+            />
+          )}
+        </div>
       )}
 
       <style>{`
@@ -1421,14 +1571,22 @@ function PlanViewerContent({ locale }: Props) {
         }
         .pv-header {
           display: flex;
+          flex-wrap: wrap;
           justify-content: space-between;
           align-items: flex-start;
+          gap: var(--space-3);
           margin-bottom: var(--space-6);
         }
         .pv-plan-name { font-size: var(--text-2xl); margin-bottom: var(--space-1); }
         .pv-5k { font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
         .pv-5k-val { font-family: var(--font-mono); font-weight: var(--font-bold); color: var(--color-text-secondary); }
-        .pv-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+        .pv-header-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: flex-end;
+          gap: var(--space-2);
+        }
         .pv-share-btn {
           display: inline-flex;
           align-items: center;
@@ -1439,7 +1597,7 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-text-secondary);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
+          border-radius: var(--radius-full);
           cursor: pointer;
           white-space: nowrap;
           transition: all var(--transition-fast);
@@ -1447,6 +1605,29 @@ function PlanViewerContent({ locale }: Props) {
         .pv-share-btn:hover {
           color: var(--color-accent-primary);
           border-color: var(--color-accent-primary);
+        }
+        .pv-edit-btn.is-active,
+        .pv-edit-btn.is-active:hover {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border-color: var(--ink);
+        }
+        .pv-reset {
+          margin-top: var(--space-3);
+          color: var(--ink);
+          text-decoration: underline;
+          font-size: var(--text-sm);
+        }
+        @media print {
+          .pv-editor { display: none; }
+        }
+        .pv-editor {
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          padding: var(--space-5);
+          margin-bottom: var(--space-6);
+          box-shadow: var(--shadow-sm);
         }
         .pv-share-btn.is-copied {
           color: var(--color-easy);
@@ -1483,24 +1664,15 @@ function PlanViewerContent({ locale }: Props) {
         @media (max-width: 420px) {
           .pv-share-label { display: none; }
         }
-        .pv-unit-toggle {
-          display: flex;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          overflow: hidden;
+        .pv-header-actions .unit-toggle {
+          align-self: center;
+          flex-shrink: 0;
         }
-        .pv-unit-btn {
+        .pv-header-actions .unit-toggle-btn {
+          min-width: 2.5rem;
           padding: var(--space-1) var(--space-3);
           font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-          color: var(--color-text-muted);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all var(--transition-fast);
         }
-        .pv-unit-btn.is-active { background: var(--ink); color: var(--color-on-accent); }
         .pv-tabs {
           display: flex;
           overflow-x: auto;
@@ -1731,7 +1903,7 @@ function PlanViewerContent({ locale }: Props) {
           color: var(--color-text-secondary);
           margin-top: var(--space-2);
         }
-        .pv-recovery-icon { font-size: var(--text-base); flex-shrink: 0; }
+        .pv-recovery-icon { flex-shrink: 0; color: var(--color-accent-primary); margin-top: 2px; }
         .pv-taper { display: grid; gap: var(--space-8); }
         .pv-taper-section {}
         .pv-taper-title { font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--space-3); }
