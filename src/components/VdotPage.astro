@@ -76,7 +76,11 @@ const pageData = [
     <div class="container vp-tool">
       <VdotCalculator locale={locale} copy={copy} client:load />
       <div class="vp-support">
-        <RetestSignup locale={locale} placement="vdot-results" />
+        <RetestSignup
+          locale={locale}
+          placement="vdot-results"
+          planUrlSelector="[data-vdot-plan-link]"
+        />
       </div>
     </div>
   </section>

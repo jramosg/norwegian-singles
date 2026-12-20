@@ -229,7 +229,11 @@ export default function VdotCalculator({
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
         </div>
-        <a className="btn btn-primary btn-lg" href={planHref}>
+        <a
+          className="btn btn-primary btn-lg"
+          href={planHref}
+          data-vdot-plan-link
+        >
           {copy.ctaButton}
         </a>
       </aside>
