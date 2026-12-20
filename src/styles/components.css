@@ -426,21 +426,6 @@
   border-radius: var(--radius-md);
 }
 
-/* ---------- Mobile Menu ---------- */
-.mobile-menu {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: var(--color-bg-primary);
-  padding: var(--space-4);
-  transform: translateX(100%);
-  transition: transform var(--transition-slow);
-}
-
-.mobile-menu.is-open {
-  transform: translateX(0);
-}
-
 /* ---------- Language Switcher ---------- */
 .lang-switcher {
   display: flex;
