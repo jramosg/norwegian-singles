@@ -5,11 +5,19 @@
 
 import {
   DISTANCE_METERS,
+  type LongRunDay,
+  type RunDays,
   type TaperTargetRace,
-  type UserInput,
   type Unit,
+  type UserInput,
+  type WeekStart,
 } from '../types';
 import { parseIsoDate } from './marathon-build';
+import {
+  isDefaultDayOrder,
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+} from './training-plans';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const taperTargetRaces = new Set<TaperTargetRace>([
@@ -18,6 +26,17 @@ const taperTargetRaces = new Set<TaperTargetRace>([
   'half',
   'marathon',
 ]);
+const validRunDays = new Set<number>(VALID_RUN_DAYS);
+
+function parseDayOrderParam(raw: string | null): number[] | undefined {
+  if (!raw) return undefined;
+  const parts = raw.includes(',') ? raw.split(',') : raw.split('');
+  if (parts.length !== 7 || !parts.every((part) => /^[0-6]$/.test(part)))
+    return undefined;
+  const parsed = parts.map((p) => Number(p));
+  if (!isValidDayOrder(parsed) || isDefaultDayOrder(parsed)) return undefined;
+  return parsed;
+}
 
 /** Build a query string (without leading "?") from the user's plan input. */
 export function encodePlanInput(input: UserInput): string {
@@ -37,6 +56,22 @@ export function encodePlanInput(input: UserInput): string {
   if (input.targetRace) params.set('tr', input.targetRace);
   if (input.targetRaceDate) params.set('td', input.targetRaceDate);
   if (input.marathonDate) params.set('m', input.marathonDate);
+  if (input.runDays && validRunDays.has(input.runDays)) {
+    params.set('rd', String(input.runDays));
+  }
+  if (input.longRunDay === 'saturday') {
+    params.set('lr', 'sat');
+  }
+  if (input.weekStart === 'sunday') {
+    params.set('ws', 'sun');
+  }
+  if (
+    input.dayOrder &&
+    isValidDayOrder(input.dayOrder) &&
+    !isDefaultDayOrder(input.dayOrder)
+  ) {
+    params.set('o', input.dayOrder.join(''));
+  }
   return params.toString();
 }
 
@@ -87,6 +122,26 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     marathonDate = targetRaceDate;
   }
 
+  const rawRunDays = Number(params.get('rd'));
+  const runDays: RunDays | undefined = validRunDays.has(rawRunDays)
+    ? (rawRunDays as RunDays)
+    : undefined;
+  const rawLongRun = params.get('lr');
+  const longRunDay: LongRunDay | undefined =
+    rawLongRun === 'sat' || rawLongRun === 'saturday'
+      ? 'saturday'
+      : rawLongRun === 'sun' || rawLongRun === 'sunday'
+        ? 'sunday'
+        : undefined;
+  const rawWeekStart = params.get('ws');
+  const weekStart: WeekStart | undefined =
+    rawWeekStart === 'sun' || rawWeekStart === 'sunday'
+      ? 'sunday'
+      : rawWeekStart === 'mon' || rawWeekStart === 'monday'
+        ? 'monday'
+        : undefined;
+  const dayOrder = parseDayOrderParam(params.get('o'));
+
   return {
     time5K,
     time10K,
@@ -101,5 +156,9 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     targetRace,
     targetRaceDate,
     marathonDate,
+    ...(runDays !== undefined ? { runDays } : {}),
+    ...(longRunDay !== undefined ? { longRunDay } : {}),
+    ...(weekStart !== undefined ? { weekStart } : {}),
+    ...(dayOrder !== undefined ? { dayOrder } : {}),
   };
 }

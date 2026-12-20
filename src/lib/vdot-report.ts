@@ -10,6 +10,7 @@ import {
   getTrainingPacesFromVDOT,
   type VDOTTrainingPaces,
 } from './vdot';
+import { isValidRaceSpeed } from './race-validation';
 
 export const VDOT_DISTANCES = [
   '1500M',
@@ -63,8 +64,7 @@ export function computeVdotReport(
 
   const meters = DISTANCE_METERS[distance];
   // Reject results faster than world-record speed or slower than walking.
-  const speed = meters / seconds;
-  if (speed > 6.6 || speed < 1.2) return null;
+  if (!isValidRaceSpeed(meters, seconds)) return null;
 
   const vdot = calculateVDOT(meters, seconds);
   return {

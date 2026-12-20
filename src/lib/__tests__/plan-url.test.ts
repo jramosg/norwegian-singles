@@ -110,6 +110,61 @@ describe('plan-url', () => {
       weeklyHours: 6,
       unit: 'km',
     });
+    expect(decoded?.runDays).toBeUndefined();
+    expect(decoded?.longRunDay).toBeUndefined();
+    expect(decoded?.weekStart).toBeUndefined();
+    expect(decoded?.dayOrder).toBeUndefined();
+  });
+
+  it('round-trips schedule customization parameters (runDays, longRunDay, weekStart, dayOrder)', () => {
+    const input: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      runDays: 5,
+      longRunDay: 'saturday',
+      weekStart: 'sunday',
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    };
+
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('rd=5');
+    expect(encoded).toContain('lr=sat');
+    expect(encoded).toContain('ws=sun');
+    expect(encoded).toContain('o=0132456');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('omits default schedule params and ignores invalid schedule params gracefully', () => {
+    const defaultEncoded = encodePlanInput({
+      time5K: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      longRunDay: 'sunday',
+      weekStart: 'monday',
+      dayOrder: [0, 1, 2, 3, 4, 5, 6],
+    });
+    expect(defaultEncoded).not.toContain('lr=');
+    expect(defaultEncoded).not.toContain('ws=');
+    expect(defaultEncoded).not.toContain('o=');
+
+    const decodedInvalid = decodePlanInput(
+      new URLSearchParams('t5=20%3A00&h=6&u=km&rd=9&lr=fri&ws=tue&o=0123455'),
+    );
+    expect(decodedInvalid?.runDays).toBeUndefined();
+    expect(decodedInvalid?.longRunDay).toBeUndefined();
+    expect(decodedInvalid?.weekStart).toBeUndefined();
+    expect(decodedInvalid?.dayOrder).toBeUndefined();
+  });
+
+  it('supports comma-separated dayOrder query parameter', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('t5=20%3A00&h=6&u=km&o=1,0,2,3,4,5,6'),
+    );
+    expect(decoded?.dayOrder).toEqual([1, 0, 2, 3, 4, 5, 6]);
   });
 
   it('drops malformed or impossible ?m= marathon dates', () => {
