@@ -3,7 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -11,10 +11,16 @@ import {
   type TranslationKey,
 } from '../../i18n/ui';
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
-import { loadPlan, savePlan } from '../../lib/storage';
+import TrueLabsCard from './TrueLabsCard';
+import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
-import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
+import {
+  sharePlanLink,
+  sharePlanCard,
+  type PlanCardData,
+} from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
@@ -54,6 +60,7 @@ import {
 } from '../../lib/workout-export';
 import {
   MARATHON_BUILD,
+  parseIsoDate,
   getBuildStartDate,
   getWeekStartDate,
   getCurrentBuildWeek,
@@ -132,8 +139,286 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
+interface ShareStatus {
+  message: string;
+  tone: 'success' | 'error';
+}
+
+const PLAN_VIEWER_TEXT: Record<
+  Locale,
+  {
+    empty: string;
+    create: string;
+    paces: string;
+    marathon: string;
+    share: string;
+    copied: string;
+    image: string;
+    sharePlan: string;
+    shareImage: string;
+    linkCopied: string;
+    shareFailed: string;
+    imageShared: string;
+    imageDownloaded: string;
+    imageFailed: string;
+    unit: string;
+    wucd: string;
+    recovery: string;
+  }
+> = {
+  en: {
+    empty: "You don't have a plan yet",
+    create: 'Create my plan',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Share',
+    copied: 'Copied',
+    image: 'Image',
+    sharePlan: 'Share plan',
+    shareImage: 'Share as image',
+    linkCopied: 'Plan link copied',
+    shareFailed: 'Could not share plan link',
+    imageShared: 'Pace card shared',
+    imageDownloaded: 'Pace card downloaded',
+    imageFailed: 'Could not create pace card image',
+    unit: 'Unit',
+    wucd: 'WU+CD incl.',
+    recovery: 'recovery',
+  },
+  it: {
+    empty: 'Non hai ancora un piano',
+    create: 'Crea il mio piano',
+    paces: 'Ritmi',
+    marathon: 'Maratona',
+    share: 'Condividi',
+    copied: 'Copiato',
+    image: 'Immagine',
+    sharePlan: 'Condividi il piano',
+    shareImage: 'Condividi come immagine',
+    linkCopied: 'Link del piano copiato',
+    shareFailed: 'Impossibile condividere il link del piano',
+    imageShared: 'Scheda ritmi condivisa',
+    imageDownloaded: 'Scheda ritmi scaricata',
+    imageFailed: "Impossibile creare l'immagine dei ritmi",
+    unit: 'Unità',
+    wucd: 'risc. e defat. inclusi',
+    recovery: 'recupero',
+  },
+  'pt-BR': {
+    empty: 'Você ainda não tem um plano',
+    create: 'Criar meu plano',
+    paces: 'Ritmos',
+    marathon: 'Maratona',
+    share: 'Compartilhar',
+    copied: 'Copiado',
+    image: 'Imagem',
+    sharePlan: 'Compartilhar plano',
+    shareImage: 'Compartilhar como imagem',
+    linkCopied: 'Link do plano copiado',
+    shareFailed: 'Não foi possível compartilhar o link do plano',
+    imageShared: 'Imagem dos ritmos compartilhada',
+    imageDownloaded: 'Imagem dos ritmos baixada',
+    imageFailed: 'Não foi possível gerar a imagem dos ritmos',
+    unit: 'Unidade',
+    wucd: 'aquec. e desaquec. incluídos',
+    recovery: 'recuperação',
+  },
+  es: {
+    empty: 'Aún no tienes un plan',
+    create: 'Crear mi plan',
+    paces: 'Ritmos',
+    marathon: 'Maratón',
+    share: 'Compartir',
+    copied: 'Copiado',
+    image: 'Imagen',
+    sharePlan: 'Compartir plan',
+    shareImage: 'Compartir como imagen',
+    linkCopied: 'Enlace del plan copiado',
+    shareFailed: 'No se pudo compartir el enlace del plan',
+    imageShared: 'Tarjeta de ritmos compartida',
+    imageDownloaded: 'Tarjeta de ritmos descargada',
+    imageFailed: 'No se pudo crear la imagen de ritmos',
+    unit: 'Unidad',
+    wucd: 'cal.+vuelta a calma incl.',
+    recovery: 'recup.',
+  },
+  ko: {
+    empty: '아직 플랜이 없습니다',
+    create: '플랜 만들기',
+    paces: '페이스',
+    marathon: '마라톤',
+    share: '공유',
+    copied: '복사됨',
+    image: '이미지',
+    sharePlan: '플랜 공유',
+    shareImage: '이미지로 공유',
+    linkCopied: '플랜 링크가 복사되었습니다',
+    shareFailed: '플랜 링크를 공유할 수 없습니다',
+    imageShared: '페이스 카드가 공유되었습니다',
+    imageDownloaded: '페이스 카드가 저장되었습니다',
+    imageFailed: '페이스 카드 이미지를 만들 수 없습니다',
+    unit: '단위',
+    wucd: '워밍업+쿨다운 포함',
+    recovery: '회복',
+  },
+  de: {
+    empty: 'Du hast noch keinen Plan',
+    create: 'Plan erstellen',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Teilen',
+    copied: 'Kopiert',
+    image: 'Bild',
+    sharePlan: 'Plan teilen',
+    shareImage: 'Als Bild teilen',
+    linkCopied: 'Planlink kopiert',
+    shareFailed: 'Planlink konnte nicht geteilt werden',
+    imageShared: 'Pace-Karte geteilt',
+    imageDownloaded: 'Pace-Karte heruntergeladen',
+    imageFailed: 'Pace-Karte konnte nicht erstellt werden',
+    unit: 'Einheit',
+    wucd: 'inkl. Ein-/Auslaufen',
+    recovery: 'Pause',
+  },
+  fr: {
+    empty: "Tu n'as pas encore de plan",
+    create: 'Créer mon plan',
+    paces: 'Allures',
+    marathon: 'Marathon',
+    share: 'Partager',
+    copied: 'Copié',
+    image: 'Image',
+    sharePlan: 'Partager le plan',
+    shareImage: 'Partager en image',
+    linkCopied: 'Lien du plan copié',
+    shareFailed: 'Impossible de partager le lien du plan',
+    imageShared: "Carte d'allures partagée",
+    imageDownloaded: "Carte d'allures téléchargée",
+    imageFailed: "Impossible de créer l'image des allures",
+    unit: 'Unité',
+    wucd: 'éch.+retour au calme incl.',
+    recovery: 'récup.',
+  },
+};
+
+type RecoveryReason =
+  'invalid-link' | 'invalid-link-fallback' | 'corrupt-storage';
+
+const PLAN_QUERY_KEYS = ['d', 'rt', 'cd', 'cu', 't5', 't10', 'h', 'u', 'm'];
+
+const RECOVERY_COPY: Record<
+  Locale,
+  {
+    invalidLinkTitle: string;
+    invalidLinkBody: string;
+    invalidLinkFallbackTitle: string;
+    invalidLinkFallbackBody: string;
+    corruptStorageTitle: string;
+    corruptStorageBody: string;
+    createNew: string;
+  }
+> = {
+  en: {
+    invalidLinkTitle: 'This plan link could not be loaded',
+    invalidLinkBody:
+      'Some details in the shared link were invalid or incomplete. Create a new plan to continue.',
+    invalidLinkFallbackTitle: 'This plan link could not be loaded',
+    invalidLinkFallbackBody:
+      'Some details in the shared link were invalid, so we restored your saved plan instead.',
+    corruptStorageTitle: 'Your saved plan had to be reset',
+    corruptStorageBody:
+      'The plan saved in this browser was incomplete or corrupted and has been cleared. Create a new plan to continue.',
+    createNew: 'Create a new plan',
+  },
+  es: {
+    invalidLinkTitle: 'No se pudo cargar este enlace del plan',
+    invalidLinkBody:
+      'Algunos datos del enlace compartido no son válidos o están incompletos. Crea un nuevo plan para continuar.',
+    invalidLinkFallbackTitle: 'No se pudo cargar este enlace del plan',
+    invalidLinkFallbackBody:
+      'Algunos datos del enlace compartido no son válidos, así que restauramos tu plan guardado.',
+    corruptStorageTitle: 'Tuvimos que restablecer tu plan guardado',
+    corruptStorageBody:
+      'El plan guardado en este navegador estaba incompleto o dañado y se eliminó. Crea un nuevo plan para continuar.',
+    createNew: 'Crear un nuevo plan',
+  },
+  ko: {
+    invalidLinkTitle: '이 플랜 링크를 불러올 수 없습니다',
+    invalidLinkBody:
+      '공유된 링크의 일부 정보가 올바르지 않거나 누락되었습니다. 새 플랜을 만들어 계속 진행해 주세요.',
+    invalidLinkFallbackTitle: '이 플랜 링크를 불러올 수 없습니다',
+    invalidLinkFallbackBody:
+      '공유된 링크의 일부 정보가 올바르지 않아 저장된 플랜을 대신 불러왔습니다.',
+    corruptStorageTitle: '저장된 플랜을 초기화해야 했습니다',
+    corruptStorageBody:
+      '이 브라우저에 저장된 플랜 데이터가 손상되었거나 불완전하여 삭제되었습니다. 새 플랜을 만들어 계속 진행해 주세요.',
+    createNew: '새 플랜 만들기',
+  },
+  de: {
+    invalidLinkTitle: 'Dieser Plan-Link konnte nicht geladen werden',
+    invalidLinkBody:
+      'Einige Angaben im geteilten Link waren ungültig oder unvollständig. Erstelle einen neuen Plan, um fortzufahren.',
+    invalidLinkFallbackTitle: 'Dieser Plan-Link konnte nicht geladen werden',
+    invalidLinkFallbackBody:
+      'Einige Angaben im geteilten Link waren ungültig, daher wurde stattdessen dein gespeicherter Plan geladen.',
+    corruptStorageTitle: 'Dein gespeicherter Plan musste zurückgesetzt werden',
+    corruptStorageBody:
+      'Der in diesem Browser gespeicherte Plan war unvollständig oder beschädigt und wurde gelöscht. Erstelle einen neuen Plan, um fortzufahren.',
+    createNew: 'Neuen Plan erstellen',
+  },
+  fr: {
+    invalidLinkTitle: 'Impossible de charger ce lien de plan',
+    invalidLinkBody:
+      'Certaines informations du lien partagé étaient invalides ou incomplètes. Créez un nouveau plan pour continuer.',
+    invalidLinkFallbackTitle: 'Impossible de charger ce lien de plan',
+    invalidLinkFallbackBody:
+      'Certaines informations du lien partagé étaient invalides, nous avons donc restauré votre plan enregistré.',
+    corruptStorageTitle: 'Votre plan enregistré a dû être réinitialisé',
+    corruptStorageBody:
+      'Le plan enregistré dans ce navigateur était incomplet ou corrompu et a été effacé. Créez un nouveau plan pour continuer.',
+    createNew: 'Créer un nouveau plan',
+  },
+  it: {
+    invalidLinkTitle: 'Impossibile caricare questo link del piano',
+    invalidLinkBody:
+      'Alcuni dati nel link condiviso non erano validi o erano incompleti. Crea un nuovo piano per continuare.',
+    invalidLinkFallbackTitle: 'Impossibile caricare questo link del piano',
+    invalidLinkFallbackBody:
+      'Alcuni dati nel link condiviso non erano validi, quindi abbiamo ripristinato il tuo piano salvato.',
+    corruptStorageTitle: 'Il tuo piano salvato è stato ripristinato',
+    corruptStorageBody:
+      'Il piano salvato in questo browser era incompleto o danneggiato ed è stato rimosso. Crea un nuovo piano per continuare.',
+    createNew: 'Crea un nuovo piano',
+  },
+  'pt-BR': {
+    invalidLinkTitle: 'Não foi possível carregar este link do plano',
+    invalidLinkBody:
+      'Algumas informações do link compartilhado eram inválidas ou incompletas. Crie um novo plano para continuar.',
+    invalidLinkFallbackTitle: 'Não foi possível carregar este link do plano',
+    invalidLinkFallbackBody:
+      'Algumas informações do link compartilhado eram inválidas, então restauramos seu plano salvo.',
+    corruptStorageTitle: 'Seu plano salvo precisou ser redefinido',
+    corruptStorageBody:
+      'O plano salvo neste navegador estava incompleto ou corrompido e foi limpo. Crie um novo plano para continuar.',
+    createNew: 'Criar um novo plano',
+  },
+};
+
+function isTrueLabsPreview() {
+  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
+}
+
 export default function PlanViewer({ locale }: Props) {
+  return (
+    <PlanErrorBoundary locale={locale}>
+      <PlanViewerContent locale={locale} />
+    </PlanErrorBoundary>
+  );
+}
+
+function PlanViewerContent({ locale }: Props) {
   const t = useTranslations(locale);
+  const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(null);
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
@@ -148,37 +433,92 @@ export default function PlanViewer({ locale }: Props) {
   const [startDate, setStartDate] = useState<string>(() => getUpcomingMonday());
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const [intervalsCopied, setIntervalsCopied] = useState(false);
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
+  const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
+    null,
+  );
+  const copiedTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showShareStatus = (
+    message: string,
+    tone: ShareStatus['tone'],
+  ): void => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setShareStatus({ message, tone });
+    statusTimerRef.current = window.setTimeout(() => {
+      setShareStatus(null);
+      statusTimerRef.current = null;
+    }, 3500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
     // back to the locally cached plan.
     const params = new URLSearchParams(window.location.search);
+    const hasPlanParams = PLAN_QUERY_KEYS.some((key) => params.has(key));
     const fromUrl = decodePlanInput(params);
 
     let saved: SavedPlan | null = null;
+    let urlSucceeded = false;
+    let urlFailed = hasPlanParams && !fromUrl;
+    let droppedInvalidMarathonParam = false;
+
     if (fromUrl) {
       try {
         saved = createPlan(fromUrl);
-        savePlan(saved);
+        if (!isTrueLabsPreview()) savePlan(saved);
+        urlSucceeded = true;
+        droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
       } catch {
         saved = null;
+        urlFailed = true;
       }
     }
-    if (!saved) saved = loadPlan();
+
+    let storageReason: 'corrupt-storage' | null = null;
+    if (!saved) {
+      const loaded = loadPlanWithStatus();
+      saved = loaded.plan;
+      storageReason = loaded.reason;
+    }
 
     if (saved) {
       setPlan(saved);
       setUnit(saved.input.unit);
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
-      // Make sure the URL carries the plan so it can be shared from anywhere.
-      if (!fromUrl) {
+      // Make sure the URL carries the valid plan (cleaning broken or dropped params).
+      if (!urlSucceeded || droppedInvalidMarathonParam) {
         const qs = encodePlanInput(saved.input);
         window.history.replaceState(
           null,
           '',
           `${window.location.pathname}?${qs}`,
         );
+      }
+      if (urlFailed) {
+        setRecoveryReason('invalid-link-fallback');
+      }
+    } else {
+      if (urlFailed) {
+        window.history.replaceState(null, '', window.location.pathname);
+        setRecoveryReason('invalid-link');
+      } else if (storageReason === 'corrupt-storage') {
+        setRecoveryReason('corrupt-storage');
       }
     }
     setLoading(false);
@@ -187,17 +527,21 @@ export default function PlanViewer({ locale }: Props) {
   const handleShare = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) {
-        await navigator.share({ url });
-        trackEvent('plan_share', { locale, method: 'native' });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      trackEvent('plan_share', { locale, method: 'clipboard' });
+      const method = await sharePlanLink(url);
+      if (method === 'cancelled') return;
+      trackEvent('plan_share', { locale, method });
+      if (method === 'native') return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+      showShareStatus(text.linkCopied, 'success');
     } catch {
-      // User cancelled the share sheet or clipboard is unavailable.
+      showShareStatus(text.shareFailed, 'error');
     }
   };
 
@@ -214,156 +558,93 @@ export default function PlanViewer({ locale }: Props) {
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
             value: formatPace(paces.rep3min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
             value: formatPace(paces.rep6min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
             value: formatPace(paces.rep10min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
             value: formatPace(paces.marathonPace, unit),
-            color: '#ef4444',
+            color: '#c8102e',
           },
           {
             label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
             value: formatPace(paces.easy, unit),
-            color: '#22c55e',
+            color: '#2e6b5a',
           },
-        ].map((r) => ({
-          ...r,
-          // Resolve the two CSS-var colors to hex for the canvas.
-          color: r.color === 'var(--color-threshold)' ? '#f59e0b' : r.color,
-        })),
+        ],
       };
-      await sharePlanCard(card, locale, window.location.href);
-      trackEvent('plan_share_image', {
-        locale,
-        weeklyHours: plan.input.weeklyHours,
-      });
+      const outcome = await sharePlanCard(card, locale, window.location.href);
+      if (outcome === 'cancelled') return;
+      if (outcome === 'shared' || outcome === 'downloaded') {
+        trackEvent('plan_share_image', {
+          locale,
+          weeklyHours: plan.input.weeklyHours,
+        });
+        showShareStatus(
+          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
+          'success',
+        );
+      } else {
+        showShareStatus(text.imageFailed, 'error');
+      }
     } finally {
       setImgBusy(false);
     }
   };
 
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan?.input.weeklyHours,
+    });
+    window.print();
+  };
+
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
-  const text = {
-    en: {
-      empty: "You don't have a plan yet",
-      create: 'Create my plan',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Share',
-      copied: 'Copied',
-      image: 'Image',
-      sharePlan: 'Share plan',
-      shareImage: 'Share as image',
-      unit: 'Unit',
-      wucd: 'WU+CD incl.',
-      recovery: 'recovery',
-    },
-    it: {
-      empty: 'Non hai ancora un piano',
-      create: 'Crea il mio piano',
-      paces: 'Ritmi',
-      marathon: 'Maratona',
-      share: 'Condividi',
-      copied: 'Copiato',
-      image: 'Immagine',
-      sharePlan: 'Condividi il piano',
-      shareImage: 'Condividi come immagine',
-      unit: 'Unità',
-      wucd: 'risc. e defat. inclusi',
-      recovery: 'recupero',
-    },
-    'pt-BR': {
-      empty: 'Você ainda não tem um plano',
-      create: 'Criar meu plano',
-      paces: 'Ritmos',
-      marathon: 'Maratona',
-      share: 'Compartilhar',
-      copied: 'Copiado',
-      image: 'Imagem',
-      sharePlan: 'Compartilhar plano',
-      shareImage: 'Compartilhar como imagem',
-      unit: 'Unidade',
-      wucd: 'aquec. e desaquec. incluídos',
-      recovery: 'recuperação',
-    },
-    es: {
-      empty: 'Aún no tienes un plan',
-      create: 'Crear mi plan',
-      paces: 'Ritmos',
-      marathon: 'Maratón',
-      share: 'Compartir',
-      copied: 'Copiado',
-      image: 'Imagen',
-      sharePlan: 'Compartir plan',
-      shareImage: 'Compartir como imagen',
-      unit: 'Unidad',
-      wucd: 'cal.+vuelta a calma incl.',
-      recovery: 'recup.',
-    },
-    ko: {
-      empty: '아직 플랜이 없습니다',
-      create: '플랜 만들기',
-      paces: '페이스',
-      marathon: '마라톤',
-      share: '공유',
-      copied: '복사됨',
-      image: '이미지',
-      sharePlan: '플랜 공유',
-      shareImage: '이미지로 공유',
-      unit: '단위',
-      wucd: '워밍업+쿨다운 포함',
-      recovery: '회복',
-    },
-    de: {
-      empty: 'Du hast noch keinen Plan',
-      create: 'Plan erstellen',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Teilen',
-      copied: 'Kopiert',
-      image: 'Bild',
-      sharePlan: 'Plan teilen',
-      shareImage: 'Als Bild teilen',
-      unit: 'Einheit',
-      wucd: 'inkl. Ein-/Auslaufen',
-      recovery: 'Pause',
-    },
-    fr: {
-      empty: "Tu n'as pas encore de plan",
-      create: 'Créer mon plan',
-      paces: 'Allures',
-      marathon: 'Marathon',
-      share: 'Partager',
-      copied: 'Copié',
-      image: 'Image',
-      sharePlan: 'Partager le plan',
-      shareImage: 'Partager en image',
-      unit: 'Unité',
-      wucd: 'éch.+retour au calme incl.',
-      recovery: 'récup.',
-    },
-  }[locale];
+  const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
 
   if (!plan) {
+    const noticeTitle =
+      recoveryReason === 'invalid-link'
+        ? recoveryCopy.invalidLinkTitle
+        : recoveryReason === 'corrupt-storage'
+          ? recoveryCopy.corruptStorageTitle
+          : null;
+    const noticeBody =
+      recoveryReason === 'invalid-link'
+        ? recoveryCopy.invalidLinkBody
+        : recoveryReason === 'corrupt-storage'
+          ? recoveryCopy.corruptStorageBody
+          : null;
+
     return (
       <div className="pv-empty">
-        <div className="pv-empty-icon">📋</div>
-        <h3>{text.empty}</h3>
+        {noticeTitle && noticeBody ? (
+          <div className="pv-recovery-banner" role="alert">
+            <div className="pv-recovery-banner-title">{noticeTitle}</div>
+            <p className="pv-recovery-banner-body">{noticeBody}</p>
+          </div>
+        ) : (
+          <>
+            <div className="pv-empty-icon">📋</div>
+            <h3>{text.empty}</h3>
+          </>
+        )}
         <a href={`/${locale}`} className="btn btn-primary">
-          {text.create}
+          {noticeTitle ? recoveryCopy.createNew : text.create}
         </a>
-        <style>{`.pv-empty{text-align:center;padding:var(--space-16) var(--space-4)}.pv-empty-icon{font-size:4rem;margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}`}</style>
+        <style>{`.pv-empty{text-align:center;padding:var(--space-12) var(--space-4);max-width:580px;margin:0 auto}.pv-empty-icon{font-size:4rem;margin-bottom:var(--space-4)}.pv-empty h3{color:var(--color-text-secondary);margin-bottom:var(--space-6)}.pv-recovery-banner{text-align:left;padding:var(--space-4) var(--space-5);margin-bottom:var(--space-8);background:rgba(200,16,46,0.06);border:1px solid rgba(200,16,46,0.3);border-radius:var(--radius-lg)}.pv-recovery-banner-title{font-weight:var(--font-semibold);color:var(--color-text-primary);margin-bottom:var(--space-1)}.pv-recovery-banner-body{margin:0;font-size:var(--text-sm);color:var(--color-text-secondary);line-height:1.5}`}</style>
       </div>
     );
   }
@@ -439,7 +720,9 @@ export default function PlanViewer({ locale }: Props) {
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
 
-  const hasMarathon = Boolean(input.marathonDate);
+  const hasMarathon = Boolean(
+    input.marathonDate && parseIsoDate(input.marathonDate),
+  );
 
   const handleToggleExport = () => {
     setExportOpen((prev) => {
@@ -447,7 +730,10 @@ export default function PlanViewer({ locale }: Props) {
       if (next) {
         if (tab === 'marathon' && input.marathonDate) {
           setExportScope('marathon_15w');
-          setStartDate(formatIsoDate(getBuildStartDate(input.marathonDate)));
+          const buildStartDate = getBuildStartDate(input.marathonDate);
+          if (buildStartDate) {
+            setStartDate(formatIsoDate(buildStartDate));
+          }
         } else if (tab === 'taper') {
           setExportScope('taper_10k');
         }
@@ -459,10 +745,13 @@ export default function PlanViewer({ locale }: Props) {
   const handleSelectScope = (scope: ExportScope) => {
     setExportScope(scope);
     if (scope === 'marathon_15w' && input.marathonDate) {
-      setStartDate(formatIsoDate(getBuildStartDate(input.marathonDate)));
+      const buildStartDate = getBuildStartDate(input.marathonDate);
+      if (buildStartDate) {
+        setStartDate(formatIsoDate(buildStartDate));
+      }
     } else if (scope !== 'marathon_15w' && input.marathonDate) {
-      const buildStart = formatIsoDate(getBuildStartDate(input.marathonDate));
-      if (startDate === buildStart) {
+      const buildStartDate = getBuildStartDate(input.marathonDate);
+      if (buildStartDate && startDate === formatIsoDate(buildStartDate)) {
         setStartDate(getUpcomingMonday());
       }
     }
@@ -640,6 +929,22 @@ export default function PlanViewer({ locale }: Props) {
 
   return (
     <div className="pv">
+      {recoveryReason === 'invalid-link-fallback' && (
+        <div className="pv-recovery-banner" role="alert">
+          <div className="pv-recovery-banner-content">
+            <div className="pv-recovery-banner-title">
+              {recoveryCopy.invalidLinkFallbackTitle}
+            </div>
+            <p className="pv-recovery-banner-body">
+              {recoveryCopy.invalidLinkFallbackBody}
+            </p>
+          </div>
+          <a href={`/${locale}`} className="btn btn-primary pv-recovery-cta">
+            {recoveryCopy.createNew}
+          </a>
+        </div>
+      )}
+
       {/* Header */}
       <div className="pv-header">
         <div>
@@ -746,6 +1051,30 @@ export default function PlanViewer({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{t('export.button')}</span>
           </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={t('marathon.print')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{t('marathon.print')}</span>
+          </button>
           <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -760,6 +1089,21 @@ export default function PlanViewer({ locale }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Share status feedback */}
+      <div className="pv-share-status-wrap" role="status" aria-live="polite">
+        {shareStatus && (
+          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
+            {shareStatus.message}
+          </p>
+        )}
+      </div>
+
+      <TrueLabsCard
+        locale={locale}
+        placement="plan"
+        preview={isTrueLabsPreview()}
+      />
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist">
@@ -1045,7 +1389,7 @@ export default function PlanViewer({ locale }: Props) {
       )}
 
       {/* Tab: Marathon Build */}
-      {tab === 'marathon' && input.marathonDate && (
+      {tab === 'marathon' && hasMarathon && input.marathonDate && (
         <MarathonBuildTab
           marathonDate={input.marathonDate}
           paces={paces}
@@ -1057,6 +1401,24 @@ export default function PlanViewer({ locale }: Props) {
 
       <style>{`
         .pv { max-width: 780px; margin: 0 auto; }
+        .pv-recovery-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-4);
+          padding: var(--space-4) var(--space-5);
+          margin-bottom: var(--space-6);
+          background: rgba(200, 16, 46, 0.06);
+          border: 1px solid rgba(200, 16, 46, 0.3);
+          border-radius: var(--radius-lg);
+        }
+        .pv-recovery-banner-content { display: flex; flex-direction: column; gap: var(--space-1); }
+        .pv-recovery-banner-title { font-weight: var(--font-semibold); color: var(--color-text-primary); }
+        .pv-recovery-banner-body { margin: 0; font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.5; }
+        .pv-recovery-cta { flex-shrink: 0; white-space: nowrap; }
+        @media (max-width: 520px) {
+          .pv-recovery-banner { flex-direction: column; align-items: flex-start; }
+        }
         .pv-header {
           display: flex;
           justify-content: space-between;
@@ -1097,6 +1459,27 @@ export default function PlanViewer({ locale }: Props) {
         }
         .pv-share-btn:disabled { opacity: 0.6; cursor: default; }
         .pv-share-icon { flex-shrink: 0; }
+        .pv-share-status-wrap { margin-bottom: 0; }
+        .pv-share-status {
+          display: inline-flex;
+          align-items: center;
+          margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-share-status--success {
+          color: var(--color-easy);
+          border-color: rgba(46, 107, 90, 0.35);
+        }
+        .pv-share-status--error {
+          color: var(--color-accent-primary);
+          border-color: rgba(200, 16, 46, 0.35);
+        }
         @media (max-width: 420px) {
           .pv-share-label { display: none; }
         }
@@ -1371,6 +1754,28 @@ export default function PlanViewer({ locale }: Props) {
           .pv-day-name { font-size: var(--text-xs); }
           .pv-copy-btn { justify-self: start; margin-top: var(--space-2); }
         }
+        @media print {
+          .pv { max-width: none; margin: 0; }
+          .pv-header { margin-bottom: var(--space-4); }
+          .pv-header-actions,
+          .pv-tabs,
+          .pv-export-panel,
+          .pv-copy-btn,
+          .pv-next { display: none; }
+          .pv-day {
+            grid-template-columns: 110px 1fr;
+            gap: var(--space-4);
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pv-day--rest { opacity: 1; }
+          .pv-pace-card,
+          .pv-recovery-note,
+          .pv-taper-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+        }
       `}</style>
     </div>
   );
@@ -1634,10 +2039,11 @@ function MarathonBuildTab({
   const currentWeek = getCurrentBuildWeek(marathonDate);
   const weeksLeft = getWeeksToMarathon(marathonDate);
   const startDate = getBuildStartDate(marathonDate);
-  const marathonDateObj = new Date(marathonDate);
-  marathonDateObj.setHours(0, 0, 0, 0);
+  const marathonDateObj = parseIsoDate(marathonDate);
 
   const [expandedWeek, setExpandedWeek] = useState<number | null>(currentWeek);
+  if (!marathonDateObj || !startDate) return null;
+
   const localeCode = locale === 'en' ? 'en-GB' : locale;
   const text = {
     en: {
@@ -1683,8 +2089,10 @@ function MarathonBuildTab({
       month: 'short',
     });
 
-  const notStarted = currentWeek === null && new Date() < startDate;
-  const isFinished = currentWeek === null && new Date() >= startDate;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const notStarted = currentWeek === null && today < startDate;
+  const isFinished = currentWeek === null && today >= startDate;
 
   return (
     <div className="mb-root">
@@ -1726,6 +2134,7 @@ function MarathonBuildTab({
       <div className="mb-weeks">
         {MARATHON_BUILD.map((week) => {
           const weekStart = getWeekStartDate(marathonDate, week.weekNumber);
+          if (!weekStart) return null;
           const weekEnd = new Date(weekStart);
           weekEnd.setDate(weekEnd.getDate() + 6);
           const isCurrent = week.weekNumber === currentWeek;
@@ -1736,7 +2145,7 @@ function MarathonBuildTab({
           return (
             <div
               key={week.weekNumber}
-              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''}`}
+              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''} ${isOpen ? 'is-open' : ''}`}
             >
               {/* Week header (always visible, clickable) */}
               <button
@@ -1776,30 +2185,28 @@ function MarathonBuildTab({
                 ))}
               </div>
 
-              {/* Expanded day details */}
-              {isOpen && (
-                <div className="mb-day-grid">
-                  {week.days.map((day, i) => (
-                    <div
-                      key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
-                    >
-                      <div className="mb-day-card-header">
-                        <span className="mb-day-card-name">
-                          {shortDayNames[i]}
-                        </span>
-                        <span
-                          className="mb-day-card-dot"
-                          style={{ background: mbSessionColor(day) }}
-                        />
-                      </div>
-                      <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                      </div>
+              {/* Expanded day details (always mounted; screen accordion controlled by CSS so @media print shows all weeks) */}
+              <div className="mb-day-grid">
+                {week.days.map((day, i) => (
+                  <div
+                    key={i}
+                    className={`mb-day-card mb-day-card--${day.kind}`}
+                  >
+                    <div className="mb-day-card-header">
+                      <span className="mb-day-card-name">
+                        {shortDayNames[i]}
+                      </span>
+                      <span
+                        className="mb-day-card-dot"
+                        style={{ background: mbSessionColor(day) }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="mb-day-card-body">
+                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}
@@ -1954,6 +2361,7 @@ function MarathonBuildTab({
           border-top: 1px solid var(--color-border);
           gap: 0;
         }
+        .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
@@ -2015,6 +2423,38 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-sm); }
           .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
+        }
+        @media print {
+          .mb-header,
+          .mb-week {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .mb-week--past,
+          .mb-day-card--rest { opacity: 1; }
+          .mb-week-header { cursor: default; }
+          .mb-week-chevron,
+          .mb-day-strip { display: none; }
+          .mb-week-dates { display: inline; }
+          .mb-week .mb-day-grid,
+          .mb-week:not(.is-open) .mb-day-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+          }
+          .mb-day-card {
+            padding: var(--space-2);
+            border-top: none;
+            border-right: 1px solid var(--color-border);
+          }
+          .mb-day-card:nth-child(even) { border-right: 1px solid var(--color-border); }
+          .mb-day-card:last-child { border-right: none; }
+          .mb-day-card-dot {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+          .mb-day-main { font-size: var(--text-xs); }
+          .mb-day-pace { font-size: 10px; }
+          .mb-day-meta { font-size: 9px; }
         }
       `}</style>
     </div>

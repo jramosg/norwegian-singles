@@ -137,7 +137,9 @@ describe('taper schedules', () => {
 describe('15-week marathon build schedule', () => {
   it('generates all 15 dated weeks ending on marathon Sunday', () => {
     const marathonDate = '2027-04-18'; // Sunday
-    const expectedStart = formatIsoDate(getBuildStartDate(marathonDate));
+    const buildStart = getBuildStartDate(marathonDate);
+    expect(buildStart).not.toBeNull();
+    const expectedStart = formatIsoDate(buildStart!);
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate,
       unit: 'km',

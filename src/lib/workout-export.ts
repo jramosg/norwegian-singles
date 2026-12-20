@@ -784,7 +784,10 @@ export function buildMarathonSchedule(
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
-  const defaultStart = formatIsoDate(getBuildStartDate(options.marathonDate));
+  const buildStartDate = getBuildStartDate(options.marathonDate);
+  const defaultStart = buildStartDate
+    ? formatIsoDate(buildStartDate)
+    : getUpcomingMonday();
   const start = normalizeIsoDate(options.startDate, defaultStart);
   const sessions: ScheduledSession[] = [];
 
