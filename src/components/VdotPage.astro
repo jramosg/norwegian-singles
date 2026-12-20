@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.astro';
 import Recommendations from './Recommendations.astro';
 import SupportCard from './SupportCard.astro';
 import RetestSignup from './RetestSignup.astro';
+import GearStrip from './GearStrip.astro';
 import VdotCalculator from './react/VdotCalculator';
 import { vdotCopy } from '../i18n/vdot-page';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
@@ -77,6 +78,7 @@ const pageData = [
     <div class="container vp-tool">
       <VdotCalculator locale={locale} copy={copy} client:load />
       <div class="vp-support">
+        <GearStrip locale={locale} placement="vdot-strip" />
         <RetestSignup
           locale={locale}
           placement="vdot-results"
@@ -176,7 +178,11 @@ const pageData = [
     </div>
   </section>
 
-  <Recommendations locale={locale} placement="vdot-results" />
+  <Recommendations
+    locale={locale}
+    placement="vdot-results"
+    topic="calculator"
+  />
 
   {related.length > 0 && <nav class="vp-related" aria-label={page.h1}>
     <div class="container">

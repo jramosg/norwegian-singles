@@ -6,7 +6,10 @@
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import {
+  getOrderedRecommendations,
+  type RecommendationTopic,
+} from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -14,11 +17,19 @@ import { productImage } from '../lib/product-images';
 interface Props {
   locale: Locale;
   placement?: 'landing' | 'plan' | 'vdot-results' | 'race-page';
+  topic?: RecommendationTopic;
 }
 
-const { locale, placement = 'landing' } = Astro.props;
-const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
-const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
+const { locale, placement = 'landing', topic = 'default' } = Astro.props;
+const ordered = getOrderedRecommendations(topic);
+const gearItems = ordered.gear.map((g) => ({
+  ...g,
+  photo: productImage(g.cover),
+}));
+const bookItems = ordered.books.map((b) => ({
+  ...b,
+  photo: productImage(b.cover),
+}));
 
 const copy = {
   en: {

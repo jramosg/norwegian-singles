@@ -1,29 +1,33 @@
 ---
-/** Inline offer for James Copeland's book on pages about him and it. */
+/** Inline book offer parameterized by bookKey ('nsm' | 'bakken'). */
 import { Image } from 'astro:assets';
 import { engagementCopy } from '../i18n/engagement';
-import { books } from '../lib/affiliate';
+import { books, type BookKey } from '../lib/affiliate';
+import { productImage } from '../lib/product-images';
 import type { Locale } from '../types';
-import cover from '../assets/book-nsm.jpg';
 
 interface Props {
   locale: Locale;
   placement: string;
+  bookKey?: BookKey;
 }
 
-const { locale, placement } = Astro.props;
-const copy = engagementCopy[locale].book;
-const book = books.find((b) => b.key === 'nsm')!;
+const { locale, placement, bookKey = 'nsm' } = Astro.props;
+const copy = engagementCopy[locale].books[bookKey];
+const book = books.find((b) => b.key === bookKey)!;
+const cover = productImage(book.cover);
 ---
 
 <aside class="book-card" aria-label={book.title}>
-  <Image
-    src={cover}
-    alt=""
-    class="book-cover"
-    width={112}
-    densities={[1.5, 2]}
-  />
+  {cover && (
+    <Image
+      src={cover}
+      alt=""
+      class="book-cover"
+      width={112}
+      densities={[1.5, 2]}
+    />
+  )}
   <div class="book-body">
     <p class="book-title">{copy.title}</p>
     <p class="book-text">{copy.text}</p>
@@ -35,7 +39,7 @@ const book = books.find((b) => b.key === 'nsm')!;
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
-        data-item="nsm"
+        data-item={book.key}
       >
         {copy.paperback}
       </a>
@@ -46,7 +50,7 @@ const book = books.find((b) => b.key === 'nsm')!;
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
-        data-item="nsm-kindle"
+        data-item={`${book.key}-kindle`}
       >
         {copy.kindle}
       </a>}
