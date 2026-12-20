@@ -10,6 +10,7 @@ import {
   getTrainingPacesFromVDOT,
   type VDOTTrainingPaces,
 } from './vdot';
+import { isValidRaceSpeed } from './race-validation';
 
 export const VDOT_DISTANCES = [
   '1500M',
@@ -27,23 +28,6 @@ export type VdotDistance = (typeof VDOT_DISTANCES)[number];
 /** Range covered by the published tables; outside it results are rough. */
 export const VDOT_TABLE_MIN = 30;
 export const VDOT_TABLE_MAX = 85;
-
-/** Physiological running speed bounds in meters per second (walking to world-record pace). */
-export const MIN_RACE_SPEED_MPS = 1.2;
-export const MAX_RACE_SPEED_MPS = 6.6;
-
-/** Check whether a race distance and duration fall within realistic human running speeds. */
-export function isValidRaceSpeed(
-  distanceMeters: number,
-  seconds: number,
-): boolean {
-  if (!Number.isFinite(distanceMeters) || !Number.isFinite(seconds)) {
-    return false;
-  }
-  if (distanceMeters <= 0 || seconds <= 0) return false;
-  const speed = distanceMeters / seconds;
-  return speed >= MIN_RACE_SPEED_MPS && speed <= MAX_RACE_SPEED_MPS;
-}
 
 export interface VdotReport {
   vdot: number;

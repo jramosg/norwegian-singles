@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { createPlan } from '../plan-generator';
+import {
+  createPlan,
+  PlanValidationError,
+  resolve5KSeconds,
+} from '../plan-generator';
 import type { UserInput } from '../../types';
 
 describe('createPlan', () => {
@@ -239,5 +243,68 @@ describe('createPlan', () => {
         unit: 'km',
       }),
     ).toThrow();
+  });
+});
+
+describe('resolve5KSeconds validation and error codes', () => {
+  const expectErrorCode = (input: UserInput, code: string) => {
+    try {
+      resolve5KSeconds(input);
+      expect.unreachable(`Expected PlanValidationError(${code})`);
+    } catch (err) {
+      expect(err).toBeInstanceOf(PlanValidationError);
+      expect((err as PlanValidationError).code).toBe(code);
+    }
+  };
+
+  it('rejects unrealistically fast 5K (0:30) with RACE_PACE_OUT_OF_RANGE', () => {
+    expectErrorCode(
+      { raceDistance: '5K', raceTime: '0:30', weeklyHours: 6, unit: 'km' },
+      'RACE_PACE_OUT_OF_RANGE',
+    );
+  });
+
+  it('rejects unrealistically fast Marathon (20:00) with RACE_PACE_OUT_OF_RANGE', () => {
+    expectErrorCode(
+      { raceDistance: '42K', raceTime: '20:00', weeklyHours: 6, unit: 'km' },
+      'RACE_PACE_OUT_OF_RANGE',
+    );
+  });
+
+  it('rejects unrealistically slow 5K (3:00:00) with RACE_PACE_OUT_OF_RANGE', () => {
+    expectErrorCode(
+      { raceDistance: '5K', raceTime: '3:00:00', weeklyHours: 6, unit: 'km' },
+      'RACE_PACE_OUT_OF_RANGE',
+    );
+  });
+
+  it('rejects legacy time5K/time10K outside speed bounds with RACE_PACE_OUT_OF_RANGE', () => {
+    expectErrorCode(
+      { time5K: '0:30', weeklyHours: 6, unit: 'km' },
+      'RACE_PACE_OUT_OF_RANGE',
+    );
+    expectErrorCode(
+      { time10K: '10:00', weeklyHours: 6, unit: 'km' },
+      'RACE_PACE_OUT_OF_RANGE',
+    );
+  });
+
+  it('throws typed codes for missing time, invalid time, and invalid custom distance', () => {
+    expectErrorCode({ weeklyHours: 6, unit: 'km' }, 'MISSING_RACE_TIME');
+    expectErrorCode(
+      { raceDistance: '5K', raceTime: 'abc', weeklyHours: 6, unit: 'km' },
+      'INVALID_RACE_TIME',
+    );
+    expectErrorCode(
+      {
+        raceDistance: 'custom',
+        raceTime: '15:00',
+        customDistance: 0.3,
+        customDistanceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      'INVALID_RACE_DISTANCE',
+    );
   });
 });

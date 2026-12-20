@@ -7,8 +7,10 @@
  * All paces in seconds per km.
  */
 
-import { DISTANCE_METERS } from '../types';
-import { isValidRaceSpeed } from './vdot-report';
+import { MAX_RACE_SPEED_MPS } from './race-validation';
+
+/** Defensive lower bound for 5K extrapolation. */
+const MIN_EXTRAPOLATED_5K_SECONDS = Math.ceil(5000 / MAX_RACE_SPEED_MPS);
 
 // [5k_seconds, rep3min, rep6min, rep10min, easy_pace]
 const RAW_TABLE: [number, number, number, number, number][] = [
@@ -84,39 +86,38 @@ export interface SubTPaces {
  * Accepts any 5K time in seconds; extrapolates beyond table bounds.
  */
 export function getSubTPaces(fiveKSeconds: number): SubTPaces {
-  if (!isValidRaceSpeed(DISTANCE_METERS['5K'], fiveKSeconds)) {
-    throw new Error('5K time is outside valid physiological speed bounds.');
-  }
-
   const table = RAW_TABLE;
   const first = table[0];
   const last = table[table.length - 1];
+  const safeFiveK = Number.isFinite(fiveKSeconds)
+    ? Math.max(MIN_EXTRAPOLATED_5K_SECONDS, fiveKSeconds)
+    : first[0];
 
-  // Below minimum: extrapolate backwards
-  if (fiveKSeconds <= first[0]) {
+  // Below minimum: extrapolate backwards (clamped to physiological lower bound)
+  if (safeFiveK <= first[0]) {
     const next = table[1];
     const dFiveK = next[0] - first[0];
-    const steps = (first[0] - fiveKSeconds) / dFiveK;
+    const steps = (first[0] - safeFiveK) / dFiveK;
     return buildPaces(
       first[1] - (next[1] - first[1]) * steps,
       first[2] - (next[2] - first[2]) * steps,
       first[3] - (next[3] - first[3]) * steps,
       first[4] - (next[4] - first[4]) * steps,
-      fiveKSeconds,
+      safeFiveK,
     );
   }
 
   // Above maximum: extrapolate forward using last interval's delta
-  if (fiveKSeconds >= last[0]) {
+  if (safeFiveK >= last[0]) {
     const prev = table[table.length - 2];
     const dFiveK = last[0] - prev[0];
-    const steps = (fiveKSeconds - last[0]) / dFiveK;
+    const steps = (safeFiveK - last[0]) / dFiveK;
     return buildPaces(
       last[1] + (last[1] - prev[1]) * steps,
       last[2] + (last[2] - prev[2]) * steps,
       last[3] + (last[3] - prev[3]) * steps,
       last[4] + (last[4] - prev[4]) * steps,
-      fiveKSeconds,
+      safeFiveK,
     );
   }
 
@@ -124,19 +125,19 @@ export function getSubTPaces(fiveKSeconds: number): SubTPaces {
   for (let i = 0; i < table.length - 1; i++) {
     const lo = table[i];
     const hi = table[i + 1];
-    if (fiveKSeconds >= lo[0] && fiveKSeconds <= hi[0]) {
-      const t = (fiveKSeconds - lo[0]) / (hi[0] - lo[0]);
+    if (safeFiveK >= lo[0] && safeFiveK <= hi[0]) {
+      const t = (safeFiveK - lo[0]) / (hi[0] - lo[0]);
       return buildPaces(
         lo[1] + t * (hi[1] - lo[1]),
         lo[2] + t * (hi[2] - lo[2]),
         lo[3] + t * (hi[3] - lo[3]),
         lo[4] + t * (hi[4] - lo[4]),
-        fiveKSeconds,
+        safeFiveK,
       );
     }
   }
 
-  return buildPaces(last[1], last[2], last[3], last[4], fiveKSeconds);
+  return buildPaces(last[1], last[2], last[3], last[4], safeFiveK);
 }
 
 function buildPaces(
@@ -148,12 +149,12 @@ function buildPaces(
 ): SubTPaces {
   // Marathon pace ≈ 5K pace × 1.14 (standard VDOT equivalence)
   const fiveKPacePerKm = fiveKSeconds / 5;
-  const marathonPace = Math.round(fiveKPacePerKm * 1.14);
+  const marathonPace = Math.max(1, Math.round(fiveKPacePerKm * 1.14));
   return {
-    rep3min: Math.round(rep3),
-    rep6min: Math.round(rep6),
-    rep10min: Math.round(rep10),
-    easy: Math.round(easy),
+    rep3min: Math.max(1, Math.round(rep3)),
+    rep6min: Math.max(1, Math.round(rep6)),
+    rep10min: Math.max(1, Math.round(rep10)),
+    easy: Math.max(1, Math.round(easy)),
     marathonPace,
   };
 }

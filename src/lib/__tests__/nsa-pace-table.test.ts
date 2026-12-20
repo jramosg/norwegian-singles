@@ -107,9 +107,17 @@ describe('getSubTPaces — extrapolation beyond table', () => {
     expect(slowest.easy).toBeGreaterThan(slowest.rep10min);
   });
 
-  it('rejects 5K times outside physiological speed bounds (1.2 to 6.6 m/s)', () => {
-    for (const invalidSeconds of [0, -100, NaN, 60, 500, 757, 4167, 10000]) {
-      expect(() => getSubTPaces(invalidSeconds)).toThrow();
+  it('clamps extreme fast, negative, or NaN 5K times so paces never turn negative', () => {
+    for (const extreme of [30, 0, -63, Number.NaN]) {
+      const p = getSubTPaces(extreme);
+      expect(p.rep3min).toBeGreaterThan(0);
+      expect(p.rep6min).toBeGreaterThan(0);
+      expect(p.rep10min).toBeGreaterThan(0);
+      expect(p.easy).toBeGreaterThan(0);
+      expect(p.marathonPace).toBeGreaterThan(0);
+      expect(p.rep3min).toBeLessThan(p.rep6min);
+      expect(p.rep6min).toBeLessThan(p.rep10min);
+      expect(p.rep10min).toBeLessThan(p.easy);
     }
   });
 });

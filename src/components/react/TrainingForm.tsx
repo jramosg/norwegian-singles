@@ -3,7 +3,7 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
+import { type SubmitEvent, useState, useId, useMemo, useRef } from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -25,16 +25,30 @@ import {
   estimateRaceTime,
 } from '../../lib/vdot';
 import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
+import {
+  getLocalTodayISO,
+  isValidRaceSpeed,
+  PlanValidationError,
+} from '../../lib/race-validation';
+import {
+  focusFirstInvalidField,
+  mapErrorCodeToField,
+  maxCustomDistanceForUnit,
+  minCustomDistanceForUnit,
+  isValidWeeklyHours,
+  MIN_PLAN_HOURS,
+  MAX_PLAN_HOURS,
+  validateTrainingFormInput,
+  type TrainingFormField,
+  type TrainingFormFieldErrors,
+} from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
-import { PLAN_HOURS, getPlanByHours } from '../../lib/training-plans';
-import {
-  isValidRaceSpeed,
-  VDOT_TABLE_MAX,
-  VDOT_TABLE_MIN,
-} from '../../lib/vdot-report';
+import { getPlanByHours } from '../../lib/training-plans';
+import { VDOT_TABLE_MAX, VDOT_TABLE_MIN } from '../../lib/vdot-report';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
 interface Props {
   locale: Locale;
@@ -203,12 +217,6 @@ const RACE_OPTIONS = [
   meters: number;
 }>;
 
-const minCustomDistance = (unit: Unit) =>
-  unit === 'mile' ? MIN_CUSTOM_DISTANCE_METERS / 1609.344 : 0.8;
-
-const MIN_PLAN_HOURS = PLAN_HOURS[0];
-const MAX_PLAN_HOURS = PLAN_HOURS[PLAN_HOURS.length - 1];
-
 const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
 
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
@@ -268,39 +276,35 @@ export default function TrainingForm({ locale }: Props) {
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState('6');
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
   const [marathonDate, setMarathonDate] = useState('');
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [distanceOpen, setDistanceOpen] = useState(false);
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
+  const raceTimeRef = useRef<HTMLInputElement>(null);
+  const customDistanceRef = useRef<HTMLInputElement>(null);
+  const marathonDateRef = useRef<HTMLInputElement>(null);
+  const hoursRef = useRef<HTMLInputElement>(null);
+  const hoursErrorId = useId();
   const hoursId = useId();
-  const hoursFeedbackId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
+  const raceTimeErrorId = useId();
   const customDistanceId = useId();
+  const customDistanceErrorId = useId();
   const marathonDateId = useId();
+  const marathonDateErrorId = useId();
   const unitLabelId = useId();
 
-  // Earliest selectable marathon date: today (no past dates).
-  const todayISO = new Date().toISOString().slice(0, 10);
+  // Earliest selectable marathon date: today in the user's local calendar.
+  const todayISO = getLocalTodayISO();
 
-  const trimmedHours = weeklyHoursRaw.trim();
-  const parsedWeeklyHours = trimmedHours === '' ? NaN : Number(trimmedHours);
-  const weeklyHoursStatus:
-    'valid' | 'empty' | 'invalid' | 'belowMin' | 'aboveMax' =
-    trimmedHours === ''
-      ? 'empty'
-      : !Number.isFinite(parsedWeeklyHours) || parsedWeeklyHours <= 0
-        ? 'invalid'
-        : parsedWeeklyHours < MIN_PLAN_HOURS
-          ? 'belowMin'
-          : parsedWeeklyHours > MAX_PLAN_HOURS
-            ? 'aboveMax'
-            : 'valid';
-  const matchedPlan =
-    weeklyHoursStatus === 'valid' ? getPlanByHours(parsedWeeklyHours) : null;
+  const weeklyHours = Number(weeklyHoursRaw);
+  const validHours = isValidWeeklyHours(weeklyHours);
+  const matchedPlan = getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
-  const customDistanceMin = minCustomDistance(customDistanceUnit);
+  const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
+  const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
 
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
   const selectedDistance = RACE_OPTIONS.find(
@@ -345,7 +349,7 @@ export default function TrainingForm({ locale }: Props) {
 
   // Live pace preview
   const preview = useMemo(() => {
-    if (!raceTime) return null;
+    if (!raceTime || !validHours) return null;
     try {
       const fiveK = resolve5KSeconds(baseInput);
       if (!fiveK || fiveK <= 0) return null;
@@ -360,7 +364,7 @@ export default function TrainingForm({ locale }: Props) {
     } catch {
       return null;
     }
-  }, [baseInput, raceTime, unit]);
+  }, [baseInput, raceTime, unit, validHours]);
 
   const trackFormStart = () => {
     if (startedRef.current) return;
@@ -481,10 +485,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
-      hoursInvalid: `Enter weekly training hours between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
-      hoursBelowMin: `Plans start at ${MIN_PLAN_HOURS} h/week. Enter a value between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
-      hoursAboveMax: `Plans go up to ${MAX_PLAN_HOURS} h/week. Enter a value between ${MIN_PLAN_HOURS} and ${MAX_PLAN_HOURS}.`,
-      invalidRaceSpeed: 'Enter a realistic race time for this distance.',
       vdotOutOfRange:
         'This result is outside the usual VDOT range (30 to 85), so treat the numbers as rough.',
       unitLabel: 'Unit',
@@ -517,11 +517,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
-      hoursInvalid: `Inserisci ore di allenamento settimanali tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      hoursBelowMin: `I piani partono da ${MIN_PLAN_HOURS} h/settimana. Inserisci un valore tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      hoursAboveMax: `I piani arrivano fino a ${MAX_PLAN_HOURS} h/settimana. Inserisci un valore tra ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      invalidRaceSpeed:
-        'Inserisci un tempo di gara realistico per questa distanza.',
       vdotOutOfRange:
         'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
       unitLabel: 'Unità',
@@ -554,11 +549,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
-      hoursInvalid: `Informe horas de treino semanais entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      hoursBelowMin: `Os planos começam em ${MIN_PLAN_HOURS} h/semana. Informe um valor entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      hoursAboveMax: `Os planos vão até ${MAX_PLAN_HOURS} h/semana. Informe um valor entre ${MIN_PLAN_HOURS} e ${MAX_PLAN_HOURS}.`,
-      invalidRaceSpeed:
-        'Informe um tempo de prova realista para esta distância.',
       vdotOutOfRange:
         'Este resultado está fora da faixa usual de VDOT (30 a 85), então trate os números como aproximados.',
       unitLabel: 'Unidade',
@@ -591,10 +581,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
-      hoursInvalid: `Introduce horas semanales entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
-      hoursBelowMin: `Los planes empiezan en ${MIN_PLAN_HOURS} h/semana. Introduce un valor entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
-      hoursAboveMax: `Los planes llegan hasta ${MAX_PLAN_HOURS} h/semana. Introduce un valor entre ${MIN_PLAN_HOURS} y ${MAX_PLAN_HOURS}.`,
-      invalidRaceSpeed: 'Introduce un tiempo realista para esta distancia.',
       vdotOutOfRange:
         'Este resultado queda fuera del rango habitual de VDOT (30 a 85), así que toma los números como orientativos.',
       unitLabel: 'Unidad',
@@ -627,10 +613,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
-      hoursInvalid: `주간 훈련 시간을 ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS}시간 사이로 입력하세요.`,
-      hoursBelowMin: `플랜은 주 ${MIN_PLAN_HOURS}시간부터 시작합니다. ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS} 사이의 값을 입력하세요.`,
-      hoursAboveMax: `플랜은 주 ${MAX_PLAN_HOURS}시간까지 지원합니다. ${MIN_PLAN_HOURS}~${MAX_PLAN_HOURS} 사이의 값을 입력하세요.`,
-      invalidRaceSpeed: '이 거리에 맞는 현실적인 레이스 기록을 입력하세요.',
       vdotOutOfRange:
         '이 기록은 일반적인 VDOT 범위(30~85)를 벗어나므로 수치를 대략적인 참고용으로만 봐 주세요.',
       unitLabel: '단위',
@@ -663,10 +645,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
-      hoursInvalid: `Gib wöchentliche Trainingsstunden zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
-      hoursBelowMin: `Pläne starten ab ${MIN_PLAN_HOURS} Std./Woche. Gib einen Wert zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
-      hoursAboveMax: `Pläne gehen bis ${MAX_PLAN_HOURS} Std./Woche. Gib einen Wert zwischen ${MIN_PLAN_HOURS} und ${MAX_PLAN_HOURS} ein.`,
-      invalidRaceSpeed: 'Gib eine realistische Rennzeit für diese Distanz ein.',
       vdotOutOfRange:
         'Dieses Ergebnis liegt außerhalb des üblichen VDOT-Bereichs (30 bis 85), nimm die Werte also nur als grobe Orientierung.',
       unitLabel: 'Einheit',
@@ -699,11 +677,6 @@ export default function TrainingForm({ locale }: Props) {
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
-      hoursInvalid: `Saisis un volume hebdomadaire entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS} heures.`,
-      hoursBelowMin: `Les plans commencent à ${MIN_PLAN_HOURS} h/semaine. Saisis une valeur entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS}.`,
-      hoursAboveMax: `Les plans vont jusqu'à ${MAX_PLAN_HOURS} h/semaine. Saisis une valeur entre ${MIN_PLAN_HOURS} et ${MAX_PLAN_HOURS}.`,
-      invalidRaceSpeed:
-        'Saisis un temps de course réaliste pour cette distance.',
       vdotOutOfRange:
         'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
       unitLabel: 'Unité',
@@ -729,82 +702,64 @@ export default function TrainingForm({ locale }: Props) {
     },
   }[locale];
 
-  const weeklyHoursError =
-    weeklyHoursStatus === 'belowMin'
-      ? T.hoursBelowMin
-      : weeklyHoursStatus === 'aboveMax'
-        ? T.hoursAboveMax
-        : weeklyHoursStatus === 'empty' || weeklyHoursStatus === 'invalid'
-          ? T.hoursInvalid
-          : '';
+  const clearFieldError = (...fields: TrainingFormField[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const field of fields) {
+        if (next[field]) {
+          delete next[field];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const focusField = (field: TrainingFormField | null) => {
+    focusFirstInvalidField(field, {
+      raceTime: raceTimeRef.current,
+      customDistance: customDistanceRef.current,
+      weeklyHours: hoursRef.current,
+      marathonDate: marathonDateRef.current,
+    });
+  };
+
+  const raceTimeError = fieldErrors.raceTime
+    ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
+        distance: raceDistance,
+        distanceLabel: selectedDistance?.labels[locale],
+      })
+    : '';
+  const customDistanceError = fieldErrors.customDistance
+    ? getTrainingFormErrorMessage(fieldErrors.customDistance, locale)
+    : '';
+  const hoursError = validHours
+    ? ''
+    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+  const marathonDateError = fieldErrors.marathonDate
+    ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
+    : '';
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
 
-    if (!raceTime) {
-      setError(
-        {
-          en: 'Enter a recent race time',
-          it: 'Inserisci un tempo di gara recente',
-          'pt-BR': 'Informe um tempo de prova recente',
-          es: 'Introduce una marca reciente',
-          ko: '최근 레이스 기록을 입력하세요',
-          de: 'Gib eine aktuelle Rennzeit ein',
-          fr: 'Saisis un temps de course récent',
-        }[locale],
-      );
-      return;
-    }
-    const parsedRaceTime = parseTime(raceTime);
-    if (!parsedRaceTime || parsedRaceTime <= 0) {
-      setError(
-        {
-          en: 'Invalid time format',
-          it: 'Formato del tempo non valido',
-          'pt-BR': 'Formato de tempo inválido',
-          es: 'Formato inválido',
-          ko: '시간 형식이 올바르지 않습니다',
-          de: 'Ungültiges Zeitformat',
-          fr: 'Format de temps invalide',
-        }[locale],
-      );
-      return;
-    }
-    if (
-      raceDistance === 'custom' &&
-      (!Number.isFinite(customDistance) ||
-        customDistance < customDistanceMin ||
-        customDistance > (customDistanceUnit === 'mile' ? 300 : 500))
-    ) {
-      setError(
-        {
-          en: 'Enter a valid custom distance',
-          it: 'Inserisci una distanza personalizzata valida',
-          'pt-BR': 'Informe uma distância personalizada válida',
-          es: 'Introduce una distancia personalizada válida',
-          ko: '올바른 사용자 지정 거리를 입력하세요',
-          de: 'Gib eine gültige eigene Distanz ein',
-          fr: 'Saisis une distance personnalisée valide',
-        }[locale],
-      );
+    const { errors, firstInvalidField } = validateTrainingFormInput({
+      raceDistance,
+      raceTime,
+      customDistanceRaw,
+      customDistanceUnit,
+      weeklyHoursRaw,
+      marathonDate,
+    });
+
+    if (firstInvalidField) {
+      setFieldErrors(errors);
+      focusField(firstInvalidField);
       return;
     }
 
-    const distMeters =
-      raceDistance === 'custom'
-        ? customDistance * (customDistanceUnit === 'mile' ? 1609.344 : 1000)
-        : DISTANCE_METERS[raceDistance];
-    if (!isValidRaceSpeed(distMeters, parsedRaceTime)) {
-      setError(T.invalidRaceSpeed);
-      return;
-    }
-
-    if (weeklyHoursStatus !== 'valid' || !matchedPlan) {
-      setError(weeklyHoursError);
-      return;
-    }
-
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const input: UserInput = baseInput;
@@ -819,15 +774,19 @@ export default function TrainingForm({ locale }: Props) {
       });
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
-    } catch {
-      setError(T.invalidRaceSpeed);
+    } catch (err) {
+      const code =
+        err instanceof PlanValidationError ? err.code : 'INVALID_RACE_TIME';
+      const field = mapErrorCodeToField(code);
+      setFieldErrors({ [field]: code });
       setSubmitting(false);
+      focusField(field);
     }
   };
 
   return (
     <div className="tf">
-      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
+      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart} noValidate>
         {/* Race Result */}
         <div className="tf-row">
           <div className="form-group">
@@ -861,6 +820,7 @@ export default function TrainingForm({ locale }: Props) {
                       onClick={() => {
                         setRaceDistance(option.value);
                         setDistanceOpen(false);
+                        clearFieldError('raceTime', 'customDistance');
                       }}
                     >
                       {option.labels[locale]}
@@ -875,16 +835,25 @@ export default function TrainingForm({ locale }: Props) {
               {T.raceTime}
             </label>
             <input
+              ref={raceTimeRef}
               id={raceTimeId}
               type="text"
               inputMode="numeric"
-              className="form-input"
+              className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
               placeholder={raceTimePlaceholder}
+              aria-invalid={raceTimeError ? 'true' : undefined}
+              aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
               value={raceTime}
-              onChange={(e) =>
-                setRaceTime(formatTimeInput(e.target.value, true))
-              }
+              onChange={(e) => {
+                clearFieldError('raceTime');
+                setRaceTime(formatTimeInput(e.target.value, true));
+              }}
             />
+            {raceTimeError && (
+              <p id={raceTimeErrorId} className="form-error" role="alert">
+                {raceTimeError}
+              </p>
+            )}
           </div>
         </div>
         {raceDistance === 'custom' && (
@@ -894,21 +863,36 @@ export default function TrainingForm({ locale }: Props) {
             </label>
             <div className="tf-hours-input-wrap">
               <input
+                ref={customDistanceRef}
                 id={customDistanceId}
                 type="number"
                 inputMode="decimal"
-                className="form-input tf-hours-input"
+                className={`form-input tf-hours-input${
+                  customDistanceError ? ' is-invalid' : ''
+                }`}
                 min={customDistanceMin}
-                max={customDistanceUnit === 'mile' ? 300 : 500}
+                max={customDistanceMax}
                 step={0.1}
+                aria-invalid={customDistanceError ? 'true' : undefined}
+                aria-describedby={
+                  customDistanceError ? customDistanceErrorId : undefined
+                }
                 value={customDistanceRaw}
-                onChange={(e) => setCustomDistanceRaw(e.target.value)}
+                onChange={(e) => {
+                  clearFieldError('customDistance', 'raceTime');
+                  setCustomDistanceRaw(e.target.value);
+                }}
                 placeholder="15"
               />
               <span className="tf-hours-unit">
                 {customDistanceUnit === 'mile' ? 'mi' : 'km'}
               </span>
             </div>
+            {customDistanceError && (
+              <p id={customDistanceErrorId} className="form-error" role="alert">
+                {customDistanceError}
+              </p>
+            )}
             <div
               className="tf-unit tf-custom-unit"
               role="group"
@@ -922,7 +906,10 @@ export default function TrainingForm({ locale }: Props) {
                   className={`tf-unit-btn ${
                     customDistanceUnit === u ? 'is-active' : ''
                   }`}
-                  onClick={() => setCustomDistanceUnit(u)}
+                  onClick={() => {
+                    clearFieldError('customDistance', 'raceTime');
+                    setCustomDistanceUnit(u);
+                  }}
                 >
                   {u === 'km' ? 'km' : 'mi'}
                 </button>
@@ -939,34 +926,34 @@ export default function TrainingForm({ locale }: Props) {
           </label>
           <div className="tf-hours-input-wrap">
             <input
+              ref={hoursRef}
+              aria-invalid={hoursError ? 'true' : undefined}
+              aria-describedby={hoursError ? hoursErrorId : undefined}
               id={hoursId}
               type="number"
-              className="form-input tf-hours-input"
+              className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
               min={MIN_PLAN_HOURS}
               max={MAX_PLAN_HOURS}
               step={0.5}
               value={weeklyHoursRaw}
-              aria-invalid={weeklyHoursStatus !== 'valid'}
-              aria-describedby={hoursFeedbackId}
-              onChange={(e) => setWeeklyHoursRaw(e.target.value)}
+              onChange={(e) => {
+                clearFieldError('weeklyHours');
+                setWeeklyHoursRaw(e.target.value);
+              }}
               placeholder="6"
             />
             <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
           </div>
-          {matchedPlan ? (
-            <p id={hoursFeedbackId} className="form-hint tf-hours-hint">
+          {hoursError ? (
+            <p className="form-error" id={hoursErrorId} role="alert">
+              {hoursError}
+            </p>
+          ) : (
+            <p className="form-hint tf-hours-hint">
               {T.hoursHint}{' '}
               <strong>
                 {formatWeeklyPlanLabel(matchedPlan.label, locale)}
               </strong>
-            </p>
-          ) : (
-            <p
-              id={hoursFeedbackId}
-              className="form-error tf-hours-error"
-              role="alert"
-            >
-              {weeklyHoursError}
             </p>
           )}
         </div>
@@ -977,13 +964,28 @@ export default function TrainingForm({ locale }: Props) {
             {T.marathonDateLabel}
           </label>
           <input
+            ref={marathonDateRef}
             id={marathonDateId}
             type="date"
-            className="form-input tf-date-input"
+            className={`form-input tf-date-input${
+              marathonDateError ? ' is-invalid' : ''
+            }`}
             min={todayISO}
+            aria-invalid={marathonDateError ? 'true' : undefined}
+            aria-describedby={
+              marathonDateError ? marathonDateErrorId : undefined
+            }
             value={marathonDate}
-            onChange={(e) => setMarathonDate(e.target.value)}
+            onChange={(e) => {
+              clearFieldError('marathonDate');
+              setMarathonDate(e.target.value);
+            }}
           />
+          {marathonDateError && (
+            <p id={marathonDateErrorId} className="form-error" role="alert">
+              {marathonDateError}
+            </p>
+          )}
           <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
         </div>
 
@@ -1160,12 +1162,6 @@ export default function TrainingForm({ locale }: Props) {
           </div>
         )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-
         <button
           type="submit"
           className="btn btn-primary btn-lg"
@@ -1238,7 +1234,6 @@ export default function TrainingForm({ locale }: Props) {
         .dropdown-item:focus-visible {
           background: var(--mist);
           color: var(--color-text-primary);
-          outline: none;
         }
         .tf-hours-input {
           width: 120px;
@@ -1261,10 +1256,6 @@ export default function TrainingForm({ locale }: Props) {
         .tf-hours-hint strong {
           color: var(--ink);
           font-weight: var(--font-semibold);
-        }
-        .tf-hours-error {
-          margin-top: var(--space-2);
-          font-size: var(--text-sm);
         }
         .tf-date-input {
           max-width: 200px;
