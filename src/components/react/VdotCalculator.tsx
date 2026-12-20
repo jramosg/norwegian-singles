@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
@@ -9,6 +9,7 @@ import {
   VDOT_DISTANCES,
   type VdotDistance,
 } from '../../lib/vdot-report';
+import { buildVdotUrl, parseVdotUrlParams } from '../../lib/vdot-url';
 import { DISTANCE_METERS, type Locale, type Unit } from '../../types';
 
 interface Props {
@@ -28,6 +29,52 @@ export default function VdotCalculator({
   const [distance, setDistance] = useState<VdotDistance>(defaultDistance);
   const [time, setTime] = useState(defaultTime);
   const [unit, setUnit] = useState<Unit>('km');
+
+  useEffect(() => {
+    const parsed = parseVdotUrlParams(window.location.search, {
+      distance: defaultDistance,
+      time: defaultTime,
+      unit: 'km',
+    });
+    if (!parsed) return;
+    setDistance(parsed.distance);
+    setTime(parsed.time);
+    setUnit(parsed.unit);
+  }, [defaultDistance, defaultTime]);
+
+  const syncUrl = (
+    nextDistance: VdotDistance,
+    nextTime: string,
+    nextUnit: Unit,
+  ) => {
+    if (typeof window === 'undefined') return;
+    if (!computeVdotReport(nextDistance, nextTime)) return;
+    const nextUrl = buildVdotUrl(window.location.href, {
+      distance: nextDistance,
+      time: nextTime,
+      unit: nextUnit,
+    });
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  };
+
+  const handleDistanceChange = (nextDistance: VdotDistance) => {
+    setDistance(nextDistance);
+    syncUrl(nextDistance, time, unit);
+  };
+
+  const handleTimeChange = (rawValue: string) => {
+    const nextTime = formatTimeInput(rawValue, true);
+    setTime(nextTime);
+    syncUrl(distance, nextTime, unit);
+  };
+
+  const handleUnitChange = (nextUnit: Unit) => {
+    setUnit(nextUnit);
+    syncUrl(distance, time, nextUnit);
+  };
   const report = useMemo(
     () => computeVdotReport(distance, time),
     [distance, time],
@@ -98,7 +145,9 @@ export default function VdotCalculator({
               id={`${id}-distance`}
               className="form-select"
               value={distance}
-              onChange={(e) => setDistance(e.target.value as VdotDistance)}
+              onChange={(e) =>
+                handleDistanceChange(e.target.value as VdotDistance)
+              }
             >
               {VDOT_DISTANCES.map((d) => (
                 <option key={d} value={d}>
@@ -120,7 +169,7 @@ export default function VdotCalculator({
               value={time}
               aria-invalid={showError}
               aria-describedby={`${id}-hint`}
-              onChange={(e) => setTime(formatTimeInput(e.target.value, true))}
+              onChange={(e) => handleTimeChange(e.target.value)}
             />
           </div>
         </div>
@@ -137,7 +186,7 @@ export default function VdotCalculator({
               type="button"
               className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
               aria-pressed={unit === u}
-              onClick={() => setUnit(u)}
+              onClick={() => handleUnitChange(u)}
             >
               {u === 'km' ? 'km' : 'mi'}
             </button>
