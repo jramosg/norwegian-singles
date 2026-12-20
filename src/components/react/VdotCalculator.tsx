@@ -146,12 +146,12 @@ export default function VdotCalculator({
         >
           {showError ? copy.invalidTime : copy.timeHint}
         </p>
-        <div className="vc-unit" role="group" aria-label={copy.unit}>
+        <div className="unit-toggle" role="group" aria-label={copy.unit}>
           {(['km', 'mile'] as const).map((u) => (
             <button
               key={u}
               type="button"
-              className={unit === u ? 'is-active' : undefined}
+              className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
               aria-pressed={unit === u}
               onClick={() => setUnit(u)}
             >
@@ -245,7 +245,11 @@ export default function VdotCalculator({
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
         </div>
-        <a className="btn btn-primary btn-lg" href={planHref}>
+        <a
+          className="btn btn-primary btn-lg"
+          href={planHref}
+          data-vdot-plan-link
+        >
           {copy.ctaButton}
         </a>
       </aside>
