@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useId, useRef } from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type { SavedPlan, Locale, TrainingPaces } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -381,6 +382,15 @@ function PlanViewerContent({ locale }: Props) {
     }
   };
 
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan?.input.weeklyHours,
+    });
+    window.print();
+  };
+
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   const text = {
@@ -631,16 +641,7 @@ function PlanViewerContent({ locale }: Props) {
     e: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    let nextIndex: number | null = null;
-    if (e.key === 'ArrowRight') {
-      nextIndex = (index + 1) % tabs.length;
-    } else if (e.key === 'ArrowLeft') {
-      nextIndex = (index - 1 + tabs.length) % tabs.length;
-    } else if (e.key === 'Home') {
-      nextIndex = 0;
-    } else if (e.key === 'End') {
-      nextIndex = tabs.length - 1;
-    }
+    const nextIndex = tabIndexForKey(e.key, index, tabs.length);
     if (nextIndex === null) return;
     e.preventDefault();
     const nextTab = tabs[nextIndex].id;
@@ -746,6 +747,30 @@ function PlanViewerContent({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
           </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={t('marathon.print')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{t('marathon.print')}</span>
+          </button>
           <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -769,19 +794,15 @@ function PlanViewerContent({ locale }: Props) {
       />
 
       {/* Tabs */}
-      <div className="pv-tabs" role="tablist">
+      <div className="pv-tabs" role="tablist" aria-label={t('plan.title')}>
         {tabs.map((item, index) => (
           <button
             key={item.id}
             ref={(el) => {
               tabRefs.current[item.id] = el;
             }}
-            id={`${tabIdPrefix}-tab-${item.id}`}
+            {...tabProps(tabIdPrefix, item.id, tab)}
             type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            aria-controls={`${tabIdPrefix}-panel-${item.id}`}
-            tabIndex={tab === item.id ? 0 : -1}
             className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
             onClick={() => setTab(item.id)}
             onKeyDown={(e) => handleTabKeyDown(e, index)}
@@ -792,110 +813,40 @@ function PlanViewerContent({ locale }: Props) {
       </div>
 
       {/* Tab: Week */}
-      {tab === 'week' && (
-        <div
-          id={`${tabIdPrefix}-panel-week`}
-          role="tabpanel"
-          aria-labelledby={`${tabIdPrefix}-tab-week`}
-          className="pv-week"
-        >
-          {DAYS_OF_WEEK.map((day, i) => {
-            const session = weekly.days[i];
-            const pace = paceForSession(session);
-            return (
-              <div key={day} className={`pv-day pv-day--${session.kind}`}>
-                <div className="pv-day-name">{dayLabel(day)}</div>
-                <div className="pv-day-content">
-                  <span
-                    className="pv-day-title"
-                    style={{ color: sessionColor(session) }}
-                  >
-                    {sessionTitle(session)}
+      <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
+        {DAYS_OF_WEEK.map((day, i) => {
+          const session = weekly.days[i];
+          const pace = paceForSession(session);
+          return (
+            <div key={day} className={`pv-day pv-day--${session.kind}`}>
+              <div className="pv-day-name">{dayLabel(day)}</div>
+              <div className="pv-day-content">
+                <span
+                  className="pv-day-title"
+                  style={{ color: sessionColor(session) }}
+                >
+                  {sessionTitle(session)}
+                </span>
+                {sessionDesc(session) && (
+                  <span className="pv-day-desc">{sessionDesc(session)}</span>
+                )}
+                {pace && (
+                  <span className="pv-day-pace">
+                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
-                  {sessionDesc(session) && (
-                    <span className="pv-day-desc">{sessionDesc(session)}</span>
-                  )}
-                  {pace && (
-                    <span className="pv-day-pace">
-                      {pace}{' '}
-                      <span className="pv-day-pace-unit">{unitLabel}</span>
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
-            );
-          })}
-          {nextPlan && nextPlanUrl && (
-            <a href={nextPlanUrl} className="pv-next">
-              <div className="pv-next-content">
-                <span className="pv-next-label">{t('plan.nextLevel')}</span>
-                <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
-              </div>
-              <svg
-                className="pv-next-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </a>
-          )}
-        </div>
-      )}
-
-      {/* Tab: Paces */}
-      {tab === 'paces' && (
-        <div
-          id={`${tabIdPrefix}-panel-paces`}
-          role="tabpanel"
-          aria-labelledby={`${tabIdPrefix}-tab-paces`}
-          className="pv-paces"
-        >
-          <PaceCard
-            label={t('plan.reps3Title')}
-            pace={formatPace(paces.rep3min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps3Note')}
-          />
-          <PaceCard
-            label={t('plan.reps6Title')}
-            pace={formatPace(paces.rep6min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps6Note')}
-          />
-          <PaceCard
-            label={t('plan.reps10Title')}
-            pace={formatPace(paces.rep10min, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.reps10Note')}
-          />
-          <PaceCard
-            label={t('plan.mpTitle')}
-            pace={formatPace(paces.marathonPace, unit)}
-            unit={unitLabel}
-            color="var(--color-threshold)"
-            note={t('plan.mpNote')}
-          />
-          <PaceCard
-            label={t('plan.easyRun')}
-            pace={formatPace(paces.easy, unit)}
-            unit={unitLabel}
-            color="var(--color-easy)"
-            note={t('plan.easyNote')}
-          />
-          <div className="pv-recovery-note">
+            </div>
+          );
+        })}
+        {nextPlan && nextPlanUrl && (
+          <a href={nextPlanUrl} className="pv-next">
+            <div className="pv-next-content">
+              <span className="pv-next-label">{t('plan.nextLevel')}</span>
+              <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
+            </div>
             <svg
-              className="pv-recovery-icon"
+              className="pv-next-icon"
               width="18"
               height="18"
               viewBox="0 0 24 24"
@@ -906,80 +857,126 @@ function PlanViewerContent({ locale }: Props) {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <line x1="10" y1="2" x2="14" y2="2" />
-              <line x1="12" y1="14" x2="15" y2="11" />
-              <circle cx="12" cy="14" r="8" />
+              <path d="M9 18l6-6-6-6" />
             </svg>
-            {t('plan.recoveryNote')}
-          </div>
+          </a>
+        )}
+      </div>
+
+      {/* Tab: Paces */}
+      <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <PaceCard
+          label={t('plan.reps3Title')}
+          pace={formatPace(paces.rep3min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps3Note')}
+        />
+        <PaceCard
+          label={t('plan.reps6Title')}
+          pace={formatPace(paces.rep6min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps6Note')}
+        />
+        <PaceCard
+          label={t('plan.reps10Title')}
+          pace={formatPace(paces.rep10min, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.reps10Note')}
+        />
+        <PaceCard
+          label={t('plan.mpTitle')}
+          pace={formatPace(paces.marathonPace, unit)}
+          unit={unitLabel}
+          color="var(--color-threshold)"
+          note={t('plan.mpNote')}
+        />
+        <PaceCard
+          label={t('plan.easyRun')}
+          pace={formatPace(paces.easy, unit)}
+          unit={unitLabel}
+          color="var(--color-easy)"
+          note={t('plan.easyNote')}
+        />
+        <div className="pv-recovery-note">
+          <svg
+            className="pv-recovery-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="10" y1="2" x2="14" y2="2" />
+            <line x1="12" y1="14" x2="15" y2="11" />
+            <circle cx="12" cy="14" r="8" />
+          </svg>
+          {t('plan.recoveryNote')}
         </div>
-      )}
+      </div>
 
       {/* Tab: Taper */}
-      {tab === 'taper' && (
-        <div
-          id={`${tabIdPrefix}-panel-taper`}
-          role="tabpanel"
-          aria-labelledby={`${tabIdPrefix}-tab-taper`}
-          className="pv-taper"
-        >
-          <TaperTable
-            plan={TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_10K}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recovery10k')}
-            t={t}
-          />
-          <TaperTable
-            plan={TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.half')}
-            t={t}
-          />
-          <TaperTable
-            plan={REVERSE_TAPER_HALF}
-            weekly={weekly}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-            title={t('taper.title.recoveryHalf')}
-            t={t}
-          />
-        </div>
-      )}
+      <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
+        <TaperTable
+          plan={TAPER_10K}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.10k')}
+          t={t}
+        />
+        <TaperTable
+          plan={REVERSE_TAPER_10K}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recovery10k')}
+          t={t}
+        />
+        <TaperTable
+          plan={TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.half')}
+          t={t}
+        />
+        <TaperTable
+          plan={REVERSE_TAPER_HALF}
+          weekly={weekly}
+          paces={paces}
+          unit={unit}
+          unitLabel={unitLabel}
+          locale={locale}
+          title={t('taper.title.recoveryHalf')}
+          t={t}
+        />
+      </div>
 
       {/* Tab: Marathon Build */}
-      {tab === 'marathon' && hasMarathon && input.marathonDate && (
-        <div
-          id={`${tabIdPrefix}-panel-marathon`}
-          role="tabpanel"
-          aria-labelledby={`${tabIdPrefix}-tab-marathon`}
-        >
-          <MarathonBuildTab
-            marathonDate={input.marathonDate}
-            paces={paces}
-            unit={unit}
-            unitLabel={unitLabel}
-            locale={locale}
-          />
+      {hasMarathon && input.marathonDate && (
+        <div {...panelProps(tabIdPrefix, 'marathon', tab)}>
+          {tab === 'marathon' && (
+            <MarathonBuildTab
+              marathonDate={input.marathonDate}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              locale={locale}
+            />
+          )}
         </div>
       )}
 
@@ -1166,6 +1163,26 @@ function PlanViewerContent({ locale }: Props) {
           }
           .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
           .pv-day-name { font-size: var(--text-xs); }
+        }
+        @media print {
+          .pv { max-width: none; margin: 0; }
+          .pv-header { margin-bottom: var(--space-4); }
+          .pv-header-actions,
+          .pv-tabs,
+          .pv-next { display: none; }
+          .pv-day {
+            grid-template-columns: 110px 1fr;
+            gap: var(--space-4);
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pv-day--rest { opacity: 1; }
+          .pv-pace-card,
+          .pv-recovery-note,
+          .pv-taper-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
         }
       `}</style>
     </div>
@@ -1536,7 +1553,7 @@ function MarathonBuildTab({
           return (
             <div
               key={week.weekNumber}
-              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''}`}
+              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''} ${isOpen ? 'is-open' : ''}`}
             >
               {/* Week header (always visible, clickable) */}
               <button
@@ -1576,30 +1593,28 @@ function MarathonBuildTab({
                 ))}
               </div>
 
-              {/* Expanded day details */}
-              {isOpen && (
-                <div className="mb-day-grid">
-                  {week.days.map((day, i) => (
-                    <div
-                      key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
-                    >
-                      <div className="mb-day-card-header">
-                        <span className="mb-day-card-name">
-                          {shortDayNames[i]}
-                        </span>
-                        <span
-                          className="mb-day-card-dot"
-                          style={{ background: mbSessionColor(day) }}
-                        />
-                      </div>
-                      <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                      </div>
+              {/* Expanded day details (always mounted; screen accordion controlled by CSS so @media print shows all weeks) */}
+              <div className="mb-day-grid">
+                {week.days.map((day, i) => (
+                  <div
+                    key={i}
+                    className={`mb-day-card mb-day-card--${day.kind}`}
+                  >
+                    <div className="mb-day-card-header">
+                      <span className="mb-day-card-name">
+                        {shortDayNames[i]}
+                      </span>
+                      <span
+                        className="mb-day-card-dot"
+                        style={{ background: mbSessionColor(day) }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="mb-day-card-body">
+                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}
@@ -1754,6 +1769,7 @@ function MarathonBuildTab({
           border-top: 1px solid var(--color-border);
           gap: 0;
         }
+        .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
@@ -1815,6 +1831,38 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-sm); }
           .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
+        }
+        @media print {
+          .mb-header,
+          .mb-week {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .mb-week--past,
+          .mb-day-card--rest { opacity: 1; }
+          .mb-week-header { cursor: default; }
+          .mb-week-chevron,
+          .mb-day-strip { display: none; }
+          .mb-week-dates { display: inline; }
+          .mb-week .mb-day-grid,
+          .mb-week:not(.is-open) .mb-day-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+          }
+          .mb-day-card {
+            padding: var(--space-2);
+            border-top: none;
+            border-right: 1px solid var(--color-border);
+          }
+          .mb-day-card:nth-child(even) { border-right: 1px solid var(--color-border); }
+          .mb-day-card:last-child { border-right: none; }
+          .mb-day-card-dot {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+          .mb-day-main { font-size: var(--text-xs); }
+          .mb-day-pace { font-size: 10px; }
+          .mb-day-meta { font-size: 9px; }
         }
       `}</style>
     </div>

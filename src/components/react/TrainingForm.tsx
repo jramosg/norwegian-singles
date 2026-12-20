@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
+import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -299,16 +300,7 @@ export default function TrainingForm({ locale }: Props) {
     e: KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    let nextIndex: number | null = null;
-    if (e.key === 'ArrowRight') {
-      nextIndex = (index + 1) % VDOT_TABS.length;
-    } else if (e.key === 'ArrowLeft') {
-      nextIndex = (index - 1 + VDOT_TABS.length) % VDOT_TABS.length;
-    } else if (e.key === 'Home') {
-      nextIndex = 0;
-    } else if (e.key === 'End') {
-      nextIndex = VDOT_TABS.length - 1;
-    }
+    const nextIndex = tabIndexForKey(e.key, index, VDOT_TABS.length);
     if (nextIndex === null) return;
     e.preventDefault();
     const nextTab = VDOT_TABS[nextIndex];
@@ -926,12 +918,8 @@ export default function TrainingForm({ locale }: Props) {
                       ref={(el) => {
                         vdotTabRefs.current[tabKey] = el;
                       }}
-                      id={`${vdotTabIdPrefix}-tab-${tabKey}`}
+                      {...tabProps(vdotTabIdPrefix, tabKey, vdotTab)}
                       type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-controls={`${vdotTabIdPrefix}-panel-${tabKey}`}
-                      tabIndex={isActive ? 0 : -1}
                       className={`tf-vdot-tab ${isActive ? 'is-active' : ''}`}
                       onClick={() => setVdotTab(tabKey)}
                       onKeyDown={(e) => handleVdotTabKeyDown(e, index)}
@@ -943,86 +931,74 @@ export default function TrainingForm({ locale }: Props) {
               </div>
             </div>
 
-            {vdotTab === 'training' && (
-              <div
-                id={`${vdotTabIdPrefix}-panel-training`}
-                role="tabpanel"
-                aria-labelledby={`${vdotTabIdPrefix}-tab-training`}
-              >
-                <table className="tf-vdot-table">
-                  <thead>
-                    <tr>
-                      <th>{T.vdotType}</th>
-                      <th>{unitLabel}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="tf-vdot-zone-easy">
-                      <td>{T.vdotEasy}</td>
-                      <td className="tf-vdot-pace">
-                        {formatPace(vdotPreview.paces.easy.min, unit)} ~{' '}
-                        {formatPace(vdotPreview.paces.easy.max, unit)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>{T.vdotMarathon}</td>
-                      <td className="tf-vdot-pace tf-vdot-pace-neutral">
-                        {formatPace(vdotPreview.paces.marathon, unit)}
-                      </td>
-                    </tr>
-                    <tr className="tf-vdot-zone-threshold">
-                      <td>{T.vdotThreshold}</td>
-                      <td className="tf-vdot-pace">
-                        {formatPace(vdotPreview.paces.threshold, unit)}
-                      </td>
-                    </tr>
-                    <tr className="tf-vdot-zone-interval">
-                      <td>{T.vdotInterval}</td>
-                      <td className="tf-vdot-pace">
-                        {formatPace(vdotPreview.paces.interval, unit)}
-                      </td>
-                    </tr>
-                    <tr className="tf-vdot-zone-interval">
-                      <td>{T.vdotRepetition}</td>
-                      <td className="tf-vdot-pace">
-                        {formatPace(vdotPreview.paces.repetition, unit)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div {...panelProps(vdotTabIdPrefix, 'training', vdotTab)}>
+              <table className="tf-vdot-table">
+                <thead>
+                  <tr>
+                    <th>{T.vdotType}</th>
+                    <th>{unitLabel}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="tf-vdot-zone-easy">
+                    <td>{T.vdotEasy}</td>
+                    <td className="tf-vdot-pace">
+                      {formatPace(vdotPreview.paces.easy.min, unit)} ~{' '}
+                      {formatPace(vdotPreview.paces.easy.max, unit)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>{T.vdotMarathon}</td>
+                    <td className="tf-vdot-pace tf-vdot-pace-neutral">
+                      {formatPace(vdotPreview.paces.marathon, unit)}
+                    </td>
+                  </tr>
+                  <tr className="tf-vdot-zone-threshold">
+                    <td>{T.vdotThreshold}</td>
+                    <td className="tf-vdot-pace">
+                      {formatPace(vdotPreview.paces.threshold, unit)}
+                    </td>
+                  </tr>
+                  <tr className="tf-vdot-zone-interval">
+                    <td>{T.vdotInterval}</td>
+                    <td className="tf-vdot-pace">
+                      {formatPace(vdotPreview.paces.interval, unit)}
+                    </td>
+                  </tr>
+                  <tr className="tf-vdot-zone-interval">
+                    <td>{T.vdotRepetition}</td>
+                    <td className="tf-vdot-pace">
+                      {formatPace(vdotPreview.paces.repetition, unit)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-            {vdotTab === 'equivalent' && (
-              <div
-                id={`${vdotTabIdPrefix}-panel-equivalent`}
-                role="tabpanel"
-                aria-labelledby={`${vdotTabIdPrefix}-tab-equivalent`}
-              >
-                <table className="tf-vdot-table">
-                  <thead>
-                    <tr>
-                      <th>{T.vdotRace}</th>
-                      <th>{T.vdotTime}</th>
-                      <th>{unitLabel}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vdotPreview.raceEquivalents.map(
-                      ({ label, secs, paceKm }) => (
-                        <tr key={label}>
-                          <td>{label}</td>
-                          <td className="tf-vdot-mono">{formatTime(secs)}</td>
-                          <td className="tf-vdot-mono">
-                            {formatPace(paceKm, unit)}
-                          </td>
-                        </tr>
-                      ),
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div {...panelProps(vdotTabIdPrefix, 'equivalent', vdotTab)}>
+              <table className="tf-vdot-table">
+                <thead>
+                  <tr>
+                    <th>{T.vdotRace}</th>
+                    <th>{T.vdotTime}</th>
+                    <th>{unitLabel}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vdotPreview.raceEquivalents.map(
+                    ({ label, secs, paceKm }) => (
+                      <tr key={label}>
+                        <td>{label}</td>
+                        <td className="tf-vdot-mono">{formatTime(secs)}</td>
+                        <td className="tf-vdot-mono">
+                          {formatPace(paceKm, unit)}
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
