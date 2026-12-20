@@ -9,6 +9,7 @@ import {
   type UserInput,
   type Unit,
 } from '../types';
+import { parseIsoDate } from './marathon-build';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const taperTargetRaces = new Set<TaperTargetRace>([
@@ -66,8 +67,16 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   )
     ? (rawTargetRace as TaperTargetRace)
     : undefined;
-  let targetRaceDate = params.get('td') ?? undefined;
-  const legacyMarathonDate = params.get('m') ?? undefined;
+  const rawTargetRaceDate = params.get('td');
+  let targetRaceDate =
+    rawTargetRaceDate && parseIsoDate(rawTargetRaceDate)
+      ? rawTargetRaceDate
+      : undefined;
+  const rawMarathonDate = params.get('m');
+  const legacyMarathonDate =
+    rawMarathonDate && parseIsoDate(rawMarathonDate)
+      ? rawMarathonDate
+      : undefined;
 
   let marathonDate = legacyMarathonDate;
   if (!targetRace && !targetRaceDate && legacyMarathonDate) {
