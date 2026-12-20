@@ -17,7 +17,11 @@ import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
-import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
+import {
+  sharePlanLink,
+  sharePlanCard,
+  type PlanCardData,
+} from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
@@ -116,6 +120,168 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
     ko: '일요일',
     de: 'Sonntag',
     fr: 'Dimanche',
+  },
+};
+
+interface ShareStatus {
+  message: string;
+  tone: 'success' | 'error';
+}
+
+const PLAN_VIEWER_TEXT: Record<
+  Locale,
+  {
+    empty: string;
+    create: string;
+    paces: string;
+    marathon: string;
+    share: string;
+    copied: string;
+    image: string;
+    sharePlan: string;
+    shareImage: string;
+    linkCopied: string;
+    shareFailed: string;
+    imageShared: string;
+    imageDownloaded: string;
+    imageFailed: string;
+    unit: string;
+    wucd: string;
+    recovery: string;
+  }
+> = {
+  en: {
+    empty: "You don't have a plan yet",
+    create: 'Create my plan',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Share',
+    copied: 'Copied',
+    image: 'Image',
+    sharePlan: 'Share plan',
+    shareImage: 'Share as image',
+    linkCopied: 'Plan link copied',
+    shareFailed: 'Could not share plan link',
+    imageShared: 'Pace card shared',
+    imageDownloaded: 'Pace card downloaded',
+    imageFailed: 'Could not create pace card image',
+    unit: 'Unit',
+    wucd: 'WU+CD incl.',
+    recovery: 'recovery',
+  },
+  it: {
+    empty: 'Non hai ancora un piano',
+    create: 'Crea il mio piano',
+    paces: 'Ritmi',
+    marathon: 'Maratona',
+    share: 'Condividi',
+    copied: 'Copiato',
+    image: 'Immagine',
+    sharePlan: 'Condividi il piano',
+    shareImage: 'Condividi come immagine',
+    linkCopied: 'Link del piano copiato',
+    shareFailed: 'Impossibile condividere il link del piano',
+    imageShared: 'Scheda ritmi condivisa',
+    imageDownloaded: 'Scheda ritmi scaricata',
+    imageFailed: "Impossibile creare l'immagine dei ritmi",
+    unit: 'Unità',
+    wucd: 'risc. e defat. inclusi',
+    recovery: 'recupero',
+  },
+  'pt-BR': {
+    empty: 'Você ainda não tem um plano',
+    create: 'Criar meu plano',
+    paces: 'Ritmos',
+    marathon: 'Maratona',
+    share: 'Compartilhar',
+    copied: 'Copiado',
+    image: 'Imagem',
+    sharePlan: 'Compartilhar plano',
+    shareImage: 'Compartilhar como imagem',
+    linkCopied: 'Link do plano copiado',
+    shareFailed: 'Não foi possível compartilhar o link do plano',
+    imageShared: 'Imagem dos ritmos compartilhada',
+    imageDownloaded: 'Imagem dos ritmos baixada',
+    imageFailed: 'Não foi possível gerar a imagem dos ritmos',
+    unit: 'Unidade',
+    wucd: 'aquec. e desaquec. incluídos',
+    recovery: 'recuperação',
+  },
+  es: {
+    empty: 'Aún no tienes un plan',
+    create: 'Crear mi plan',
+    paces: 'Ritmos',
+    marathon: 'Maratón',
+    share: 'Compartir',
+    copied: 'Copiado',
+    image: 'Imagen',
+    sharePlan: 'Compartir plan',
+    shareImage: 'Compartir como imagen',
+    linkCopied: 'Enlace del plan copiado',
+    shareFailed: 'No se pudo compartir el enlace del plan',
+    imageShared: 'Tarjeta de ritmos compartida',
+    imageDownloaded: 'Tarjeta de ritmos descargada',
+    imageFailed: 'No se pudo crear la imagen de ritmos',
+    unit: 'Unidad',
+    wucd: 'cal.+vuelta a calma incl.',
+    recovery: 'recup.',
+  },
+  ko: {
+    empty: '아직 플랜이 없습니다',
+    create: '플랜 만들기',
+    paces: '페이스',
+    marathon: '마라톤',
+    share: '공유',
+    copied: '복사됨',
+    image: '이미지',
+    sharePlan: '플랜 공유',
+    shareImage: '이미지로 공유',
+    linkCopied: '플랜 링크가 복사되었습니다',
+    shareFailed: '플랜 링크를 공유할 수 없습니다',
+    imageShared: '페이스 카드가 공유되었습니다',
+    imageDownloaded: '페이스 카드가 저장되었습니다',
+    imageFailed: '페이스 카드 이미지를 만들 수 없습니다',
+    unit: '단위',
+    wucd: '워밍업+쿨다운 포함',
+    recovery: '회복',
+  },
+  de: {
+    empty: 'Du hast noch keinen Plan',
+    create: 'Plan erstellen',
+    paces: 'Paces',
+    marathon: 'Marathon',
+    share: 'Teilen',
+    copied: 'Kopiert',
+    image: 'Bild',
+    sharePlan: 'Plan teilen',
+    shareImage: 'Als Bild teilen',
+    linkCopied: 'Planlink kopiert',
+    shareFailed: 'Planlink konnte nicht geteilt werden',
+    imageShared: 'Pace-Karte geteilt',
+    imageDownloaded: 'Pace-Karte heruntergeladen',
+    imageFailed: 'Pace-Karte konnte nicht erstellt werden',
+    unit: 'Einheit',
+    wucd: 'inkl. Ein-/Auslaufen',
+    recovery: 'Pause',
+  },
+  fr: {
+    empty: "Tu n'as pas encore de plan",
+    create: 'Créer mon plan',
+    paces: 'Allures',
+    marathon: 'Marathon',
+    share: 'Partager',
+    copied: 'Copié',
+    image: 'Image',
+    sharePlan: 'Partager le plan',
+    shareImage: 'Partager en image',
+    linkCopied: 'Lien du plan copié',
+    shareFailed: 'Impossible de partager le lien du plan',
+    imageShared: "Carte d'allures partagée",
+    imageDownloaded: "Carte d'allures téléchargée",
+    imageFailed: "Impossible de créer l'image des allures",
+    unit: 'Unité',
+    wucd: 'éch.+retour au calme incl.',
+    recovery: 'récup.',
   },
 };
 
@@ -236,6 +402,7 @@ export default function PlanViewer({ locale }: Props) {
 
 function PlanViewerContent({ locale }: Props) {
   const t = useTranslations(locale);
+  const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(null);
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
@@ -251,9 +418,37 @@ function PlanViewerContent({ locale }: Props) {
       Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
     >
   >({});
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
+  const copiedTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showShareStatus = (
+    message: string,
+    tone: ShareStatus['tone'],
+  ): void => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setShareStatus({ message, tone });
+    statusTimerRef.current = window.setTimeout(() => {
+      setShareStatus(null);
+      statusTimerRef.current = null;
+    }, 3500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -317,17 +512,21 @@ function PlanViewerContent({ locale }: Props) {
   const handleShare = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) {
-        await navigator.share({ url });
-        trackEvent('plan_share', { locale, method: 'native' });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      trackEvent('plan_share', { locale, method: 'clipboard' });
+      const method = await sharePlanLink(url);
+      if (method === 'cancelled') return;
+      trackEvent('plan_share', { locale, method });
+      if (method === 'native') return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+      showShareStatus(text.linkCopied, 'success');
     } catch {
-      // User cancelled the share sheet or clipboard is unavailable.
+      showShareStatus(text.shareFailed, 'error');
     }
   };
 
@@ -344,39 +543,44 @@ function PlanViewerContent({ locale }: Props) {
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
             value: formatPace(paces.rep3min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
             value: formatPace(paces.rep6min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
             value: formatPace(paces.rep10min, unit),
-            color: 'var(--color-threshold)',
+            color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
             value: formatPace(paces.marathonPace, unit),
-            color: '#ef4444',
+            color: '#c8102e',
           },
           {
             label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
             value: formatPace(paces.easy, unit),
-            color: '#22c55e',
+            color: '#2e6b5a',
           },
-        ].map((r) => ({
-          ...r,
-          // Resolve the two CSS-var colors to hex for the canvas.
-          color: r.color === 'var(--color-threshold)' ? '#f59e0b' : r.color,
-        })),
+        ],
       };
-      await sharePlanCard(card, locale, window.location.href);
-      trackEvent('plan_share_image', {
-        locale,
-        weeklyHours: plan.input.weeklyHours,
-      });
+      const outcome = await sharePlanCard(card, locale, window.location.href);
+      if (outcome === 'cancelled') return;
+      if (outcome === 'shared' || outcome === 'downloaded') {
+        trackEvent('plan_share_image', {
+          locale,
+          weeklyHours: plan.input.weeklyHours,
+        });
+        showShareStatus(
+          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
+          'success',
+        );
+      } else {
+        showShareStatus(text.imageFailed, 'error');
+      }
     } finally {
       setImgBusy(false);
     }
@@ -392,107 +596,6 @@ function PlanViewerContent({ locale }: Props) {
   };
 
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
-
-  const text = {
-    en: {
-      empty: "You don't have a plan yet",
-      create: 'Create my plan',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Share',
-      copied: 'Copied',
-      image: 'Image',
-      sharePlan: 'Share plan',
-      shareImage: 'Share as image',
-      unit: 'Unit',
-      wucd: 'WU+CD incl.',
-      recovery: 'recovery',
-    },
-    it: {
-      empty: 'Non hai ancora un piano',
-      create: 'Crea il mio piano',
-      paces: 'Ritmi',
-      marathon: 'Maratona',
-      share: 'Condividi',
-      copied: 'Copiato',
-      image: 'Immagine',
-      sharePlan: 'Condividi il piano',
-      shareImage: 'Condividi come immagine',
-      unit: 'Unità',
-      wucd: 'risc. e defat. inclusi',
-      recovery: 'recupero',
-    },
-    'pt-BR': {
-      empty: 'Você ainda não tem um plano',
-      create: 'Criar meu plano',
-      paces: 'Ritmos',
-      marathon: 'Maratona',
-      share: 'Compartilhar',
-      copied: 'Copiado',
-      image: 'Imagem',
-      sharePlan: 'Compartilhar plano',
-      shareImage: 'Compartilhar como imagem',
-      unit: 'Unidade',
-      wucd: 'aquec. e desaquec. incluídos',
-      recovery: 'recuperação',
-    },
-    es: {
-      empty: 'Aún no tienes un plan',
-      create: 'Crear mi plan',
-      paces: 'Ritmos',
-      marathon: 'Maratón',
-      share: 'Compartir',
-      copied: 'Copiado',
-      image: 'Imagen',
-      sharePlan: 'Compartir plan',
-      shareImage: 'Compartir como imagen',
-      unit: 'Unidad',
-      wucd: 'cal.+vuelta a calma incl.',
-      recovery: 'recup.',
-    },
-    ko: {
-      empty: '아직 플랜이 없습니다',
-      create: '플랜 만들기',
-      paces: '페이스',
-      marathon: '마라톤',
-      share: '공유',
-      copied: '복사됨',
-      image: '이미지',
-      sharePlan: '플랜 공유',
-      shareImage: '이미지로 공유',
-      unit: '단위',
-      wucd: '워밍업+쿨다운 포함',
-      recovery: '회복',
-    },
-    de: {
-      empty: 'Du hast noch keinen Plan',
-      create: 'Plan erstellen',
-      paces: 'Paces',
-      marathon: 'Marathon',
-      share: 'Teilen',
-      copied: 'Kopiert',
-      image: 'Bild',
-      sharePlan: 'Plan teilen',
-      shareImage: 'Als Bild teilen',
-      unit: 'Einheit',
-      wucd: 'inkl. Ein-/Auslaufen',
-      recovery: 'Pause',
-    },
-    fr: {
-      empty: "Tu n'as pas encore de plan",
-      create: 'Créer mon plan',
-      paces: 'Allures',
-      marathon: 'Marathon',
-      share: 'Partager',
-      copied: 'Copié',
-      image: 'Image',
-      sharePlan: 'Partager le plan',
-      shareImage: 'Partager en image',
-      unit: 'Unité',
-      wucd: 'éch.+retour au calme incl.',
-      recovery: 'récup.',
-    },
-  }[locale];
 
   const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
 
@@ -787,6 +890,15 @@ function PlanViewerContent({ locale }: Props) {
         </div>
       </div>
 
+      {/* Share status feedback */}
+      <div className="pv-share-status-wrap" role="status" aria-live="polite">
+        {shareStatus && (
+          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
+            {shareStatus.message}
+          </p>
+        )}
+      </div>
+
       <TrueLabsCard
         locale={locale}
         placement="plan"
@@ -1035,6 +1147,27 @@ function PlanViewerContent({ locale }: Props) {
         }
         .pv-share-btn:disabled { opacity: 0.6; cursor: default; }
         .pv-share-icon { flex-shrink: 0; }
+        .pv-share-status-wrap { margin-bottom: 0; }
+        .pv-share-status {
+          display: inline-flex;
+          align-items: center;
+          margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+          padding: var(--space-2) var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-md);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-share-status--success {
+          color: var(--color-easy);
+          border-color: rgba(46, 107, 90, 0.35);
+        }
+        .pv-share-status--error {
+          color: var(--color-accent-primary);
+          border-color: rgba(200, 16, 46, 0.35);
+        }
         @media (max-width: 420px) {
           .pv-share-label { display: none; }
         }

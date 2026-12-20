@@ -511,7 +511,9 @@ export default function TrainingForm({ locale }: Props) {
   const raceTimeError = fieldErrors.raceTime
     ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
         distance: raceDistance,
-        distanceLabel: selectedDistance?.labels[locale],
+        distanceLabel: RACE_OPTIONS.find(
+          (option) => option.value === raceDistance,
+        )?.labels[locale],
       })
     : '';
   const customDistanceError = fieldErrors.customDistance
