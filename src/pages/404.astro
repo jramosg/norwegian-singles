@@ -1,5 +1,5 @@
 ---
-import AppLayout from '../layouts/AppLayout.astro';
+import Layout from '../layouts/Layout.astro';
 import { defaultLocale, locales, useTranslations } from '../i18n/ui';
 import { getAlternateSeoPath } from '../lib/seo-pages';
 import type { Locale } from '../types';
@@ -118,21 +118,22 @@ const copyByLocale: Record<Locale, NotFoundCopy> = {
 const fallback = copyByLocale[defaultLocale];
 ---
 
-<AppLayout
+<Layout
   title={fallback.title}
   description={fallback.description}
   locale={defaultLocale}
   noindex={true}
 >
-  <section class="not-found container" aria-labelledby="not-found-heading">
+  <main class="not-found container" aria-labelledby="not-found-heading">
     <div class="not-found-card card">
+      <strong>Norwegian Singles</strong>
       <p class="not-found-badge" data-404-badge>{fallback.badge}</p>
       <h1 id="not-found-heading" data-404-heading>{fallback.heading}</h1>
       <p class="not-found-description" data-404-description>
         {fallback.description}
       </p>
 
-      <nav class="not-found-actions" aria-label="Recovery links">
+      <nav class="not-found-actions" aria-labelledby="not-found-heading">
         <a
           href={fallback.calculatorHref}
           class="btn btn-primary btn-lg"
@@ -156,7 +157,7 @@ const fallback = copyByLocale[defaultLocale];
         </a>
       </nav>
     </div>
-  </section>
+  </main>
 
   <script
     is:inline
@@ -242,10 +243,11 @@ const fallback = copyByLocale[defaultLocale];
       }
     })();
   </script>
-</AppLayout>
+</Layout>
 
 <style>
   .not-found {
+    min-height: 100svh;
     display: flex;
     align-items: center;
     justify-content: center;

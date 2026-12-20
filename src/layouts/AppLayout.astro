@@ -9,16 +9,9 @@ interface Props {
   description?: string;
   locale?: Locale;
   structuredData?: Record<string, unknown>[];
-  noindex?: boolean;
 }
 
-const {
-  title,
-  description,
-  locale = 'es',
-  structuredData,
-  noindex = false,
-} = Astro.props;
+const { title, description, locale = 'es', structuredData } = Astro.props;
 ---
 
 <Layout
@@ -26,7 +19,6 @@ const {
   description={description}
   locale={locale}
   structuredData={structuredData}
-  noindex={noindex}
 >
   <div class="app-layout">
     <Header locale={locale} />
