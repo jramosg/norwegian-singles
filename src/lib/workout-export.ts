@@ -54,7 +54,7 @@ export interface StructuredWorkout {
   recoverySecMax?: number;
   easyPaceSecPerKm: number;
   /** Reference threshold pace (s/km) used to compute relative .zwo intensity */
-  thresholdPaceSecPerKm: number;
+  fiveKPaceSecPerKm: number;
   totalDurationMin: number;
   steps: WorkoutStep[];
 }
@@ -304,7 +304,7 @@ export function buildSubTStructuredWorkout(
     recoverySec: session.recoverySeconds,
     recoverySecMax: session.recoverySecondsMax,
     easyPaceSecPerKm: paces.easy,
-    thresholdPaceSecPerKm: paces.rep3min,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin: session.totalDurationMin,
     steps: buildSteps({
       warmupSec,
@@ -337,7 +337,7 @@ function buildEasyStructuredWorkout(
     repPaceSecPerKm: paces.easy,
     recoverySec: 0,
     easyPaceSecPerKm: paces.easy,
-    thresholdPaceSecPerKm: paces.rep3min,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin: durationMin,
     steps: [
       {
@@ -386,7 +386,7 @@ function buildMarathonSubTWorkout(
     repPaceSecPerKm: repPace,
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
-    thresholdPaceSecPerKm: paces.rep3min,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin: day.totalDurationMin,
     steps: buildSteps({
       warmupSec,
@@ -438,7 +438,7 @@ function buildMarathonSpecificWorkout(
     repPaceSecPerKm: repPace,
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
-    thresholdPaceSecPerKm: paces.rep3min,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin,
     steps: buildSteps({
       warmupSec,
@@ -517,7 +517,7 @@ function buildModifiedTaperWorkout(
     repPaceSecPerKm: repPace,
     recoverySec,
     easyPaceSecPerKm: paces.easy,
-    thresholdPaceSecPerKm: paces.rep3min,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin,
     steps: buildSteps({
       warmupSec,
@@ -908,17 +908,17 @@ export function generateIntervalsIcuWorkout(
   const workPace = `${formatPace(workout.repPaceSecPerKm, unit)}${suffix}`;
 
   if (workout.reps > 1) {
-    lines.push(`Main Set ${workout.reps}x`);
+    lines.push(`Main Set ${workout.reps - 1}x`);
     lines.push(`- ${workTarget} ${workPace} intensity=active`);
     if (workout.recoverySec > 0) {
       lines.push(
         `- ${formatIntervalsDuration(workout.recoverySec)} intensity=rest`,
       );
     }
-  } else {
-    lines.push('Main Set');
-    lines.push(`- ${workTarget} ${workPace} intensity=active`);
+    lines.push('');
   }
+  lines.push('Main Set');
+  lines.push(`- ${workTarget} ${workPace} intensity=active`);
 
   if (workout.cooldownSec > 0) {
     lines.push('');
@@ -1025,15 +1025,15 @@ export function generateIcs(
       ? t(locale, 'marathon.calendarName')
       : t(locale, 'export.calendarName'));
 
-  const firstDate = sessions[0]?.date ?? getUpcomingMonday();
-  const dtstamp = `${compactIsoDate(firstDate)}T000000Z`;
+  const dtstamp =
+    new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Norwegian Singles//Training Plan//EN',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+
     `X-WR-CALNAME:${escapeIcsText(calName)}`,
   ];
 
@@ -1045,7 +1045,7 @@ export function generateIcs(
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
 
-    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegiansingles.com`;
+    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
     const dtStart = compactIsoDate(session.date);
     const dtEnd = compactIsoDate(addDays(session.date, 1));
 
@@ -1071,6 +1071,7 @@ export function generateIcs(
 
     lines.push(
       'BEGIN:VEVENT',
+      'TRANSP:TRANSPARENT',
       `UID:${uid}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${dtStart}`,
@@ -1102,13 +1103,10 @@ function escapeXml(value: string): string {
 /** Convert a pace (s/km) into a relative speed fraction vs threshold pace. */
 function paceToRelativePower(
   paceSecPerKm: number,
-  thresholdPaceSecPerKm: number,
+  fiveKPaceSecPerKm: number,
 ): string {
-  if (paceSecPerKm <= 0 || thresholdPaceSecPerKm <= 0) return '0.80';
-  const ratio = Math.min(
-    1.25,
-    Math.max(0.5, thresholdPaceSecPerKm / paceSecPerKm),
-  );
+  if (paceSecPerKm <= 0 || fiveKPaceSecPerKm <= 0) return '0.80';
+  const ratio = fiveKPaceSecPerKm / paceSecPerKm;
   return ratio.toFixed(2);
 }
 
@@ -1120,13 +1118,13 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
   const name = `${workout.title} (${repPaceStr})`;
   const easyPower = paceToRelativePower(
     workout.easyPaceSecPerKm,
-    workout.thresholdPaceSecPerKm,
+    workout.fiveKPaceSecPerKm,
   );
   const workPower = paceToRelativePower(
     workout.repPaceSecPerKm,
-    workout.thresholdPaceSecPerKm,
+    workout.fiveKPaceSecPerKm,
   );
-  const offPower = Math.max(0.55, Number(easyPower) - 0.05).toFixed(2);
+  const offPower = easyPower;
 
   const onDuration =
     workout.repDurationSec !== undefined
@@ -1141,23 +1139,22 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
   const stepLines: string[] = [];
   if (workout.warmupSec > 0) {
     stepLines.push(
-      `    <Warmup Duration="${Math.round(workout.warmupSec)}" PowerLow="${offPower}" PowerHigh="${easyPower}" pace="0"/>`,
+      `    <Warmup Duration="${Math.round(workout.warmupSec)}" PowerLow="${offPower}" PowerHigh="${easyPower}" pace="1"/>`,
     );
   }
 
   if (workout.reps > 1) {
     stepLines.push(
-      `    <IntervalsT Repeat="${workout.reps}" OnDuration="${onDuration}" OffDuration="${Math.max(0, Math.round(workout.recoverySec))}" OnPower="${workPower}" OffPower="${offPower}" pace="0"/>`,
-    );
-  } else {
-    stepLines.push(
-      `    <SteadyState Duration="${onDuration}" Power="${workPower}" pace="0"/>`,
+      `    <IntervalsT Repeat="${workout.reps - 1}" OnDuration="${onDuration}" OffDuration="${Math.max(0, Math.round(workout.recoverySec))}" OnPower="${workPower}" OffPower="${offPower}" pace="1"/>`,
     );
   }
+  stepLines.push(
+    `    <SteadyState Duration="${onDuration}" Power="${workPower}" pace="1"/>`,
+  );
 
   if (workout.cooldownSec > 0) {
     stepLines.push(
-      `    <Cooldown Duration="${Math.round(workout.cooldownSec)}" PowerLow="${easyPower}" PowerHigh="${offPower}" pace="0"/>`,
+      `    <Cooldown Duration="${Math.round(workout.cooldownSec)}" PowerLow="${easyPower}" PowerHigh="${offPower}" pace="1"/>`,
     );
   }
 
@@ -1168,6 +1165,8 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     `  <name>${escapeXml(name)}</name>`,
     `  <description>${escapeXml(workout.notes)}</description>`,
     '  <sportType>run</sportType>',
+    '  <durationType>time</durationType>',
+    `  <thresholdSecPerKm>${workout.fiveKPaceSecPerKm}</thresholdSecPerKm>`,
     '  <tags>',
     '    <tag name="NSM"/>',
     '    <tag name="Sub-Threshold"/>',

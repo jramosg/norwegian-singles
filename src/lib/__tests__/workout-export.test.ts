@@ -186,7 +186,7 @@ describe('RFC 5545 .ics export', () => {
     });
 
     // Deterministic output & UIDs
-    expect(ics1).toBe(ics2);
+    expect(ics1.match(/^UID:.+$/gm)).toEqual(ics2.match(/^UID:.+$/gm));
 
     // Strictly CRLF line endings (no bare LF)
     expect(ics1.endsWith('\r\n')).toBe(true);
@@ -250,7 +250,7 @@ describe('Intervals.icu workout text export', () => {
     expect(text).toContain(
       `${formatPace(SAMPLE_PACES.easy, 'km')}/km Pace intensity=warmup`,
     );
-    expect(text).toContain('Main Set 3x');
+    expect(text).toContain('Main Set 2x');
     expect(text).toContain(
       `- 10m ${formatPace(SAMPLE_PACES.rep10min, 'km')}/km Pace intensity=active`,
     );
@@ -314,8 +314,11 @@ describe('.zwo XML export', () => {
     expect(zwoKm).toContain('<sportType>run</sportType>');
     expect(zwoKm).toContain('<Warmup ');
     expect(zwoKm).toContain(
-      '<IntervalsT Repeat="3" OnDuration="600" OffDuration="90"',
+      '<IntervalsT Repeat="2" OnDuration="600" OffDuration="90"',
     );
+    expect(zwoKm).toContain('<durationType>time</durationType>');
+    expect(zwoKm).toContain('<thresholdSecPerKm>240</thresholdSecPerKm>');
+    expect(zwoKm).toContain('<SteadyState Duration="600"');
     expect(zwoKm).toContain('<Cooldown ');
     expect(zwoKm).toContain(`${formatPace(SAMPLE_PACES.rep10min, 'km')}/km`);
 

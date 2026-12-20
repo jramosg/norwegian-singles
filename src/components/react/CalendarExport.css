@@ -1,0 +1,102 @@
+.calendar-export {
+  margin: 0 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+.calendar-export > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  list-style: none;
+  padding: 0.85rem 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.calendar-export > summary::-webkit-details-marker {
+  display: none;
+}
+.calendar-export > summary:after {
+  content: '';
+  margin-left: auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.calendar-export[open] > summary:after {
+  transform: rotate(225deg);
+}
+.calendar-export svg {
+  color: var(--flag);
+}
+.calendar-body {
+  padding: 0 1rem 1rem;
+}
+.calendar-body label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.calendar-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 0.7rem;
+}
+.calendar-body :is(input, select, .calendar-other button) {
+  border: 1px solid var(--input-border);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+.calendar-body p {
+  margin: 0.65rem 0;
+  color: var(--slate);
+  line-height: 1.55;
+}
+.calendar-body summary {
+  cursor: pointer;
+  padding: 0.7rem 0;
+  font-weight: 600;
+  border-top: 1px solid var(--color-border);
+}
+.calendar-other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.calendar-other button:hover {
+  background: var(--mist);
+}
+.calendar-body button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.calendar-body [role='status']:not(:empty) {
+  margin-top: 0.7rem;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .calendar-fields {
+    grid-template-columns: 1fr;
+  }
+  .calendar-other > * {
+    width: 100%;
+  }
+}
+@media print {
+  .calendar-export {
+    display: none;
+  }
+}

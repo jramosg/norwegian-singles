@@ -28,6 +28,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['language_change', ['to']],
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
+  ['plan_export', ['format', 'scope', 'unit']],
   ['plan_print', ['tab', 'weeklyHours']],
 ]);
 

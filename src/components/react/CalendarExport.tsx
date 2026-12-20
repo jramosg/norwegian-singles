@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { useTranslations } from '../../i18n/ui';
+import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
+import type { WeeklyPlan } from '../../lib/training-plans';
+import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
+import { trackEvent } from '../../lib/analytics';
+import {
+  buildMarathonSchedule,
+  buildTaperSchedule,
+  buildWeeklySchedule,
+  downloadTextFile,
+  generateCsv,
+  generateIcs,
+  generateIntervalsIcuWorkout,
+  generateZwo,
+  getUpcomingMonday,
+  type ExportScope,
+  type ExportFormat,
+} from '../../lib/workout-export';
+import './CalendarExport.css';
+
+interface Props {
+  locale: Locale;
+  weekly: WeeklyPlan;
+  paces: TrainingPaces;
+  unit: Unit;
+  input: UserInput;
+  tab: string;
+}
+
+export default function CalendarExport(props: Props) {
+  const [open, setOpen] = useState(false);
+  const t = useTranslations(props.locale);
+  return (
+    <details
+      className="calendar-export"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
+        </svg>
+        {t('export.button')}
+      </summary>
+      {open && <Options {...props} />}
+    </details>
+  );
+}
+
+function Options({ locale, weekly, paces, unit, input, tab }: Props) {
+  const t = useTranslations(locale);
+  const [scope, setScope] = useState<ExportScope>(
+    tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
+  );
+  const [startDate, setStart] = useState(getUpcomingMonday);
+  const [index, setIndex] = useState(0);
+  const [status, setStatus] = useState('');
+  const marathon = scope === 'marathon_15w' && input.marathonDate;
+  const options = { locale, unit, startDate };
+  const valid =
+    marathon || (startDate && new Date(startDate + 'T12:00:00').getDay() === 1);
+  const sessions = !valid
+    ? []
+    : marathon
+      ? buildMarathonSchedule(paces, { locale, unit, marathonDate: marathon })
+      : scope === 'taper_10k' || scope === 'taper_half'
+        ? buildTaperSchedule(
+            scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+            weekly,
+            paces,
+            options,
+          )
+        : buildWeeklySchedule(weekly, paces, {
+            ...options,
+            weeks: scope === '1w' ? 1 : 6,
+          });
+  const workouts = sessions.filter((s) => s.workout);
+  const chosen = workouts[index] ?? workouts[0];
+  const date = (iso: string) =>
+    new Date(iso + 'T12:00:00').toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  async function save(format: ExportFormat) {
+    const file = 'norwegian-singles-' + scope;
+    setStatus('');
+    if (format === 'ics') {
+      downloadTextFile(
+        file + '.ics',
+        generateIcs(sessions, { scope, unit, locale }),
+        'text/calendar;charset=utf-8',
+      );
+      setStatus(t('export.downloaded'));
+    } else if (format === 'csv') {
+      downloadTextFile(
+        file + '.csv',
+        generateCsv(sessions, locale),
+        'text/csv;charset=utf-8',
+      );
+    } else if (chosen?.workout) {
+      if (format === 'zwo')
+        downloadTextFile(
+          file + '-' + chosen.date + '.zwo',
+          generateZwo(chosen.workout, unit),
+          'application/xml;charset=utf-8',
+        );
+      else {
+        const text = generateIntervalsIcuWorkout(chosen.workout, unit);
+        try {
+          await navigator.clipboard.writeText(text);
+          setStatus(t('export.copied'));
+        } catch {
+          downloadTextFile(file + '.txt', text, 'text/plain;charset=utf-8');
+        }
+      }
+    }
+    trackEvent('plan_export', { format, scope, unit, locale });
+  }
+  return (
+    <div className="calendar-body" onChange={() => setStatus('')}>
+      <div className="calendar-fields">
+        <label>
+          {t('export.horizon')}
+          <select
+            value={scope}
+            onChange={(e) => {
+              setScope(e.target.value as ExportScope);
+              setIndex(0);
+            }}
+          >
+            <option value="1w">{t('export.scope1w')}</option>
+            <option value="6w">{t('export.scope6w')}</option>
+            {input.marathonDate && (
+              <option value="marathon_15w">{t('marathon.calendarName')}</option>
+            )}
+            <option value="taper_10k">{t('export.scopeTaper10k')}</option>
+            <option value="taper_half">{t('export.scopeTaperHalf')}</option>
+          </select>
+        </label>
+        {!marathon && (
+          <label>
+            {t('export.startMonday')}
+            <input
+              type="date"
+              required
+              min="1900-01-01"
+              step="7"
+              value={startDate}
+              aria-invalid={!valid}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!valid}
+          onClick={() => save('ics')}
+        >
+          {t('export.downloadIcs')}
+        </button>
+      </div>
+      {valid ? (
+        <p>
+          <strong>
+            {date(sessions[0].date)} –{' '}
+            {date(sessions[sessions.length - 1].date)}
+          </strong>
+        </p>
+      ) : (
+        <p role="alert">{t('export.startMonday')}</p>
+      )}
+      <p>{t('export.help')}</p>
+      {valid && (
+        <details>
+          <summary>{t('export.more')}</summary>
+          {chosen && (
+            <label>
+              {t('export.session')}
+              <select
+                value={index}
+                onChange={(e) => setIndex(Number(e.target.value))}
+              >
+                {workouts.map((s, i) => (
+                  <option key={i} value={i}>
+                    {date(s.date)} · {s.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="calendar-other">
+            {chosen && (
+              <>
+                <button type="button" onClick={() => save('intervals_icu')}>
+                  {t('export.intervalsText')}
+                </button>
+                <button type="button" onClick={() => save('zwo')}>
+                  {t('export.downloadZwo')}
+                </button>
+              </>
+            )}
+            <button type="button" onClick={() => save('csv')}>
+              {t('export.downloadCsv')}
+            </button>
+          </div>
+        </details>
+      )}
+      <div role="status">{status}</div>
+    </div>
+  );
+}
