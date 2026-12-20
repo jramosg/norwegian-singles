@@ -2,7 +2,8 @@
 /** Inline offer for James Copeland's book on pages about him and it. */
 import { Image } from 'astro:assets';
 import { engagementCopy } from '../i18n/engagement';
-import { books } from '../lib/affiliate';
+import { getAmazonDisclosure } from '../i18n/affiliate';
+import { books, resolveAmazonLink } from '../lib/affiliate';
 import type { Locale } from '../types';
 import cover from '../assets/book-nsm.jpg';
 
@@ -13,7 +14,12 @@ interface Props {
 
 const { locale, placement } = Astro.props;
 const copy = engagementCopy[locale].book;
+const disclosure = getAmazonDisclosure(locale);
 const book = books.find((b) => b.key === 'nsm')!;
+const paperbackLink = resolveAmazonLink(locale, book);
+const kindleLink = book.hasKindle
+  ? resolveAmazonLink(locale, book, { kindle: true })
+  : null;
 ---
 
 <aside class="book-card" aria-label={book.title}>
@@ -30,28 +36,33 @@ const book = books.find((b) => b.key === 'nsm')!;
     <div class="book-actions">
       <a
         class="btn btn-primary"
-        href={book.link}
+        href={paperbackLink.url}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
         data-item="nsm"
+        data-store={paperbackLink.store}
+        data-amazon-asin={book.asin}
       >
         {copy.paperback}
       </a>
-      {book.kindleLink && <a
+      {kindleLink && <a
         class="book-kindle"
-        href={book.kindleLink}
+        href={kindleLink.url}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
         data-item="nsm-kindle"
+        data-store={kindleLink.store}
+        data-amazon-asin={book.asin}
+        data-amazon-format="kindle"
       >
         {copy.kindle}
       </a>}
     </div>
-    <small class="book-paid">{copy.paid}</small>
+    <small class="book-paid">{copy.paid} · {disclosure}</small>
   </div>
 </aside>
 

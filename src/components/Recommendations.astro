@@ -1,12 +1,14 @@
 ---
 /**
  * Gear and reading recommendations shown after users understand
- * the product value. Links use Global Earning (single link per product).
+ * the product value. Links route to the visitor's regional Amazon store
+ * when a matching Associate tag is configured.
  */
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import { gear, books, resolveAmazonLink } from '../lib/affiliate';
+import { getAmazonDisclosure } from '../i18n/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -17,8 +19,20 @@ interface Props {
 }
 
 const { locale, placement = 'landing' } = Astro.props;
-const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
-const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
+const disclosure = getAmazonDisclosure(locale);
+const gearItems = gear.map((g) => ({
+  ...g,
+  photo: productImage(g.cover),
+  resolved: resolveAmazonLink(locale, g),
+}));
+const bookItems = books.map((b) => ({
+  ...b,
+  photo: productImage(b.cover),
+  paperbackLink: resolveAmazonLink(locale, b),
+  kindleLink: b.hasKindle
+    ? resolveAmazonLink(locale, b, { kindle: true })
+    : null,
+}));
 
 const copy = {
   en: {
@@ -26,10 +40,8 @@ const copy = {
     title: 'Everything you need to get started',
     subtitle: 'The right equipment and the theory behind the Norwegian method.',
     cta: 'Check price on Amazon',
-    kindle: 'Kindle edition',
+    kindle: 'Kindle edition on Amazon',
     paid: 'Paid link',
-    disclosure:
-      'As an Amazon Associate I earn from qualifying purchases. You pay the same price.',
     supportPrompt: 'Prefer to support the free calculator directly?',
     supportCta: 'Support the project',
     gear: {
@@ -88,10 +100,8 @@ const copy = {
     subtitle:
       'L’attrezzatura giusta e la teoria alla base del metodo norvegese.',
     cta: 'Vedi il prezzo su Amazon',
-    kindle: 'Edizione Kindle',
+    kindle: 'Edizione Kindle su Amazon',
     paid: 'Link pubblicitario',
-    disclosure:
-      'In qualità di Affiliato Amazon ricevo un guadagno dagli acquisti idonei. Per te il prezzo non cambia.',
     supportPrompt: 'Preferisci sostenere direttamente il calcolatore gratuito?',
     supportCta: 'Sostieni il progetto',
     gear: {
@@ -149,10 +159,8 @@ const copy = {
     title: 'Tudo para começar',
     subtitle: 'O equipamento certo e a teoria por trás do método norueguês.',
     cta: 'Ver preço na Amazon',
-    kindle: 'Edição Kindle',
+    kindle: 'Edição Kindle na Amazon',
     paid: 'Link de afiliado',
-    disclosure:
-      'Como associado da Amazon, recebo por compras qualificadas. Você paga o mesmo preço.',
     supportPrompt: 'Prefere apoiar diretamente a calculadora gratuita?',
     supportCta: 'Apoie o projeto',
     gear: {
@@ -210,10 +218,8 @@ const copy = {
     title: 'Todo lo que necesitas para empezar',
     subtitle: 'El equipo correcto y la teoría detrás del método noruego.',
     cta: 'Consultar precio en Amazon',
-    kindle: 'Edición Kindle',
+    kindle: 'Edición Kindle en Amazon',
     paid: 'Enlace remunerado',
-    disclosure:
-      'Como afiliado de Amazon, obtengo ingresos por compras que cumplen los requisitos. Tú pagas el mismo precio.',
     supportPrompt: '¿Prefieres apoyar directamente la calculadora gratuita?',
     supportCta: 'Apoyar el proyecto',
     gear: {
@@ -271,10 +277,8 @@ const copy = {
     title: '시작하는 데 필요한 모든 것',
     subtitle: '올바른 장비와 노르웨이 방법론의 이론.',
     cta: 'Amazon에서 가격 확인',
-    kindle: '킨들 에디션',
+    kindle: 'Amazon Kindle 에디션',
     paid: '유료 링크',
-    disclosure:
-      'Amazon Associates 활동을 통해 적격 구매에서 수수료를 받을 수 있으며 구매 가격은 동일합니다.',
     supportPrompt: '무료 계산기를 직접 후원하고 싶으신가요?',
     supportCta: '프로젝트 후원',
     gear: {
@@ -330,10 +334,8 @@ const copy = {
     subtitle:
       'Die richtige Ausrüstung und die Theorie hinter der norwegischen Methode.',
     cta: 'Preis bei Amazon prüfen',
-    kindle: 'Kindle-Ausgabe',
+    kindle: 'Kindle-Ausgabe bei Amazon',
     paid: 'Bezahlter Link',
-    disclosure:
-      'Als Amazon-Partner verdiene ich an qualifizierten Verkäufen. Du zahlst denselben Preis.',
     supportPrompt: 'Möchtest du den kostenlosen Rechner direkt unterstützen?',
     supportCta: 'Projekt unterstützen',
     gear: {
@@ -392,10 +394,8 @@ const copy = {
     subtitle:
       'Le bon équipement et la théorie derrière la méthode norvégienne.',
     cta: 'Voir le prix sur Amazon',
-    kindle: 'Édition Kindle',
+    kindle: 'Édition Kindle sur Amazon',
     paid: 'Lien rémunéré',
-    disclosure:
-      'En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises. Le prix reste identique pour toi.',
     supportPrompt: 'Tu préfères soutenir directement le calculateur gratuit ?',
     supportCta: 'Soutenir le projet',
     gear: {
@@ -471,12 +471,14 @@ const copy = {
     <div class="recs-grid">
       {gearItems.map((item) => <a
         class="rec-card"
-        href={item.link}
+        href={item.resolved.url}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
         data-item={item.key}
+        data-store={item.resolved.store}
+        data-amazon-asin={item.asin}
       >
         <div class="rec-cover-wrap">
           {item.photo ? (
@@ -524,23 +526,28 @@ const copy = {
             {/* The first link covers the whole card (see .rec-stretch). */}
             <a
               class="rec-cta rec-stretch"
-              href={book.link}
+              href={book.paperbackLink.url}
               target="_blank"
               rel="sponsored nofollow noopener noreferrer"
               data-monetization="affiliate"
               data-placement={placement}
               data-item={book.key}
+              data-store={book.paperbackLink.store}
+              data-amazon-asin={book.asin}
             >
               {copy.cta}
             </a>
             {book.kindleLink && <a
               class="rec-cta rec-cta--secondary"
-              href={book.kindleLink}
+              href={book.kindleLink.url}
               target="_blank"
               rel="sponsored nofollow noopener noreferrer"
               data-monetization="affiliate"
               data-placement={placement}
               data-item={`${book.key}-kindle`}
+              data-store={book.kindleLink.store}
+              data-amazon-asin={book.asin}
+              data-amazon-format="kindle"
             >
               {copy.kindle}
             </a>}
@@ -552,7 +559,7 @@ const copy = {
 
     <p class="recs-affiliate">
       <Icon name="book-open" size={13} />
-      {copy.disclosure}
+      {disclosure}
     </p>
 
     <div class="recs-support">

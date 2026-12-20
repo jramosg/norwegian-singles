@@ -37,7 +37,7 @@ const en: EngagementCopy = {
     title: 'Read the method in full',
     text: 'James Copeland’s book explains the reasoning behind every session. This calculator does the arithmetic.',
     paperback: 'Paperback on Amazon',
-    kindle: 'Kindle edition',
+    kindle: 'Kindle edition on Amazon',
     paid: 'Paid link',
   },
   reminder: {
@@ -98,7 +98,7 @@ const es: EngagementCopy = {
     title: 'Lee el método completo',
     text: 'El libro de James Copeland explica el razonamiento detrás de cada sesión. Esta calculadora hace la aritmética.',
     paperback: 'Tapa blanda en Amazon',
-    kindle: 'Edición Kindle',
+    kindle: 'Edición Kindle en Amazon',
     paid: 'Enlace remunerado',
   },
   reminder: {
@@ -160,7 +160,7 @@ const ko: EngagementCopy = {
     title: '메서드 전체를 읽어 보세요',
     text: 'James Copeland의 책은 모든 세션의 근거를 설명합니다. 이 계산기는 계산을 대신해 줍니다.',
     paperback: 'Amazon 종이책',
-    kindle: 'Kindle 전자책',
+    kindle: 'Amazon Kindle 전자책',
     paid: '유료 링크',
   },
   reminder: {
@@ -221,7 +221,7 @@ const de: EngagementCopy = {
     title: 'Lies die ganze Methode',
     text: 'James Copelands Buch erklärt die Überlegungen hinter jeder Einheit. Dieser Rechner übernimmt das Rechnen.',
     paperback: 'Taschenbuch bei Amazon',
-    kindle: 'Kindle-Ausgabe',
+    kindle: 'Kindle-Ausgabe bei Amazon',
     paid: 'Bezahlter Link',
   },
   reminder: {
@@ -284,7 +284,7 @@ const fr: EngagementCopy = {
     title: 'Lis la méthode en entier',
     text: 'Le livre de James Copeland explique le raisonnement derrière chaque séance. Ce calculateur s’occupe de l’arithmétique.',
     paperback: 'Livre broché sur Amazon',
-    kindle: 'Édition Kindle',
+    kindle: 'Édition Kindle sur Amazon',
     paid: 'Lien rémunéré',
   },
   reminder: {
@@ -346,7 +346,7 @@ const it: EngagementCopy = {
     title: 'Leggi il metodo per intero',
     text: 'Il libro di James Copeland spiega il ragionamento dietro ogni sessione. Questo calcolatore fa i conti.',
     paperback: 'Copertina flessibile su Amazon',
-    kindle: 'Edizione Kindle',
+    kindle: 'Edizione Kindle su Amazon',
     paid: 'Link pubblicitario',
   },
   reminder: {
@@ -408,7 +408,7 @@ const ptBR: EngagementCopy = {
     title: 'Leia o método completo',
     text: 'O livro de James Copeland explica o raciocínio por trás de cada sessão. Esta calculadora faz a aritmética.',
     paperback: 'Brochura na Amazon',
-    kindle: 'Edição Kindle',
+    kindle: 'Edição Kindle na Amazon',
     paid: 'Link de afiliado',
   },
   reminder: {

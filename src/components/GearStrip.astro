@@ -6,7 +6,8 @@
 import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { productImage } from '../lib/product-images';
-import { gear } from '../lib/affiliate';
+import { gear, resolveAmazonLink } from '../lib/affiliate';
+import { getAmazonDisclosure } from '../i18n/affiliate';
 import type { Locale } from '../types';
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { locale, placement } = Astro.props;
+const disclosure = getAmazonDisclosure(locale);
 
 const copy = {
   en: {
@@ -22,6 +24,7 @@ const copy = {
     text: 'Pace the reps by GPS and keep easy days easy by heart rate.',
     watch: 'GPS watch for pacing the reps',
     strap: 'Heart rate strap for easy days',
+    cta: 'Check on Amazon',
     paid: 'Paid links',
   },
   es: {
@@ -29,6 +32,7 @@ const copy = {
     text: 'Controla las series con el GPS y mantén suaves los días fáciles con la frecuencia cardiaca.',
     watch: 'Reloj GPS para clavar las series',
     strap: 'Banda de pulso para los días fáciles',
+    cta: 'Ver en Amazon',
     paid: 'Enlaces remunerados',
   },
   ko: {
@@ -36,6 +40,7 @@ const copy = {
     text: 'GPS로 반복 페이스를 맞추고, 이지 데이는 심박으로 편하게 유지하세요.',
     watch: '반복 페이스용 GPS 시계',
     strap: '이지 데이용 심박 스트랩',
+    cta: 'Amazon에서 확인',
     paid: '유료 링크',
   },
   de: {
@@ -43,6 +48,7 @@ const copy = {
     text: 'Steuere die Intervalle per GPS und halte lockere Tage über die Herzfrequenz locker.',
     watch: 'GPS-Uhr für das Intervall-Tempo',
     strap: 'Brustgurt für lockere Tage',
+    cta: 'Bei Amazon ansehen',
     paid: 'Bezahlte Links',
   },
   fr: {
@@ -50,6 +56,7 @@ const copy = {
     text: 'Gère les répétitions au GPS et garde les jours faciles faciles grâce à la fréquence cardiaque.',
     watch: 'Montre GPS pour tenir l’allure',
     strap: 'Ceinture cardio pour les jours faciles',
+    cta: 'Voir sur Amazon',
     paid: 'Liens rémunérés',
   },
   it: {
@@ -57,6 +64,7 @@ const copy = {
     text: 'Gestisci le ripetute con il GPS e tieni lenti i giorni facili con la frequenza cardiaca.',
     watch: 'Orologio GPS per il ritmo delle ripetute',
     strap: 'Fascia cardio per i giorni facili',
+    cta: 'Vedi su Amazon',
     paid: 'Link pubblicitari',
   },
   'pt-BR': {
@@ -64,6 +72,7 @@ const copy = {
     text: 'Controle os tiros pelo GPS e mantenha os dias leves realmente leves pela frequência cardíaca.',
     watch: 'Relógio GPS para acertar os tiros',
     strap: 'Cinta cardíaca para os dias leves',
+    cta: 'Ver na Amazon',
     paid: 'Links de afiliado',
   },
 }[locale];
@@ -71,7 +80,11 @@ const copy = {
 const picks = [
   { item: gear.find((g) => g.key === 'coros-pace4')!, role: copy.watch },
   { item: gear.find((g) => g.key === 'polar-h10')!, role: copy.strap },
-].map((pick) => ({ ...pick, photo: productImage(pick.item.cover) }));
+].map((pick) => ({
+  ...pick,
+  photo: productImage(pick.item.cover),
+  resolved: resolveAmazonLink(locale, pick.item),
+}));
 ---
 
 <aside class="gear-strip" aria-label={copy.title}>
@@ -80,14 +93,16 @@ const picks = [
     <p class="gear-strip-text">{copy.text}</p>
   </div>
   <ul class="gear-strip-picks">
-    {picks.map(({ item, role, photo }) => <li>
+    {picks.map(({ item, role, photo, resolved }) => <li>
       <a
-        href={item.link}
+        href={resolved.url}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
         data-placement={placement}
         data-item={item.key}
+        data-store={resolved.store}
+        data-amazon-asin={item.asin}
       >
         <span class="gear-strip-icon" aria-hidden="true">
           {photo ? (
@@ -105,11 +120,12 @@ const picks = [
         <span>
           <strong>{item.title}</strong>
           <em>{role}</em>
+          <span class="gear-strip-cta">{copy.cta}</span>
         </span>
       </a>
     </li>)}
   </ul>
-  <small class="gear-strip-paid">{copy.paid}</small>
+  <small class="gear-strip-paid">{copy.paid} · {disclosure}</small>
 </aside>
 
 <style>
@@ -207,8 +223,19 @@ const picks = [
     font-style: normal;
   }
 
+  .gear-strip-cta {
+    display: inline-block;
+    margin-top: var(--space-1);
+    color: var(--ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   .gear-strip-paid {
     color: var(--slate);
     font-size: 0.7rem;
+    line-height: 1.45;
   }
 </style>
