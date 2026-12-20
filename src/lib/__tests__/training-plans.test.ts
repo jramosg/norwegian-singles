@@ -5,6 +5,15 @@ import {
   getNextPlan,
   PLAN_HOURS,
   DAYS_OF_WEEK,
+  buildAdaptedWeeklyPlan,
+  findAdjacentSubTDays,
+  getDefaultRunDays,
+  getDisplayDayIndices,
+  getSubTVolumeRatio,
+  getSessionMinutes,
+  hasAdjacentSubT,
+  isDefaultDayOrder,
+  isValidDayOrder,
 } from '../training-plans';
 import type { SubTSession } from '../training-plans';
 
@@ -134,4 +143,132 @@ describe('DAYS_OF_WEEK', () => {
     expect(DAYS_OF_WEEK[0]).toBe('monday');
     expect(DAYS_OF_WEEK[6]).toBe('sunday');
   });
+});
+
+describe('buildAdaptedWeeklyPlan', () => {
+  it('preserves default WEEKLY_PLANS when no options are provided', () => {
+    for (const hours of PLAN_HOURS) {
+      const adapted = buildAdaptedWeeklyPlan(hours);
+      expect(adapted.days).toEqual(WEEKLY_PLANS[hours].days);
+    }
+  });
+
+  it('derives 4-day templates for every tier with 4 run days, 20-25% Sub-T, and no adjacent Sub-T', () => {
+    for (const hours of PLAN_HOURS) {
+      const adapted = buildAdaptedWeeklyPlan(hours, { runDays: 4 });
+      const runDayCount = adapted.days.filter((d) => d.kind !== 'rest').length;
+      const ratio = getSubTVolumeRatio(adapted.days);
+      expect(runDayCount).toBe(4);
+      expect(ratio).toBeGreaterThanOrEqual(0.2);
+      expect(ratio).toBeLessThanOrEqual(0.25);
+      expect(hasAdjacentSubT(adapted.days)).toBe(false);
+    }
+  });
+
+  it('derives 5-day templates for every tier with 5 run days, 20-25% Sub-T, and no adjacent Sub-T', () => {
+    for (const hours of PLAN_HOURS) {
+      const adapted = buildAdaptedWeeklyPlan(hours, { runDays: 5 });
+      const runDayCount = adapted.days.filter((d) => d.kind !== 'rest').length;
+      const ratio = getSubTVolumeRatio(adapted.days);
+      expect(runDayCount).toBe(5);
+      expect(ratio).toBeGreaterThanOrEqual(0.2);
+      expect(ratio).toBeLessThanOrEqual(0.25);
+      expect(hasAdjacentSubT(adapted.days)).toBe(false);
+    }
+  });
+
+  it('supports 6-day and 7-day adaptation across all tiers', () => {
+    const plan45Seven = buildAdaptedWeeklyPlan(4.5, { runDays: 7 });
+    expect(plan45Seven.days.filter((d) => d.kind !== 'rest')).toHaveLength(7);
+    expect(plan45Seven.days[0].kind).toBe('easy');
+
+    const plan6Six = buildAdaptedWeeklyPlan(6, { runDays: 6 });
+    expect(plan6Six.days.filter((d) => d.kind !== 'rest')).toHaveLength(6);
+    expect(plan6Six.days[0].kind).toBe('rest');
+  });
+
+  it('swaps Saturday and Sunday when longRunDay is saturday without creating adjacent Sub-T', () => {
+    for (const hours of PLAN_HOURS) {
+      for (const runDays of [4, 5, 6, 7] as const) {
+        const sunLong = buildAdaptedWeeklyPlan(hours, {
+          runDays,
+          longRunDay: 'sunday',
+        });
+        const satLong = buildAdaptedWeeklyPlan(hours, {
+          runDays,
+          longRunDay: 'saturday',
+        });
+        expect(satLong.days[5]).toEqual(sunLong.days[6]);
+        expect(satLong.days[6]).toEqual(sunLong.days[5]);
+        expect(hasAdjacentSubT(satLong.days)).toBe(false);
+      }
+    }
+  });
+
+  it('applies custom dayOrder permutations', () => {
+    const base = buildAdaptedWeeklyPlan(6);
+    // Swap Wednesday (2) and Thursday (3)
+    const swapped = buildAdaptedWeeklyPlan(6, {
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    });
+    expect(swapped.days[2]).toEqual(base.days[3]);
+    expect(swapped.days[3]).toEqual(base.days[2]);
+    expect(swapped.days[1]).toEqual(base.days[1]);
+  });
+
+  it('computes default run days accurately per tier', () => {
+    expect(getDefaultRunDays(WEEKLY_PLANS[4.5])).toBe(6);
+    expect(getDefaultRunDays(WEEKLY_PLANS[6])).toBe(7);
+    expect(getDefaultRunDays(WEEKLY_PLANS[9])).toBe(7);
+  });
+});
+
+describe('adjacent Sub-T detection and day ordering helpers', () => {
+  it('detects midweek consecutive Sub-T sessions', () => {
+    // Default 6h has Sub-T on Tue(1), Thu(3), Sat(5). Swapping Wed(2) & Thu(3) puts Sub-T on Tue(1) & Wed(2).
+    const swapped = buildAdaptedWeeklyPlan(6, {
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    });
+    expect(hasAdjacentSubT(swapped.days)).toBe(true);
+    expect(findAdjacentSubTDays(swapped.days)).toEqual([[1, 2]]);
+  });
+
+  it('detects Sunday-to-Monday wraparound adjacent Sub-T sessions', () => {
+    // Move Tue(1) Sub-T to Mon(0) and Sat(5) Sub-T to Sun(6)
+    const swapped = buildAdaptedWeeklyPlan(6, {
+      dayOrder: [1, 0, 2, 3, 4, 6, 5],
+    });
+    expect(hasAdjacentSubT(swapped.days)).toBe(true);
+    expect(findAdjacentSubTDays(swapped.days)).toContainEqual([6, 0]);
+  });
+
+  it('rotates display indices for Sunday week start', () => {
+    expect(getDisplayDayIndices('monday')).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(getDisplayDayIndices('sunday')).toEqual([6, 0, 1, 2, 3, 4, 5]);
+  });
+
+  it('validates dayOrder permutations', () => {
+    expect(isValidDayOrder([0, 1, 2, 3, 4, 5, 6])).toBe(true);
+    expect(isValidDayOrder([6, 5, 4, 3, 2, 1, 0])).toBe(true);
+    expect(isValidDayOrder([0, 1, 2, 3, 4, 5])).toBe(false);
+    expect(isValidDayOrder([0, 1, 2, 3, 4, 5, 5])).toBe(false);
+    expect(isValidDayOrder([0, 1, 2, 3, 4, 5, 7])).toBe(false);
+    expect(isDefaultDayOrder([0, 1, 2, 3, 4, 5, 6])).toBe(true);
+    expect(isDefaultDayOrder([1, 0, 2, 3, 4, 5, 6])).toBe(false);
+  });
+});
+
+it('reports actual training volume after changing running frequency', () => {
+  const shorter = buildAdaptedWeeklyPlan(9, { runDays: 4 });
+  expect(shorter.hours).toBe(5.5);
+  expect(shorter.label).toBe('5.5 h/week');
+  for (const hours of PLAN_HOURS) {
+    for (const runDays of [4, 5, 6, 7] as const) {
+      const adapted = buildAdaptedWeeklyPlan(hours, { runDays });
+      expect(adapted.hours * 60).toBeCloseTo(
+        adapted.days.reduce((sum, d) => sum + getSessionMinutes(d), 0),
+      );
+      expect(getDefaultRunDays(adapted)).toBe(runDays);
+    }
+  }
 });
