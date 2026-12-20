@@ -19,7 +19,8 @@ import {
 } from './training-plans';
 import type { TaperDay, TaperPlan } from './tapering';
 import {
-  MARATHON_BUILD,
+  buildMarathonPlan,
+  getSubTDurationMin,
   getBuildStartDate,
   getMarathonSpecificDurationMin,
   type MBMarathonSpecificDay,
@@ -670,7 +671,10 @@ export function buildTaperSchedule(
 ): ScheduledSession[] {
   const { unit, locale } = options;
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
-  const phase = taperPlan.name;
+  const phase = t(
+    locale,
+    taperPlan.race === '10k' ? 'export.scopeTaper10k' : 'export.scopeTaperHalf',
+  );
 
   return taperPlan.days.map((d, idx) => {
     const date = addDays(start, idx);
@@ -678,7 +682,10 @@ export function buildTaperSchedule(
     const normalSession = weekly.days[d.dayIndex];
     const normalMin = getEasyMinutes(normalSession);
 
-    if (d.kind === 'rest') {
+    if (
+      d.kind === 'rest' ||
+      (normalSession.kind === 'rest' && d.kind === 'easy_normal')
+    ) {
       return {
         date,
         week: 1,
@@ -773,29 +780,35 @@ export function buildTaperSchedule(
   });
 }
 
-/** Build the full 15-week dated marathon build schedule. */
+/** Keep the exported weeks anchored to race day, including shortened builds. */
 export function buildMarathonSchedule(
   paces: TrainingPaces,
   options: {
     marathonDate: string;
-    startDate?: string;
+    weeklyHours?: number;
+    marathonWeeks?: number;
     unit: Unit;
     locale: Locale;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
-  const buildStartDate = getBuildStartDate(options.marathonDate);
+  const weeks = buildMarathonPlan(
+    options.weeklyHours ?? 8,
+    options.marathonWeeks,
+  );
+  const buildStartDate = getBuildStartDate(options.marathonDate, weeks.length);
   const defaultStart = buildStartDate
     ? formatIsoDate(buildStartDate)
     : getUpcomingMonday();
-  const start = normalizeIsoDate(options.startDate, defaultStart);
+  const start = defaultStart;
   const sessions: ScheduledSession[] = [];
 
-  for (const week of MARATHON_BUILD) {
+  for (const week of weeks) {
     const phase = localizeMarathonBuildText(week.label, locale);
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, (week.weekNumber - 1) * 7 + d);
-      const dayOfWeek = DAYS_OF_WEEK[d];
+      const dayOfWeek =
+        DAYS_OF_WEEK[(new Date(date + 'T12:00:00').getDay() + 6) % 7];
       const day: MarathonBuildDay = week.days[d];
 
       if (day.kind === 'rest') {
@@ -830,7 +843,15 @@ export function buildMarathonSchedule(
           workout,
         });
       } else if (day.kind === 'subT') {
-        const workout = buildMarathonSubTWorkout(day, paces, unit, locale);
+        const workout = buildMarathonSubTWorkout(
+          {
+            ...day,
+            totalDurationMin: getSubTDurationMin(day, paces[day.paceColumn]),
+          },
+          paces,
+          unit,
+          locale,
+        );
         sessions.push({
           date,
           week: week.weekNumber,
@@ -839,7 +860,7 @@ export function buildMarathonSchedule(
           kind: 'subT',
           title: workout.title,
           notes: workout.notes,
-          durationMin: day.totalDurationMin,
+          durationMin: workout.totalDurationMin,
           workout,
         });
       } else if (day.kind === 'marathon_specific') {
@@ -1063,10 +1084,7 @@ export function generateIcs(
     if (session.notes) {
       descParts.push(session.notes);
     }
-    if (session.workout) {
-      descParts.push('');
-      descParts.push(generateIntervalsIcuWorkout(session.workout, unit));
-    }
+
     const description = descParts.join('\n');
 
     lines.push(

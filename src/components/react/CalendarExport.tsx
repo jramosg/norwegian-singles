@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
-import type { WeeklyPlan } from '../../lib/training-plans';
+import { getPlanByHours, type WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -72,11 +72,17 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const sessions = !valid
     ? []
     : marathon
-      ? buildMarathonSchedule(paces, { locale, unit, marathonDate: marathon })
+      ? buildMarathonSchedule(paces, {
+          locale,
+          unit,
+          weeklyHours: input.weeklyHours,
+          marathonWeeks: input.marathonWeeks,
+          marathonDate: marathon,
+        })
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
             scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            weekly,
+            getPlanByHours(input.weeklyHours),
             paces,
             options,
           )

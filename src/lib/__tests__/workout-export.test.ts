@@ -384,3 +384,29 @@ describe('localized CSV export', () => {
     },
   );
 });
+
+it('keeps a short build anchored to the actual weekday and volume', () => {
+  const options = {
+    marathonDate: '2027-04-17',
+    marathonWeeks: 4,
+    unit: 'km',
+    locale: 'es',
+  } as const;
+  const sessions = buildMarathonSchedule(SAMPLE_PACES, {
+    ...options,
+    weeklyHours: 4.5,
+  });
+  expect(sessions).toHaveLength(28);
+  expect(sessions.at(-1)).toMatchObject({
+    kind: 'race',
+    date: '2027-04-17',
+    dayOfWeek: 'saturday',
+  });
+  expect(sessions[0].dayOfWeek).toBe('sunday');
+  const total = (hours: number) =>
+    buildMarathonSchedule(SAMPLE_PACES, {
+      ...options,
+      weeklyHours: hours,
+    }).reduce((sum, s) => sum + s.durationMin, 0);
+  expect(total(4.5)).toBeLessThan(total(9));
+});
