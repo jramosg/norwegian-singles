@@ -13,6 +13,12 @@ import {
 import { localizeMarathonBuildText } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import {
+  isTrueLabsPreview,
+  commitPlanEdit,
+  resetPlan,
+  syncPlanLinks,
+} from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
@@ -223,10 +229,6 @@ const RECOVERY_COPY: Record<
   },
 };
 
-function isTrueLabsPreview() {
-  return import.meta.env.DEV && window.location.hash === '#preview-truelabs';
-}
-
 export default function PlanViewer({ locale }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -246,7 +248,9 @@ function PlanViewerContent({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const editing = draftUnit !== null;
+  const selectedUnit = draftUnit ?? unit;
   const editorId = useId();
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
@@ -289,20 +293,17 @@ function PlanViewerContent({ locale }: Props) {
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
-      if (!urlSucceeded || droppedInvalidMarathonParam) {
-        const qs = encodePlanInput(saved.input);
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}?${qs}`,
-        );
-      }
+      syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
       if (urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
     } else {
       if (urlFailed) {
-        window.history.replaceState(null, '', window.location.pathname);
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.hash,
+        );
         setRecoveryReason('invalid-link');
       } else if (storageReason === 'corrupt-storage') {
         setRecoveryReason('corrupt-storage');
@@ -312,21 +313,21 @@ function PlanViewerContent({ locale }: Props) {
   }, []);
 
   const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    if (editing) {
+      setDraftUnit(nextUnit);
+      return;
+    }
     setUnit(nextUnit);
     if (!plan) return;
     const updatedPlan = applyUnitToPlan(plan, nextUnit);
     setPlan(updatedPlan);
-    savePlan(updatedPlan);
-    const qs = encodePlanInput(updatedPlan.input);
-    window.history.replaceState(null, '', `${window.location.pathname}?${qs}`);
+    commitPlanEdit(updatedPlan);
   };
 
   const handlePlanUpdate = (updatedPlan: SavedPlan) => {
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
-    savePlan(updatedPlan);
-    const qs = encodePlanInput(updatedPlan.input);
-    window.history.replaceState(null, '', `${window.location.pathname}?${qs}`);
+    commitPlanEdit(updatedPlan);
     if (
       (!updatedPlan.input.marathonDate ||
         !parseIsoDate(updatedPlan.input.marathonDate)) &&
@@ -335,7 +336,7 @@ function PlanViewerContent({ locale }: Props) {
       setTab('week');
     }
     setRecoveryReason(null);
-    setEditing(false);
+    setDraftUnit(null);
   };
 
   const handleShare = async () => {
@@ -427,6 +428,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Copied',
       image: 'Image',
       editInputs: 'Edit inputs',
+      reset: 'Reset plan',
+      confirmReset: 'Delete your saved plan and start over?',
       updatePlan: 'Update plan',
       sharePlan: 'Share plan',
       shareImage: 'Share as image',
@@ -443,6 +446,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Copiato',
       image: 'Immagine',
       editInputs: 'Modifica dati',
+      reset: 'Azzera piano',
+      confirmReset: 'Eliminare il piano salvato e ricominciare?',
       updatePlan: 'Aggiorna piano',
       sharePlan: 'Condividi il piano',
       shareImage: 'Condividi come immagine',
@@ -459,6 +464,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Copiado',
       image: 'Imagem',
       editInputs: 'Editar dados',
+      reset: 'Redefinir plano',
+      confirmReset: 'Excluir o plano salvo e recomeçar?',
       updatePlan: 'Atualizar plano',
       sharePlan: 'Compartilhar plano',
       shareImage: 'Compartilhar como imagem',
@@ -475,6 +482,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Copiado',
       image: 'Imagen',
       editInputs: 'Editar datos',
+      reset: 'Restablecer plan',
+      confirmReset: '¿Borrar el plan guardado y empezar de nuevo?',
       updatePlan: 'Actualizar plan',
       sharePlan: 'Compartir plan',
       shareImage: 'Compartir como imagen',
@@ -491,6 +500,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: '복사됨',
       image: '이미지',
       editInputs: '입력 수정',
+      reset: '계획 초기화',
+      confirmReset: '저장된 계획을 삭제하고 처음부터 시작할까요?',
       updatePlan: '플랜 업데이트',
       sharePlan: '플랜 공유',
       shareImage: '이미지로 공유',
@@ -507,6 +518,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Kopiert',
       image: 'Bild',
       editInputs: 'Eingaben ändern',
+      reset: 'Plan zurücksetzen',
+      confirmReset: 'Gespeicherten Plan löschen und neu beginnen?',
       updatePlan: 'Plan aktualisieren',
       sharePlan: 'Plan teilen',
       shareImage: 'Als Bild teilen',
@@ -523,6 +536,8 @@ function PlanViewerContent({ locale }: Props) {
       copied: 'Copié',
       image: 'Image',
       editInputs: 'Modifier les données',
+      reset: 'Réinitialiser le plan',
+      confirmReset: 'Supprimer le plan enregistré et recommencer ?',
       updatePlan: 'Mettre à jour',
       sharePlan: 'Partager le plan',
       shareImage: 'Partager en image',
@@ -582,7 +597,7 @@ function PlanViewerContent({ locale }: Props) {
     return {
       nextPlan: getNextPlan(tier as PlanHours),
       nextPlanUrl: nextHours
-        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}`
+        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
         : null,
     };
   })();
@@ -689,9 +704,9 @@ function PlanViewerContent({ locale }: Props) {
           <button
             type="button"
             className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
-            onClick={() => setEditing((open) => !open)}
+            onClick={() => setDraftUnit(editing ? null : unit)}
             aria-expanded={editing}
-            aria-controls={editorId}
+            aria-controls={editing ? editorId : undefined}
             aria-label={text.editInputs}
           >
             <svg
@@ -809,8 +824,8 @@ function PlanViewerContent({ locale }: Props) {
             {(['km', 'mile'] as const).map((u) => (
               <button
                 key={u}
-                aria-pressed={unit === u}
-                className={`pv-unit-btn ${unit === u ? 'is-active' : ''}`}
+                aria-pressed={selectedUnit === u}
+                className={`pv-unit-btn ${selectedUnit === u ? 'is-active' : ''}`}
                 onClick={() => handleUnitChange(u)}
               >
                 {u === 'km' ? 'KM' : 'MI'}
@@ -830,11 +845,18 @@ function PlanViewerContent({ locale }: Props) {
           <TrainingForm
             locale={locale}
             compact
-            initialValues={{ ...input, unit }}
+            initialValues={{ ...input, unit: selectedUnit }}
             submitLabel={text.updatePlan}
             onSubmitPlan={handlePlanUpdate}
-            onCancel={() => setEditing(false)}
+            onCancel={() => setDraftUnit(null)}
           />
+          <button
+            type="button"
+            className="pv-reset"
+            onClick={() => resetPlan(locale, text.confirmReset)}
+          >
+            {text.reset}
+          </button>
         </section>
       )}
 
@@ -1077,6 +1099,15 @@ function PlanViewerContent({ locale }: Props) {
           background: var(--ink);
           color: var(--color-on-accent);
           border-color: var(--ink);
+        }
+        .pv-reset {
+          margin-top: var(--space-3);
+          color: var(--ink);
+          text-decoration: underline;
+          font-size: var(--text-sm);
+        }
+        @media print {
+          .pv-editor { display: none; }
         }
         .pv-editor {
           background: var(--color-surface);

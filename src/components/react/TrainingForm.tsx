@@ -3,14 +3,7 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import {
-  type FormEvent,
-  useEffect,
-  useState,
-  useId,
-  useMemo,
-  useRef,
-} from 'react';
+import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -286,7 +279,8 @@ export default function TrainingForm({
     initial.customDistanceUnit,
   );
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
-  const [unit, setUnit] = useState<'km' | 'mile'>(initial.unit);
+  const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
+  const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -299,13 +293,6 @@ export default function TrainingForm({
   const customDistanceId = useId();
   const marathonDateId = useId();
   const unitLabelId = useId();
-
-  // Keep unit synced with external header toggle when used in compact inline mode.
-  useEffect(() => {
-    if (compact && initialValues?.unit) {
-      setUnit(initialValues.unit);
-    }
-  }, [compact, initialValues?.unit]);
 
   // Earliest selectable marathon date: today (no past dates), unless editing
   // an existing plan that already has an earlier date.
@@ -533,7 +520,7 @@ export default function TrainingForm({
     try {
       const input: UserInput = baseInput;
       const plan = createPlan(input);
-      savePlan(plan);
+      if (!onSubmitPlan) savePlan(plan);
       trackEvent('training_plan_generate', {
         locale,
         raceDistance,
