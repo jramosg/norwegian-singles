@@ -17,9 +17,16 @@ const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
 
+const isErrorPage =
+  currentPath === '/404' ||
+  currentPath === '/404/' ||
+  currentPath === '/404.html';
+
 const localizedPath = (lang: Locale) =>
-  getAlternateSeoPath(currentPath, locale, lang) ||
-  getPathInLocale(currentPath, lang);
+  isErrorPage
+    ? `/${lang}/`
+    : getAlternateSeoPath(currentPath, locale, lang) ||
+      getPathInLocale(currentPath, lang);
 const currentLanguage = languageLabels[locale];
 const languageMenuLabel = {
   en: 'Language',
