@@ -379,3 +379,38 @@ a:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Print ---------- */
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+    min-height: auto;
+  }
+
+  .header,
+  .mobile-menu,
+  .footer,
+  [data-plan-revenue],
+  .methodology-section,
+  .true-labs {
+    display: none !important;
+  }
+
+  .main-content {
+    padding-top: 0 !important;
+  }
+
+  .plan-page {
+    padding: 0 !important;
+  }
+
+  .page-header {
+    margin-bottom: var(--space-4) !important;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0;
+  }
+}

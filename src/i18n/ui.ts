@@ -971,6 +971,8 @@ export const ui = {
     'plan.intervals': 'NS 인터벌',
     'plan.addRace': '레이스 추가',
     'plan.recalculate': '다시 계산',
+    'marathon.print': '인쇄',
+    'plan.hoursPerWeek': '시간/주',
 
     // Days
     'day.monday': '월요일',

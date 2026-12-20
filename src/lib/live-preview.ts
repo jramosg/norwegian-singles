@@ -11,6 +11,7 @@ import {
   type Unit,
   type UserInput,
 } from '../types';
+import { maxCustomDistanceForUnit } from './training-form-validation';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import { formatPace, formatTime, parseTime } from './paces';
 import { getPlanByHours, type WeeklyPlan } from './training-plans';
@@ -74,7 +75,9 @@ function getDistanceMeters(input: UserInput): number | null {
     if (
       typeof input.customDistance !== 'number' ||
       !Number.isFinite(input.customDistance) ||
-      input.customDistance <= 0
+      input.customDistance <= 0 ||
+      input.customDistance >
+        maxCustomDistanceForUnit(input.customDistanceUnit ?? 'km')
     ) {
       return null;
     }

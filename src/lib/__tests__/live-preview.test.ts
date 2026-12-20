@@ -118,3 +118,13 @@ describe('computeLivePreview', () => {
     expect(sunday?.doubleDurationsMin).toEqual([90, 35]);
   });
 });
+it('labels invalid times and excessive custom distances as examples', () => {
+  for (const race of [
+    { raceDistance: '5K', raceTime: '1:11' },
+    { raceDistance: 'custom', customDistance: 550, raceTime: '54:00:00' },
+  ] as const) {
+    const preview = computeLivePreview({ ...race, weeklyHours: 6, unit: 'km' });
+    expect(preview.isSample).toBe(true);
+    expect(preview.effectiveRaceTime).toBe('20:00');
+  }
+});
