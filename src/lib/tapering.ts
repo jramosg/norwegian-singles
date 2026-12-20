@@ -247,8 +247,6 @@ export const REVERSE_TAPER_HALF: TaperPlan = {
   ],
 };
 
-import { getDisplayDayIndices, type WeekStart } from './training-plans';
-
 /**
  * Get taper plan for a given race type.
  */
@@ -264,15 +262,4 @@ export function getTaperPlan(race: TaperTargetRace): TaperPlan {
 export function getReverseTaperPlan(race: TaperTargetRace): TaperPlan {
   if (race === '10k') return REVERSE_TAPER_10K;
   return REVERSE_TAPER_HALF;
-}
-
-/**
- * Return taper days rotated to match the user's preferred week start
- * without changing which weekday owns each session.
- */
-export function getOrderedTaperDays(
-  plan: TaperPlan,
-  weekStart: WeekStart = 'monday',
-): TaperDay[] {
-  return getDisplayDayIndices(weekStart).map((idx) => plan.days[idx]);
 }

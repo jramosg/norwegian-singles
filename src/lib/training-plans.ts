@@ -631,8 +631,17 @@ export function buildAdaptedWeeklyPlan(
     ) as WeeklyPlan['days'];
   }
 
+  const minutes = adaptedDays.reduce(
+    (sum, day) => sum + getSessionMinutes(day),
+    0,
+  );
+  const actualHours = minutes / 60;
   return {
-    ...base,
+    hours: actualHours,
+    label:
+      runDays === defaultDays
+        ? base.label
+        : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,
   };
 }

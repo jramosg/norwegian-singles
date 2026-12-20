@@ -41,18 +41,18 @@ const W = 1080;
 const H = 1350;
 
 const COLORS = {
-  bgTop: '#141417',
-  bgBottom: '#0a0a0b',
-  surface: '#1c1c1f',
-  border: 'rgba(255,255,255,0.08)',
-  textPrimary: '#fafafa',
-  textSecondary: '#a1a1aa',
-  textMuted: '#71717a',
-  accent: '#ef4444',
+  bgTop: '#f2f5f8',
+  bgBottom: '#e7eef4',
+  surface: '#ffffff',
+  border: 'rgba(13, 34, 54, 0.1)',
+  textPrimary: '#0d2236',
+  textSecondary: '#3d4f62',
+  textMuted: '#56677a',
+  accent: '#c8102e',
 };
 
-const FONT = `-apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', sans-serif`;
-const MONO = `'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace`;
+const FONT = `'Schibsted Grotesk Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif`;
+const MONO = FONT;
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -69,6 +69,56 @@ function roundRect(
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+function drawNordicFlagBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius = 8,
+): void {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.clip();
+
+  // Red field
+  ctx.fillStyle = '#c8102e';
+  ctx.fillRect(x, y, w, h);
+
+  // White Nordic cross (Norwegian flag 22:16 proportions)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y + (h * 6) / 16, w, (h * 4) / 16);
+  ctx.fillRect(x + (w * 6) / 22, y, (w * 4) / 22, h);
+
+  // Deep fjord ink / navy cross
+  ctx.fillStyle = '#0d2236';
+  ctx.fillRect(x, y + (h * 7) / 16, w, (h * 2) / 16);
+  ctx.fillRect(x + (w * 7) / 22, y, (w * 2) / 22, h);
+
+  ctx.restore();
+
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.stroke();
+}
+
+function clampLabel(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  maxWidth: number,
+): string {
+  if (ctx.measureText(label).width <= maxWidth) return label;
+  const ellipsis = '…';
+  let end = label.length;
+  while (end > 0) {
+    const candidate = `${label.slice(0, end).trimEnd()}${ellipsis}`;
+    if (ctx.measureText(candidate).width <= maxWidth) return candidate;
+    end -= 1;
+  }
+  return ellipsis;
 }
 
 const T = {
@@ -130,20 +180,19 @@ export function renderPlanCard(
 
   // Accent glow top-left
   const glow = ctx.createRadialGradient(180, 120, 0, 180, 120, 720);
-  glow.addColorStop(0, 'rgba(239,68,68,0.18)');
-  glow.addColorStop(1, 'rgba(239,68,68,0)');
+  glow.addColorStop(0, 'rgba(200, 16, 46, 0.08)');
+  glow.addColorStop(1, 'rgba(200, 16, 46, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   const pad = 90;
 
-  // Header: flag + wordmark
+  // Header: Nordic flag badge + wordmark
+  drawNordicFlagBadge(ctx, pad, 126, 66, 48);
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `60px ${FONT}`;
-  ctx.fillText('🇳🇴', pad, 175);
   ctx.fillStyle = COLORS.textPrimary;
   ctx.font = `800 52px ${FONT}`;
-  ctx.fillText('NORWEGIAN SINGLES', pad + 90, 168);
+  ctx.fillText('NORWEGIAN SINGLES', pad + 88, 168);
 
   // Subtitle
   ctx.fillStyle = COLORS.textSecondary;
@@ -189,6 +238,7 @@ export function renderPlanCard(
   data.rows.forEach((row, i) => {
     const cy = panelY + panelPadY + i * rowH + rowH / 2;
     const innerX = panelX + 56;
+    const rightX = panelX + panelW - 56;
 
     // colored dot
     ctx.fillStyle = row.color;
@@ -196,21 +246,35 @@ export function renderPlanCard(
     ctx.arc(innerX + 9, cy, 10, 0, Math.PI * 2);
     ctx.fill();
 
+    // Measure right-aligned value + unit before drawing label so localized
+    // labels never overlap pace values.
+    ctx.font = `300 ${hasSchedule ? 26 : 30}px ${FONT}`;
+    const unitW = ctx.measureText(` ${data.unitLabel}`).width;
+    ctx.font = `800 ${hasSchedule ? 46 : 52}px ${MONO}`;
+    const valueW = ctx.measureText(row.value).width;
+
+    const labelX = innerX + 44;
+    const minGap = 24;
+    const maxLabelWidth = Math.max(
+      80,
+      rightX - unitW - valueW - minGap - labelX,
+    );
+
     // label
     ctx.fillStyle = COLORS.textPrimary;
     ctx.font = `600 ${hasSchedule ? 36 : 40}px ${FONT}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText(row.label, innerX + 44, cy);
+    const labelText = clampLabel(ctx, row.label, maxLabelWidth);
+    ctx.fillText(labelText, labelX, cy, maxLabelWidth);
 
     // value (right-aligned) + unit
     ctx.textAlign = 'right';
     ctx.font = `300 ${hasSchedule ? 26 : 30}px ${FONT}`;
     ctx.fillStyle = COLORS.textMuted;
-    const unitW = ctx.measureText(` ${data.unitLabel}`).width;
-    ctx.fillText(` ${data.unitLabel}`, panelX + panelW - 56, cy + 1);
+    ctx.fillText(` ${data.unitLabel}`, rightX, cy + 1);
     ctx.font = `800 ${hasSchedule ? 46 : 52}px ${MONO}`;
     ctx.fillStyle = row.color;
-    ctx.fillText(row.value, panelX + panelW - 56 - unitW, cy);
+    ctx.fillText(row.value, rightX - unitW, cy);
     ctx.textAlign = 'left';
 
     // row divider
@@ -299,13 +363,13 @@ export function planCardBlob(
 
 /**
  * Share the card as an image file (Web Share API) where supported, otherwise
- * download it. Returns 'shared' | 'downloaded' | 'failed'.
+ * download it. Cancellation leaves the UI unchanged.
  */
 export async function sharePlanCard(
   data: PlanCardData,
   locale: Locale,
   shareUrl: string,
-): Promise<'shared' | 'downloaded' | 'failed'> {
+): Promise<'shared' | 'downloaded' | 'failed' | 'cancelled'> {
   try {
     // Web fonts must be ready before drawing or the canvas falls back to serif.
     if (document.fonts?.ready) await document.fonts.ready;
@@ -339,7 +403,29 @@ export async function sharePlanCard(
     a.remove();
     URL.revokeObjectURL(objectUrl);
     return 'downloaded';
-  } catch {
-    return 'failed';
+  } catch (err) {
+    return isAbortError(err) ? 'cancelled' : 'failed';
   }
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+export async function sharePlanLink(url: string) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ url });
+      return 'native';
+    } catch (error) {
+      if (isAbortError(error)) return 'cancelled';
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return 'clipboard';
 }

@@ -74,7 +74,7 @@ const en: EngagementCopy = {
       },
       {
         title: 'Server logs',
-        text: 'Like any website, our server records standard request logs (such as the page requested and the time). When you click a shop or support link, we log which link was clicked, on which page and in which language, without cookies or personal identifiers, so we know which recommendations are useful.',
+        text: 'Like any website, our server records standard request logs (such as the page requested and the time). When you click a shop or support link, we log which link was clicked, on which page and in which language, without cookies or personal identifiers, so we know which recommendations are useful. We also log calculator starts, plan generation, sharing, printing and language changes. Details may include race distance and weekly hours.',
       },
       {
         title: 'Retest reminder emails',
@@ -136,7 +136,7 @@ const es: EngagementCopy = {
       },
       {
         title: 'Registros del servidor',
-        text: 'Como cualquier sitio web, nuestro servidor guarda registros estándar de las solicitudes (como la página solicitada y la hora). Cuando haces clic en un enlace de tienda o de apoyo, registramos qué enlace se pulsó, en qué página y en qué idioma, sin cookies ni identificadores personales, para saber qué recomendaciones son útiles.',
+        text: 'Como cualquier sitio web, nuestro servidor guarda registros estándar de las solicitudes (como la página solicitada y la hora). Cuando haces clic en un enlace de tienda o de apoyo, registramos qué enlace se pulsó, en qué página y en qué idioma, sin cookies ni identificadores personales, para saber qué recomendaciones son útiles. También registramos el inicio del cálculo, la generación de planes, el uso de las opciones de compartir e imprimir y los cambios de idioma. Podemos incluir la distancia y las horas semanales.',
       },
       {
         title: 'Correos del recordatorio de repetición del test',
@@ -197,7 +197,7 @@ const ko: EngagementCopy = {
       },
       {
         title: '서버 로그',
-        text: '다른 웹사이트와 마찬가지로 저희 서버는 요청한 페이지와 시간 같은 표준 요청 로그를 기록합니다. 쇼핑 링크나 후원 링크를 클릭하면 쿠키나 개인 식별자 없이 어떤 링크를 어느 페이지에서 어떤 언어로 클릭했는지를 기록하여, 어떤 추천이 유용한지 파악합니다.',
+        text: '다른 웹사이트와 마찬가지로 저희 서버는 요청한 페이지와 시간 같은 표준 요청 로그를 기록합니다. 쇼핑 링크나 후원 링크를 클릭하면 쿠키나 개인 식별자 없이 어떤 링크를 어느 페이지에서 어떤 언어로 클릭했는지를 기록하여, 어떤 추천이 유용한지 파악합니다. 계산기 사용 시작, 플랜 생성, 공유, 인쇄 및 언어 변경도 기록합니다. 대회 거리와 주간 훈련 시간이 포함될 수 있습니다.',
       },
       {
         title: '재측정 알림 이메일',
@@ -260,7 +260,7 @@ const de: EngagementCopy = {
       },
       {
         title: 'Server-Logs',
-        text: 'Wie jede Website protokolliert unser Server Standard-Anfragen (etwa die aufgerufene Seite und die Uhrzeit). Wenn du auf einen Shop- oder Unterstützungslink klickst, protokollieren wir, welcher Link auf welcher Seite und in welcher Sprache angeklickt wurde, ohne Cookies und ohne persönliche Kennungen, damit wir wissen, welche Empfehlungen nützlich sind.',
+        text: 'Wie jede Website protokolliert unser Server Standard-Anfragen (etwa die aufgerufene Seite und die Uhrzeit). Wenn du auf einen Shop- oder Unterstützungslink klickst, protokollieren wir, welcher Link auf welcher Seite und in welcher Sprache angeklickt wurde, ohne Cookies und ohne persönliche Kennungen, damit wir wissen, welche Empfehlungen nützlich sind. Wir erfassen auch den Start der Berechnung, das Erstellen, Teilen und Drucken von Plänen sowie Sprachwechsel. Dazu können Wettkampfdistanz und Wochenstunden gehören.',
       },
       {
         title: 'E-Mails zur Erinnerung an den erneuten Test',
@@ -322,7 +322,7 @@ const fr: EngagementCopy = {
       },
       {
         title: 'Journaux du serveur',
-        text: 'Comme tout site web, notre serveur enregistre des journaux de requêtes standard (comme la page demandée et l’heure). Quand tu cliques sur un lien vers une boutique ou de soutien, nous enregistrons quel lien a été cliqué, sur quelle page et dans quelle langue, sans cookies ni identifiants personnels, afin de savoir quelles recommandations sont utiles.',
+        text: 'Comme tout site web, notre serveur enregistre des journaux de requêtes standard (comme la page demandée et l’heure). Quand tu cliques sur un lien vers une boutique ou de soutien, nous enregistrons quel lien a été cliqué, sur quelle page et dans quelle langue, sans cookies ni identifiants personnels, afin de savoir quelles recommandations sont utiles. Nous enregistrons aussi le début du calcul, la création, le partage et l’impression des plans et les changements de langue. La distance et les heures par semaine peuvent être incluses.',
       },
       {
         title: 'E-mails de rappel pour refaire un test',
@@ -384,7 +384,7 @@ const it: EngagementCopy = {
       },
       {
         title: 'Log del server',
-        text: 'Come qualsiasi sito web, il nostro server registra i log standard delle richieste (come la pagina richiesta e l’orario). Quando clicchi su un link a un negozio o di sostegno, registriamo quale link è stato cliccato, su quale pagina e in quale lingua, senza cookie né identificatori personali, per sapere quali consigli sono utili.',
+        text: 'Come qualsiasi sito web, il nostro server registra i log standard delle richieste (come la pagina richiesta e l’orario). Quando clicchi su un link a un negozio o di sostegno, registriamo quale link è stato cliccato, su quale pagina e in quale lingua, senza cookie né identificatori personali, per sapere quali consigli sono utili. Registriamo anche l’avvio del calcolo, la creazione, la condivisione e la stampa dei piani e i cambi di lingua. Possiamo includere distanza e ore settimanali.',
       },
       {
         title: 'E-mail del promemoria per rifare il test',
@@ -445,7 +445,7 @@ const ptBR: EngagementCopy = {
       },
       {
         title: 'Registros do servidor',
-        text: 'Como qualquer site, nosso servidor registra logs padrão de requisições (como a página solicitada e o horário). Quando você clica em um link de loja ou de apoio, registramos qual link foi clicado, em qual página e em qual idioma, sem cookies nem identificadores pessoais, para sabermos quais recomendações são úteis.',
+        text: 'Como qualquer site, nosso servidor registra logs padrão de requisições (como a página solicitada e o horário). Quando você clica em um link de loja ou de apoio, registramos qual link foi clicado, em qual página e em qual idioma, sem cookies nem identificadores pessoais, para sabermos quais recomendações são úteis. Também registramos o início do cálculo, a criação, o compartilhamento e a impressão dos planos e as mudanças de idioma. Podemos incluir a distância e as horas semanais.',
       },
       {
         title: 'E-mails do lembrete de novo teste',

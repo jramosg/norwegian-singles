@@ -146,17 +146,17 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'share.caption': 'Mis ritmos sub-umbral 🇳🇴',
-  'schedule.controls': 'Controles de horario',
+  'schedule.controls': 'Personalizar semana',
   'schedule.days': 'Días',
   'schedule.daysAria': 'Días de entrenamiento por semana',
   'schedule.longRun': 'Tirada larga',
   'schedule.longRunAria': 'Día de tirada larga',
-  'schedule.weekStart': 'Inicio semana',
+  'schedule.weekStart': 'Inicio de semana',
   'schedule.weekStartAria': 'Primer día de la semana',
   'schedule.undo': 'Deshacer',
   'schedule.reset': 'Restablecer',
   'schedule.swap': 'Cambiar',
-  'schedule.swapHere': 'Mover aquí',
+  'schedule.swapHere': 'Cambiar aquí',
   'schedule.cancelSwap': 'Cancelar',
   'schedule.swapWithAria': 'Intercambiar {from} con {to}',
   'schedule.selectSwapAria': 'Seleccionar {day} para intercambiar',
@@ -167,6 +167,7 @@ export const appUiEs = {
     'Tienes sesiones Sub-T en días seguidos ({days}). Norwegian Singles recomienda al menos un día fácil o de descanso entre sesiones Sub-T para recuperar bien.',
   'schedule.cardTitle': 'Semana personalizada',
   'schedule.daysShort': '{days}d',
+  'marathon.print': 'Imprimir',
 } satisfies AppUi;
 
 export const appUiDe = {

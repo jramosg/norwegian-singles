@@ -992,6 +992,8 @@ export const ui = {
       'Sub-T 훈련이 연속된 요일({days})에 배치되었습니다. Norwegian Singles에서는 회복을 위해 Sub-T 세션 사이에 최소 하루의 이지 런 또는 휴식을 권장합니다.',
     'schedule.cardTitle': '주간 일정',
     'schedule.daysShort': '{days}일',
+    'marathon.print': '인쇄',
+    'plan.hoursPerWeek': '시간/주',
 
     // Days
     'day.monday': '월요일',

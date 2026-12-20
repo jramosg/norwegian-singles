@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   getTaperPlan,
   getReverseTaperPlan,
-  getOrderedTaperDays,
   TAPER_10K,
   REVERSE_TAPER_10K,
   TAPER_HALF,
@@ -70,22 +69,5 @@ describe('getReverseTaperPlan', () => {
   });
   it('returns HM recovery for half', () => {
     expect(getReverseTaperPlan('half')).toBe(REVERSE_TAPER_HALF);
-  });
-});
-
-describe('getOrderedTaperDays', () => {
-  it('keeps Monday-Sunday order by default', () => {
-    const days = getOrderedTaperDays(TAPER_10K, 'monday');
-    expect(days[0].day).toBe('Monday');
-    expect(days[6].day).toBe('Sunday');
-    expect(days[6].kind).toBe('race');
-  });
-
-  it('rotates to Sunday-Saturday when weekStart is sunday while preserving weekday ownership', () => {
-    const days = getOrderedTaperDays(TAPER_10K, 'sunday');
-    expect(days[0].day).toBe('Sunday');
-    expect(days[0].kind).toBe('race');
-    expect(days[1].day).toBe('Monday');
-    expect(days[6].day).toBe('Saturday');
   });
 });

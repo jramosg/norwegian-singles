@@ -12,15 +12,20 @@ import {
   type WeekStart,
 } from '../types';
 import { parseIsoDate } from './marathon-build';
-import { isDefaultDayOrder, isValidDayOrder } from './training-plans';
+import {
+  isDefaultDayOrder,
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+} from './training-plans';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
-const validRunDays = new Set<number>([4, 5, 6, 7]);
+const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
 function parseDayOrderParam(raw: string | null): number[] | undefined {
   if (!raw) return undefined;
   const parts = raw.includes(',') ? raw.split(',') : raw.split('');
-  if (parts.length !== 7) return undefined;
+  if (parts.length !== 7 || !parts.every((part) => /^[0-6]$/.test(part)))
+    return undefined;
   const parsed = parts.map((p) => Number(p));
   if (!isValidDayOrder(parsed) || isDefaultDayOrder(parsed)) return undefined;
   return parsed;

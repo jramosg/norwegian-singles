@@ -10,6 +10,7 @@ import {
   getDefaultRunDays,
   getDisplayDayIndices,
   getSubTVolumeRatio,
+  getSessionMinutes,
   hasAdjacentSubT,
   isDefaultDayOrder,
   isValidDayOrder,
@@ -255,4 +256,19 @@ describe('adjacent Sub-T detection and day ordering helpers', () => {
     expect(isDefaultDayOrder([0, 1, 2, 3, 4, 5, 6])).toBe(true);
     expect(isDefaultDayOrder([1, 0, 2, 3, 4, 5, 6])).toBe(false);
   });
+});
+
+it('reports actual training volume after changing running frequency', () => {
+  const shorter = buildAdaptedWeeklyPlan(9, { runDays: 4 });
+  expect(shorter.hours).toBe(5.5);
+  expect(shorter.label).toBe('5.5 h/week');
+  for (const hours of PLAN_HOURS) {
+    for (const runDays of [4, 5, 6, 7] as const) {
+      const adapted = buildAdaptedWeeklyPlan(hours, { runDays });
+      expect(adapted.hours * 60).toBeCloseTo(
+        adapted.days.reduce((sum, d) => sum + getSessionMinutes(d), 0),
+      );
+      expect(getDefaultRunDays(adapted)).toBe(runDays);
+    }
+  }
 });

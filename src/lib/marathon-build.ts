@@ -13,8 +13,6 @@
  *  bold = races
  */
 
-import { getDisplayDayIndices, type WeekStart } from './training-plans';
-
 export interface MBEasyDay {
   kind: 'easy';
   durationMin: number;
@@ -566,18 +564,4 @@ export function getWeeksToMarathon(marathonDateStr: string): number {
   const today = new Date();
   const diffDays = diffCalendarDays(marathon, today);
   return Math.max(0, Math.floor(diffDays / 7));
-}
-
-/**
- * Return a marathon build week's days rotated to match the user's preferred
- * week start, preserving each entry's original weekday index (0=Mon … 6=Sun).
- */
-export function getOrderedMarathonWeekDays(
-  week: MarathonBuildWeek,
-  weekStart: WeekStart = 'monday',
-): Array<{ weekdayIndex: number; day: MarathonBuildDay }> {
-  return getDisplayDayIndices(weekStart).map((weekdayIndex) => ({
-    weekdayIndex,
-    day: week.days[weekdayIndex],
-  }));
 }
