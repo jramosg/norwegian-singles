@@ -33,7 +33,11 @@ import {
 } from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
-import { getPlanByHours } from '../../lib/training-plans';
+import { getAvailableBuildWeeks } from '../../lib/marathon-build';
+import {
+  buildAdaptedWeeklyPlan,
+  getPlanByHours,
+} from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
@@ -241,6 +245,11 @@ export default function TrainingForm({
   const unitLabelId = useId();
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
+  const marathonWeeks = marathonDate
+    ? marathonDate === initialValues?.marathonDate
+      ? (initialValues.marathonWeeks ?? 15)
+      : getAvailableBuildWeeks(marathonDate)
+    : undefined;
 
   const weeklyHours = Number(weeklyHoursRaw);
   const validHours = isValidWeeklyHours(weeklyHours);
@@ -274,11 +283,13 @@ export default function TrainingForm({
       weeklyHours: matchedPlan.hours,
       unit,
       marathonDate: marathonDate || undefined,
+      marathonWeeks,
     }),
     [
       customDistance,
       customDistanceUnit,
       marathonDate,
+      marathonWeeks,
       matchedPlan.hours,
       raceDistance,
       raceTime,
@@ -402,6 +413,8 @@ export default function TrainingForm({
       cancel: 'Cancel',
       marathonDateLabel: 'Marathon date (optional)',
       marathonDateHint: 'Generates a 15-week build plan.',
+      marathonLeadTime: (weeks: number) =>
+        `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
     },
     it: {
       raceDistance: 'Distanza di gara',
@@ -417,6 +430,8 @@ export default function TrainingForm({
       cancel: 'Annulla',
       marathonDateLabel: 'Data della maratona (facoltativa)',
       marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+      marathonLeadTime: (weeks: number) =>
+        `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
     },
     'pt-BR': {
       raceDistance: 'Distância da prova',
@@ -432,6 +447,8 @@ export default function TrainingForm({
       cancel: 'Cancelar',
       marathonDateLabel: 'Data da maratona (opcional)',
       marathonDateHint: 'Gera uma preparação de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
     },
     es: {
       raceDistance: 'Distancia de carrera',
@@ -447,6 +464,8 @@ export default function TrainingForm({
       cancel: 'Cancelar',
       marathonDateLabel: 'Fecha del maratón (opcional)',
       marathonDateHint: 'Genera un plan de 15 semanas.',
+      marathonLeadTime: (weeks: number) =>
+        `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
     },
     ko: {
       raceDistance: '레이스 거리',
@@ -462,6 +481,8 @@ export default function TrainingForm({
       cancel: '취소',
       marathonDateLabel: '마라톤 날짜(선택)',
       marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+      marathonLeadTime: (weeks: number) =>
+        `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
     },
     de: {
       raceDistance: 'Renndistanz',
@@ -477,6 +498,8 @@ export default function TrainingForm({
       cancel: 'Abbrechen',
       marathonDateLabel: 'Marathon-Datum (optional)',
       marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+      marathonLeadTime: (weeks: number) =>
+        `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
     },
     fr: {
       raceDistance: 'Distance de course',
@@ -492,6 +515,8 @@ export default function TrainingForm({
       cancel: 'Annuler',
       marathonDateLabel: 'Date du marathon (optionnel)',
       marathonDateHint: 'Génère un plan de 15 semaines.',
+      marathonLeadTime: (weeks: number) =>
+        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
     },
   }[locale];
 
@@ -650,7 +675,12 @@ export default function TrainingForm({
               <p className="form-hint tf-hours-hint">
                 {T.hoursHint}{' '}
                 <strong>
-                  {formatWeeklyPlanLabel(matchedPlan.label, locale)}
+                  {formatWeeklyPlanLabel(
+                    compact && initialValues?.runDays
+                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
+                      : matchedPlan.label,
+                    locale,
+                  )}
                 </strong>
               </p>
             )}
@@ -685,8 +715,12 @@ export default function TrainingForm({
               </p>
             )}
             {!marathonDateError && (
-              <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
-            )}
+              <p className="form-hint tf-hours-hint">
+                {marathonWeeks && marathonWeeks < 15
+                  ? T.marathonLeadTime(marathonWeeks)
+                  : T.marathonDateHint}
+              </p>
+            )}{' '}
           </div>
         </div>
         {!compact && (
