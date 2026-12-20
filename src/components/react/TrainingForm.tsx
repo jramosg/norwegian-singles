@@ -3,7 +3,7 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
+import { type SubmitEvent, useState, useId, useMemo, useRef } from 'react';
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
@@ -25,11 +25,29 @@ import {
   estimateRaceTime,
 } from '../../lib/vdot';
 import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
+import {
+  getLocalTodayISO,
+  isValidRaceSpeed,
+  PlanValidationError,
+} from '../../lib/race-validation';
+import {
+  focusFirstInvalidField,
+  mapErrorCodeToField,
+  maxCustomDistanceForUnit,
+  minCustomDistanceForUnit,
+  isValidWeeklyHours,
+  MIN_PLAN_HOURS,
+  MAX_PLAN_HOURS,
+  validateTrainingFormInput,
+  type TrainingFormField,
+  type TrainingFormFieldErrors,
+} from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getPlanByHours } from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
 interface Props {
   locale: Locale;
@@ -198,9 +216,6 @@ const RACE_OPTIONS = [
   meters: number;
 }>;
 
-const minCustomDistance = (unit: Unit) =>
-  unit === 'mile' ? MIN_CUSTOM_DISTANCE_METERS / 1609.344 : 0.8;
-
 const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
 
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
@@ -260,25 +275,35 @@ export default function TrainingForm({ locale }: Props) {
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState('6');
   const [unit, setUnit] = useState<'km' | 'mile'>('km');
   const [marathonDate, setMarathonDate] = useState('');
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [distanceOpen, setDistanceOpen] = useState(false);
   const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
   const startedRef = useRef(false);
+  const raceTimeRef = useRef<HTMLInputElement>(null);
+  const customDistanceRef = useRef<HTMLInputElement>(null);
+  const marathonDateRef = useRef<HTMLInputElement>(null);
+  const hoursRef = useRef<HTMLInputElement>(null);
+  const hoursErrorId = useId();
   const hoursId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
+  const raceTimeErrorId = useId();
   const customDistanceId = useId();
+  const customDistanceErrorId = useId();
   const marathonDateId = useId();
+  const marathonDateErrorId = useId();
   const unitLabelId = useId();
 
-  // Earliest selectable marathon date: today (no past dates).
-  const todayISO = new Date().toISOString().slice(0, 10);
+  // Earliest selectable marathon date: today in the user's local calendar.
+  const todayISO = getLocalTodayISO();
 
-  const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
+  const weeklyHours = Number(weeklyHoursRaw);
+  const validHours = isValidWeeklyHours(weeklyHours);
   const matchedPlan = getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
-  const customDistanceMin = minCustomDistance(customDistanceUnit);
+  const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
+  const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
 
   const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
   const selectedDistance = RACE_OPTIONS.find(
@@ -323,7 +348,7 @@ export default function TrainingForm({ locale }: Props) {
 
   // Live pace preview
   const preview = useMemo(() => {
-    if (!raceTime) return null;
+    if (!raceTime || !validHours) return null;
     try {
       const fiveK = resolve5KSeconds(baseInput);
       if (!fiveK || fiveK <= 0) return null;
@@ -338,7 +363,7 @@ export default function TrainingForm({ locale }: Props) {
     } catch {
       return null;
     }
-  }, [baseInput, raceTime, unit]);
+  }, [baseInput, raceTime, unit, validHours]);
 
   const trackFormStart = () => {
     if (startedRef.current) return;
@@ -350,8 +375,7 @@ export default function TrainingForm({ locale }: Props) {
     });
   };
 
-  const raceTimePlaceholder =
-    raceDistance === '42K' || raceDistance === '21K' ? 'h:mm:ss' : 'mm:ss';
+  const raceTimePlaceholder = 'mm:ss / h:mm:ss';
 
   const sessionPreview = useMemo(() => {
     if (!preview) return [];
@@ -420,6 +444,7 @@ export default function TrainingForm({ locale }: Props) {
         distMeters = DISTANCE_METERS[raceDistance];
       }
       if (distMeters < MIN_CUSTOM_DISTANCE_METERS) return null;
+      if (!isValidRaceSpeed(distMeters, totalSeconds)) return null;
 
       const vdot = calculateVDOT(distMeters, totalSeconds);
       if (!vdot || vdot <= 0) return null;
@@ -437,58 +462,64 @@ export default function TrainingForm({ locale }: Props) {
     }
   }, [raceDistance, raceTime, customDistance, customDistanceUnit, locale]);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const clearFieldError = (...fields: TrainingFormField[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const field of fields) {
+        if (next[field]) {
+          delete next[field];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const focusField = (field: TrainingFormField | null) => {
+    focusFirstInvalidField(field, {
+      raceTime: raceTimeRef.current,
+      customDistance: customDistanceRef.current,
+      weeklyHours: hoursRef.current,
+      marathonDate: marathonDateRef.current,
+    });
+  };
+
+  const raceTimeError = fieldErrors.raceTime
+    ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
+        distance: raceDistance,
+        distanceLabel: selectedDistance?.labels[locale],
+      })
+    : '';
+  const customDistanceError = fieldErrors.customDistance
+    ? getTrainingFormErrorMessage(fieldErrors.customDistance, locale)
+    : '';
+  const hoursError = validHours
+    ? ''
+    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+  const marathonDateError = fieldErrors.marathonDate
+    ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
+    : '';
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
 
-    if (!raceTime) {
-      setError(
-        {
-          en: 'Enter a recent race time',
-          it: 'Inserisci un tempo di gara recente',
-          'pt-BR': 'Informe um tempo de prova recente',
-          es: 'Introduce una marca reciente',
-          ko: '최근 레이스 기록을 입력하세요',
-          de: 'Gib eine aktuelle Rennzeit ein',
-          fr: 'Saisis un temps de course récent',
-        }[locale],
-      );
-      return;
-    }
-    if (!parseTime(raceTime)) {
-      setError(
-        {
-          en: 'Invalid time format',
-          it: 'Formato del tempo non valido',
-          'pt-BR': 'Formato de tempo inválido',
-          es: 'Formato inválido',
-          ko: '시간 형식이 올바르지 않습니다',
-          de: 'Ungültiges Zeitformat',
-          fr: 'Format de temps invalide',
-        }[locale],
-      );
-      return;
-    }
-    if (
-      raceDistance === 'custom' &&
-      (!Number.isFinite(customDistance) ||
-        customDistance < customDistanceMin ||
-        customDistance > (customDistanceUnit === 'mile' ? 300 : 500))
-    ) {
-      setError(
-        {
-          en: 'Enter a valid custom distance',
-          it: 'Inserisci una distanza personalizzata valida',
-          'pt-BR': 'Informe uma distância personalizada válida',
-          es: 'Introduce una distancia personalizada válida',
-          ko: '올바른 사용자 지정 거리를 입력하세요',
-          de: 'Gib eine gültige eigene Distanz ein',
-          fr: 'Saisis une distance personnalisée valide',
-        }[locale],
-      );
+    const { errors, firstInvalidField } = validateTrainingFormInput({
+      raceDistance,
+      raceTime,
+      customDistanceRaw,
+      customDistanceUnit,
+      weeklyHoursRaw,
+      marathonDate,
+    });
+
+    if (firstInvalidField) {
+      setFieldErrors(errors);
+      focusField(firstInvalidField);
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const input: UserInput = baseInput;
@@ -504,8 +535,12 @@ export default function TrainingForm({ locale }: Props) {
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      const code =
+        err instanceof PlanValidationError ? err.code : 'INVALID_RACE_TIME';
+      const field = mapErrorCodeToField(code);
+      setFieldErrors({ [field]: code });
       setSubmitting(false);
+      focusField(field);
     }
   };
 
@@ -724,7 +759,7 @@ export default function TrainingForm({ locale }: Props) {
 
   return (
     <div className="tf">
-      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
+      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart} noValidate>
         {/* Race Result */}
         <div className="tf-row">
           <div className="form-group">
@@ -758,6 +793,7 @@ export default function TrainingForm({ locale }: Props) {
                       onClick={() => {
                         setRaceDistance(option.value);
                         setDistanceOpen(false);
+                        clearFieldError('raceTime', 'customDistance');
                       }}
                     >
                       {option.labels[locale]}
@@ -772,21 +808,25 @@ export default function TrainingForm({ locale }: Props) {
               {T.raceTime}
             </label>
             <input
+              ref={raceTimeRef}
               id={raceTimeId}
               type="text"
               inputMode="numeric"
-              className="form-input"
+              className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
               placeholder={raceTimePlaceholder}
+              aria-invalid={raceTimeError ? 'true' : undefined}
+              aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
               value={raceTime}
-              onChange={(e) =>
-                setRaceTime(
-                  formatTimeInput(
-                    e.target.value,
-                    raceDistance === '42K' || raceDistance === '21K',
-                  ),
-                )
-              }
+              onChange={(e) => {
+                clearFieldError('raceTime');
+                setRaceTime(formatTimeInput(e.target.value, true));
+              }}
             />
+            {raceTimeError && (
+              <p id={raceTimeErrorId} className="form-error" role="alert">
+                {raceTimeError}
+              </p>
+            )}
           </div>
         </div>
         {raceDistance === 'custom' && (
@@ -796,21 +836,36 @@ export default function TrainingForm({ locale }: Props) {
             </label>
             <div className="tf-hours-input-wrap">
               <input
+                ref={customDistanceRef}
                 id={customDistanceId}
                 type="number"
                 inputMode="decimal"
-                className="form-input tf-hours-input"
+                className={`form-input tf-hours-input${
+                  customDistanceError ? ' is-invalid' : ''
+                }`}
                 min={customDistanceMin}
-                max={customDistanceUnit === 'mile' ? 300 : 500}
+                max={customDistanceMax}
                 step={0.1}
+                aria-invalid={customDistanceError ? 'true' : undefined}
+                aria-describedby={
+                  customDistanceError ? customDistanceErrorId : undefined
+                }
                 value={customDistanceRaw}
-                onChange={(e) => setCustomDistanceRaw(e.target.value)}
+                onChange={(e) => {
+                  clearFieldError('customDistance', 'raceTime');
+                  setCustomDistanceRaw(e.target.value);
+                }}
                 placeholder="15"
               />
               <span className="tf-hours-unit">
                 {customDistanceUnit === 'mile' ? 'mi' : 'km'}
               </span>
             </div>
+            {customDistanceError && (
+              <p id={customDistanceErrorId} className="form-error" role="alert">
+                {customDistanceError}
+              </p>
+            )}
             <div
               className="tf-unit tf-custom-unit"
               role="group"
@@ -824,7 +879,10 @@ export default function TrainingForm({ locale }: Props) {
                   className={`tf-unit-btn ${
                     customDistanceUnit === u ? 'is-active' : ''
                   }`}
-                  onClick={() => setCustomDistanceUnit(u)}
+                  onClick={() => {
+                    clearFieldError('customDistance', 'raceTime');
+                    setCustomDistanceUnit(u);
+                  }}
                 >
                   {u === 'km' ? 'km' : 'mi'}
                 </button>
@@ -841,22 +899,36 @@ export default function TrainingForm({ locale }: Props) {
           </label>
           <div className="tf-hours-input-wrap">
             <input
+              ref={hoursRef}
+              aria-invalid={hoursError ? 'true' : undefined}
+              aria-describedby={hoursError ? hoursErrorId : undefined}
               id={hoursId}
               type="number"
-              className="form-input tf-hours-input"
-              min={4}
-              max={12}
+              className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
+              min={MIN_PLAN_HOURS}
+              max={MAX_PLAN_HOURS}
               step={0.5}
               value={weeklyHoursRaw}
-              onChange={(e) => setWeeklyHoursRaw(e.target.value)}
+              onChange={(e) => {
+                clearFieldError('weeklyHours');
+                setWeeklyHoursRaw(e.target.value);
+              }}
               placeholder="6"
             />
             <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
           </div>
-          <p className="form-hint tf-hours-hint">
-            {T.hoursHint}{' '}
-            <strong>{formatWeeklyPlanLabel(matchedPlan.label, locale)}</strong>
-          </p>
+          {hoursError ? (
+            <p className="form-error" id={hoursErrorId} role="alert">
+              {hoursError}
+            </p>
+          ) : (
+            <p className="form-hint tf-hours-hint">
+              {T.hoursHint}{' '}
+              <strong>
+                {formatWeeklyPlanLabel(matchedPlan.label, locale)}
+              </strong>
+            </p>
+          )}
         </div>
 
         {/* Marathon date */}
@@ -865,13 +937,28 @@ export default function TrainingForm({ locale }: Props) {
             {T.marathonDateLabel}
           </label>
           <input
+            ref={marathonDateRef}
             id={marathonDateId}
             type="date"
-            className="form-input tf-date-input"
+            className={`form-input tf-date-input${
+              marathonDateError ? ' is-invalid' : ''
+            }`}
             min={todayISO}
+            aria-invalid={marathonDateError ? 'true' : undefined}
+            aria-describedby={
+              marathonDateError ? marathonDateErrorId : undefined
+            }
             value={marathonDate}
-            onChange={(e) => setMarathonDate(e.target.value)}
+            onChange={(e) => {
+              clearFieldError('marathonDate');
+              setMarathonDate(e.target.value);
+            }}
           />
+          {marathonDateError && (
+            <p id={marathonDateErrorId} className="form-error" role="alert">
+              {marathonDateError}
+            </p>
+          )}
           <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
         </div>
 
@@ -1042,12 +1129,6 @@ export default function TrainingForm({ locale }: Props) {
           </div>
         )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-
         <button
           type="submit"
           className="btn btn-primary btn-lg"
@@ -1120,7 +1201,6 @@ export default function TrainingForm({ locale }: Props) {
         .dropdown-item:focus-visible {
           background: var(--mist);
           color: var(--color-text-primary);
-          outline: none;
         }
         .tf-hours-input {
           width: 120px;
