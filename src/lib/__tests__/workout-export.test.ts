@@ -410,3 +410,22 @@ it('keeps a short build anchored to the actual weekday and volume', () => {
     }).reduce((sum, s) => sum + s.durationMin, 0);
   expect(total(4.5)).toBeLessThan(total(9));
 });
+
+it('starts on Sunday without moving the workouts to a different weekday', () => {
+  const weekly = getPlanByHours(6);
+  const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+    startDate: '2026-12-20',
+    weeks: 1,
+    locale: 'es',
+    unit: 'km',
+  });
+  expect(sessions[0]).toMatchObject({
+    dayOfWeek: 'sunday',
+    kind: weekly.days[6].kind,
+  });
+  expect(sessions[2]).toMatchObject({
+    dayOfWeek: 'tuesday',
+    kind: 'subT',
+    date: '2026-12-22',
+  });
+});

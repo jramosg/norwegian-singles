@@ -5,6 +5,7 @@ import { getPlanByHours, type WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
+  addDays,
   buildMarathonSchedule,
   buildTaperSchedule,
   buildWeeklySchedule,
@@ -62,13 +63,26 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [scope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
   );
-  const [startDate, setStart] = useState(getUpcomingMonday);
+  const [monday, setMonday] = useState(getUpcomingMonday);
+  const [sunday, setSunday] = useState(() =>
+    addDays(monday, new Date().getDay() === 1 ? 6 : -1),
+  );
+  const sundayFirst =
+    input.weekStart === 'sunday' && (scope === '1w' || scope === '6w');
+  const [startDate, setStart] = sundayFirst
+    ? [sunday, setSunday]
+    : [monday, setMonday];
+  const startLabel = t(
+    sundayFirst ? 'export.startSunday' : 'export.startMonday',
+  );
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const options = { locale, unit, startDate };
   const valid =
-    marathon || (startDate && new Date(startDate + 'T12:00:00').getDay() === 1);
+    marathon ||
+    (startDate &&
+      new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
   const sessions = !valid
     ? []
     : marathon
@@ -156,11 +170,11 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         </label>
         {!marathon && (
           <label>
-            {t('export.startMonday')}
+            {startLabel}
             <input
               type="date"
               required
-              min="1900-01-01"
+              min={sundayFirst ? '1900-01-07' : '1900-01-01'}
               step="7"
               value={startDate}
               aria-invalid={!valid}
@@ -185,7 +199,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           </strong>
         </p>
       ) : (
-        <p role="alert">{t('export.startMonday')}</p>
+        <p role="alert">{startLabel}</p>
       )}
       <p>{t('export.help')}</p>
       {valid && (
@@ -195,7 +209,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
             <label>
               {t('export.session')}
               <select
-                value={index}
+                value={workouts[index] ? index : 0}
                 onChange={(e) => setIndex(Number(e.target.value))}
               >
                 {workouts.map((s, i) => (

@@ -550,14 +550,16 @@ export function buildWeeklySchedule(
   const { unit, locale } = options;
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
   const weeks = Math.max(1, Math.round(options.weeks));
+  const firstDay = (new Date(start + 'T12:00:00').getDay() + 6) % 7;
   const phase = formatWeeklyPlanLabel(weekly.label, locale);
   const sessions: ScheduledSession[] = [];
 
   for (let w = 0; w < weeks; w++) {
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, w * 7 + d);
-      const dayOfWeek = DAYS_OF_WEEK[d];
-      const session = weekly.days[d];
+      const dayIndex = (firstDay + d) % 7;
+      const dayOfWeek = DAYS_OF_WEEK[dayIndex];
+      const session = weekly.days[dayIndex];
 
       if (session.kind === 'rest') {
         sessions.push({

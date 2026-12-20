@@ -1114,6 +1114,7 @@ export const ui = {
       'Apple 캘린더나 Outlook에서 파일을 열거나 컴퓨터에서 Google 캘린더로 가져오세요. 운동 일정은 자동 동기화 없이 한 번만 추가됩니다.',
     'export.more': '다른 형식',
     'export.startMonday': '월요일을 선택하세요',
+    'export.startSunday': '일요일을 선택하세요',
     'export.horizon': '훈련 계획',
     'export.intervalsText': 'Intervals.icu용 복사',
     'export.downloadZwo': 'Zwift 운동',
