@@ -9,6 +9,7 @@ import {
   type Unit,
   type UserInput,
 } from '../types';
+import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
 import { parseIsoDate } from './marathon-build';
 
 const KEY = 'nsm-plan-v2';
@@ -41,6 +42,25 @@ export function isValidUserInput(value: unknown): value is UserInput {
 
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
   if (!isUnit(value.unit)) return false;
+  if (
+    value.runDays !== undefined &&
+    !VALID_RUN_DAYS.some((days) => days === value.runDays)
+  )
+    return false;
+  if (value.dayOrder !== undefined && !isValidDayOrder(value.dayOrder))
+    return false;
+  if (
+    value.weekStart !== undefined &&
+    value.weekStart !== 'monday' &&
+    value.weekStart !== 'sunday'
+  )
+    return false;
+  if (
+    value.longRunDay !== undefined &&
+    value.longRunDay !== 'saturday' &&
+    value.longRunDay !== 'sunday'
+  )
+    return false;
 
   if (
     value.raceDistance !== undefined &&
