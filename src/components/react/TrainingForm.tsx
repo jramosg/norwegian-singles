@@ -53,7 +53,10 @@ import {
 } from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
-import { getPlanByHours } from '../../lib/training-plans';
+import {
+  buildAdaptedWeeklyPlan,
+  getPlanByHours,
+} from '../../lib/training-plans';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
@@ -969,7 +972,12 @@ export default function TrainingForm({
               <p className="form-hint tf-hours-hint">
                 {T.hoursHint}{' '}
                 <strong>
-                  {formatWeeklyPlanLabel(matchedPlan.label, locale)}
+                  {formatWeeklyPlanLabel(
+                    compact && initialValues?.runDays
+                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
+                      : matchedPlan.label,
+                    locale,
+                  )}
                 </strong>
               </p>
             )}
