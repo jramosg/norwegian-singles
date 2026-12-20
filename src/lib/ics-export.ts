@@ -354,6 +354,7 @@ export function generateMarathonBuildIcs(
 
   for (const week of MARATHON_BUILD) {
     const weekStart = getWeekStartDate(marathonDateStr, week.weekNumber);
+    if (!weekStart) continue;
     week.days.forEach((day, dayIndex) => {
       const info = describeMarathonDay(
         week.weekNumber,
