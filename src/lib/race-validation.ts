@@ -6,14 +6,15 @@
 /** Minimum realistic running speed (~13:53/km; slower than walking). */
 export const MIN_RACE_SPEED_MPS = 1.2;
 
-/** Maximum realistic running speed (~2:31/km; faster than world-record pace). */
-export const MAX_RACE_SPEED_MPS = 6.6;
+/** Generous input ceiling for races of 5 km and longer. */
+export const MAX_RACE_SPEED_MPS = 6.8;
 
 export type PlanValidationErrorCode =
   | 'MISSING_RACE_TIME'
   | 'INVALID_RACE_TIME'
   | 'RACE_PACE_OUT_OF_RANGE'
   | 'INVALID_RACE_DISTANCE'
+  | 'INVALID_WEEKLY_HOURS'
   | 'PAST_MARATHON_DATE';
 
 export class PlanValidationError extends Error {
@@ -28,7 +29,7 @@ export class PlanValidationError extends Error {
 
 /**
  * Returns true when the average race speed falls within realistic human bounds
- * (1.2 m/s to 6.6 m/s inclusive).
+ * for the given distance. These are input sanity checks, not performance targets.
  */
 export function isValidRaceSpeed(
   distanceMeters: number,
@@ -44,7 +45,16 @@ export function isValidRaceSpeed(
   }
 
   const speed = distanceMeters / timeSeconds;
-  return speed >= MIN_RACE_SPEED_MPS && speed <= MAX_RACE_SPEED_MPS;
+  // Short races can be much faster than a 5K. Ultras can include walking
+  // and extended stops, which reduce the average over the full event.
+  const ceiling =
+    distanceMeters < 1500
+      ? 8.5
+      : distanceMeters < 5000
+        ? 7.6
+        : MAX_RACE_SPEED_MPS;
+  const floor = distanceMeters > 42195 ? 0.5 : MIN_RACE_SPEED_MPS;
+  return speed >= floor && speed <= ceiling;
 }
 
 /**

@@ -9,7 +9,7 @@
 
 import { MAX_RACE_SPEED_MPS } from './race-validation';
 
-/** Defensive lower bound (~12:38 5K, matching the 6.6 m/s speed bound). */
+/** Defensive lower bound for 5K extrapolation. */
 const MIN_EXTRAPOLATED_5K_SECONDS = Math.ceil(5000 / MAX_RACE_SPEED_MPS);
 
 // [5k_seconds, rep3min, rep6min, rep10min, easy_pace]

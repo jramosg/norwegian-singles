@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { formatTimeInput } from '../paces';
 import type { Locale } from '../../types';
 import {
   getLocalTodayISO,
@@ -22,15 +23,24 @@ const ALL_ERROR_CODES: PlanValidationErrorCode[] = [
   'INVALID_RACE_TIME',
   'RACE_PACE_OUT_OF_RANGE',
   'INVALID_RACE_DISTANCE',
+  'INVALID_WEEKLY_HOURS',
   'PAST_MARATHON_DATE',
 ];
 
 describe('isValidRaceSpeed', () => {
-  it('accepts realistic race speeds within 1.2 to 6.6 m/s', () => {
+  it('accepts realistic race speeds at both distance running bounds', () => {
     expect(isValidRaceSpeed(5000, 1200)).toBe(true); // 20:00 5K
     expect(isValidRaceSpeed(42195, 10800)).toBe(true); // 3:00:00 Marathon
     expect(isValidRaceSpeed(5000, 5000 / MIN_RACE_SPEED_MPS)).toBe(true);
     expect(isValidRaceSpeed(5000, 5000 / MAX_RACE_SPEED_MPS)).toBe(true);
+  });
+
+  it('allows fast short races and slower ultras without accepting impossible splits', () => {
+    expect(isValidRaceSpeed(800, 102)).toBe(true);
+    expect(isValidRaceSpeed(1500, 208)).toBe(true);
+    expect(isValidRaceSpeed(5000, 755)).toBe(true);
+    expect(isValidRaceSpeed(100000, 30 * 3600)).toBe(true);
+    expect(isValidRaceSpeed(800, 60)).toBe(false);
   });
 
   it('rejects unrealistically fast or slow race times', () => {
@@ -61,12 +71,40 @@ describe('local date helpers', () => {
 describe('validateTrainingFormInput', () => {
   const fixedNow = new Date(2026, 4, 10, 12, 0, 0);
 
+  const tenK = {
+    raceDistance: '10K',
+    raceTime: formatTimeInput('1:05:00', true),
+    customDistanceRaw: '',
+    customDistanceUnit: 'km',
+    marathonDate: '',
+  } as const;
+  it.each(['', '0', '-1', '4', '10', '5x', 'Infinity'])(
+    'rejects invalid weekly hours %s',
+    (weeklyHoursRaw) => {
+      const result = validateTrainingFormInput({ ...tenK, weeklyHoursRaw });
+      expect(result.errors).toEqual({ weeklyHours: 'INVALID_WEEKLY_HOURS' });
+      expect(result.firstInvalidField).toBe('weeklyHours');
+    },
+  );
+  it.each(['4.5', '6', '9'])(
+    'preserves hour-long 10K times with valid hours %s',
+    (weeklyHoursRaw) => {
+      expect(tenK.raceTime).toBe('1:05:00');
+      expect(formatTimeInput('10500', true)).toBe('1:05:00');
+      expect(formatTimeInput('5230', true)).toBe('52:30');
+      expect(
+        validateTrainingFormInput({ ...tenK, weeklyHoursRaw }).errors,
+      ).toEqual({});
+    },
+  );
+
   it('returns MISSING_RACE_TIME when race time is empty', () => {
     const res = validateTrainingFormInput({
       raceDistance: '5K',
       raceTime: '',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '',
       now: fixedNow,
     });
@@ -80,6 +118,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '0:30',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '',
       now: fixedNow,
     });
@@ -91,6 +130,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '20:00',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '',
       now: fixedNow,
     });
@@ -106,6 +146,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '20:00',
       customDistanceRaw: '0.2',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '',
       now: fixedNow,
     });
@@ -119,6 +160,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '20:00',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '2026-05-09',
       now: fixedNow,
     });
@@ -132,6 +174,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '2026-05-01',
       now: fixedNow,
     });
@@ -148,6 +191,7 @@ describe('validateTrainingFormInput', () => {
       raceTime: '20:00',
       customDistanceRaw: '',
       customDistanceUnit: 'km',
+      weeklyHoursRaw: '6',
       marathonDate: '2026-09-20',
       now: fixedNow,
     });

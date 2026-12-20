@@ -124,6 +124,7 @@ interface LocalizedErrorTemplates {
   RACE_PACE_OUT_OF_RANGE: string;
   RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE: string;
   INVALID_RACE_DISTANCE: string;
+  INVALID_WEEKLY_HOURS: string;
   PAST_MARATHON_DATE: string;
 }
 
@@ -135,6 +136,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Enter a realistic {distance} time (for example, {fast} or {slow}).',
     INVALID_RACE_DISTANCE: 'Enter a valid custom distance.',
+    INVALID_WEEKLY_HOURS: 'Enter between 4.5 and 9 hours per week.',
     PAST_MARATHON_DATE: 'Choose today or a future marathon date.',
   },
   it: {
@@ -145,6 +147,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Inserisci un tempo realistico per {distance} (ad esempio, {fast} o {slow}).',
     INVALID_RACE_DISTANCE: 'Inserisci una distanza personalizzata valida.',
+    INVALID_WEEKLY_HOURS: 'Inserisci tra 4,5 e 9 ore a settimana.',
     PAST_MARATHON_DATE:
       'Scegli la data di oggi o una data futura per la maratona.',
   },
@@ -156,6 +159,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Informe um tempo realista para {distance} (por exemplo, {fast} ou {slow}).',
     INVALID_RACE_DISTANCE: 'Informe uma distância personalizada válida.',
+    INVALID_WEEKLY_HOURS: 'Informe entre 4,5 e 9 horas por semana.',
     PAST_MARATHON_DATE:
       'Escolha a data de hoje ou uma data futura para a maratona.',
   },
@@ -166,6 +170,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Introduce un tiempo realista para {distance} (por ejemplo, {fast} o {slow}).',
     INVALID_RACE_DISTANCE: 'Introduce una distancia personalizada válida.',
+    INVALID_WEEKLY_HOURS: 'Introduce entre 4,5 y 9 horas semanales.',
     PAST_MARATHON_DATE: 'Elige hoy o una fecha futura para el maratón.',
   },
   ko: {
@@ -176,6 +181,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       '현실적인 {distance} 기록을 입력하세요(예: {fast} 또는 {slow}).',
     INVALID_RACE_DISTANCE: '올바른 사용자 지정 거리를 입력하세요.',
+    INVALID_WEEKLY_HOURS: '주당 4.5시간에서 9시간 사이로 입력하세요.',
     PAST_MARATHON_DATE: '오늘 또는 이후의 마라톤 날짜를 선택하세요.',
   },
   de: {
@@ -186,6 +192,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Gib eine realistische {distance}-Zeit ein (z. B. {fast} oder {slow}).',
     INVALID_RACE_DISTANCE: 'Gib eine gültige eigene Distanz ein.',
+    INVALID_WEEKLY_HOURS: 'Gib zwischen 4,5 und 9 Stunden pro Woche ein.',
     PAST_MARATHON_DATE: 'Wähle heute oder ein zukünftiges Marathon-Datum.',
   },
   fr: {
@@ -196,6 +203,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Saisis un temps réaliste pour {distance} (par exemple, {fast} ou {slow}).',
     INVALID_RACE_DISTANCE: 'Saisis une distance personnalisée valide.',
+    INVALID_WEEKLY_HOURS: 'Saisis entre 4,5 et 9 heures par semaine.',
     PAST_MARATHON_DATE: "Choisis aujourd'hui ou une date de marathon future.",
   },
 };

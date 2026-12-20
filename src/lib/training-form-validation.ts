@@ -4,6 +4,7 @@ import {
   type RaceDistance,
   type Unit,
 } from '../types';
+import { PLAN_HOURS } from './training-plans';
 import { parseTime } from './paces';
 import {
   isPastLocalDate,
@@ -11,7 +12,8 @@ import {
   type PlanValidationErrorCode,
 } from './race-validation';
 
-export type TrainingFormField = 'raceTime' | 'customDistance' | 'marathonDate';
+export type TrainingFormField =
+  'raceTime' | 'customDistance' | 'weeklyHours' | 'marathonDate';
 
 export type TrainingFormFieldErrors = Partial<
   Record<TrainingFormField, PlanValidationErrorCode>
@@ -20,6 +22,7 @@ export type TrainingFormFieldErrors = Partial<
 export const TRAINING_FORM_FIELD_ORDER: readonly TrainingFormField[] = [
   'raceTime',
   'customDistance',
+  'weeklyHours',
   'marathonDate',
 ];
 
@@ -28,6 +31,7 @@ export interface TrainingFormValidationInput {
   raceTime: string;
   customDistanceRaw: string;
   customDistanceUnit: Unit;
+  weeklyHoursRaw: string;
   marathonDate: string;
   now?: Date;
 }
@@ -47,8 +51,16 @@ export function mapErrorCodeToField(
   code: PlanValidationErrorCode,
 ): TrainingFormField {
   if (code === 'INVALID_RACE_DISTANCE') return 'customDistance';
+  if (code === 'INVALID_WEEKLY_HOURS') return 'weeklyHours';
   if (code === 'PAST_MARATHON_DATE') return 'marathonDate';
   return 'raceTime';
+}
+
+export const MIN_PLAN_HOURS = PLAN_HOURS[0];
+export const MAX_PLAN_HOURS = PLAN_HOURS[PLAN_HOURS.length - 1];
+
+export function isValidWeeklyHours(hours: number): boolean {
+  return hours >= MIN_PLAN_HOURS && hours <= MAX_PLAN_HOURS;
 }
 
 export function validateTrainingFormInput(
@@ -91,6 +103,10 @@ export function validateTrainingFormInput(
     !isValidRaceSpeed(distanceMeters, parsedTime)
   ) {
     errors.raceTime = 'RACE_PACE_OUT_OF_RANGE';
+  }
+
+  if (!isValidWeeklyHours(Number(input.weeklyHoursRaw))) {
+    errors.weeklyHours = 'INVALID_WEEKLY_HOURS';
   }
 
   if (input.marathonDate && isPastLocalDate(input.marathonDate, input.now)) {
