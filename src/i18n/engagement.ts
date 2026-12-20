@@ -21,6 +21,7 @@ export interface EngagementCopy {
     success: string;
     invalidEmail: string;
     consentRequired: string;
+    submitError: string;
   };
   privacy: {
     title: string;
@@ -51,6 +52,7 @@ const en: EngagementCopy = {
     success: 'Almost done: check your inbox and confirm your email.',
     invalidEmail: 'Enter a valid email address.',
     consentRequired: 'Tick the box to agree to the emails.',
+    submitError: 'Could not send your reminder request. Please try again.',
   },
   privacy: {
     title: 'Privacy policy',
@@ -112,6 +114,7 @@ const es: EngagementCopy = {
       'Casi listo: revisa tu bandeja de entrada y confirma tu correo electrónico.',
     invalidEmail: 'Introduce una dirección de correo electrónico válida.',
     consentRequired: 'Marca la casilla para aceptar los correos.',
+    submitError: 'No hemos podido enviar tu solicitud. Inténtalo de nuevo.',
   },
   privacy: {
     title: 'Política de privacidad',
@@ -172,6 +175,7 @@ const ko: EngagementCopy = {
     success: '거의 끝났어요. 받은편지함을 확인하고 이메일을 인증해 주세요.',
     invalidEmail: '올바른 이메일 주소를 입력해 주세요.',
     consentRequired: '이메일 수신에 동의하려면 체크박스를 선택해 주세요.',
+    submitError: '알림 요청을 보내지 못했어요. 다시 시도해 주세요.',
   },
   privacy: {
     title: '개인정보 처리방침',
@@ -233,6 +237,8 @@ const de: EngagementCopy = {
       'Fast geschafft: Sieh in deinem Posteingang nach und bestätige deine E-Mail-Adresse.',
     invalidEmail: 'Gib eine gültige E-Mail-Adresse ein.',
     consentRequired: 'Setze das Häkchen, um den E-Mails zuzustimmen.',
+    submitError:
+      'Deine Anfrage konnte nicht gesendet werden. Bitte versuche es erneut.',
   },
   privacy: {
     title: 'Datenschutzerklärung',
@@ -294,6 +300,7 @@ const fr: EngagementCopy = {
       'Presque terminé : vérifie ta boîte de réception et confirme ton adresse e-mail.',
     invalidEmail: 'Saisis une adresse e-mail valide.',
     consentRequired: 'Coche la case pour accepter de recevoir les e-mails.',
+    submitError: 'Impossible d’envoyer ta demande. Réessaie.',
   },
   privacy: {
     title: 'Politique de confidentialité',
@@ -355,6 +362,7 @@ const it: EngagementCopy = {
       'Quasi fatto: controlla la posta in arrivo e conferma il tuo indirizzo e-mail.',
     invalidEmail: 'Inserisci un indirizzo e-mail valido.',
     consentRequired: 'Spunta la casella per accettare le e-mail.',
+    submitError: 'Non siamo riusciti a inviare la richiesta. Riprova.',
   },
   privacy: {
     title: 'Informativa sulla privacy',
@@ -415,6 +423,7 @@ const ptBR: EngagementCopy = {
     success: 'Quase lá: confira sua caixa de entrada e confirme seu e-mail.',
     invalidEmail: 'Digite um endereço de e-mail válido.',
     consentRequired: 'Marque a caixa para concordar em receber os e-mails.',
+    submitError: 'Não foi possível enviar sua solicitação. Tente novamente.',
   },
   privacy: {
     title: 'Política de privacidade',

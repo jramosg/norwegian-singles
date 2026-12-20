@@ -8,6 +8,7 @@ import {
   getTranslations,
   languageLabels,
   locales,
+  t,
   ui,
 } from '../ui';
 import { getAlternateSeoPath, getSeoPages } from '../../lib/seo-pages';
@@ -97,6 +98,24 @@ describe('weekly volume summary localization across all 7 locales', () => {
       }
     },
   );
+});
+
+it('provides localized marathon.print labels for all seven locales', () => {
+  const expected: Record<(typeof locales)[number], string> = {
+    en: 'Print',
+    es: 'Imprimir',
+    de: 'Drucken',
+    fr: 'Imprimer',
+    it: 'Stampa',
+    'pt-BR': 'Imprimir',
+    ko: '인쇄',
+  };
+
+  for (const locale of locales) {
+    const label = t(locale, 'marathon.print');
+    expect(label.trim(), locale).not.toBe('');
+    expect(label, locale).toBe(expected[locale]);
+  }
 });
 
 const rootSource = readFileSync(
