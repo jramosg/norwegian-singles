@@ -406,6 +406,15 @@ function PlanViewerContent({ locale }: Props) {
     }
   };
 
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan?.input.weeklyHours,
+    });
+    window.print();
+  };
+
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   const text = {
@@ -771,6 +780,30 @@ function PlanViewerContent({ locale }: Props) {
               <polyline points="21 15 16 10 5 21" />
             </svg>
             <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
+          </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={t('marathon.print')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{t('marathon.print')}</span>
           </button>
           <div className="pv-unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
@@ -1197,6 +1230,26 @@ function PlanViewerContent({ locale }: Props) {
           .pv-day { grid-template-columns: 1fr; gap: var(--space-1); }
           .pv-day-name { font-size: var(--text-xs); }
         }
+        @media print {
+          .pv { max-width: none; margin: 0; }
+          .pv-header { margin-bottom: var(--space-4); }
+          .pv-header-actions,
+          .pv-tabs,
+          .pv-next { display: none; }
+          .pv-day {
+            grid-template-columns: 110px 1fr;
+            gap: var(--space-4);
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pv-day--rest { opacity: 1; }
+          .pv-pace-card,
+          .pv-recovery-note,
+          .pv-taper-section {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+        }
       `}</style>
     </div>
   );
@@ -1566,7 +1619,7 @@ function MarathonBuildTab({
           return (
             <div
               key={week.weekNumber}
-              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''}`}
+              className={`mb-week ${isCurrent ? 'mb-week--current' : ''} ${isPast ? 'mb-week--past' : ''} ${isOpen ? 'is-open' : ''}`}
             >
               {/* Week header (always visible, clickable) */}
               <button
@@ -1606,30 +1659,28 @@ function MarathonBuildTab({
                 ))}
               </div>
 
-              {/* Expanded day details */}
-              {isOpen && (
-                <div className="mb-day-grid">
-                  {week.days.map((day, i) => (
-                    <div
-                      key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
-                    >
-                      <div className="mb-day-card-header">
-                        <span className="mb-day-card-name">
-                          {shortDayNames[i]}
-                        </span>
-                        <span
-                          className="mb-day-card-dot"
-                          style={{ background: mbSessionColor(day) }}
-                        />
-                      </div>
-                      <div className="mb-day-card-body">
-                        {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                      </div>
+              {/* Expanded day details (always mounted; screen accordion controlled by CSS so @media print shows all weeks) */}
+              <div className="mb-day-grid">
+                {week.days.map((day, i) => (
+                  <div
+                    key={i}
+                    className={`mb-day-card mb-day-card--${day.kind}`}
+                  >
+                    <div className="mb-day-card-header">
+                      <span className="mb-day-card-name">
+                        {shortDayNames[i]}
+                      </span>
+                      <span
+                        className="mb-day-card-dot"
+                        style={{ background: mbSessionColor(day) }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <div className="mb-day-card-body">
+                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}
@@ -1784,6 +1835,7 @@ function MarathonBuildTab({
           border-top: 1px solid var(--color-border);
           gap: 0;
         }
+        .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
@@ -1845,6 +1897,38 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-sm); }
           .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
+        }
+        @media print {
+          .mb-header,
+          .mb-week {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .mb-week--past,
+          .mb-day-card--rest { opacity: 1; }
+          .mb-week-header { cursor: default; }
+          .mb-week-chevron,
+          .mb-day-strip { display: none; }
+          .mb-week-dates { display: inline; }
+          .mb-week .mb-day-grid,
+          .mb-week:not(.is-open) .mb-day-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+          }
+          .mb-day-card {
+            padding: var(--space-2);
+            border-top: none;
+            border-right: 1px solid var(--color-border);
+          }
+          .mb-day-card:nth-child(even) { border-right: 1px solid var(--color-border); }
+          .mb-day-card:last-child { border-right: none; }
+          .mb-day-card-dot {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+          .mb-day-main { font-size: var(--text-xs); }
+          .mb-day-pace { font-size: 10px; }
+          .mb-day-meta { font-size: 9px; }
         }
       `}</style>
     </div>
