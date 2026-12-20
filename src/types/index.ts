@@ -15,6 +15,9 @@ export type Distance =
 export type RaceDistance = Distance | 'custom';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
+export type RunDays = 4 | 5 | 6 | 7;
+export type LongRunDay = 'saturday' | 'sunday';
+export type WeekStart = 'monday' | 'sunday';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -57,6 +60,16 @@ export interface UserInput {
   maxHr?: number;
   /** Optional lactate threshold heart rate in BPM (100–230) */
   lthr?: number;
+  /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
+  marathonWeeks?: number;
+  /** Weekly run frequency (4, 5, 6, or 7 days), optional */
+  runDays?: RunDays;
+  /** Preferred long-run day ('saturday' or 'sunday'), optional */
+  longRunDay?: LongRunDay;
+  /** First day of the week in calendar views ('monday' or 'sunday'), optional */
+  weekStart?: WeekStart;
+  /** Custom 7-day permutation (indices 0..6 for Mon..Sun), optional */
+  dayOrder?: number[];
 }
 
 /** Resolved NSA/NSM-style training paces. */
