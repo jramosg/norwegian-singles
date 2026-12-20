@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
-import { dismissTrueLabs, shouldShowTrueLabs } from '../../lib/truelabs';
+import { useEffect, useRef, useState } from 'react';
+import {
+  dismissTrueLabs,
+  observeLinks,
+  shouldShowTrueLabs,
+} from '../../lib/truelabs';
 import './TrueLabsCard.css';
 import type { Locale } from '../../types';
 
@@ -105,6 +109,12 @@ export default function TrueLabsCard({
     };
   }, [preview]);
 
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (visible && !preview && card.current)
+      return observeLinks(card.current, locale);
+  }, [visible, preview, locale]);
+
   function onDismiss() {
     setVisible(false);
     if (!preview) dismissTrueLabs();
@@ -121,6 +131,7 @@ export default function TrueLabsCard({
   };
   return (
     <aside
+      ref={card}
       hidden={!visible}
       className={`true-labs true-labs--${placement}`}
       aria-labelledby="true-labs-title"
@@ -133,14 +144,14 @@ export default function TrueLabsCard({
         <a
           {...outbound}
           data-item="truehrv"
-          href={`https://truelabs.jonramos.dev/${lang}/`}
+          href={`https://truelabs.jonramos.dev/${lang}/#nsm=${placement}.truehrv.${locale}`}
         >
           <strong>TrueHRV ↗</strong> {t.recovery}
         </a>
         <a
           {...outbound}
           data-item="truealpha1"
-          href={`https://truelabs.jonramos.dev/alpha1/${lang}/`}
+          href={`https://truelabs.jonramos.dev/alpha1/${lang}/#nsm=${placement}.truealpha1.${locale}`}
         >
           <strong>TrueAlpha1 ↗</strong> {t.easy}
         </a>
