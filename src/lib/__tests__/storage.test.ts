@@ -1,6 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearPlan, loadPlan, savePlan } from '../storage';
-import type { SavedPlan } from '../../types';
+import type { SavedPlan, TrainingPaces, UserInput } from '../../types';
+import {
+  clearPlan,
+  isValidSavedPlan,
+  isValidTrainingPaces,
+  isValidUserInput,
+  loadPlan,
+  loadPlanWithStatus,
+  savePlan,
+} from '../storage';
+
+const validPaces: TrainingPaces = {
+  fiveKSeconds: 1200,
+  rep3min: 245,
+  rep6min: 252,
+  rep10min: 260,
+  easy: 330,
+  marathonPace: 275,
+};
+
+const validInput: UserInput = {
+  raceDistance: '5K',
+  raceTime: '20:00',
+  weeklyHours: 6,
+  unit: 'km',
+  marathonDate: '2026-10-18',
+};
+
+const validPlan: SavedPlan = {
+  input: validInput,
+  paces: validPaces,
+  createdAt: '2026-06-01T00:00:00.000Z',
+  updatedAt: '2026-06-01T00:00:00.000Z',
+};
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -12,7 +44,7 @@ function createMemoryStorage(): Storage {
       store.clear();
     },
     getItem(key: string) {
-      return store.has(key) ? (store.get(key) ?? null) : null;
+      return store.get(key) ?? null;
     },
     key(index: number) {
       return Array.from(store.keys())[index] ?? null;
@@ -26,27 +58,69 @@ function createMemoryStorage(): Storage {
   };
 }
 
-const samplePlan: SavedPlan = {
-  input: {
-    raceDistance: '5K',
-    raceTime: '20:00',
-    weeklyHours: 6,
-    unit: 'km',
-    marathonDate: '2027-04-18',
-  },
-  paces: {
-    fiveKSeconds: 1200,
-    rep3min: 252,
-    rep6min: 260,
-    rep10min: 269,
-    easy: 335,
-    marathonPace: 280,
-  },
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
+describe('storage runtime validators', () => {
+  it('accepts valid current and legacy UserInput objects', () => {
+    expect(isValidUserInput(validInput)).toBe(true);
+    expect(
+      isValidUserInput({
+        time5K: '20:00',
+        weeklyHours: 5.5,
+        unit: 'mile',
+      }),
+    ).toBe(true);
+    expect(
+      isValidUserInput({
+        time10K: '42:00',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toBe(true);
+    expect(
+      isValidUserInput({
+        raceDistance: 'custom',
+        raceTime: '1:00:00',
+        customDistance: 15,
+        customDistanceUnit: 'km',
+        weeklyHours: 6.5,
+        unit: 'km',
+      }),
+    ).toBe(true);
+  });
 
-describe('storage', () => {
+  it('rejects partial or malformed UserInput objects', () => {
+    expect(isValidUserInput(null)).toBe(false);
+    expect(isValidUserInput({})).toBe(false);
+    expect(isValidUserInput({ weeklyHours: 6, unit: 'km' })).toBe(false);
+    expect(isValidUserInput({ ...validInput, weeklyHours: Number.NaN })).toBe(
+      false,
+    );
+    expect(isValidUserInput({ ...validInput, weeklyHours: 0 })).toBe(false);
+    expect(isValidUserInput({ ...validInput, unit: 'yards' })).toBe(false);
+    expect(isValidUserInput({ ...validInput, raceDistance: '50K' })).toBe(
+      false,
+    );
+    expect(
+      isValidUserInput({ ...validInput, marathonDate: '2026-02-30' }),
+    ).toBe(false);
+    expect(isValidUserInput({ ...validInput, marathonDate: 'foo' })).toBe(
+      false,
+    );
+  });
+
+  it('validates TrainingPaces and SavedPlan', () => {
+    expect(isValidTrainingPaces(validPaces)).toBe(true);
+    expect(
+      isValidTrainingPaces({ ...validPaces, easy: Number.POSITIVE_INFINITY }),
+    ).toBe(false);
+    expect(isValidTrainingPaces({ ...validPaces, rep3min: -10 })).toBe(false);
+    expect(isValidSavedPlan(validPlan)).toBe(true);
+    expect(isValidSavedPlan({ ...validPlan, input: {} })).toBe(false);
+    expect(isValidSavedPlan({ ...validPlan, paces: {} })).toBe(false);
+    expect(isValidSavedPlan({ ...validPlan, createdAt: 123 })).toBe(false);
+  });
+});
+
+describe('loadPlan and loadPlanWithStatus', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', createMemoryStorage());
   });
@@ -55,32 +129,51 @@ describe('storage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('round-trips savePlan, loadPlan, and clearPlan', () => {
-    expect(loadPlan()).toBeNull();
-
-    savePlan(samplePlan);
-    const loaded = loadPlan();
-    expect(loaded).not.toBeNull();
-    expect(loaded?.input).toEqual(samplePlan.input);
-    expect(loaded?.paces).toEqual(samplePlan.paces);
-    expect(typeof loaded?.updatedAt).toBe('string');
+  it('preserves and loads a valid nsm-plan-v2 record and clears it via clearPlan', () => {
+    savePlan(validPlan);
+    const result = loadPlanWithStatus();
+    expect(result.reason).toBeNull();
+    expect(result.plan).toMatchObject({
+      input: validInput,
+      paces: validPaces,
+      createdAt: validPlan.createdAt,
+    });
+    expect(loadPlan()).not.toBeNull();
 
     clearPlan();
     expect(loadPlan()).toBeNull();
   });
 
   it('persists updated unit preferences when saving an updated plan', () => {
-    savePlan(samplePlan);
+    savePlan(validPlan);
     savePlan({
-      ...samplePlan,
-      input: { ...samplePlan.input, unit: 'mile' },
+      ...validPlan,
+      input: { ...validPlan.input, unit: 'mile' },
     });
 
     expect(loadPlan()?.input.unit).toBe('mile');
   });
 
-  it('returns null when localStorage contains malformed JSON', () => {
-    localStorage.setItem('nsm-plan-v2', '{invalid-json');
+  it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {
+    for (const payload of [
+      '{}',
+      JSON.stringify({ input: { weeklyHours: 6 } }),
+      JSON.stringify({ ...validPlan, input: { ...validInput, unit: 'bad' } }),
+      JSON.stringify({
+        ...validPlan,
+        input: { ...validInput, marathonDate: '2026-02-30' },
+      }),
+      '{not-json',
+    ]) {
+      localStorage.setItem('nsm-plan-v2', payload);
+      const result = loadPlanWithStatus();
+      expect(result).toEqual({ plan: null, reason: 'corrupt-storage' });
+      expect(localStorage.getItem('nsm-plan-v2')).toBeNull();
+    }
+  });
+
+  it('returns null with no recovery reason when storage is empty', () => {
+    expect(loadPlanWithStatus()).toEqual({ plan: null, reason: null });
     expect(loadPlan()).toBeNull();
   });
 
@@ -97,7 +190,7 @@ describe('storage', () => {
       },
     });
 
-    expect(() => savePlan(samplePlan)).not.toThrow();
+    expect(() => savePlan(validPlan)).not.toThrow();
     expect(loadPlan()).toBeNull();
     expect(() => clearPlan()).not.toThrow();
   });

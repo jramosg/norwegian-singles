@@ -475,12 +475,57 @@ export function getMarathonSpecificDurationMin(
   );
 }
 
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Parse a strict YYYY-MM-DD calendar date string in local time.
+ * Returns null for malformed strings or non-existent calendar dates
+ * (e.g. 2026-02-30).
+ */
+export function parseIsoDate(dateStr: string): Date | null {
+  const match = ISO_DATE_RE.exec(dateStr);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const d = new Date(year, month - 1, day);
+  if (
+    d.getFullYear() !== year ||
+    d.getMonth() !== month - 1 ||
+    d.getDate() !== day
+  ) {
+    return null;
+  }
+
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function diffCalendarDays(later: Date, earlier: Date): number {
+  const laterUtc = Date.UTC(
+    later.getFullYear(),
+    later.getMonth(),
+    later.getDate(),
+  );
+  const earlierUtc = Date.UTC(
+    earlier.getFullYear(),
+    earlier.getMonth(),
+    earlier.getDate(),
+  );
+  return Math.round((laterUtc - earlierUtc) / 86_400_000);
+}
+
 /**
  * Calculate the Monday of week 1 for a given marathon date.
  * Week 15 Sunday = marathon day → Week 1 Monday = marathon − 104 days.
  */
-export function getBuildStartDate(marathonDateStr: string): Date {
-  const d = new Date(marathonDateStr);
+export function getBuildStartDate(marathonDateStr: string): Date | null {
+  const d = parseIsoDate(marathonDateStr);
+  if (!d) return null;
   d.setDate(d.getDate() - 104);
   d.setHours(0, 0, 0, 0);
   return d;
@@ -490,36 +535,33 @@ export function getBuildStartDate(marathonDateStr: string): Date {
 export function getWeekStartDate(
   marathonDateStr: string,
   weekNumber: number,
-): Date {
+): Date | null {
   const start = getBuildStartDate(marathonDateStr);
+  if (!start) return null;
   start.setDate(start.getDate() + (weekNumber - 1) * 7);
   return start;
 }
 
 /**
  * Returns which build week we're currently in (1–15), or null if
- * training hasn't started or the marathon has already passed.
+ * training hasn't started, the marathon has already passed, or the
+ * date string is invalid.
  */
 export function getCurrentBuildWeek(marathonDateStr: string): number | null {
   const startDate = getBuildStartDate(marathonDateStr);
+  if (!startDate) return null;
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diffDays = Math.floor(
-    (today.getTime() - startDate.getTime()) / 86_400_000,
-  );
+  const diffDays = diffCalendarDays(today, startDate);
   if (diffDays < 0) return null;
   const week = Math.floor(diffDays / 7) + 1;
   return week <= 15 ? week : null;
 }
 
-/** Returns how many full weeks remain until the marathon. */
+/** Returns how many full weeks remain until the marathon, or 0 if invalid/past. */
 export function getWeeksToMarathon(marathonDateStr: string): number {
-  const marathon = new Date(marathonDateStr);
-  marathon.setHours(0, 0, 0, 0);
+  const marathon = parseIsoDate(marathonDateStr);
+  if (!marathon) return 0;
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diffDays = Math.ceil(
-    (marathon.getTime() - today.getTime()) / 86_400_000,
-  );
+  const diffDays = diffCalendarDays(marathon, today);
   return Math.max(0, Math.floor(diffDays / 7));
 }
