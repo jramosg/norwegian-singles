@@ -195,3 +195,23 @@ describe('loadPlan and loadPlanWithStatus', () => {
     expect(() => clearPlan()).not.toThrow();
   });
 });
+
+it('accepts only valid saved weekly schedule settings', () => {
+  expect(
+    isValidUserInput({
+      ...validInput,
+      runDays: 4,
+      weekStart: 'sunday',
+      longRunDay: 'saturday',
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    }),
+  ).toBe(true);
+  for (const invalid of [
+    { runDays: 3 },
+    { longRunDay: 'monday' },
+    { weekStart: 'friday' },
+    { dayOrder: [0, 1, 2, 3, 4, 5, 5] },
+  ]) {
+    expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
+  }
+});
