@@ -16,7 +16,11 @@ import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
-import { sharePlanCard, type PlanCardData } from '../../lib/share-card';
+import {
+  sharePlanLink,
+  sharePlanCard,
+  type PlanCardData,
+} from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import { formatPace } from '../../lib/paces';
 import {
@@ -280,15 +284,6 @@ const PLAN_VIEWER_TEXT: Record<
   },
 };
 
-function isAbortError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'name' in err &&
-    (err as { name?: unknown }).name === 'AbortError'
-  );
-}
-
 type RecoveryReason =
   'invalid-link' | 'invalid-link-fallback' | 'corrupt-storage';
 
@@ -510,13 +505,10 @@ function PlanViewerContent({ locale }: Props) {
   const handleShare = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) {
-        await navigator.share({ url });
-        trackEvent('plan_share', { locale, method: 'native' });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      trackEvent('plan_share', { locale, method: 'clipboard' });
+      const method = await sharePlanLink(url);
+      if (method === 'cancelled') return;
+      trackEvent('plan_share', { locale, method });
+      if (method === 'native') return;
       setCopied(true);
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
@@ -526,8 +518,7 @@ function PlanViewerContent({ locale }: Props) {
         copiedTimerRef.current = null;
       }, 2000);
       showShareStatus(text.linkCopied, 'success');
-    } catch (err) {
-      if (isAbortError(err)) return;
+    } catch {
       showShareStatus(text.shareFailed, 'error');
     }
   };
@@ -570,6 +561,7 @@ function PlanViewerContent({ locale }: Props) {
         ],
       };
       const outcome = await sharePlanCard(card, locale, window.location.href);
+      if (outcome === 'cancelled') return;
       if (outcome === 'shared' || outcome === 'downloaded') {
         trackEvent('plan_share_image', {
           locale,

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  sharePlanLink,
   renderPlanCard,
   sharePlanCard,
   type PlanCardData,
@@ -318,5 +319,24 @@ describe('sharePlanCard', () => {
     );
 
     expect(result).toBe('failed');
+  });
+
+  it('copies a link after a recoverable native failure', async () => {
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', {
+      share: vi.fn().mockRejectedValue(new Error()),
+      clipboard: { writeText },
+    });
+    expect(await sharePlanLink('/plan')).toBe('clipboard');
+    expect(writeText).toHaveBeenCalledWith('/plan');
+  });
+  it('leaves the clipboard unchanged when users dismiss the share sheet', async () => {
+    const writeText = vi.fn();
+    const share = vi.fn().mockRejectedValue({ name: 'AbortError' });
+    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
+    expect(await sharePlanLink('/plan')).toBe('cancelled');
+    expect(writeText).not.toHaveBeenCalled();
+    stubBrowserEnvironment({ canShare: true, shareImpl: share });
+    expect(await sharePlanCard(SAMPLE_CARD, 'en', '/plan')).toBe('cancelled');
   });
 });

@@ -301,13 +301,13 @@ export function planCardBlob(
 
 /**
  * Share the card as an image file (Web Share API) where supported, otherwise
- * download it. Returns 'shared' | 'downloaded' | 'failed'.
+ * download it. Cancellation leaves the UI unchanged.
  */
 export async function sharePlanCard(
   data: PlanCardData,
   locale: Locale,
   shareUrl: string,
-): Promise<'shared' | 'downloaded' | 'failed'> {
+): Promise<'shared' | 'downloaded' | 'failed' | 'cancelled'> {
   try {
     // Web fonts must be ready before drawing or the canvas falls back to serif.
     if (document.fonts?.ready) await document.fonts.ready;
@@ -341,7 +341,29 @@ export async function sharePlanCard(
     a.remove();
     URL.revokeObjectURL(objectUrl);
     return 'downloaded';
-  } catch {
-    return 'failed';
+  } catch (err) {
+    return isAbortError(err) ? 'cancelled' : 'failed';
   }
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+export async function sharePlanLink(url: string) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ url });
+      return 'native';
+    } catch (error) {
+      if (isAbortError(error)) return 'cancelled';
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return 'clipboard';
 }
