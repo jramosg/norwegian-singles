@@ -162,6 +162,16 @@ const allStructuredData = [
         }, 3500);
       }
     </script>
+    <script is:inline>
+      // Hide dismissed TrueLabs card before paint to avoid layout shift.
+      try {
+        if (localStorage.getItem('nsm-truelabs-dismissed') === '1') {
+          document.documentElement.dataset.truelabsDismissed = '1';
+        }
+      } catch {
+        document.documentElement.dataset.truelabsDismissed = '1';
+      }
+    </script>
   </head>
   <body>
     <slot />
@@ -200,7 +210,8 @@ const allStructuredData = [
         if (!link) return;
 
         const kind = link.dataset.monetization;
-        if (kind !== 'affiliate' && kind !== 'support') return;
+        if (kind !== 'affiliate' && kind !== 'support' && kind !== 'truelabs')
+          return;
 
         const placement = link.dataset.placement || 'unknown';
         const item = link.dataset.item || 'unknown';
@@ -211,10 +222,7 @@ const allStructuredData = [
           path: window.location.pathname,
         };
 
-        trackEvent(
-          kind === 'affiliate' ? 'affiliate_click' : 'support_click',
-          payload,
-        );
+        trackEvent(`${kind}_click`, payload);
 
         const params = new URLSearchParams({
           type: kind,
