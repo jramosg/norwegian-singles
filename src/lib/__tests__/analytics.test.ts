@@ -1,32 +1,107 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  isMonetizationEntryVisible,
+  MONETIZATION_IMPRESSION_THRESHOLDS,
+  observeMonetizationImpressions,
   sendBeaconWithFallback,
   trackEvent,
   type AnalyticsEvent,
 } from '../analytics';
+
+type MockElement = {
+  dataset: Record<string, string | undefined>;
+  hidden: boolean;
+  closest: (selector: string) => unknown;
+};
+
+function createMockElement(options?: {
+  block?: string;
+  placement?: string;
+  hidden?: boolean;
+  closestHidden?: boolean;
+  closestTrueLabs?: boolean;
+}): MockElement {
+  return {
+    dataset: {
+      ...(options?.block !== undefined
+        ? { monetizationBlock: options.block }
+        : {}),
+      ...(options?.placement !== undefined
+        ? { placement: options.placement }
+        : {}),
+    },
+    hidden: options?.hidden ?? false,
+    closest: (selector: string) => {
+      if (selector === '[hidden]' && options?.closestHidden) return {};
+      if (selector === '.true-labs' && options?.closestTrueLabs) return {};
+      return null;
+    },
+  };
+}
 
 function mockBrowser(options?: {
   pathname?: string;
   locale?: string;
   sendBeacon?: ((url: string) => boolean) | undefined;
   fetchImpl?: ReturnType<typeof vi.fn>;
+  hidden?: boolean;
+  innerWidth?: number;
+  innerHeight?: number;
 }) {
   const dispatched: CustomEvent[] = [];
+  const winListeners = new Map<string, Set<EventListener>>();
+  const docListeners = new Map<string, Set<EventListener>>();
+
   const win = {
     dataLayer: undefined as Record<string, unknown>[] | undefined,
     location: { pathname: options?.pathname ?? '/en/' },
+    innerWidth: options?.innerWidth ?? 1280,
+    innerHeight: options?.innerHeight ?? 800,
+    addEventListener: vi.fn((type: string, cb: EventListener) => {
+      let set = winListeners.get(type);
+      if (!set) {
+        set = new Set();
+        winListeners.set(type, set);
+      }
+      set.add(cb);
+    }),
+    removeEventListener: vi.fn((type: string, cb: EventListener) => {
+      winListeners.get(type)?.delete(cb);
+    }),
     dispatchEvent: vi.fn((evt: Event) => {
       dispatched.push(evt as CustomEvent);
+      for (const cb of winListeners.get(evt.type) ?? []) {
+        cb(evt);
+      }
       return true;
     }),
   };
 
-  vi.stubGlobal('window', win);
-  vi.stubGlobal('document', {
+  const doc = {
+    hidden: options?.hidden ?? false,
     documentElement: {
       dataset: { locale: options?.locale ?? 'en' },
     },
-  });
+    addEventListener: vi.fn((type: string, cb: EventListener) => {
+      let set = docListeners.get(type);
+      if (!set) {
+        set = new Set();
+        docListeners.set(type, set);
+      }
+      set.add(cb);
+    }),
+    removeEventListener: vi.fn((type: string, cb: EventListener) => {
+      docListeners.get(type)?.delete(cb);
+    }),
+    dispatchEvent: (type: string) => {
+      for (const cb of docListeners.get(type) ?? []) {
+        cb({ type } as Event);
+      }
+    },
+  };
+
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', doc);
 
   if (options && 'sendBeacon' in options) {
     vi.stubGlobal(
@@ -43,7 +118,52 @@ function mockBrowser(options?: {
     options?.fetchImpl ?? vi.fn(() => Promise.resolve(new Response(null)));
   vi.stubGlobal('fetch', fetchMock);
 
-  return { win, dispatched, fetchMock };
+  return { win, doc, dispatched, fetchMock, winListeners, docListeners };
+}
+
+function setupMockIntersectionObserver() {
+  const observed = new Set<unknown>();
+  const instances: Array<{
+    callback: IntersectionObserverCallback;
+    options?: IntersectionObserverInit;
+    observe: ReturnType<typeof vi.fn>;
+    unobserve: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+    trigger: (entries: Partial<IntersectionObserverEntry>[]) => void;
+  }> = [];
+
+  class MockIntersectionObserver {
+    callback: IntersectionObserverCallback;
+    options?: IntersectionObserverInit;
+    observe = vi.fn((target: Element) => {
+      observed.add(target);
+    });
+    unobserve = vi.fn((target: Element) => {
+      observed.delete(target);
+    });
+    disconnect = vi.fn(() => {
+      observed.clear();
+    });
+
+    constructor(
+      callback: IntersectionObserverCallback,
+      options?: IntersectionObserverInit,
+    ) {
+      this.callback = callback;
+      this.options = options;
+      instances.push(this);
+    }
+
+    trigger = (entries: Partial<IntersectionObserverEntry>[]) => {
+      this.callback(
+        entries as IntersectionObserverEntry[],
+        this as unknown as IntersectionObserver,
+      );
+    };
+  }
+
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+  return { instances, observed };
 }
 
 afterEach(() => {
@@ -62,7 +182,7 @@ describe('analytics', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends /events/funnel beacons for all 6 funnel events while preserving dataLayer and nsm:analytics', () => {
+  it('sends /events/funnel beacons for all 8 funnel events while preserving dataLayer and nsm:analytics', () => {
     const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
     const { win, dispatched } = mockBrowser({
       pathname: '/en/plan',
@@ -101,6 +221,17 @@ describe('analytics', () => {
         expectedDetail: 'method=clipboard',
       },
       {
+        event: 'plan_export',
+        payload: {
+          locale: 'de',
+          format: 'ics',
+          scope: 'full',
+          unit: 'km',
+          email: 'ignored@example.com',
+        },
+        expectedDetail: 'format=ics,scope=full,unit=km',
+      },
+      {
         event: 'plan_print',
         payload: {
           locale: 'es',
@@ -116,6 +247,16 @@ describe('analytics', () => {
         event: 'plan_share_image',
         payload: { locale: 'ja', weeklyHours: 8 },
         expectedDetail: 'weeklyHours=8',
+      },
+      {
+        event: 'monetization_impression',
+        payload: {
+          locale: 'en',
+          block: 'support-card',
+          placement: 'plan',
+          email: 'ignored@example.com',
+        },
+        expectedDetail: 'block=support-card,placement=plan',
       },
     ];
 
@@ -134,13 +275,13 @@ describe('analytics', () => {
       expect(params.get('detail')).toBe(expectedDetail);
     }
 
-    expect(sendBeacon).toHaveBeenCalledTimes(6);
-    expect(win.dataLayer).toHaveLength(6);
-    expect(dispatched).toHaveLength(6);
+    expect(sendBeacon).toHaveBeenCalledTimes(8);
+    expect(win.dataLayer).toHaveLength(8);
+    expect(dispatched).toHaveLength(8);
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 
-  it('does not double-beacon affiliate_click or support_click to /events/funnel', () => {
+  it('does not double-beacon affiliate_click, support_click, or truelabs_click to /events/funnel', () => {
     const sendBeacon = vi.fn(() => true);
     const { win, dispatched, fetchMock } = mockBrowser({ sendBeacon });
 
@@ -156,11 +297,17 @@ describe('analytics', () => {
       item: 'buy-me-a-coffee',
       path: '/en/vdot-calculator/',
     });
+    trackEvent('truelabs_click', {
+      locale: 'en',
+      placement: 'plan',
+      item: 'truelabs',
+      path: '/en/plan/',
+    });
 
     expect(sendBeacon).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(win.dataLayer).toHaveLength(2);
-    expect(dispatched).toHaveLength(2);
+    expect(win.dataLayer).toHaveLength(3);
+    expect(dispatched).toHaveLength(3);
   });
 
   it('uses navigator.sendBeacon when it succeeds without calling fetch', () => {
@@ -206,5 +353,327 @@ describe('analytics', () => {
 
     // Flush microtasks to verify no unhandled rejection escapes.
     await Promise.resolve();
+  });
+
+  describe('isMonetizationEntryVisible', () => {
+    it('evaluates normal blocks, collapsed blocks, and tall mobile blocks using rootBounds or window fallback', () => {
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: false,
+          intersectionRatio: 0.9,
+        }),
+      ).toBe(false);
+
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 1,
+          boundingClientRect: { width: 0, height: 100 },
+        }),
+      ).toBe(false);
+
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.49,
+          boundingClientRect: { width: 375, height: 300 },
+          intersectionRect: { width: 375, height: 147 },
+          rootBounds: { width: 375, height: 667 },
+        }),
+      ).toBe(false);
+
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.5,
+        }),
+      ).toBe(true);
+
+      // Tall 2600px block in 667px mobile viewport: 100px visible is too little
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.04,
+          boundingClientRect: { width: 375, height: 2600 },
+          intersectionRect: { width: 375, height: 100 },
+          rootBounds: { width: 375, height: 667 },
+        }),
+      ).toBe(false);
+
+      // Tall 2600px block in 667px mobile viewport: 360px (~54% of viewport) passes
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.14,
+          boundingClientRect: { width: 375, height: 2600 },
+          intersectionRect: { width: 375, height: 360 },
+          rootBounds: { width: 375, height: 667 },
+        }),
+      ).toBe(true);
+
+      // Falls back to window.innerHeight / window.innerWidth when rootBounds is null
+      mockBrowser({ innerWidth: 375, innerHeight: 667 });
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.14,
+          boundingClientRect: { width: 375, height: 2600 },
+          intersectionRect: { width: 375, height: 360 },
+          rootBounds: null,
+        }),
+      ).toBe(true);
+
+      expect(
+        isMonetizationEntryVisible({
+          isIntersecting: true,
+          intersectionRatio: 0.14,
+          boundingClientRect: { width: 375, height: 2600 },
+          intersectionRect: { width: 100, height: 360 },
+          rootBounds: null,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('observeMonetizationImpressions', () => {
+    it('exits safely when IntersectionObserver is unavailable', () => {
+      mockBrowser();
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const root = {
+        querySelectorAll: vi.fn(() => []),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(() => cleanup()).not.toThrow();
+    });
+
+    it('observes normal blocks with MONETIZATION_IMPRESSION_THRESHOLDS, skips hidden tabs, dedupes, and cleans up', () => {
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+      const { doc, docListeners, winListeners } = mockBrowser({
+        pathname: '/en/vdot-calculator/',
+        locale: 'en',
+        sendBeacon,
+        hidden: true,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      const el = createMockElement({
+        block: 'support-card',
+        placement: 'vdot-results',
+      });
+      const root = {
+        querySelectorAll: vi.fn(() => (el.dataset.impressionSeen ? [] : [el])),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(1);
+      expect(instances[0].options).toEqual({
+        threshold: MONETIZATION_IMPRESSION_THRESHOLDS,
+      });
+      // Initial document.hidden = true skips observing
+      expect(instances[0].observe).not.toHaveBeenCalled();
+
+      // Reveal tab via visibilitychange
+      doc.hidden = false;
+      doc.dispatchEvent('visibilitychange');
+      expect(instances[0].disconnect).toHaveBeenCalled();
+      expect(instances[0].observe).toHaveBeenCalledWith(el);
+
+      // Below 0.5 ratio does not fire
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.4,
+          boundingClientRect: { width: 300, height: 200 } as DOMRectReadOnly,
+          intersectionRect: { width: 300, height: 80 } as DOMRectReadOnly,
+          rootBounds: { width: 1280, height: 800 } as DOMRectReadOnly,
+        },
+      ]);
+      expect(sendBeacon).not.toHaveBeenCalled();
+
+      // Hidden tab ignores intersection
+      doc.hidden = true;
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.6,
+        },
+      ]);
+      expect(sendBeacon).not.toHaveBeenCalled();
+
+      // Visible tab + >= 0.5 fires once and unobserves
+      doc.hidden = false;
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.5,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      expect(el.dataset.impressionSeen).toBe('1');
+      expect(instances[0].unobserve).toHaveBeenCalledWith(el);
+
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('event')).toBe('monetization_impression');
+      expect(params.get('detail')).toBe(
+        'block=support-card,placement=vdot-results',
+      );
+
+      // Re-intersection does not duplicate
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.8,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+
+      // Cleanup removes listeners and disconnects
+      cleanup();
+      expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0);
+      expect(winListeners.get('nsm:plan-ready')?.size ?? 0).toBe(0);
+      expect(instances[0].disconnect).toHaveBeenCalledTimes(3);
+    });
+
+    it('fires once for a tall mobile recommendations block when >= 50% of viewport height is visible', () => {
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+      mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+        innerWidth: 375,
+        innerHeight: 667,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      const el = createMockElement({
+        block: 'recommendations',
+        placement: 'plan',
+      });
+      const root = {
+        querySelectorAll: vi.fn(() => (el.dataset.impressionSeen ? [] : [el])),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+
+      // Only 100px visible -> does not fire
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.04,
+          boundingClientRect: { width: 375, height: 2600 } as DOMRectReadOnly,
+          intersectionRect: { width: 375, height: 100 } as DOMRectReadOnly,
+          rootBounds: { width: 375, height: 667 } as DOMRectReadOnly,
+        },
+      ]);
+      expect(sendBeacon).not.toHaveBeenCalled();
+
+      // 360px visible (~54% of 667px viewport) -> fires once despite ratio 0.14 < 0.5
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.14,
+          boundingClientRect: { width: 375, height: 2600 } as DOMRectReadOnly,
+          intersectionRect: { width: 375, height: 360 } as DOMRectReadOnly,
+          rootBounds: { width: 375, height: 667 } as DOMRectReadOnly,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('detail')).toBe('block=recommendations,placement=plan');
+
+      cleanup();
+    });
+
+    it('waits until hidden ancestor is revealed and refreshes on nsm:plan-ready', async () => {
+      const sendBeacon = vi.fn(() => true);
+      const { win } = mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      let closestHidden = true;
+      const el: MockElement = {
+        dataset: {
+          monetizationBlock: 'recommendations',
+          placement: 'plan',
+        },
+        hidden: false,
+        closest: (selector: string) =>
+          selector === '[hidden]' && closestHidden ? {} : null,
+      };
+      const root = {
+        querySelectorAll: vi.fn(() => (el.dataset.impressionSeen ? [] : [el])),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+
+      // While inside [hidden] ancestor, intersection does not fire
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+        },
+      ]);
+      expect(sendBeacon).not.toHaveBeenCalled();
+
+      // Reveal ancestor and dispatch nsm:plan-ready
+      closestHidden = false;
+      win.dispatchEvent(new CustomEvent('nsm:plan-ready'));
+      await Promise.resolve();
+
+      expect(instances[0].disconnect).toHaveBeenCalled();
+      expect(instances[0].observe).toHaveBeenCalledTimes(2);
+
+      instances[0].trigger([
+        {
+          target: el as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+
+      cleanup();
+    });
+
+    it('excludes TrueLabs blocks by data attribute or .true-labs ancestor', () => {
+      const sendBeacon = vi.fn(() => true);
+      mockBrowser({ sendBeacon });
+      const { instances } = setupMockIntersectionObserver();
+
+      const byAttr = createMockElement({
+        block: 'truelabs',
+        placement: 'plan',
+      });
+      const byAncestor = createMockElement({
+        block: 'promo-card',
+        placement: 'plan',
+        closestTrueLabs: true,
+      });
+      const root = {
+        querySelectorAll: vi.fn(() => [byAttr, byAncestor]),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(0);
+      expect(sendBeacon).not.toHaveBeenCalled();
+      cleanup();
+    });
   });
 });
