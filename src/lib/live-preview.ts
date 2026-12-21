@@ -20,6 +20,7 @@ import {
   estimateRaceTime,
   getTrainingPacesFromVDOT,
 } from './vdot';
+import { VDOT_TABLE_MAX, VDOT_TABLE_MIN } from './vdot-report';
 
 export const DEFAULT_SAMPLE_RACE_TIME = '20:00';
 export const DEFAULT_SAMPLE_RACE_DISTANCE = '5K' as const;
@@ -44,6 +45,7 @@ export interface LiveWeekSessionRow {
 
 export interface LiveVdotPreview {
   vdot: number;
+  inTableRange: boolean;
   zones: {
     easyRange: string;
     marathon: string;
@@ -199,6 +201,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
         const vdotPaces = getTrainingPacesFromVDOT(vdot);
         vdotPreview = {
           vdot,
+          inTableRange: vdot >= VDOT_TABLE_MIN && vdot <= VDOT_TABLE_MAX,
           zones: {
             easyRange: `${formatPace(vdotPaces.easy.min, unit)}–${formatPace(vdotPaces.easy.max, unit)}${paceSuffix}`,
             marathon: `${formatPace(vdotPaces.marathon, unit)}${paceSuffix}`,
