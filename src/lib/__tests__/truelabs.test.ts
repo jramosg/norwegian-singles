@@ -2,31 +2,72 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import TrueLabsCard from '../../components/react/TrueLabsCard';
-import { dismissTrueLabs, observeLinks, shouldShowTrueLabs } from '../truelabs';
+import { gear } from '../affiliate';
+import {
+  TRUELABS_DISMISS_TTL_MS,
+  dismissTrueLabs,
+  observeLinks,
+  shouldShowTrueLabs,
+} from '../truelabs';
+
+let storageData: Map<string, string>;
 
 beforeEach(() => {
-  const data = new Map<string, string>();
+  storageData = new Map<string, string>();
   vi.stubGlobal('localStorage', {
-    setItem: data.set.bind(data),
-    getItem: data.get.bind(data),
+    setItem: storageData.set.bind(storageData),
+    getItem: (key: string) => storageData.get(key) ?? null,
+    removeItem: storageData.delete.bind(storageData),
   });
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-it('stays visible across visits until dismissed on either page', () => {
-  expect(shouldShowTrueLabs()).toBe(true);
+it('hides the card for 30 days after dismissal and shows it again on expiry', () => {
+  vi.useFakeTimers();
+  const start = new Date('2026-01-01T00:00:00Z').getTime();
+  vi.setSystemTime(start);
+
   expect(shouldShowTrueLabs()).toBe(true);
   dismissTrueLabs();
+
+  expect(storageData.get('nsm-truelabs-dismissed')).toBe(
+    String(start + TRUELABS_DISMISS_TTL_MS),
+  );
   expect(shouldShowTrueLabs()).toBe(false);
+
+  vi.setSystemTime(start + TRUELABS_DISMISS_TTL_MS - 1000);
+  expect(shouldShowTrueLabs()).toBe(false);
+
+  vi.setSystemTime(start + TRUELABS_DISMISS_TTL_MS);
+  expect(shouldShowTrueLabs()).toBe(true);
+  expect(storageData.has('nsm-truelabs-dismissed')).toBe(false);
 });
 
-it('keeps the plan usable without storage', () => {
+it('recovers cleanly from legacy permanent "1" dismissals', () => {
+  storageData.set('nsm-truelabs-dismissed', '1');
+  expect(shouldShowTrueLabs()).toBe(true);
+  expect(storageData.has('nsm-truelabs-dismissed')).toBe(false);
+});
+
+it('fails open when localStorage is unavailable or throws', () => {
   vi.stubGlobal('localStorage', undefined);
-  expect(shouldShowTrueLabs()).toBe(false);
-  dismissTrueLabs();
+  expect(shouldShowTrueLabs()).toBe(true);
+  expect(() => dismissTrueLabs()).not.toThrow();
+
+  vi.stubGlobal('localStorage', {
+    getItem: () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    },
+    setItem: () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    },
+  });
+  expect(shouldShowTrueLabs()).toBe(true);
+  expect(() => dismissTrueLabs()).not.toThrow();
 });
 
 const expectedLangBadge: Partial<Record<string, string>> = {
@@ -37,9 +78,26 @@ const expectedLangBadge: Partial<Record<string, string>> = {
   ko: '영어',
 };
 
+const expectedDisclosure: Record<string, string> = {
+  en: 'As an Amazon Associate',
+  es: 'Como afiliado de Amazon',
+  it: 'Affiliato Amazon',
+  'pt-BR': 'associado da Amazon',
+  fr: 'Partenaire Amazon',
+  de: 'Amazon-Partner',
+  ko: 'Amazon Associates',
+};
+
+const expectedGearKeys = [
+  'polar-h10',
+  'garmin-hrm',
+  'garmin-fr265',
+  'garmin-fr165',
+] as const;
+
 for (const locale of ['en', 'es', 'fr', 'it', 'pt-BR', 'de', 'ko'] as const) {
   for (const placement of ['home', 'plan'] as const) {
-    it(`renders distinct outbound links on ${placement} in ${locale}`, () => {
+    it(`renders distinct outbound and affiliate gear links on ${placement} in ${locale}`, () => {
       const html = renderToStaticMarkup(
         createElement(TrueLabsCard, { locale, placement }),
       );
@@ -61,6 +119,24 @@ for (const locale of ['en', 'es', 'fr', 'it', 'pt-BR', 'de', 'ko'] as const) {
       expect(html).toContain('DFA α1');
       expect(html).toContain('LT1');
       expect(html).toContain('NSM');
+
+      // Garmin affiliate gear links and localized Amazon disclosure
+      expect(html.match(/data-monetization="affiliate"/g)).toHaveLength(4);
+      expect(
+        html.match(new RegExp(`data-placement="truelabs-${placement}"`, 'g')),
+      ).toHaveLength(4);
+      expect(
+        html.match(/rel="sponsored nofollow noopener noreferrer"/g),
+      ).toHaveLength(4);
+      expect(html).toContain(expectedDisclosure[locale]);
+
+      for (const key of expectedGearKeys) {
+        const item = gear.find((g) => g.key === key)!;
+        expect(html).toContain(
+          `href="${item.link}" target="_blank" rel="sponsored nofollow noopener noreferrer" data-monetization="affiliate" data-placement="truelabs-${placement}" data-item="${item.key}"`,
+        );
+        expect(html).toContain(`${item.title} ↗`);
+      }
 
       const badge = expectedLangBadge[locale];
       if (badge) {
@@ -87,9 +163,10 @@ it('marks preview cards with data-preview="1" to override pre-paint hiding', () 
   expect(html).toContain('data-preview="1"');
 });
 
-it('counts each visible link once without the plan or visitor details', () => {
+it('counts each visible truelabs link once without observing affiliate links', () => {
   const sendBeacon = vi.fn();
   const link = { dataset: { placement: 'plan', item: 'truehrv' } };
+  const querySelectorAll = vi.fn(() => [link]);
   const doc = {
     hidden: false,
     addEventListener: vi.fn(),
@@ -110,8 +187,11 @@ it('counts each visible link once without the plan or visitor details', () => {
     },
   );
   const clean = observeLinks(
-    { querySelectorAll: () => [link] } as unknown as HTMLElement,
+    { querySelectorAll } as unknown as HTMLElement,
     'es',
+  );
+  expect(querySelectorAll).toHaveBeenCalledWith(
+    'a[data-monetization="truelabs"][data-item]:not([data-seen])',
   );
   const view = (intersectionRatio: number) =>
     notify([{ target: link, intersectionRatio }]);

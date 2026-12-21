@@ -24,7 +24,6 @@ import {
   getMarathonBuildCopy,
   localizeMarathonBuildText,
 } from '../../i18n/marathon-build';
-import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import {
   isTrueLabsPreview,
@@ -1256,12 +1255,6 @@ function PlanViewerContent({ locale }: Props) {
           </button>
         </section>
       )}
-
-      <TrueLabsCard
-        locale={locale}
-        placement="plan"
-        preview={isTrueLabsPreview()}
-      />
 
       {/* Tabs */}
       <div className="pv-tabs" role="tablist" aria-label={t('plan.title')}>

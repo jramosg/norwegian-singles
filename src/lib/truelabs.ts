@@ -1,17 +1,32 @@
 const dismissed = 'nsm-truelabs-dismissed';
+export const TRUELABS_DISMISS_TTL_MS = 30 * 86400 * 1000;
 
 export function shouldShowTrueLabs() {
   try {
-    return localStorage.getItem(dismissed) !== '1';
-  } catch {
-    // Don't repeatedly promote the apps if a dismissal can't be remembered.
+    const raw = localStorage.getItem(dismissed);
+    if (!raw) return true;
+    const expiresAt = Number(raw);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      try {
+        localStorage.removeItem?.(dismissed);
+      } catch {
+        // Ignore cleanup errors when storage is read-only.
+      }
+      return true;
+    }
     return false;
+  } catch {
+    // Fail open when storage is unavailable or blocked.
+    return true;
   }
 }
 
 export function dismissTrueLabs() {
   try {
-    localStorage.setItem(dismissed, '1');
+    localStorage.setItem(
+      dismissed,
+      String(Date.now() + TRUELABS_DISMISS_TTL_MS),
+    );
   } catch {
     // The card is still dismissed for the current page.
   }
@@ -48,7 +63,9 @@ export function observeLinks(card: HTMLElement, locale: string) {
     observer.disconnect();
     if (!document.hidden) {
       card
-        .querySelectorAll('a[data-item]:not([data-seen])')
+        .querySelectorAll(
+          'a[data-monetization="truelabs"][data-item]:not([data-seen])',
+        )
         .forEach((link) => observer.observe(link));
     }
   }
