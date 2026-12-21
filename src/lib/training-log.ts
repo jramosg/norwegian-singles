@@ -25,7 +25,7 @@ import {
   type DaySession,
   type WeeklyPlan,
 } from './training-plans';
-import type { MarathonBuildWeek } from './marathon-build';
+import { isBuildLength, type MarathonBuildWeek } from './marathon-build';
 
 const KM_PER_MILE = 1.60934;
 const MS_PER_DAY = 86_400_000;
@@ -413,6 +413,9 @@ export function applyRetest(
     weeklyHours: plan.input.weeklyHours,
     unit: plan.input.unit,
     marathonDate: plan.input.marathonDate,
+    ...(plan.input.marathonWeeks !== undefined
+      ? { marathonWeeks: plan.input.marathonWeeks }
+      : {}),
     ...(plan.input.runDays !== undefined
       ? { runDays: plan.input.runDays }
       : {}),
@@ -709,6 +712,12 @@ export function parseAndValidateBackup(
     return { ok: false, errorCode: 'invalid_timestamp' };
   }
   if (
+    rawInput.marathonWeeks !== undefined &&
+    (!rawInput.marathonDate || !isBuildLength(rawInput.marathonWeeks))
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
     rawInput.runDays !== undefined &&
     !VALID_RUN_DAYS.some((days) => days === rawInput.runDays)
   ) {
@@ -807,6 +816,9 @@ export function parseAndValidateBackup(
     ...(rawInput.time5K ? { time5K: rawInput.time5K } : {}),
     ...(rawInput.time10K ? { time10K: rawInput.time10K } : {}),
     ...(rawInput.marathonDate ? { marathonDate: rawInput.marathonDate } : {}),
+    ...(rawInput.marathonWeeks !== undefined
+      ? { marathonWeeks: rawInput.marathonWeeks as number }
+      : {}),
     ...(rawInput.runDays !== undefined
       ? { runDays: rawInput.runDays as RunDays }
       : {}),

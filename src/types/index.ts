@@ -56,6 +56,8 @@ export interface UserInput {
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;
+  /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
+  marathonWeeks?: number;
   /** Weekly run frequency (4, 5, 6, or 7 days), optional */
   runDays?: RunDays;
   /** Preferred long-run day ('saturday' or 'sunday'), optional */
