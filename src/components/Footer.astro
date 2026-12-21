@@ -12,14 +12,24 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
-const toolAndGuideLinks = [
+const featuredSlugs = [
   'vdot-calculator',
   'nsm-training-method',
   'norwegian-method-marathon-plan',
   'sub-threshold-pace-calculator',
-]
+];
+
+const featuredPages = featuredSlugs
   .map((slug) => getSeoPageByEnglishSlug(locale, slug))
   .filter((page): page is SeoLandingPage => Boolean(page));
+
+const guideLinks = [
+  { href: `/${locale}/guides/`, label: t('footer.allGuides') },
+  ...featuredPages.map((page) => ({
+    href: `/${locale}/${page.slug}/`,
+    label: page.h1,
+  })),
+];
 ---
 
 <footer class="footer surface-dark">
@@ -40,17 +50,14 @@ const toolAndGuideLinks = [
         </ul>
       </div>
 
-      {toolAndGuideLinks.length > 0 && <nav
-        class="footer-links-col"
-        aria-label={t('footer.toolsGuides')}
-      >
+      <nav class="footer-links-col" aria-label={t('footer.toolsGuides')}>
         <p class="footer-heading">{t('footer.toolsGuides')}</p>
         <ul class="footer-links">
-          {toolAndGuideLinks.map((item) => <li>
-            <a href={`/${locale}/${item.slug}/`}>{item.h1}</a>
+          {guideLinks.map((link) => <li>
+            <a href={link.href}>{link.label}</a>
           </li>)}
         </ul>
-      </nav>}
+      </nav>
 
       <div
         class="footer-support"

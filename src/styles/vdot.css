@@ -322,36 +322,6 @@
   border-radius: var(--radius-full);
 }
 
-.vp-chart-scroll-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0.3rem 0.7rem;
-  color: var(--slate);
-  background: var(--paper);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-
-.vp-chart-scroll-hint svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-@media (min-width: 768px) {
-  .vp-chart-scroll-hint {
-    display: none;
-  }
-}
-
 .vp-chart-switch input {
   position: absolute;
   opacity: 0;
@@ -380,6 +350,41 @@
 .vp-chart-switch input:focus-visible + label {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+.vp-chart-scroll-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  color: var(--slate);
+  background: var(--paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.vp-chart-scroll-hint svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vp-chart-scroll-hint[hidden] {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .vp-chart-scroll-hint {
+    display: none;
+  }
 }
 
 .vp-chart .u-mi {
@@ -521,6 +526,18 @@
   text-align: left;
 }
 
+.vp-chart-table tr.is-major > * {
+  background: var(--snow);
+}
+
+.vp-chart-table tbody tr:hover > * {
+  background: var(--mist);
+}
+
+.vp-chart-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
 .vp-chart-card.is-scrolled-x .vp-chart-table thead th:first-child,
 .vp-chart-card.is-scrolled-x .vp-chart-table tbody th {
   box-shadow: 4px 0 10px -2px rgba(13, 34, 54, 0.12);
@@ -532,19 +549,11 @@
     4px 0 10px -2px rgba(13, 34, 54, 0.12);
 }
 
-.vp-chart-table tr.is-major > * {
-  background: var(--snow);
-}
-
-.vp-chart-table tbody tr:hover > * {
-  background: var(--mist);
-}
-
 .vp-chart-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
@@ -553,25 +562,25 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.55rem 1.25rem;
+  padding: 0.6rem 1.15rem;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-accent);
   border-radius: var(--radius-full);
-  box-shadow: var(--shadow-sm);
-  font: inherit;
+  font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition:
     border-color var(--transition-fast),
-    background var(--transition-fast),
-    transform var(--transition-fast);
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .vp-chart-toggle:hover {
-  border-color: var(--color-border-accent);
-  background: var(--snow);
+  background: var(--mist);
+  border-color: var(--ink);
 }
 
 .vp-chart-toggle:focus-visible {
@@ -580,10 +589,11 @@
 }
 
 .vp-chart-toggle-chevron {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
   fill: none;
-  stroke: var(--slate);
+  stroke: currentColor;
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -596,8 +606,7 @@
 
 .vp-chart-count {
   color: var(--slate);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  font-size: var(--text-sm);
 }
 
 /* ---------- Guide ---------- */
