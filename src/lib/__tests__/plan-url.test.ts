@@ -207,3 +207,22 @@ describe('plan-url', () => {
     }
   });
 });
+it('preserves the original build length across shared links, ignoring invalid lengths', () => {
+  const params = new URLSearchParams(
+    encodePlanInput({
+      time5K: '20:00',
+      unit: 'km',
+      weeklyHours: 6,
+      marathonDate: '2027-04-03',
+      marathonWeeks: 6,
+    }),
+  );
+  expect(decodePlanInput(params)?.marathonWeeks).toBe(6);
+  for (const invalid of ['-1', '1.5', '16', 'NaN']) {
+    params.set('mw', invalid);
+    expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+  }
+  params.delete('m');
+  params.set('mw', '3');
+  expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+});

@@ -10,7 +10,7 @@ import {
   type UserInput,
 } from '../types';
 import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
-import { parseIsoDate } from './marathon-build';
+import { isBuildLength, parseIsoDate } from './marathon-build';
 
 const KEY = 'nsm-plan-v2';
 const VALID_RACE_DISTANCES = new Set<string>([
@@ -132,6 +132,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     (typeof value.raceTime === 'string' && value.raceTime.trim().length > 0) ||
     (typeof value.time5K === 'string' && value.time5K.trim().length > 0) ||
     (typeof value.time10K === 'string' && value.time10K.trim().length > 0);
+  if (
+    value.marathonWeeks !== undefined &&
+    (!value.marathonDate || !isBuildLength(value.marathonWeeks))
+  )
+    return false;
   if (!hasTime) return false;
 
   return true;

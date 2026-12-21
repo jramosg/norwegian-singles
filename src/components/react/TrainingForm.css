@@ -1,0 +1,163 @@
+.tf-actions {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: var(--space-6);
+}
+.tf-actions button:only-child {
+  width: 100%;
+}
+.tf--compact .form-group {
+  min-width: 0;
+}
+.tf-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.tf-hours-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+}
+.tf-hours-input {
+  width: 100%;
+  padding-right: 5.25rem;
+  font-family: var(--font-mono);
+  font-weight: var(--font-semibold);
+}
+.tf-hours-unit {
+  position: absolute;
+  right: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.tf-hours-hint {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.tf-hours-hint strong {
+  color: var(--ink);
+  font-weight: var(--font-semibold);
+}
+.tf-date-input {
+  max-width: 200px;
+  font-family: var(--font-mono);
+}
+.tf-target-race-group {
+  margin-top: var(--space-4);
+}
+.tf-target-race-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tf-target-race-pills {
+  flex-wrap: wrap;
+}
+.tf-target-race-btn {
+  min-width: auto;
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
+}
+.tf-custom-unit {
+  margin-top: var(--space-3);
+}
+
+.tf .form-group {
+  min-width: 0;
+}
+.tf-hours-input-wrap {
+  max-width: 100%;
+}
+
+@media (max-width: 560px) {
+  .tf-row {
+    grid-template-columns: 1fr;
+  }
+}
+.tf-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: stretch;
+}
+@media (min-width: 960px) {
+  .tf-workbench {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+    gap: var(--space-6);
+  }
+}
+
+/* Left white form card */
+.tf-form-card {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 2.4vw, 1.75rem);
+  background: var(--paper);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-md);
+}
+.tf-card-title {
+  margin: 0 0 var(--space-5);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.tf-workbench .form-group {
+  margin-bottom: 0;
+}
+.tf-workbench .tf-card-title {
+  margin-bottom: var(--space-3);
+}
+.tf-workbench .tf-actions {
+  margin-top: var(--space-4);
+}
+.tf-workbench .form-hint {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.tf .tf-hours-input-wrap {
+  width: 100%;
+}
+.tf-form-card {
+  min-width: 0;
+}
+.tf-workbench form > .form-hint {
+  margin: var(--space-2) 0 0;
+}
+.tf-workbench .tf-hours-hint {
+  margin: 0;
+}
+.tf-row + .tf-row,
+.form-hint + .tf-row,
+.tf-custom-distance + .tf-row {
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 561px) {
+  .tf-workbench .tf-row {
+    row-gap: var(--space-2);
+  }
+  .tf-workbench .tf-row .form-group {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    align-items: end;
+  }
+  .tf-workbench .tf-row .form-group > p {
+    align-self: start;
+  }
+  .tf-workbench .tf-row .unit-toggle {
+    justify-self: start;
+  }
+}
