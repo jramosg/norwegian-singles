@@ -49,6 +49,11 @@ export interface VdotCopy {
   chartEasyCol: string;
   chartThresholdCol: string;
   chartIntervalCol: string;
+  chartExpand: string;
+  chartCollapse: string;
+  chartShowingPreview: string;
+  chartShowingAll: string;
+  chartScrollHint: string;
   sections: { title: string; text: string }[];
   faqTitle: string;
   faqs: { q: string; a: string }[];
@@ -113,6 +118,11 @@ const en: VdotCopy = {
   chartEasyCol: 'Easy',
   chartThresholdCol: 'Threshold',
   chartIntervalCol: 'Interval',
+  chartExpand: 'Show all VDOT 30–85',
+  chartCollapse: 'Show compact view',
+  chartShowingPreview: 'Compact view · 56 rows',
+  chartShowingAll: 'Showing all 56 rows',
+  chartScrollHint: 'Swipe for all paces',
   sections: [
     {
       title: 'What VDOT means',
@@ -228,6 +238,11 @@ const es: VdotCopy = {
   chartEasyCol: 'Fácil',
   chartThresholdCol: 'Umbral',
   chartIntervalCol: 'Intervalos',
+  chartExpand: 'Ver todos los VDOT 30–85',
+  chartCollapse: 'Ver vista compacta',
+  chartShowingPreview: 'Vista compacta · 56 filas',
+  chartShowingAll: 'Mostrando las 56 filas',
+  chartScrollHint: 'Desliza para ver los ritmos',
   sections: [
     {
       title: 'Qué significa VDOT',
@@ -337,6 +352,11 @@ const ko: VdotCopy = {
   chartEasyCol: '이지',
   chartThresholdCol: '역치',
   chartIntervalCol: '인터벌',
+  chartExpand: 'VDOT 30–85 전체 보기',
+  chartCollapse: '간단히 보기',
+  chartShowingPreview: '요약 보기 · 56개 행',
+  chartShowingAll: '전체 56개 행 표시',
+  chartScrollHint: '옆으로 밀어 페이스 보기',
   sections: [
     {
       title: 'VDOT란 무엇인가요',
@@ -453,6 +473,11 @@ const de: VdotCopy = {
   chartEasyCol: 'Locker',
   chartThresholdCol: 'Schwelle',
   chartIntervalCol: 'Intervall',
+  chartExpand: 'Alle VDOT 30–85 anzeigen',
+  chartCollapse: 'Kompakt anzeigen',
+  chartShowingPreview: 'Kompaktansicht · 56 Zeilen',
+  chartShowingAll: 'Alle 56 Zeilen sichtbar',
+  chartScrollHint: 'Für alle Tempos wischen',
   sections: [
     {
       title: 'Was VDOT bedeutet',
@@ -568,6 +593,11 @@ const fr: VdotCopy = {
   chartEasyCol: 'Facile',
   chartThresholdCol: 'Seuil',
   chartIntervalCol: 'Intervalles',
+  chartExpand: 'Afficher tout VDOT 30–85',
+  chartCollapse: 'Vue compacte',
+  chartShowingPreview: 'Vue compacte · 56 lignes',
+  chartShowingAll: 'Toutes les 56 lignes affichées',
+  chartScrollHint: 'Glisser pour voir les allures',
   sections: [
     {
       title: 'Ce que signifie le VDOT',
@@ -683,6 +713,11 @@ const it: VdotCopy = {
   chartEasyCol: 'Lento',
   chartThresholdCol: 'Soglia',
   chartIntervalCol: 'Intervalli',
+  chartExpand: 'Mostra tutti i VDOT 30–85',
+  chartCollapse: 'Vista compatta',
+  chartShowingPreview: 'Vista compatta · 56 righe',
+  chartShowingAll: 'Tutte le 56 righe visibili',
+  chartScrollHint: 'Scorri per tutti i passi',
   sections: [
     {
       title: 'Cosa significa VDOT',
@@ -799,6 +834,11 @@ const ptBR: VdotCopy = {
   chartEasyCol: 'Leve',
   chartThresholdCol: 'Limiar',
   chartIntervalCol: 'Intervalado',
+  chartExpand: 'Ver todos os VDOT 30–85',
+  chartCollapse: 'Ver modo compacto',
+  chartShowingPreview: 'Modo compacto · 56 linhas',
+  chartShowingAll: 'Mostrando todas as 56 linhas',
+  chartScrollHint: 'Deslize para ver os paces',
   sections: [
     {
       title: 'O que significa VDOT',
