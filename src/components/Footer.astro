@@ -3,6 +3,7 @@ import type { Locale } from '../types';
 import { useTranslations } from '../i18n/ui';
 import Logo from './Logo.astro';
 import { engagementCopy } from '../i18n/engagement';
+import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
 import { buildSupportUrl } from '../lib/support';
 
 interface Props {
@@ -11,6 +12,25 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
+
+const featuredSlugs = [
+  'vdot-calculator',
+  'nsm-training-method',
+  'norwegian-method-marathon-plan',
+  'sub-threshold-pace-calculator',
+];
+
+const featuredPages = featuredSlugs
+  .map((slug) => getSeoPageByEnglishSlug(locale, slug))
+  .filter((page): page is SeoLandingPage => Boolean(page));
+
+const guideLinks = [
+  { href: `/${locale}/guides/`, label: t('footer.allGuides') },
+  ...featuredPages.map((page) => ({
+    href: `/${locale}/${page.slug}/`,
+    label: page.h1,
+  })),
+];
 ---
 
 <footer class="footer surface-dark">
@@ -30,6 +50,15 @@ const t = useTranslations(locale);
           <li>{t('method.principle4.title')}</li>
         </ul>
       </div>
+
+      <nav class="footer-links-col" aria-label={t('footer.toolsGuides')}>
+        <p class="footer-heading">{t('footer.toolsGuides')}</p>
+        <ul class="footer-links">
+          {guideLinks.map((link) => <li>
+            <a href={link.href}>{link.label}</a>
+          </li>)}
+        </ul>
+      </nav>
 
       <div
         class="footer-support"
@@ -90,9 +119,15 @@ const t = useTranslations(locale);
     gap: var(--space-10);
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 640px) {
     .footer-content {
-      grid-template-columns: 1.3fr 1fr 1.2fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .footer-content {
+      grid-template-columns: 1.15fr 1fr 1.15fr 1.1fr;
     }
   }
 
@@ -160,6 +195,31 @@ const t = useTranslations(locale);
     flex: 0 0 0.9rem;
     height: 1.5px;
     background: #ff4d5e;
+  }
+
+  .footer-links {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  .footer-links a {
+    color: #c4d2df;
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  .footer-links a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .footer-links a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 
   .support-button {
