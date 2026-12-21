@@ -458,6 +458,8 @@ const copy = {
     { 'recs-section--plan': placement === 'plan' },
   ]}
   aria-labelledby={`recs-title-${placement}`}
+  data-monetization-block="recommendations"
+  data-placement={placement}
 >
   <div class="container recs-container">
     <div class="recs-head">
@@ -562,7 +564,11 @@ const copy = {
       {disclosure}
     </p>
 
-    <div class="recs-support">
+    <div
+      class="recs-support"
+      data-monetization-block="recommendations-support"
+      data-placement={`books-${placement}`}
+    >
       <span>{copy.supportPrompt}</span>
       <a
         href="https://buymeacoffee.com/jramosg"
