@@ -307,6 +307,55 @@ describe('bindRetestSignup', () => {
     );
   });
 
+  it('logs newsletter_confirmed with verified delivery on non-opaque HTTP 200 response', async () => {
+    const { sendBeaconMock } = stubBrowser({
+      fetch: vi.fn().mockResolvedValue({ type: 'cors', ok: true, status: 200 }),
+    });
+    const { form, button, status, submit } = createRetestFixture();
+
+    await submit();
+
+    expect(form.reset).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(status.textContent).toBe(
+      'Almost done: check your inbox and confirm your email.',
+    );
+    expect(status.classList.contains('is-error')).toBe(false);
+    expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
+      '/events/outbound?type=newsletter_confirmed&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=verified',
+    );
+  });
+
+  it('falls back to fetch when navigator.sendBeacon returns false without breaking the UI', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ type: 'opaque', ok: false, status: 0 })
+      .mockResolvedValueOnce({ ok: true, status: 204 });
+    const sendBeaconMock = vi.fn().mockReturnValue(false);
+    stubBrowser({ fetch: fetchMock, sendBeacon: sendBeaconMock });
+    const { form, button, status, submit } = createRetestFixture();
+
+    await submit();
+
+    expect(form.reset).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(status.textContent).toBe(
+      'Almost done: check your inbox and confirm your email.',
+    );
+    expect(status.classList.contains('is-error')).toBe(false);
+    expect(sendBeaconMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/events/outbound?type=newsletter_attempt&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=opaque',
+      {
+        method: 'POST',
+        keepalive: true,
+        credentials: 'omit',
+      },
+    );
+  });
+
   it('shows submitError (not invalidEmail) and re-enables button on network failure', async () => {
     const { sendBeaconMock } = stubBrowser({
       fetch: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),

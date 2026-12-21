@@ -1,3 +1,5 @@
+import { sendBeaconWithFallback } from './analytics';
+
 /**
  * Retest-reminder signup, posted to an email provider's embedded form.
  *
@@ -160,9 +162,15 @@ export function bindRetestSignup(root: HTMLElement): void {
 
     if (succeeded) {
       try {
-        navigator.sendBeacon?.(
+        // Opaque no-cors responses cannot confirm server acceptance, so log them
+        // separately as attempts; only non-opaque HTTP 2xx responses are verified.
+        const type =
+          delivery === 'verified'
+            ? 'newsletter_confirmed'
+            : 'newsletter_attempt';
+        sendBeaconWithFallback(
           `/events/outbound?${new URLSearchParams({
-            type: 'newsletter_attempt',
+            type,
             placement: root.dataset.placement ?? 'unknown',
             item: 'retest-reminder',
             locale: root.dataset.locale ?? 'unknown',
