@@ -97,6 +97,16 @@ describe('getSubTPaces — extrapolation beyond table', () => {
     expect(p.rep3min).toBeLessThanOrEqual(193);
   });
 
+  it('produces positive paces at the physiological speed boundaries', () => {
+    const fastest = getSubTPaces(758); // ~6.60 m/s
+    expect(fastest.rep3min).toBeGreaterThan(0);
+    expect(fastest.easy).toBeGreaterThan(fastest.rep10min);
+
+    const slowest = getSubTPaces(4166); // ~1.20 m/s
+    expect(slowest.rep3min).toBeGreaterThan(373);
+    expect(slowest.easy).toBeGreaterThan(slowest.rep10min);
+  });
+
   it('clamps extreme fast, negative, or NaN 5K times so paces never turn negative', () => {
     for (const extreme of [30, 0, -63, Number.NaN]) {
       const p = getSubTPaces(extreme);

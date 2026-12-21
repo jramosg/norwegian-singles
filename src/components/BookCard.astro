@@ -18,7 +18,12 @@ const book = books.find((b) => b.key === bookKey)!;
 const cover = productImage(book.cover);
 ---
 
-<aside class="book-card" aria-label={book.title}>
+<aside
+  class="book-card"
+  aria-label={book.title}
+  data-monetization-block="book-card"
+  data-placement={placement}
+>
   {cover && (
     <Image
       src={cover}
