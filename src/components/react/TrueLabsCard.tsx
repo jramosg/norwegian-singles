@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  buildTrueLabsUrl,
   dismissTrueLabs,
+  getTrueLabsLang,
   observeLinks,
   shouldShowTrueLabs,
 } from '../../lib/truelabs';
@@ -112,10 +114,11 @@ export default function TrueLabsCard({
   preview?: boolean;
 }) {
   const [visible, setVisible] = useState(true);
+  const dismissedInMemoryRef = useRef(false);
 
   useEffect(() => {
     const sync = () => {
-      const show = shouldShowTrueLabs();
+      const show = !dismissedInMemoryRef.current && shouldShowTrueLabs();
       if (show) {
         delete document.documentElement.dataset.truelabsDismissed;
       } else {
@@ -135,20 +138,29 @@ export default function TrueLabsCard({
 
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (visible && !preview && card.current && shouldShowTrueLabs())
+    if (
+      visible &&
+      !preview &&
+      card.current &&
+      !dismissedInMemoryRef.current &&
+      shouldShowTrueLabs()
+    )
       return observeLinks(card.current, locale);
   }, [visible, preview, locale]);
 
   function onDismiss() {
     setVisible(false);
     if (!preview) {
-      dismissTrueLabs();
+      const persisted = dismissTrueLabs();
+      if (!persisted) {
+        dismissedInMemoryRef.current = true;
+      }
       document.documentElement.dataset.truelabsDismissed = '1';
     }
   }
 
   const t = copy[locale];
-  const lang = locale === 'es' ? 'es' : 'en';
+  const lang = getTrueLabsLang(locale);
   const outbound = {
     'data-monetization': 'truelabs',
     'data-placement': placement,
@@ -172,7 +184,7 @@ export default function TrueLabsCard({
         <a
           {...outbound}
           data-item="truehrv"
-          href={`https://truelabs.jonramos.dev/${lang}/#nsm=${placement}.truehrv.${locale}`}
+          href={buildTrueLabsUrl({ item: 'truehrv', locale, placement })}
         >
           <strong>TrueHRV ↗</strong> {t.recovery}
           {t.langNote && (
@@ -185,7 +197,7 @@ export default function TrueLabsCard({
         <a
           {...outbound}
           data-item="truealpha1"
-          href={`https://truelabs.jonramos.dev/alpha1/${lang}/#nsm=${placement}.truealpha1.${locale}`}
+          href={buildTrueLabsUrl({ item: 'truealpha1', locale, placement })}
         >
           <strong>TrueAlpha1 ↗</strong> {t.easy}
           {t.langNote && (
