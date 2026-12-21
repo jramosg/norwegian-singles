@@ -350,8 +350,8 @@ export default function TrainingForm({
     ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
     : '';
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const submitForm = () => {
+    if (submitting) return;
 
     const { errors, firstInvalidField } = validateTrainingFormInput({
       raceDistance,
@@ -396,6 +396,11 @@ export default function TrainingForm({
       setSubmitting(false);
       focusField(field);
     }
+  };
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    submitForm();
   };
 
   const T = {
@@ -775,6 +780,9 @@ export default function TrainingForm({
           locale={locale}
           input={baseInput}
           validHours={validHours}
+          seoPage={seoPage}
+          submitting={submitting}
+          onOpenPlan={submitForm}
           distanceLabel={
             raceDistance === 'custom'
               ? customDistance +

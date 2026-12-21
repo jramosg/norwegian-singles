@@ -202,12 +202,88 @@
 }
 
 .tf-output-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   margin: var(--space-4) 0 0;
   padding-top: var(--space-3);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.tf-output-footer-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.tf-output-unlocks {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.tf-output-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.45rem 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: var(--font-semibold);
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+.tf-output-open-btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.06);
+}
+.tf-output-open-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.tf-output-open-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.tf-output-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   color: #94a3b8;
-  font-size: 0.8125rem;
+  font-size: 0.6875rem;
   line-height: 1.4;
+}
+.tf-output-support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #fcd34d;
+  font-weight: var(--font-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color var(--transition-fast);
+}
+.tf-output-support-link:hover {
+  color: #fde68a;
+}
+.tf-output-support-link:focus-visible {
+  outline: 2px solid #fcd34d;
+  outline-offset: 2px;
+  border-radius: 0.2rem;
+}
+.tf-output-coffee-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
 }
 
 .tf-output-panel {
@@ -237,5 +313,9 @@
   .tf-session-card {
     grid-template-columns: 2.25rem minmax(0, 1fr) auto;
     gap: var(--space-2);
+  }
+  .tf-output-footer-cta {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

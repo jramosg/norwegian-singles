@@ -6,6 +6,7 @@ export type AnalyticsEvent =
   | 'plan_share_image'
   | 'plan_export'
   | 'plan_print'
+  | 'live_preview_interact'
   | 'affiliate_click'
   | 'support_click'
   | 'truelabs_click';
@@ -30,6 +31,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_share_image', ['weeklyHours']],
   ['plan_export', ['format', 'scope', 'unit']],
   ['plan_print', ['tab', 'weeklyHours']],
+  ['live_preview_interact', ['action', 'tab', 'isLive', 'seoPage']],
 ]);
 
 export function sendBeaconWithFallback(url: string): void {

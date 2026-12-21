@@ -140,6 +140,37 @@ describe('analytics', () => {
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 
+  it('sends /events/funnel beacons for live_preview_interact with action, tab, isLive, and seoPage', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    const { win, dispatched } = mockBrowser({
+      pathname: '/en/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    trackEvent('live_preview_interact', {
+      locale: 'en',
+      action: 'tab_switch',
+      tab: 'vdot',
+      isLive: true,
+      seoPage: '/en/',
+      raceTime: '20:00',
+    });
+
+    const url = sendBeacon.mock.calls.at(-1)?.[0] as string;
+    expect(url).toMatch(/^\/events\/funnel\?/);
+
+    const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+    expect(params.get('event')).toBe('live_preview_interact');
+    expect(params.get('locale')).toBe('en');
+    expect(params.get('path')).toBe('/en/');
+    expect(params.get('detail')).toBe(
+      'action=tab_switch,tab=vdot,isLive=true,seoPage=/en/',
+    );
+    expect(win.dataLayer).toHaveLength(1);
+    expect(dispatched).toHaveLength(1);
+  });
+
   it('does not double-beacon affiliate_click or support_click to /events/funnel', () => {
     const sendBeacon = vi.fn(() => true);
     const { win, dispatched, fetchMock } = mockBrowser({ sendBeacon });

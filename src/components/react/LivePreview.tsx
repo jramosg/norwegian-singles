@@ -1,6 +1,7 @@
-import { useId, useState, useRef, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
+import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import type { Locale, UserInput } from '../../types';
 import './LivePreview.css';
@@ -67,11 +68,17 @@ export default function LivePreview({
   input,
   distanceLabel,
   validHours,
+  onOpenPlan,
+  submitting = false,
+  seoPage,
 }: {
   locale: Locale;
   input: UserInput;
   distanceLabel: string;
   validHours: boolean;
+  onOpenPlan?: () => void;
+  submitting?: boolean;
+  seoPage?: string;
 }) {
   const t = useTranslations(locale);
   const livePreview = useMemo(
@@ -88,6 +95,82 @@ export default function LivePreview({
   const [vdotSubTab, setVdotSubTab] = useState<'training' | 'equivalent'>(
     'training',
   );
+  const outputTabRef = useRef<'nsa' | 'vdot'>(outputTab);
+  outputTabRef.current = outputTab;
+
+  const resolvedSeoPage = useMemo(() => {
+    if (seoPage !== undefined) return seoPage;
+    if (typeof document === 'undefined') return '';
+    return document.documentElement.dataset.seoPage || window.location.pathname;
+  }, [seoPage]);
+
+  const liveCalculationKey = livePreview.isSample
+    ? 'sample'
+    : [
+        input.raceDistance,
+        input.customDistanceKm ?? '',
+        livePreview.effectiveRaceTime,
+        livePreview.weeklyPlan.hours,
+        input.unit,
+      ].join('|');
+  const lastTrackedKeyRef = useRef<string>(liveCalculationKey);
+
+  useEffect(() => {
+    if (livePreview.isSample) {
+      lastTrackedKeyRef.current = 'sample';
+      return;
+    }
+    if (liveCalculationKey === lastTrackedKeyRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastTrackedKeyRef.current = liveCalculationKey;
+      trackEvent('live_preview_interact', {
+        locale,
+        action: 'pace_update',
+        tab: outputTabRef.current,
+        isLive: true,
+        seoPage: resolvedSeoPage,
+      });
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [liveCalculationKey, livePreview.isSample, locale, resolvedSeoPage]);
+
+  const handleTabChange = (nextTab: 'nsa' | 'vdot') => {
+    if (nextTab === outputTab) return;
+    setOutputTab(nextTab);
+    trackEvent('live_preview_interact', {
+      locale,
+      action: 'tab_switch',
+      tab: nextTab,
+      isLive: !livePreview.isSample,
+      seoPage: resolvedSeoPage,
+    });
+  };
+
+  const handleSubTabChange = (nextSubTab: 'training' | 'equivalent') => {
+    if (nextSubTab === vdotSubTab) return;
+    setVdotSubTab(nextSubTab);
+    trackEvent('live_preview_interact', {
+      locale,
+      action: 'subtab_switch',
+      tab: nextSubTab,
+      isLive: !livePreview.isSample,
+      seoPage: resolvedSeoPage,
+    });
+  };
+
+  const handleOpenPlanClick = () => {
+    trackEvent('live_preview_interact', {
+      locale,
+      action: 'open_plan_cta',
+      tab: outputTab,
+      isLive: !livePreview.isSample,
+      seoPage: resolvedSeoPage,
+    });
+    onOpenPlan?.();
+  };
+
   const T = {
     en: {
       sampleBadge: 'Example',
@@ -97,7 +180,10 @@ export default function LivePreview({
       outputTabsLabel: 'Live pace view',
       easySession: '{minutes} min easy',
       doubleEasySession: '{morning} + {afternoon} min easy',
-      liveFooter: 'Updates live as you type or switch km / mi',
+      footerUnlocks:
+        'Full plan unlocks watch & calendar export, 15-week marathon build, schedule swapper, and print.',
+      openFullPlan: 'Open full plan',
+      supportNote: 'Free tool, supported by runners',
       vdotTraining: 'Zones',
       vdotEquivalent: 'Equivalents',
       vdotEasy: 'Easy (E)',
@@ -116,7 +202,10 @@ export default function LivePreview({
       outputTabsLabel: 'Vista ritmi live',
       easySession: '{minutes} min corsa lenta',
       doubleEasySession: '{morning} + {afternoon} min lenta',
-      liveFooter: 'Si aggiorna dal vivo digitando o cambiando km / mi',
+      footerUnlocks:
+        'Il piano completo sblocca esportazione orologio e calendario, blocco maratona di 15 settimane, scambio giorni e stampa.',
+      openFullPlan: 'Apri piano completo',
+      supportNote: 'Strumento gratuito, sostenuto dai runner',
       vdotTraining: 'Zone',
       vdotEquivalent: 'Equivalenze',
       vdotEasy: 'Lento (E)',
@@ -135,7 +224,10 @@ export default function LivePreview({
       outputTabsLabel: 'Visualização de ritmos',
       easySession: '{minutes} min leve',
       doubleEasySession: '{morning} + {afternoon} min leve',
-      liveFooter: 'Atualiza ao vivo ao digitar ou trocar km / mi',
+      footerUnlocks:
+        'O plano completo libera exportação para relógio e calendário, ciclo de maratona de 15 semanas, troca de dias e impressão.',
+      openFullPlan: 'Abrir plano completo',
+      supportNote: 'Ferramenta gratuita, apoiada por corredores',
       vdotTraining: 'Zonas',
       vdotEquivalent: 'Equivalências',
       vdotEasy: 'Leve (E)',
@@ -154,7 +246,10 @@ export default function LivePreview({
       outputTabsLabel: 'Vista de ritmos en vivo',
       easySession: '{minutes} min fácil',
       doubleEasySession: '{morning} + {afternoon} min fácil',
-      liveFooter: 'Se actualiza al instante al escribir o cambiar km / mi',
+      footerUnlocks:
+        'El plan completo desbloquea exportación a reloj y calendario, preparación de maratón de 15 semanas, cambio de días e impresión.',
+      openFullPlan: 'Abrir plan completo',
+      supportNote: 'Herramienta gratuita, apoyada por corredores',
       vdotTraining: 'Zonas',
       vdotEquivalent: 'Equivalentes',
       vdotEasy: 'Fácil (E)',
@@ -173,7 +268,10 @@ export default function LivePreview({
       outputTabsLabel: '실시간 페이스 보기',
       easySession: '{minutes}분 이지',
       doubleEasySession: '{morning} + {afternoon}분 이지',
-      liveFooter: '입력하거나 km / mi를 바꾸면 즉시 업데이트됩니다',
+      footerUnlocks:
+        '전체 플랜에서는 워치·캘린더 내보내기, 15주 마라톤 빌드, 요일 변경, 인쇄 기능을 이용할 수 있습니다.',
+      openFullPlan: '전체 플랜 열기',
+      supportNote: '러너들의 후원으로 운영되는 무료 도구',
       vdotTraining: '훈련 구역',
       vdotEquivalent: '등가 기록',
       vdotEasy: '이지 (E)',
@@ -192,7 +290,10 @@ export default function LivePreview({
       outputTabsLabel: 'Live-Pace-Ansicht',
       easySession: '{minutes} min locker',
       doubleEasySession: '{morning} + {afternoon} min locker',
-      liveFooter: 'Aktualisiert live beim Tippen oder Wechseln von km / mi',
+      footerUnlocks:
+        'Der komplette Plan schaltet Uhr- & Kalenderexport, 15-Wochen-Marathonaufbau, Tagestausch und Drucken frei.',
+      openFullPlan: 'Kompletten Plan öffnen',
+      supportNote: 'Kostenloses Tool, unterstützt von Läufern',
       vdotTraining: 'Zonen',
       vdotEquivalent: 'Äquivalente',
       vdotEasy: 'Locker (E)',
@@ -211,7 +312,10 @@ export default function LivePreview({
       outputTabsLabel: "Vue d'allures en direct",
       easySession: '{minutes} min facile',
       doubleEasySession: '{morning} + {afternoon} min facile',
-      liveFooter: 'Mise à jour en direct en tapant ou en changeant km / mi',
+      footerUnlocks:
+        'Le plan complet débloque l’export montre et calendrier, le bloc marathon de 15 semaines, l’échange de jours et l’impression.',
+      openFullPlan: 'Ouvrir le plan complet',
+      supportNote: 'Outil gratuit, soutenu par les coureurs',
       vdotTraining: 'Zones',
       vdotEquivalent: 'Équivalents',
       vdotEasy: 'Facile (E)',
@@ -267,12 +371,12 @@ export default function LivePreview({
                 className={
                   'tf-output-tab' + (outputTab === id ? ' is-active' : '')
                 }
-                onClick={() => setOutputTab(id)}
+                onClick={() => handleTabChange(id)}
                 onKeyDown={(event) => {
                   const next = tabIndexForKey(event.key, i, 2);
                   if (next === null) return;
                   event.preventDefault();
-                  setOutputTab(next === 0 ? 'nsa' : 'vdot');
+                  handleTabChange(next === 0 ? 'nsa' : 'vdot');
                   refs.current[next]?.focus();
                 }}
               >
@@ -301,7 +405,7 @@ export default function LivePreview({
                   className={`tf-vdot-subtab ${
                     vdotSubTab === 'training' ? 'is-active' : ''
                   }`}
-                  onClick={() => setVdotSubTab('training')}
+                  onClick={() => handleSubTabChange('training')}
                 >
                   {T.vdotTraining}
                 </button>
@@ -311,7 +415,7 @@ export default function LivePreview({
                   className={`tf-vdot-subtab ${
                     vdotSubTab === 'equivalent' ? 'is-active' : ''
                   }`}
-                  onClick={() => setVdotSubTab('equivalent')}
+                  onClick={() => handleSubTabChange('equivalent')}
                 >
                   {T.vdotEquivalent}
                 </button>
@@ -426,7 +530,50 @@ export default function LivePreview({
         </div>
       </div>
 
-      <p className="tf-output-footer">{T.liveFooter}</p>
+      <footer className="tf-output-footer">
+        <div className="tf-output-footer-cta">
+          <p className="tf-output-unlocks">{T.footerUnlocks}</p>
+          <button
+            type="button"
+            className="tf-output-open-btn"
+            disabled={submitting}
+            onClick={handleOpenPlanClick}
+          >
+            <span>{T.openFullPlan}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div className="tf-output-support">
+          <span>{T.supportNote} ·</span>
+          <a
+            className="tf-output-support-link"
+            href="https://buymeacoffee.com/jramosg"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-monetization="support"
+            data-placement="live-preview"
+            data-item="buy-me-a-coffee"
+          >
+            <svg
+              className="tf-output-coffee-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+              <line x1="6" x2="6" y1="2" y2="4" />
+              <line x1="10" x2="10" y1="2" y2="4" />
+              <line x1="14" x2="14" y1="2" y2="4" />
+            </svg>
+            <span>{t('support.floatingButton')}</span>
+          </a>
+        </div>
+      </footer>
     </aside>
   );
 }
