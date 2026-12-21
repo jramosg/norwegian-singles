@@ -5,13 +5,18 @@ import {
   defaultLocale,
   formatWeeklyPlanLabel,
   getLocaleFromPath,
+  getPathInLocale,
   getTranslations,
   languageLabels,
   locales,
   t,
   ui,
 } from '../ui';
-import { getAlternateSeoPath, getSeoPages } from '../../lib/seo-pages';
+import {
+  getAlternateSeoPath,
+  getSeoPageByEnglishSlug,
+  getSeoPages,
+} from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
 
 const addedLocales = ['it', 'pt-BR'] as const;
@@ -181,6 +186,54 @@ function visitRoot({
   });
   return replace;
 }
+
+describe('navigation, footer, and guides hub localization across all 7 locales', () => {
+  const navAndFooterKeys = [
+    'nav.vdot',
+    'nav.guides',
+    'nav.main',
+    'footer.toolsGuides',
+    'footer.allGuides',
+  ] as const;
+
+  const footerSeoSlugs = [
+    'vdot-calculator',
+    'nsm-training-method',
+    'norwegian-method-marathon-plan',
+    'sub-threshold-pace-calculator',
+  ] as const;
+
+  it.each(locales)(
+    'checks nav/footer keys, resolves footer SEO slugs, and maps /guides/ for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      expect(Object.keys(translations).sort()).toEqual(
+        Object.keys(ui.en).sort(),
+      );
+      for (const [key, english] of Object.entries(ui.en)) {
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english),
+        );
+      }
+
+      for (const key of navAndFooterKeys) {
+        expect(translations[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+      }
+
+      for (const slug of footerSeoSlugs) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim(), `${locale}:${slug}:slug`).toBeTruthy();
+        expect(page!.h1.trim(), `${locale}:${slug}:h1`).toBeTruthy();
+      }
+
+      expect(getPathInLocale('/en/guides/', locale)).toBe(
+        locale === 'en' ? '/en/guides/' : `/${locale}/guides`,
+      );
+    },
+  );
+});
 
 describe('static homepage language selection', () => {
   it('prefers the saved choice over browser settings', () => {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
-import { locales, t } from '../../i18n/ui';
+import { locales, t, ui } from '../../i18n/ui';
 
 const headerSource = readFileSync(
   new URL('../Header.astro', import.meta.url),
@@ -261,5 +261,39 @@ describe('Header mobile menu modal dialog', () => {
     expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
     expect(body.style.overflow).toBe('');
     expect(menuToggle.focus).not.toHaveBeenCalled();
+  });
+});
+
+describe('Header and footer navigation i18n and structure', () => {
+  it('provides non-empty nav and footer guide keys across all 7 locales', () => {
+    const requiredKeys = [
+      'nav.home',
+      'nav.plan',
+      'nav.vdot',
+      'nav.guides',
+      'nav.main',
+      'footer.toolsGuides',
+      'footer.allGuides',
+    ] as const;
+
+    for (const locale of locales) {
+      const localeDict = ui[locale] as Record<string, string>;
+      for (const key of requiredKeys) {
+        expect(localeDict[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+        expect(t(locale, key).trim(), `${locale}:${key}`).not.toBe('');
+      }
+    }
+  });
+
+  it('links Guides to /${locale}/guides/, sets aria-current, uses nav.main, and includes 4-tier desktop breakpoints', () => {
+    expect(headerSource).toContain('href: `/${locale}/guides/`');
+    expect(headerSource).not.toContain('nsm-training-method');
+    expect(headerSource).toContain(
+      "aria-current={item.currentPage ? 'page' : undefined}",
+    );
+    expect(headerSource).toContain("aria-label={t('nav.main')}");
+    expect(headerSource).toContain('@media (min-width: 768px)');
+    expect(headerSource).toContain('@media (min-width: 1024px)');
+    expect(headerSource).toContain('@media (min-width: 1240px)');
   });
 });

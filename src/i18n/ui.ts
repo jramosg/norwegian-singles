@@ -81,7 +81,10 @@ export const ui = {
     ...appUiEs,
     // Navigation
     'nav.home': 'Inicio',
-    'nav.plan': 'Mi Plan',
+    'nav.plan': 'Mi plan',
+    'nav.vdot': 'Calculadora VDOT',
+    'nav.guides': 'Guías',
+    'nav.main': 'Navegación principal',
     'nav.method': 'El Método',
 
     // Hero
@@ -257,6 +260,8 @@ export const ui = {
     'books.affiliate': 'Enlaces de afiliado',
 
     // Footer
+    'footer.toolsGuides': 'Herramientas y guías',
+    'footer.allGuides': 'Todas las guías y calculadoras',
     'footer.credit': 'Basado en el método de entrenamiento Norwegian Singles',
     'footer.rights': 'Todos los derechos reservados.',
     'footer.disclaimer':
@@ -318,6 +323,9 @@ export const ui = {
     // Navigation
     'nav.home': 'Home',
     'nav.plan': 'My Plan',
+    'nav.vdot': 'VDOT Calculator',
+    'nav.guides': 'Guides',
+    'nav.main': 'Main navigation',
     'nav.method': 'The Method',
 
     // Hero
@@ -492,6 +500,8 @@ export const ui = {
     'books.affiliate': 'Affiliate links',
 
     // Footer
+    'footer.toolsGuides': 'Tools & Guides',
+    'footer.allGuides': 'All guides & calculators',
     'footer.credit': 'Based on the Norwegian Singles training method',
     'footer.rights': 'All rights reserved.',
     'footer.disclaimer':
@@ -553,6 +563,9 @@ export const ui = {
     // Navigation
     'nav.home': 'Home',
     'nav.plan': 'Il mio piano',
+    'nav.vdot': 'Calcolatore VDOT',
+    'nav.guides': 'Guide',
+    'nav.main': 'Navigazione principale',
     'nav.method': 'Il metodo',
 
     // Hero
@@ -734,6 +747,8 @@ export const ui = {
     'books.affiliate': 'Link di affiliazione',
 
     // Footer
+    'footer.toolsGuides': 'Strumenti e guide',
+    'footer.allGuides': 'Tutte le guide e i calcolatori',
     'footer.credit': 'Basato sul metodo di allenamento Norwegian Singles',
     'footer.rights': 'Tutti i diritti riservati.',
     'footer.disclaimer':
@@ -796,6 +811,9 @@ export const ui = {
     // Navigation
     'nav.home': 'Início',
     'nav.plan': 'Meu plano',
+    'nav.vdot': 'Calculadora VDOT',
+    'nav.guides': 'Guias',
+    'nav.main': 'Navegação principal',
     'nav.method': 'O método',
 
     // Hero
@@ -974,6 +992,8 @@ export const ui = {
     'books.affiliate': 'Links de afiliado',
 
     // Footer
+    'footer.toolsGuides': 'Ferramentas e guias',
+    'footer.allGuides': 'Todos os guias e calculadoras',
     'footer.credit': 'Baseado no método de treino Norwegian Singles',
     'footer.rights': 'Todos os direitos reservados.',
     'footer.disclaimer':
@@ -1036,6 +1056,9 @@ export const ui = {
     // Navigation
     'nav.home': '홈',
     'nav.plan': '내 플랜',
+    'nav.vdot': 'VDOT 계산기',
+    'nav.guides': '가이드',
+    'nav.main': '메인 내비게이션',
     'nav.method': '훈련법',
     'nav.mobileMenu': '내비게이션 메뉴',
 
@@ -1059,6 +1082,8 @@ export const ui = {
     'form.trainingDaysHint': '최적의 결과를 위해 주 5-6일을 권장합니다',
     'form.daysPerWeek': '일/주',
     'form.unit': '페이스 단위',
+    'unit.km': 'km',
+    'unit.mile': 'mi',
     'form.previewThreshold': '서브스레숄드',
     'form.previewEasy': '이지',
     'form.submit': '플랜 생성',
@@ -1066,6 +1091,8 @@ export const ui = {
     'form.validation.format': '형식이 올바르지 않습니다(mm:ss 사용)',
 
     // Distances
+    'distance.5K': '5K',
+    'distance.10K': '10K',
     'distance.21K': '하프 마라톤',
     'distance.42K': '마라톤',
 
@@ -1080,6 +1107,7 @@ export const ui = {
     // Paces
     'pace.threshold': '서브스레숄드',
     'pace.easy': '이지',
+    'pace.unit': '분/km',
     'pace.intervals.short': "짧은 Sub-T (3-4')",
     'pace.intervals.medium': "중간 Sub-T (6-8')",
     'pace.intervals.long': "긴 Sub-T (10-12')",
@@ -1147,6 +1175,31 @@ export const ui = {
     'tooltip.reverseTaper.body':
       '리버스 테이퍼(reverse taper): 레이스 직후 체력을 잃지 않으면서 다리를 회복하도록 주간 볼륨과 강도를 점진적으로 되돌리는 과정입니다.',
 
+    // Tapering
+    'taper.tab': '테이퍼링',
+    'taper.title.10k': '10K 테이퍼 (레이스 주간)',
+    'taper.title.recovery10k': '10K 레이스 후 회복',
+    'taper.title.half': '하프 마라톤 테이퍼 (레이스 주간)',
+    'taper.title.recoveryHalf': '하프 마라톤 레이스 후 회복',
+    'taper.desc.easy_normal': '평소 주간과 동일한 이지런',
+    'taper.desc.subt_normal': '평소와 동일한 Sub-T 훈련',
+    'taper.desc.10k_taper_thursday':
+      '6–8 × 3분 @ 하프 페이스, 마지막 2회 목표 10K 페이스',
+    'taper.desc.easy_shorter_30': '매우 쉽게, 평소보다 30% 짧게',
+    'taper.desc.easy_shorter_40': '매우 쉽게, 평소보다 40% 짧게',
+    'taper.desc.race': '레이스',
+    'taper.desc.easy_shorter_20_25': '쉽게, 평소보다 20–25% 짧게',
+    'taper.desc.3x10_mp_reduced': '3 × 10분 @ MP (강도 완화)',
+    'taper.desc.scheduled_normal_workout': '예정된 일반 훈련',
+    'taper.desc.normal_long_run': '평소 롱런',
+    'taper.desc.half_taper_thursday':
+      '6–8 × 3분 @ MP, 마지막 2회 목표 하프 페이스',
+    'taper.desc.easy_shorter_50': '매우 쉽게, 평소보다 50% 짧게',
+    'taper.desc.easy_shorter_30_40': '매우 쉽게, 평소보다 30–40% 짧게',
+    'taper.desc.easy_or_shorter_30': '이지런 또는 평소보다 30% 짧게',
+    'taper.desc.3x6_mp_reduced': '3 × 6분 @ MP (강도 완화)',
+    'taper.desc.long_run_or_15_shorter': '롱런 (피로하면 15% 짧게)',
+
     // Days
     'day.monday': '월요일',
     'day.tuesday': '화요일',
@@ -1203,6 +1256,8 @@ export const ui = {
     'books.affiliate': '제휴 링크',
 
     // Footer
+    'footer.toolsGuides': '도구 및 가이드',
+    'footer.allGuides': '모든 가이드와 계산기',
     'footer.credit': 'Norwegian Singles 훈련법 기반',
     'footer.rights': '모든 권리 보유.',
     'footer.disclaimer':
@@ -1292,6 +1347,9 @@ export const ui = {
     // Navigation
     'nav.home': 'Start',
     'nav.plan': 'Mein Plan',
+    'nav.vdot': 'VDOT-Rechner',
+    'nav.guides': 'Guides',
+    'nav.main': 'Hauptnavigation',
     'nav.method': 'Die Methode',
 
     // Hero
@@ -1466,6 +1524,8 @@ export const ui = {
     'books.affiliate': 'Affiliate-Links',
 
     // Footer
+    'footer.toolsGuides': 'Tools & Guides',
+    'footer.allGuides': 'Alle Guides & Rechner',
     'footer.credit': 'Basierend auf der Norwegian-Singles-Trainingsmethode',
     'footer.rights': 'Alle Rechte vorbehalten.',
     'footer.disclaimer':
@@ -1527,6 +1587,9 @@ export const ui = {
     // Navigation
     'nav.home': 'Accueil',
     'nav.plan': 'Mon plan',
+    'nav.vdot': 'Calculateur VDOT',
+    'nav.guides': 'Guides',
+    'nav.main': 'Navigation principale',
     'nav.method': 'La méthode',
 
     // Hero
@@ -1703,6 +1766,8 @@ export const ui = {
     'books.affiliate': "Liens d'affiliation",
 
     // Footer
+    'footer.toolsGuides': 'Outils et guides',
+    'footer.allGuides': 'Tous les guides et calculateurs',
     'footer.credit': "Basé sur la méthode d'entraînement Norwegian Singles",
     'footer.rights': 'Tous droits réservés.',
     'footer.disclaimer':
