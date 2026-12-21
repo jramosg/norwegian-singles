@@ -11,7 +11,7 @@ import {
   type UserInput,
   type WeekStart,
 } from '../types';
-import { parseIsoDate } from './marathon-build';
+import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
   isDefaultDayOrder,
   isValidDayOrder,
@@ -46,7 +46,11 @@ export function encodePlanInput(input: UserInput): string {
   if (input.time10K) params.set('t10', input.time10K);
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
-  if (input.marathonDate) params.set('m', input.marathonDate);
+  if (input.marathonDate) {
+    params.set('m', input.marathonDate);
+    if (isBuildLength(input.marathonWeeks))
+      params.set('mw', String(input.marathonWeeks));
+  }
   if (input.runDays && validRunDays.has(input.runDays)) {
     params.set('rd', String(input.runDays));
   }
@@ -93,6 +97,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       ? rawMarathonDate
       : undefined;
 
+  const weeks = Number(params.get('mw'));
   const rawRunDays = Number(params.get('rd'));
   const runDays: RunDays | undefined = validRunDays.has(rawRunDays)
     ? (rawRunDays as RunDays)
@@ -114,6 +119,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const dayOrder = parseDayOrderParam(params.get('o'));
 
   return {
+    ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     time5K,
     time10K,
     raceDistance,

@@ -401,7 +401,8 @@ a:hover {
   .pv-header-actions,
   .pv-tabs,
   .pv-next,
-  .pv-export-panel,
+  .calendar-export,
+  .pv-schedule-toolbar,
   .pv-post-export-support,
   .true-labs {
     display: none !important;
