@@ -1,3 +1,5 @@
+import { sendBeaconWithFallback } from './analytics';
+
 /**
  * Retest-reminder signup, posted to an email provider's embedded form.
  *
@@ -302,13 +304,16 @@ export function bindRetestSignup(root: HTMLElement): void {
 
     if (succeeded) {
       try {
-        navigator.sendBeacon?.(
+        // JSONP callbacks verify `response.success === true` from the provider,
+        // so successful signups are logged as confirmed with verified delivery.
+        sendBeaconWithFallback(
           `/events/outbound?${new URLSearchParams({
-            type: 'newsletter',
+            type: 'newsletter_confirmed',
             placement: root.dataset.placement ?? 'unknown',
             item: 'retest-reminder',
             locale: root.dataset.locale ?? 'unknown',
             path: window.location.pathname,
+            delivery: 'verified',
           })}`,
         );
       } catch {

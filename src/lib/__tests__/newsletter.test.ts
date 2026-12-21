@@ -280,6 +280,7 @@ function stubJsonpBrowser(options?: {
   origin?: string;
   pathname?: string;
   querySelector?: (selector: string) => unknown;
+  fetch?: ReturnType<typeof vi.fn>;
   sendBeacon?: ReturnType<typeof vi.fn>;
   onAppendScript?: (
     script: MockScriptElement,
@@ -336,6 +337,9 @@ function stubJsonpBrowser(options?: {
     querySelector: options?.querySelector ?? vi.fn().mockReturnValue(null),
   });
   vi.stubGlobal('navigator', { sendBeacon: sendBeaconMock });
+  if (options?.fetch) {
+    vi.stubGlobal('fetch', options.fetch);
+  }
 
   return { win, head, createElement, appendedScripts, sendBeaconMock };
 }
@@ -487,7 +491,32 @@ describe('bindRetestSignup', () => {
     );
     expect(status.classList.contains('is-error')).toBe(false);
     expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
-      '/events/outbound?type=newsletter&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F',
+      '/events/outbound?type=newsletter_confirmed&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F&delivery=verified',
+    );
+  });
+
+  it('falls back to fetch when navigator.sendBeacon returns false without breaking the UI', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+    const sendBeaconMock = vi.fn().mockReturnValue(false);
+    stubJsonpBrowser({ fetch: fetchMock, sendBeacon: sendBeaconMock });
+    const { form, button, status, submit } = createRetestFixture();
+
+    await submit();
+
+    expect(form.reset).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    expect(status.textContent).toBe(
+      'Almost done: check your inbox and confirm your email.',
+    );
+    expect(status.classList.contains('is-error')).toBe(false);
+    expect(sendBeaconMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/events/outbound?type=newsletter_confirmed&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=verified',
+      {
+        method: 'POST',
+        keepalive: true,
+        credentials: 'omit',
+      },
     );
   });
 
