@@ -2,11 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   computeWeeklyVolume,
   formatEstimatedDistance,
+  formatVolumePercent,
   formatWeeklyDuration,
 } from '../weekly-volume';
 import { createPlan } from '../plan-generator';
 import { KM_PER_MILE } from '../paces';
-import { PLAN_HOURS, WEEKLY_PLANS, type WeeklyPlan } from '../training-plans';
+import {
+  buildAdaptedWeeklyPlan,
+  getSessionMinutes,
+  getSubTVolumeRatio,
+  getSubTWorkMinutes,
+  PLAN_HOURS,
+  WEEKLY_PLANS,
+  type WeeklyPlan,
+} from '../training-plans';
 
 const paces20min5k = createPlan({
   time5K: '20:00',
@@ -125,5 +134,43 @@ describe('computeWeeklyVolume', () => {
     expect(formatWeeklyDuration(0)).toBe('0h 00m');
     expect(formatEstimatedDistance(summary, 'km')).toBe('~0.0 km');
     expect(formatEstimatedDistance(summary, 'mile')).toBe('~0.0 mi');
+  });
+
+  it('formats distance and percentages with locale-specific decimal separators', () => {
+    const summary = computeWeeklyVolume(WEEKLY_PLANS[6], paces20min5k);
+
+    expect(formatEstimatedDistance(summary, 'km', 'en')).toBe('~67.7 km');
+    expect(formatEstimatedDistance(summary, 'mile', 'en')).toBe('~42.1 mi');
+    expect(formatEstimatedDistance(summary, 'km', 'es')).toBe('~67,7 km');
+    expect(formatEstimatedDistance(summary, 'mile', 'de')).toBe('~42,1 mi');
+    expect(formatEstimatedDistance(summary, 'km', 'fr')).toBe('~67,7 km');
+    expect(formatEstimatedDistance(summary, 'km', 'ko')).toBe('~67.7 km');
+
+    expect(formatVolumePercent(24.2, 'en')).toBe('24.2');
+    expect(formatVolumePercent(24.2, 'es')).toBe('24,2');
+    expect(formatVolumePercent(24.2, 'de')).toBe('24,2');
+    expect(formatVolumePercent(24.2, 'ko')).toBe('24.2');
+  });
+
+  it('matches adapted 4-day and 5-day plans using shared training-plan helpers', () => {
+    for (const runDays of [4, 5] as const) {
+      const adapted = buildAdaptedWeeklyPlan(6, { runDays });
+      const summary = computeWeeklyVolume(adapted, paces20min5k);
+      const expectedTotal = adapted.days.reduce(
+        (sum, day) => sum + getSessionMinutes(day),
+        0,
+      );
+      const expectedSubT = adapted.days.reduce(
+        (sum, day) => sum + getSubTWorkMinutes(day),
+        0,
+      );
+      const expectedRatioPct = getSubTVolumeRatio(adapted.days) * 100;
+
+      expect(summary.totalMinutes).toBe(expectedTotal);
+      expect(summary.subTMinutes).toBe(expectedSubT);
+      expect(summary.easyMinutes).toBe(expectedTotal - expectedSubT);
+      expect(summary.subTPercent).toBeCloseTo(expectedRatioPct, 10);
+      expect(summary.totalMinutes).toBeLessThan(360);
+    }
   });
 });

@@ -6,7 +6,12 @@
  */
 
 import type { TrainingPaces, Unit } from '../types';
-import type { WeeklyPlan } from './training-plans';
+import {
+  getSessionMinutes,
+  getSubTVolumeRatio,
+  getSubTWorkMinutes,
+  type WeeklyPlan,
+} from './training-plans';
 import { KM_PER_MILE } from './paces';
 
 export interface WeeklyVolumeSummary {
@@ -36,49 +41,28 @@ export function computeWeeklyVolume(
 ): WeeklyVolumeSummary {
   let totalMinutes = 0;
   let subTMinutes = 0;
-  let easyMinutes = 0;
   let distanceKm = 0;
 
   for (const session of plan.days) {
-    switch (session.kind) {
-      case 'rest':
-        break;
-      case 'easy':
-        totalMinutes += session.durationMin;
-        easyMinutes += session.durationMin;
-        break;
-      case 'double': {
-        const doubleMinutes =
-          session.morning.durationMin + session.afternoon.durationMin;
-        totalMinutes += doubleMinutes;
-        easyMinutes += doubleMinutes;
-        break;
-      }
-      case 'subT': {
-        const workMinutes = session.reps * session.repDurationMin;
-        const otherMinutes = Math.max(
-          0,
-          session.totalDurationMin - workMinutes,
-        );
-        totalMinutes += session.totalDurationMin;
-        subTMinutes += workMinutes;
-        easyMinutes += otherMinutes;
+    totalMinutes += getSessionMinutes(session);
+    const workMinutes = getSubTWorkMinutes(session);
+    subTMinutes += workMinutes;
 
-        const repPace = paces[session.paceColumn];
-        if (repPace > 0) {
-          distanceKm += (workMinutes * 60) / repPace;
-        }
-        break;
+    if (session.kind === 'subT' && workMinutes > 0) {
+      const repPace = paces[session.paceColumn];
+      if (repPace > 0) {
+        distanceKm += (workMinutes * 60) / repPace;
       }
     }
   }
 
+  const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
   if (paces.easy > 0) {
     distanceKm += (easyMinutes * 60) / paces.easy;
   }
 
   const distanceMi = distanceKm / KM_PER_MILE;
-  const subTPercent = totalMinutes > 0 ? (subTMinutes / totalMinutes) * 100 : 0;
+  const subTPercent = getSubTVolumeRatio(plan.days) * 100;
   const easyPercent = totalMinutes > 0 ? 100 - subTPercent : 0;
 
   return {
@@ -103,14 +87,32 @@ export function formatWeeklyDuration(totalMinutes: number): string {
 }
 
 /**
+ * Format a percentage number (e.g. 24.2) using locale-specific decimal separators.
+ */
+export function formatVolumePercent(
+  percent: number,
+  locale: string = 'en',
+): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(percent);
+}
+
+/**
  * Format estimated weekly distance with a "~" prefix in the chosen unit
- * (e.g. "~67.7 km" or "~42.1 mi").
+ * using locale-specific decimal separators (e.g. "~67.7 km" or "~67,7 km").
  */
 export function formatEstimatedDistance(
   summary: Pick<WeeklyVolumeSummary, 'distanceKm' | 'distanceMi'>,
   unit: Unit,
+  locale: string = 'en',
 ): string {
   const value = unit === 'mile' ? summary.distanceMi : summary.distanceKm;
   const suffix = unit === 'mile' ? 'mi' : 'km';
-  return `~${value.toFixed(1)} ${suffix}`;
+  const formatted = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+  return `~${formatted} ${suffix}`;
 }
