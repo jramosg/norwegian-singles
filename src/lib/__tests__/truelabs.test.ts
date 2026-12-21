@@ -135,6 +135,7 @@ for (const locale of ['en', 'es', 'fr', 'it', 'pt-BR', 'de', 'ko'] as const) {
 
       expect(html).not.toMatch(/<aside\b[^>]*\bhidden\b/);
       expect(html).not.toContain('data-preview="1"');
+      expect(html).not.toContain('data-monetization-block');
       expect(html.match(/data-monetization="truelabs"/g)).toHaveLength(2);
       expect(html.match(new RegExp(`hrefLang="${lang}"`, 'g'))).toHaveLength(2);
       expect(html).toContain(`data-item="truehrv" href="${expectedHrv}"`);
@@ -170,6 +171,7 @@ it('marks preview cards with data-preview="1" to override pre-paint hiding', () 
   );
   expect(html).not.toMatch(/<aside\b[^>]*\bhidden\b/);
   expect(html).toContain('data-preview="1"');
+  expect(html).not.toContain('data-monetization-block');
 });
 
 it('counts each visible link once with sanitized path and sendBeacon', () => {
