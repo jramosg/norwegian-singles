@@ -114,131 +114,6 @@ const faqStructuredData = {
   })),
 };
 
-const proofBullets = {
-  en: [
-    'Paces from 5K or 10K',
-    '4.5-9h weekly plans',
-    '15-week marathon build',
-    'VDOT score + training zones',
-  ],
-  it: [
-    'Ritmi da un risultato sui 5 o 10 km',
-    'Piani da 4,5 a 9 ore settimanali',
-    'Preparazione alla maratona di 15 settimane',
-    'VDOT e zone di allenamento',
-  ],
-  'pt-BR': [
-    'Ritmos a partir dos 5 ou 10 km',
-    'Planos de 4,5 a 9 horas semanais',
-    'Preparação de 15 semanas para maratona',
-    'VDOT e zonas de treino',
-  ],
-  es: [
-    'Ritmos desde 5K o 10K',
-    'Planes semanales de 4.5-9 h',
-    'Preparación maratón de 15 semanas',
-    'Puntuación VDOT y zonas de entrenamiento',
-  ],
-  ko: [
-    '5K 또는 10K 기반 페이스',
-    '주 4.5-9시간 플랜',
-    '15주 마라톤 빌드업',
-    'VDOT 점수 + 훈련 구역',
-  ],
-  de: [
-    'Paces aus 5K oder 10K',
-    '4.5-9h-Wochenpläne',
-    '15-Wochen-Marathon-Aufbau',
-    'VDOT-Wert + Trainingszonen',
-  ],
-  fr: [
-    'Allures depuis 5K ou 10K',
-    'Plans de 4.5-9h/semaine',
-    'Plan marathon de 15 semaines',
-    "Score VDOT + zones d'entraînement",
-  ],
-}[locale];
-
-const sample = {
-  en: {
-    eyebrow: 'Instant sample output',
-    title: 'NSA / NSM Week',
-    input: '20:00 5K · 6 h/week',
-    days: [
-      ['Tue', '3 x 10 min', '4:28/km'],
-      ['Thu', '5 x 6 min', '4:15/km'],
-      ['Sat', '9 x 3 min', '4:04/km'],
-      ['Sun', '75 min easy', '5:35/km'],
-    ],
-  },
-  it: {
-    eyebrow: 'Esempio immediato',
-    title: 'Settimana NSA / NSM',
-    input: '5 km in 20:00 · 6 h/settimana',
-    days: [
-      ['Mar', '3 x 10 min', '4:28/km'],
-      ['Gio', '5 x 6 min', '4:15/km'],
-      ['Sab', '9 x 3 min', '4:04/km'],
-      ['Dom', '75 min di corsa lenta', '5:35/km'],
-    ],
-  },
-  'pt-BR': {
-    eyebrow: 'Veja um exemplo',
-    title: 'Semana NSA / NSM',
-    input: '5 km em 20:00 · 6 h/semana',
-    days: [
-      ['Ter', '3 x 10 min', '4:28/km'],
-      ['Qui', '5 x 6 min', '4:15/km'],
-      ['Sáb', '9 x 3 min', '4:04/km'],
-      ['Dom', '75 min de rodagem leve', '5:35/km'],
-    ],
-  },
-  es: {
-    eyebrow: 'Ejemplo instantáneo',
-    title: 'Semana NSA / NSM',
-    input: '5K 20:00 · 6 h/semana',
-    days: [
-      ['Mar', '3 x 10 min', '4:28/km'],
-      ['Jue', '5 x 6 min', '4:15/km'],
-      ['Sáb', '9 x 3 min', '4:04/km'],
-      ['Dom', '75 min fácil', '5:35/km'],
-    ],
-  },
-  ko: {
-    eyebrow: '즉시 예시',
-    title: 'NSA / NSM 주간',
-    input: '5K 20:00 · 주 6시간',
-    days: [
-      ['화', '3 x 10분', '4:28/km'],
-      ['목', '5 x 6분', '4:15/km'],
-      ['토', '9 x 3분', '4:04/km'],
-      ['일', '75분 이지', '5:35/km'],
-    ],
-  },
-  de: {
-    eyebrow: 'Sofort-Beispiel',
-    title: 'NSA / NSM Woche',
-    input: '20:00 5K · 6 h/Woche',
-    days: [
-      ['Di', '3 x 10 min', '4:28/km'],
-      ['Do', '5 x 6 min', '4:15/km'],
-      ['Sa', '9 x 3 min', '4:04/km'],
-      ['So', '75 min locker', '5:35/km'],
-    ],
-  },
-  fr: {
-    eyebrow: 'Exemple instantané',
-    title: 'Semaine NSA / NSM',
-    input: '5K 20:00 · 6 h/semaine',
-    days: [
-      ['Mar', '3 x 10 min', '4:28/km'],
-      ['Jeu', '5 x 6 min', '4:15/km'],
-      ['Sam', '9 x 3 min', '4:04/km'],
-      ['Dim', '75 min facile', '5:35/km'],
-    ],
-  },
-}[locale];
-
 const landingText = {
   en: {
     faqTitle: 'FAQ',
@@ -1278,31 +1153,15 @@ const sessionShapes = [
           ) : (
             <p class="hero-subtitle">{t('hero.subtitle')}</p>
           )}
-          <ul class="proof-list" aria-label={t('hero.features')}>
-            {proofBullets.map((item) => <li>{item}</li>)}
-          </ul>
         </div>
-        <ThresholdChart class="hero-chart" label={chartLabel} />
+
+        <div class="container hero-tools">
+          <TrainingForm locale={locale} title={t('form.title')} client:load />
+        </div>
       </div>
 
-      <div class="container hero-tools">
-        <div class="form-card">
-          <h2 class="form-card-title">{t('form.title')}</h2>
-          <TrainingForm locale={locale} client:idle />
-        </div>
-
-        <aside class="sample-week" aria-labelledby="sample-week-title">
-          <p class="sample-kicker">{sample.eyebrow}</p>
-          <h2 id="sample-week-title" class="sample-title">{sample.title}</h2>
-          <p class="sample-input">{sample.input}</p>
-          <dl class="sample-days">
-            {sample.days.map(([day, session, pace]) => <div class="sample-day">
-              <dt>{day}</dt>
-              <dd class="sample-session">{session}</dd>
-              <dd class="sample-pace">{pace}</dd>
-            </div>)}
-          </dl>
-        </aside>
+      <div class="container hero-chart-wrap">
+        <ThresholdChart class="hero-chart" label={chartLabel} />
       </div>
     </section>
 
@@ -1518,8 +1377,7 @@ const sessionShapes = [
 
   .hero-panel {
     position: relative;
-    padding: clamp(3.5rem, 8vw, 7rem) 0 0;
-    overflow: hidden;
+    padding: clamp(1.5rem, 2.8vw, 2.25rem) 0 clamp(1.75rem, 3vw, 2.5rem);
     background: linear-gradient(
       180deg,
       #fbfcfd 0%,
@@ -1532,26 +1390,26 @@ const sessionShapes = [
   .hero-head {
     display: grid;
     justify-items: center;
-    max-width: 62rem;
+    max-width: 58rem;
     text-align: center;
   }
 
   .hero-title {
-    max-width: 16ch;
-    margin-bottom: var(--space-6);
+    max-width: none;
+    margin-bottom: var(--space-3);
     color: var(--ink);
-    font-size: var(--text-display);
-    font-weight: 450;
-    line-height: 0.98;
-    letter-spacing: -0.035em;
+    font-size: clamp(1.85rem, 1.3rem + 1.9vw, 2.75rem);
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
   }
 
   .hero-subtitle {
-    max-width: 40rem;
-    margin-bottom: var(--space-8);
+    max-width: 42rem;
+    margin-bottom: var(--space-6);
     color: var(--color-text-secondary);
-    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.3125rem);
-    line-height: 1.55;
+    font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.0625rem);
+    line-height: 1.5;
   }
 
   .hero-subtitle :global(strong) {
@@ -1559,123 +1417,13 @@ const sessionShapes = [
     font-weight: 600;
   }
 
-  .proof-list {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-2);
-    list-style: none;
-  }
-
-  .proof-list li {
-    padding: 0.45rem 0.9rem;
-    color: var(--ink);
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-
-  .hero-panel {
-    padding-bottom: clamp(7rem, 12vw, 9.5rem);
-  }
-
-  .hero-panel :global(.hero-chart) {
-    margin: clamp(3rem, 6vw, 4.5rem) clamp(1rem, 4vw, 3rem) 0;
-  }
-
   .hero-tools {
     position: relative;
     z-index: 1;
-    display: grid;
-    gap: var(--space-6);
-    align-items: start;
-    margin-top: clamp(-8rem, -10vw, -5.5rem);
   }
 
-  @media (min-width: 960px) {
-    .hero-tools {
-      grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
-      gap: var(--space-8);
-    }
-  }
-
-  .form-card {
-    padding: clamp(1.5rem, 3vw, 2.5rem);
-    background: var(--paper);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-xl);
-  }
-
-  .form-card-title {
-    margin-bottom: var(--space-6);
-    font-size: var(--text-3xl);
-  }
-
-  .sample-week {
-    padding: var(--space-8) var(--space-6) var(--space-6);
-    color: #dbe5ee;
-    background: var(--ink);
-    border-radius: var(--radius-2xl);
-    box-shadow: var(--shadow-lg);
-  }
-
-  @media (min-width: 960px) {
-    .sample-week {
-      position: sticky;
-      top: calc(var(--header-height) + var(--space-6));
-      margin-top: var(--space-12);
-    }
-  }
-
-  .sample-kicker {
-    margin-bottom: var(--space-2);
-    color: #ff8a96;
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-
-  .sample-title {
-    margin-bottom: var(--space-1);
-    color: #fff;
-    font-size: var(--text-3xl);
-  }
-
-  .sample-input {
-    margin-bottom: var(--space-6);
-    color: #a9bacb;
-    font-size: var(--text-sm);
-  }
-
-  .sample-days {
-    display: grid;
-  }
-
-  .sample-day {
-    display: grid;
-    grid-template-columns: 2.75rem 1fr auto;
-    gap: var(--space-3);
-    align-items: baseline;
-    padding: var(--space-3) 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  .sample-day dt {
-    color: #8ea1b4;
-    font-size: var(--text-sm);
-  }
-
-  .sample-session {
-    color: #fff;
-    font-weight: 500;
-  }
-
-  .sample-pace {
-    color: #fff;
-    font-size: var(--text-lg);
-    font-weight: 600;
+  .hero-chart-wrap {
+    margin-top: clamp(2rem, 4vw, 3.25rem);
   }
 
   /* ---------- Shared section rhythm ---------- */

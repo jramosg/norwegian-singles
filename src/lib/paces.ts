@@ -2,7 +2,7 @@
  * Pace utilities for Norwegian Singles
  */
 
-const KM_PER_MILE = 1.60934;
+export const KM_PER_MILE = 1.60934;
 
 /**
  * Format seconds-per-km as a mm:ss string.
@@ -12,8 +12,11 @@ export function formatPace(
   secondsPerKm: number,
   unit: 'km' | 'mile' = 'km',
 ): string {
+  const safeSeconds = Number.isFinite(secondsPerKm)
+    ? Math.max(0, secondsPerKm)
+    : 0;
   const pace = Math.round(
-    unit === 'mile' ? secondsPerKm * KM_PER_MILE : secondsPerKm,
+    unit === 'mile' ? safeSeconds * KM_PER_MILE : safeSeconds,
   );
   const mins = Math.floor(pace / 60);
   const secs = pace % 60;
@@ -75,7 +78,10 @@ export function formatTimeInput(value: string, includeHours = false): string {
  * Format total seconds as mm:ss (or h:mm:ss when >= 1 hour).
  */
 export function formatTime(totalSeconds: number): string {
-  const rounded = Math.round(totalSeconds);
+  const safeSeconds = Number.isFinite(totalSeconds)
+    ? Math.max(0, totalSeconds)
+    : 0;
+  const rounded = Math.round(safeSeconds);
   const hours = Math.floor(rounded / 3600);
   const mins = Math.floor((rounded % 3600) / 60);
   const secs = rounded % 60;

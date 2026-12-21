@@ -18,6 +18,13 @@ describe('formatPace', () => {
     expect(formatPace(183)).toBe('3:03');
     expect(formatPace(300)).toBe('5:00');
   });
+
+  it('clamps negative and non-finite paces to 0:00', () => {
+    expect(formatPace(-5)).toBe('0:00');
+    expect(formatPace(-33, 'mile')).toBe('0:00');
+    expect(formatPace(Number.NaN)).toBe('0:00');
+    expect(formatPace(Number.NEGATIVE_INFINITY)).toBe('0:00');
+  });
 });
 
 describe('parseTime', () => {
@@ -60,6 +67,16 @@ describe('formatTimeInput', () => {
   it('formats marathon input as h:mm:ss when needed', () => {
     expect(formatTimeInput('13000', true)).toBe('1:30:00');
     expect(formatTimeInput('1:30:00', true)).toBe('1:30:00');
+  });
+
+  it('formats over-60-minute and sub-hour inputs uniformly when includeHours is true', () => {
+    expect(formatTimeInput('10500', true)).toBe('1:05:00');
+    expect(formatTimeInput('1:05:00', true)).toBe('1:05:00');
+    expect(formatTimeInput('12000', true)).toBe('1:20:00');
+    expect(formatTimeInput('1:20:00', true)).toBe('1:20:00');
+    expect(formatTimeInput('4500', true)).toBe('45:00');
+    expect(formatTimeInput('2000', true)).toBe('20:00');
+    expect(formatTimeInput('500', true)).toBe('5:00');
   });
 
   it('accepts colon-formatted input', () => {
