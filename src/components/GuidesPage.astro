@@ -1,0 +1,636 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import {
+  createGuidesHubStructuredData,
+  getGuidesHubSections,
+  guidesHubCopy,
+} from '../i18n/guides-hub';
+import {
+  getRacePagesByDistance,
+  type RaceDistKey,
+} from '../lib/race-seo-pages';
+import { getSeoPageByEnglishSlug } from '../lib/seo-pages';
+import type { Locale } from '../types';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = guidesHubCopy[locale];
+const { methodGuides, calculators, comparisons } = getGuidesHubSections(locale);
+const leadMethodGuide = methodGuides[0];
+const secondaryMethodGuides = methodGuides.slice(1);
+const racePagesByDistance = getRacePagesByDistance(locale);
+const raceKeys: RaceDistKey[] = ['5K', '10K', 'HM', 'marathon'];
+const vdotPage = getSeoPageByEnglishSlug(locale, 'vdot-calculator');
+const vdotHref = vdotPage ? `/${locale}/${vdotPage.slug}/` : `/${locale}/`;
+const structuredData = createGuidesHubStructuredData(locale);
+---
+
+<AppLayout
+  title={copy.title}
+  description={copy.description}
+  locale={locale}
+  structuredData={structuredData}
+>
+  <div class="gh-page">
+    <section class="gh-hero">
+      <div class="gh-hero-panel">
+        <div class="container gh-hero-inner">
+          <h1>{copy.h1}</h1>
+          <p class="gh-intro">{copy.intro}</p>
+          <nav class="gh-jump" aria-label={copy.jumpNavLabel}>
+            <a href="#method-guides">{copy.methodTitle}</a>
+            <a href="#calculators">{copy.calculatorsTitle}</a>
+            <a href="#comparisons">{copy.comparisonsTitle}</a>
+            <a href="#race-paces">{copy.racePacesTitle}</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="gh-section"
+      id="method-guides"
+      aria-labelledby="method-guides-title"
+    >
+      <div class="container">
+        <div class="gh-section-head">
+          <h2 id="method-guides-title">{copy.methodTitle}</h2>
+          <p>{copy.methodIntro}</p>
+        </div>
+
+        <div class="gh-method-grid">
+          <a class="gh-lead-card" href={leadMethodGuide.href}>
+            <div class="gh-lead-body">
+              <h3>{leadMethodGuide.h1}</h3>
+              <p>{leadMethodGuide.summary}</p>
+            </div>
+            <span class="gh-lead-cta">
+              <span>{copy.readGuideCta}</span>
+              <svg
+                class="gh-arrow"
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+          </a>
+
+          <ul class="gh-method-list">
+            {secondaryMethodGuides.map((guide) => <li>
+              <a class="gh-method-row" href={guide.href}>
+                <div class="gh-row-copy">
+                  <h3>{guide.h1}</h3>
+                  <p>{guide.summary}</p>
+                </div>
+                <svg
+                  class="gh-arrow"
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+            </li>)}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="gh-section"
+      id="calculators"
+      aria-labelledby="calculators-title"
+    >
+      <div class="container">
+        <div class="gh-section-head">
+          <h2 id="calculators-title">{copy.calculatorsTitle}</h2>
+          <p>{copy.calculatorsIntro}</p>
+        </div>
+
+        <ul class="gh-calc-list">
+          {calculators.map((tool) => <li>
+            <a class="gh-calc-row" href={tool.href}>
+              <div class="gh-row-copy">
+                <h3>{tool.h1}</h3>
+                <p>{tool.summary}</p>
+              </div>
+              <svg
+                class="gh-arrow"
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+          </li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section
+      class="gh-section"
+      id="comparisons"
+      aria-labelledby="comparisons-title"
+    >
+      <div class="container">
+        <div class="gh-section-head">
+          <h2 id="comparisons-title">{copy.comparisonsTitle}</h2>
+          <p>{copy.comparisonsIntro}</p>
+        </div>
+
+        <div class="gh-comp-grid">
+          {comparisons.map((item) => <a class="gh-comp-card" href={item.href}>
+            <h3>{item.h1}</h3>
+            <p>{item.summary}</p>
+          </a>)}
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="gh-section"
+      id="race-paces"
+      aria-labelledby="race-paces-title"
+    >
+      <div class="container">
+        <div class="gh-section-head">
+          <h2 id="race-paces-title">{copy.racePacesTitle}</h2>
+          <p>{copy.racePacesIntro}</p>
+        </div>
+
+        <div class="gh-race-grid">
+          {raceKeys.map((key) => <div class="gh-race-group">
+            <h3>{copy.raceGroupLabels[key]}</h3>
+            <div class="gh-race-pills">
+              {racePagesByDistance[key].map((page) => <a
+                class="gh-race-pill"
+                href={`/${locale}/${page.slug}/`}
+              >
+                {page.displayTime}
+              </a>)}
+            </div>
+          </div>)}
+        </div>
+      </div>
+    </section>
+
+    <section class="gh-section gh-cta-section" aria-labelledby="gh-cta-title">
+      <div class="container">
+        <div class="gh-cta">
+          <div class="gh-cta-copy">
+            <h2 id="gh-cta-title">{copy.ctaTitle}</h2>
+            <p>{copy.ctaText}</p>
+          </div>
+          <div class="gh-cta-actions">
+            <a class="btn btn-primary" href={`/${locale}/`}>
+              {copy.ctaPrimaryLabel}
+            </a>
+            <a class="btn btn-secondary" href={vdotHref}>
+              {copy.ctaSecondaryLabel}
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</AppLayout>
+
+<style>
+  .gh-page {
+    overflow-x: clip;
+  }
+
+  /* ---------- Hero ---------- */
+  .gh-hero {
+    padding: var(--space-2) clamp(0.5rem, 1.5vw, 1.25rem) 0;
+  }
+
+  .gh-hero-panel {
+    padding: clamp(2.25rem, 5vw, 4rem) 0;
+    background: linear-gradient(
+      180deg,
+      #fbfcfd 0%,
+      var(--mist) 58%,
+      var(--glacier) 100%
+    );
+    border-radius: var(--radius-panel);
+  }
+
+  .gh-hero-inner {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .gh-hero-inner h1 {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+    font-weight: 500;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+  }
+
+  .gh-intro {
+    max-width: 56ch;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: clamp(1rem, 0.94rem + 0.25vw, 1.125rem);
+    line-height: 1.6;
+  }
+
+  .gh-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .gh-jump a {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.95rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    transition:
+      border-color var(--transition-fast),
+      background var(--transition-fast);
+  }
+
+  .gh-jump a:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  /* ---------- Shared Section Rhythm ---------- */
+  .gh-section {
+    padding: clamp(3.25rem, 6.5vw, 5.25rem) 0 0;
+  }
+
+  .gh-section-head {
+    max-width: 44rem;
+    margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .gh-section-head h2 {
+    margin-bottom: var(--space-2);
+    color: var(--ink);
+    font-size: clamp(1.85rem, 1.35rem + 1.8vw, 2.75rem);
+    letter-spacing: -0.025em;
+  }
+
+  .gh-section-head p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+
+  /* ---------- Method Guides (Asymmetric Feature) ---------- */
+  .gh-method-grid {
+    display: grid;
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  @media (min-width: 900px) {
+    .gh-method-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: var(--space-8);
+    }
+  }
+
+  .gh-lead-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: clamp(1.75rem, 3vw, 2.5rem);
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-md);
+    transition: border-color var(--transition-fast);
+  }
+
+  .gh-lead-card:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .gh-lead-body h3 {
+    margin-bottom: var(--space-3);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .gh-lead-body p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-base);
+    line-height: 1.65;
+  }
+
+  .gh-lead-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--flag);
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    transition: color var(--transition-fast);
+  }
+
+  .gh-lead-card:hover .gh-lead-cta {
+    color: var(--ink);
+  }
+
+  .gh-arrow {
+    flex-shrink: 0;
+    margin-top: 0.2rem;
+    color: var(--slate);
+    transition:
+      transform var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  .gh-lead-cta .gh-arrow {
+    margin-top: 0;
+    color: currentColor;
+  }
+
+  .gh-lead-card:hover .gh-arrow,
+  .gh-method-row:hover .gh-arrow,
+  .gh-calc-row:hover .gh-arrow {
+    transform: translateX(3px);
+    color: var(--ink);
+  }
+
+  .gh-lead-card:hover .gh-lead-cta .gh-arrow {
+    color: var(--ink);
+  }
+
+  .gh-method-list {
+    list-style: none;
+    border-top: 1px solid var(--color-border-accent);
+  }
+
+  .gh-method-list li {
+    min-width: 0;
+  }
+
+  .gh-method-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    color: var(--ink);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .gh-row-copy {
+    min-width: 0;
+  }
+
+  .gh-row-copy h3 {
+    margin-bottom: var(--space-1);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    line-height: 1.25;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--transition-fast);
+  }
+
+  .gh-row-copy p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+
+  .gh-method-row:hover .gh-row-copy h3,
+  .gh-calc-row:hover .gh-row-copy h3 {
+    text-decoration-color: var(--flag);
+  }
+
+  /* ---------- Calculators & Planners (2-Column Directory) ---------- */
+  .gh-calc-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    list-style: none;
+  }
+
+  @media (min-width: 768px) {
+    .gh-calc-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-10);
+    }
+  }
+
+  .gh-calc-list li {
+    min-width: 0;
+  }
+
+  .gh-calc-list li:first-child .gh-calc-row {
+    border-top: 1px solid var(--color-border-accent);
+  }
+
+  @media (min-width: 768px) {
+    .gh-calc-list li:nth-child(2) .gh-calc-row {
+      border-top: 1px solid var(--color-border-accent);
+    }
+  }
+
+  .gh-calc-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    height: 100%;
+    padding: var(--space-5) 0;
+    color: var(--ink);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  /* ---------- Comparisons & Alternatives ---------- */
+  .gh-comp-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 900px) {
+    .gh-comp-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .gh-comp-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-6);
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    transition: border-color var(--transition-fast);
+  }
+
+  .gh-comp-card:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .gh-comp-card h3 {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .gh-comp-card p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+
+  /* ---------- Training Paces by Race Time ---------- */
+  .gh-race-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  @media (min-width: 768px) {
+    .gh-race-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .gh-race-group {
+    min-width: 0;
+  }
+
+  .gh-race-group h3 {
+    margin-bottom: var(--space-3);
+    color: var(--ink);
+    font-size: var(--text-xl);
+  }
+
+  .gh-race-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .gh-race-pill {
+    padding: 0.4rem 0.85rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    transition: border-color var(--transition-fast);
+  }
+
+  .gh-race-pill:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  /* ---------- Bottom Action Band ---------- */
+  .gh-cta-section {
+    padding-bottom: var(--space-4);
+  }
+
+  .gh-cta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding: clamp(1.75rem, 3.5vw, 2.75rem);
+    background: var(--mist);
+    border-radius: var(--radius-2xl);
+  }
+
+  @media (min-width: 900px) {
+    .gh-cta {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-8);
+    }
+  }
+
+  .gh-cta-copy {
+    max-width: 54ch;
+  }
+
+  .gh-cta-copy h2 {
+    margin-bottom: var(--space-2);
+    color: var(--ink);
+    font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem);
+  }
+
+  .gh-cta-copy p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-base);
+    line-height: 1.6;
+  }
+
+  .gh-cta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    flex-shrink: 0;
+  }
+</style>
