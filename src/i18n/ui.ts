@@ -1126,6 +1126,12 @@ export const ui = {
     'export.scopeTaperHalf': '하프 테이퍼',
     'export.copied': '복사됨',
     'export.calendarName': 'Norwegian Singles',
+    'export.planUrlLabel': '플랜',
+    'export.supportLabel': '이 무료 도구 후원하기',
+    'export.gearTitle': 'GPS 시계와 심박 스트랩으로 동기화',
+    'export.gearWatchNote': '반복 페이스용 GPS 시계',
+    'export.gearStrapNote': '이지 데이용 심박 스트랩',
+    'export.paidLinks': '유료 링크',
 
     // Misc
     loading: '불러오는 중...',
