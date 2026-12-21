@@ -55,6 +55,7 @@ describe('computeLivePreview', () => {
 
     expect(result.vdot).not.toBeNull();
     expect(result.vdot?.vdot).toBeGreaterThan(45);
+    expect(result.vdot?.inTableRange).toBe(true);
     expect(result.vdot?.zones.threshold).toMatch(/\/km$/);
   });
 
@@ -127,4 +128,16 @@ it('labels invalid times and excessive custom distances as examples', () => {
     expect(preview.isSample).toBe(true);
     expect(preview.effectiveRaceTime).toBe('20:00');
   }
+});
+
+it('flags VDOT results outside the 30-85 table range', () => {
+  const preview = computeLivePreview({
+    raceDistance: '10K',
+    raceTime: '1:05:00',
+    weeklyHours: 6,
+    unit: 'km',
+  });
+  expect(preview.isSample).toBe(false);
+  expect(preview.vdot).not.toBeNull();
+  expect(preview.vdot?.inTableRange).toBe(false);
 });

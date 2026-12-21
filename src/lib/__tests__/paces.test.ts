@@ -77,6 +77,16 @@ describe('formatTimeInput', () => {
     expect(formatTimeInput('1:30:00', true)).toBe('1:30:00');
   });
 
+  it('formats over-60-minute and sub-hour inputs uniformly when includeHours is true', () => {
+    expect(formatTimeInput('10500', true)).toBe('1:05:00');
+    expect(formatTimeInput('1:05:00', true)).toBe('1:05:00');
+    expect(formatTimeInput('12000', true)).toBe('1:20:00');
+    expect(formatTimeInput('1:20:00', true)).toBe('1:20:00');
+    expect(formatTimeInput('4500', true)).toBe('45:00');
+    expect(formatTimeInput('2000', true)).toBe('20:00');
+    expect(formatTimeInput('500', true)).toBe('5:00');
+  });
+
   it('accepts colon-formatted input', () => {
     expect(formatTimeInput('2a000')).toBe('20:00');
   });

@@ -105,6 +105,8 @@ export default function LivePreview({
       vdotThreshold: 'Threshold (T)',
       vdotInterval: 'Interval (I)',
       vdotRepetition: 'Repetition (R)',
+      vdotOutOfRange:
+        'This result is outside the usual VDOT range (30 to 85), so treat the numbers as rough.',
     },
     it: {
       sampleBadge: 'Esempio',
@@ -122,6 +124,8 @@ export default function LivePreview({
       vdotThreshold: 'Soglia (T)',
       vdotInterval: 'Intervallo (I)',
       vdotRepetition: 'Ripetizione (R)',
+      vdotOutOfRange:
+        'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
     },
     'pt-BR': {
       sampleBadge: 'Exemplo',
@@ -139,6 +143,8 @@ export default function LivePreview({
       vdotThreshold: 'Limiar (T)',
       vdotInterval: 'Intervalado (I)',
       vdotRepetition: 'Repetição (R)',
+      vdotOutOfRange:
+        'Este resultado está fora da faixa usual de VDOT (30 a 85), então trate os números como aproximados.',
     },
     es: {
       sampleBadge: 'Ejemplo',
@@ -156,6 +162,8 @@ export default function LivePreview({
       vdotThreshold: 'Umbral (T)',
       vdotInterval: 'Intervalo (I)',
       vdotRepetition: 'Repetición (R)',
+      vdotOutOfRange:
+        'Este resultado queda fuera del rango habitual de VDOT (30 a 85), así que toma los números como orientativos.',
     },
     ko: {
       sampleBadge: '예시',
@@ -173,6 +181,8 @@ export default function LivePreview({
       vdotThreshold: '역치 (T)',
       vdotInterval: '인터벌 (I)',
       vdotRepetition: '반복 (R)',
+      vdotOutOfRange:
+        '이 기록은 일반적인 VDOT 범위(30~85)를 벗어나므로 수치를 대략적인 참고용으로만 봐 주세요.',
     },
     de: {
       sampleBadge: 'Beispiel',
@@ -190,6 +200,8 @@ export default function LivePreview({
       vdotThreshold: 'Schwelle (T)',
       vdotInterval: 'Intervall (I)',
       vdotRepetition: 'Wiederholung (R)',
+      vdotOutOfRange:
+        'Dieses Ergebnis liegt außerhalb des üblichen VDOT-Bereichs (30 bis 85), nimm die Werte also nur als grobe Orientierung.',
     },
     fr: {
       sampleBadge: 'Exemple',
@@ -207,6 +219,8 @@ export default function LivePreview({
       vdotThreshold: 'Seuil (T)',
       vdotInterval: 'Intervalle (I)',
       vdotRepetition: 'Répétition (R)',
+      vdotOutOfRange:
+        'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
     },
   }[locale];
 
@@ -356,6 +370,9 @@ export default function LivePreview({
           {...panelProps(prefix, 'vdot', outputTab)}
           className="tf-vdot-panel"
         >
+          {livePreview.vdot && !livePreview.vdot.inTableRange && (
+            <p className="tf-vdot-note">{T.vdotOutOfRange}</p>
+          )}
           {livePreview.vdot && vdotSubTab === 'training' && (
             <div className="tf-vdot-rows">
               <div className="tf-vdot-row">

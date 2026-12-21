@@ -163,6 +163,16 @@
 }
 
 /* VDOT rows */
+.tf-vdot-note {
+  margin: 0 0 var(--space-3);
+  padding: 0.55rem 0.75rem;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: #fcd3a2;
+  background: rgba(252, 211, 162, 0.1);
+  border: 1px solid rgba(252, 211, 162, 0.24);
+  border-radius: var(--radius-sm);
+}
 .tf-vdot-row {
   display: flex;
   align-items: baseline;
