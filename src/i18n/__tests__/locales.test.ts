@@ -73,6 +73,37 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(languageLabels['pt-BR'].og).toBe('pt_BR');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'it')).toBe('6,5 h/settimana');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
+  expect(formatWeeklyPlanLabel('6.5 h/week', 'ko')).toBe('6.5 시간/주');
+});
+
+describe('weekly volume summary localization across all 7 locales', () => {
+  const summaryKeys = [
+    'plan.summaryRegion',
+    'plan.summaryWeeklyTime',
+    'plan.summaryMinutes',
+    'plan.summaryEstDistance',
+    'plan.summaryAtTargetPaces',
+    'plan.summarySubTQuality',
+    'plan.summarySubTSub',
+    'plan.summaryBarAria',
+    'plan.summarySubTShare',
+    'plan.summaryEasyShare',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty summary translations and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of summaryKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
 });
 
 it('provides localized marathon.print labels for all seven locales', () => {
