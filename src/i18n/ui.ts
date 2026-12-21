@@ -7,6 +7,7 @@ import {
   appUiEs,
   appUiFr,
   appUiIt,
+  appUiKo,
   appUiPtBr,
 } from './app-ui';
 
@@ -944,6 +945,7 @@ export const ui = {
     delete: 'Excluir',
   },
   ko: {
+    ...appUiKo,
     // Navigation
     'nav.home': '홈',
     'nav.plan': '내 플랜',

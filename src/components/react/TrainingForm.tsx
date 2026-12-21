@@ -3,7 +3,14 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type SubmitEvent, useState, useId, useMemo, useRef } from 'react';
+import {
+  type SubmitEvent,
+  useEffect,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
@@ -292,6 +299,14 @@ export default function TrainingForm({
   const [targetRaceDate, setTargetRaceDate] = useState(initial.targetRaceDate);
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setSubmitting(false);
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
   const startedRef = useRef(false);
   const raceTimeRef = useRef<HTMLInputElement>(null);
   const customDistanceRef = useRef<HTMLInputElement>(null);
