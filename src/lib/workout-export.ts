@@ -12,12 +12,12 @@ import { formatPace } from './paces';
 import {
   DAYS_OF_WEEK,
   type DayOfWeek,
-  type DaySession,
   type DoubleDaySession,
+  type ScheduleOptions,
   type SubTSession,
   type WeeklyPlan,
 } from './training-plans';
-import type { TaperDay, TaperPlan } from './tapering';
+import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import {
   buildMarathonPlan,
   getSubTDurationMin,
@@ -453,14 +453,6 @@ function buildMarathonSpecificWorkout(
   };
 }
 
-function getEasyMinutes(session: DaySession): number {
-  if (session.kind === 'easy') return session.durationMin;
-  if (session.kind === 'double')
-    return session.morning.durationMin + session.afternoon.durationMin;
-  if (session.kind === 'subT') return session.totalDurationMin;
-  return 30;
-}
-
 function buildModifiedTaperWorkout(
   day: TaperDay,
   paces: TrainingPaces,
@@ -669,25 +661,25 @@ export function buildTaperSchedule(
     startDate: string;
     unit: Unit;
     locale: Locale;
+    scheduleOptions?: ScheduleOptions;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
+  const adapted = adaptTaperPlan(taperPlan, weekly, options.scheduleOptions);
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
+  const firstDay = (new Date(start + 'T12:00:00').getDay() + 6) % 7;
   const phase = t(
     locale,
     taperPlan.race === '10k' ? 'export.scopeTaper10k' : 'export.scopeTaperHalf',
   );
 
-  return taperPlan.days.map((d, idx) => {
+  return Array.from({ length: 7 }, (_, idx) => {
     const date = addDays(start, idx);
-    const dayOfWeek = DAYS_OF_WEEK[d.dayIndex] ?? DAYS_OF_WEEK[idx % 7];
-    const normalSession = weekly.days[d.dayIndex];
-    const normalMin = getEasyMinutes(normalSession);
+    const dayIndex = (firstDay + idx) % 7;
+    const dayOfWeek = DAYS_OF_WEEK[dayIndex];
+    const d = adapted.days[dayIndex];
 
-    if (
-      d.kind === 'rest' ||
-      (normalSession.kind === 'rest' && d.kind === 'easy_normal')
-    ) {
+    if (d.resolvedKind === 'rest') {
       return {
         date,
         week: 1,
@@ -700,11 +692,8 @@ export function buildTaperSchedule(
       };
     }
 
-    if (d.kind === 'easy_normal' || d.kind === 'easy_shorter') {
-      const durationMin =
-        d.kind === 'easy_shorter'
-          ? Math.round(normalMin * (d.factor ?? 1))
-          : normalMin;
+    if (d.resolvedKind === 'easy_normal' || d.resolvedKind === 'easy_shorter') {
+      const durationMin = d.durationMin ?? 0;
       const title = `${t(locale, 'plan.easyRun')} · ${durationMin} min`;
       const extraNote = t(locale, d.description as TranslationKey);
       const workout = buildEasyStructuredWorkout(
@@ -727,9 +716,9 @@ export function buildTaperSchedule(
       };
     }
 
-    if (d.kind === 'subt_normal' && normalSession.kind === 'subT') {
+    if (d.resolvedKind === 'subt_normal' && d.subTSession) {
       const workout = buildSubTStructuredWorkout(
-        normalSession,
+        d.subTSession,
         paces,
         unit,
         locale,
@@ -742,12 +731,12 @@ export function buildTaperSchedule(
         kind: 'subT',
         title: workout.title,
         notes: workout.notes,
-        durationMin: normalSession.totalDurationMin,
+        durationMin: d.subTSession.totalDurationMin,
         workout,
       };
     }
 
-    if (d.kind === 'subt_modified') {
+    if (d.resolvedKind === 'subt_modified') {
       const workout = buildModifiedTaperWorkout(d, paces, unit, locale);
       return {
         date,
@@ -789,6 +778,7 @@ export function buildMarathonSchedule(
     marathonDate: string;
     weeklyHours?: number;
     marathonWeeks?: number;
+    scheduleOptions?: ScheduleOptions;
     unit: Unit;
     locale: Locale;
   },
@@ -797,6 +787,7 @@ export function buildMarathonSchedule(
   const weeks = buildMarathonPlan(
     options.weeklyHours ?? 8,
     options.marathonWeeks,
+    options.scheduleOptions,
   );
   const buildStartDate = getBuildStartDate(options.marathonDate, weeks.length);
   const defaultStart = buildStartDate
