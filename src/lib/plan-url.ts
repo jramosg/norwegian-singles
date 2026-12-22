@@ -34,16 +34,28 @@ function parseDayOrderParam(raw: string | null): number[] | undefined {
 /** Build a query string (without leading "?") from the user's plan input. */
 export function encodePlanInput(input: UserInput): string {
   const params = new URLSearchParams();
-  if (input.raceDistance) params.set('d', input.raceDistance);
-  if (input.raceTime) params.set('rt', input.raceTime);
-  if (input.customDistance) {
-    params.set('cd', String(input.customDistance));
-    params.set('cu', input.customDistanceUnit === 'mile' ? 'mile' : 'km');
-  } else if (input.customDistanceKm) {
-    params.set('cd', String(input.customDistanceKm));
+  const isThresholdMode =
+    input.inputMode === 'threshold' ||
+    (Boolean(input.thresholdPace) &&
+      !input.raceTime &&
+      !input.time5K &&
+      !input.time10K);
+
+  if (isThresholdMode) {
+    if (input.thresholdPace) params.set('tp', input.thresholdPace);
+    if (input.thresholdPaceUnit) params.set('tpu', input.thresholdPaceUnit);
+  } else {
+    if (input.raceDistance) params.set('d', input.raceDistance);
+    if (input.raceTime) params.set('rt', input.raceTime);
+    if (input.customDistance) {
+      params.set('cd', String(input.customDistance));
+      params.set('cu', input.customDistanceUnit === 'mile' ? 'mile' : 'km');
+    } else if (input.customDistanceKm) {
+      params.set('cd', String(input.customDistanceKm));
+    }
+    if (input.time5K) params.set('t5', input.time5K);
+    if (input.time10K) params.set('t10', input.time10K);
   }
-  if (input.time5K) params.set('t5', input.time5K);
-  if (input.time10K) params.set('t10', input.time10K);
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
   if (input.marathonDate) {
@@ -71,8 +83,8 @@ export function encodePlanInput(input: UserInput): string {
 }
 
 /**
- * Parse a UserInput from query params. Returns null when neither a 5K nor a
- * 10K time is present (the minimum needed to compute a plan).
+ * Parse a UserInput from query params. Returns null when neither a race time
+ * nor a threshold pace is present (the minimum needed to compute a plan).
  */
 export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const time5K = params.get('t5') ?? undefined;
@@ -87,7 +99,15 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const customDistance = Number.isFinite(customDistanceKm)
     ? customDistanceKm
     : undefined;
-  if (!raceTime && !time5K && !time10K) return null;
+  const thresholdPace = params.get('tp') ?? undefined;
+  const rawThresholdPaceUnit = params.get('tpu');
+  const thresholdPaceUnit: Unit | undefined =
+    rawThresholdPaceUnit === 'mile'
+      ? 'mile'
+      : rawThresholdPaceUnit === 'km'
+        ? 'km'
+        : undefined;
+  if (!raceTime && !time5K && !time10K && !thresholdPace) return null;
 
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
@@ -120,6 +140,13 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
+    ...(thresholdPace
+      ? {
+          inputMode: 'threshold' as const,
+          thresholdPace,
+          ...(thresholdPaceUnit !== undefined ? { thresholdPaceUnit } : {}),
+        }
+      : {}),
     time5K,
     time10K,
     raceDistance,
