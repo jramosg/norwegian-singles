@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { formatPace, parseTime, formatTime, formatTimeInput } from '../paces';
+import {
+  formatPace,
+  formatPaceRange,
+  formatSpeed,
+  formatSpeedRange,
+  formatTime,
+  formatTimeInput,
+  getEasyPaceRange,
+  getSubTPaceRange,
+  getTrainingPaceRanges,
+  KM_PER_MILE,
+  paceToSpeed,
+  parseTime,
+} from '../paces';
 
 describe('formatPace', () => {
   it('formats seconds per km as mm:ss', () => {
@@ -69,6 +82,16 @@ describe('formatTimeInput', () => {
     expect(formatTimeInput('1:30:00', true)).toBe('1:30:00');
   });
 
+  it('formats over-60-minute and sub-hour inputs uniformly when includeHours is true', () => {
+    expect(formatTimeInput('10500', true)).toBe('1:05:00');
+    expect(formatTimeInput('1:05:00', true)).toBe('1:05:00');
+    expect(formatTimeInput('12000', true)).toBe('1:20:00');
+    expect(formatTimeInput('1:20:00', true)).toBe('1:20:00');
+    expect(formatTimeInput('4500', true)).toBe('45:00');
+    expect(formatTimeInput('2000', true)).toBe('20:00');
+    expect(formatTimeInput('500', true)).toBe('5:00');
+  });
+
   it('accepts colon-formatted input', () => {
     expect(formatTimeInput('2a000')).toBe('20:00');
   });
@@ -85,5 +108,62 @@ describe('formatTime rounding', () => {
   it('rounds fractional seconds', () => {
     expect(formatTime(299.6)).toBe('5:00');
     expect(formatTime(3599.7)).toBe('1:00:00');
+  });
+});
+
+describe('pace ranges and treadmill speed helpers', () => {
+  it('derives symmetric Sub-T pace ranges (±3 s/km)', () => {
+    // 20:00 5K → rep3min = 254 s/km (4:14) → 4:11–4:17
+    const range = getSubTPaceRange(254);
+    expect(range).toEqual({ minSecPerKm: 251, maxSecPerKm: 257 });
+    expect(formatPaceRange(range, 'km')).toBe('4:11–4:17');
+    expect(formatPaceRange(range, 'km', '-')).toBe('4:11-4:17');
+    expect(formatPaceRange(range, 'mile')).toBe('6:44–6:54');
+  });
+
+  it('derives easy pace ranges from anchor to slower ceiling (+20 s/km)', () => {
+    const range = getEasyPaceRange(343);
+    expect(range).toEqual({ minSecPerKm: 343, maxSecPerKm: 363 });
+    expect(formatPaceRange(range, 'km')).toBe('5:43–6:03');
+    expect(formatPaceRange(range, 'mile')).toBe('9:12–9:44');
+  });
+
+  it('converts paces to treadmill km/h and mph rounded to 1 decimal place', () => {
+    expect(paceToSpeed(254, 'km')).toBe(14.2);
+    expect(formatSpeed(254, 'km')).toBe('14.2');
+    const expectedMph = Math.round((3600 / (254 * KM_PER_MILE)) * 10) / 10;
+    expect(paceToSpeed(254, 'mile')).toBe(expectedMph);
+    expect(formatSpeed(254, 'mile')).toBe(expectedMph.toFixed(1));
+  });
+
+  it('formats speed ranges in ascending order (slower pace = lower speed first)', () => {
+    const range = getSubTPaceRange(254); // 251–257 s/km
+    expect(formatSpeedRange(range, 'km')).toBe('14.0–14.3');
+    expect(formatSpeedRange(range, 'mile')).toBe('8.7–8.9');
+  });
+
+  it('never divides by zero or throws on malformed inputs', () => {
+    expect(paceToSpeed(0, 'km')).toBe(0);
+    expect(paceToSpeed(-100, 'km')).toBe(0);
+    expect(paceToSpeed(Number.NaN, 'mile')).toBe(0);
+    expect(paceToSpeed(Number.POSITIVE_INFINITY, 'km')).toBe(0);
+    expect(formatSpeed(0, 'km')).toBe('0.0');
+    expect(getSubTPaceRange(0)).toEqual({ minSecPerKm: 1, maxSecPerKm: 4 });
+    expect(getEasyPaceRange(-5)).toEqual({ minSecPerKm: 1, maxSecPerKm: 21 });
+  });
+
+  it('derives TrainingPaceRanges deterministically for legacy paces without ranges', () => {
+    const ranges = getTrainingPaceRanges({
+      rep3min: 254,
+      rep6min: 260,
+      rep10min: 269,
+      easy: 343,
+      marathonPace: 274,
+    });
+    expect(formatPaceRange(ranges.rep3min, 'km')).toBe('4:11–4:17');
+    expect(formatPaceRange(ranges.rep6min, 'km')).toBe('4:17–4:23');
+    expect(formatPaceRange(ranges.rep10min, 'km')).toBe('4:26–4:32');
+    expect(formatPaceRange(ranges.easy, 'km')).toBe('5:43–6:03');
+    expect(formatPaceRange(ranges.marathonPace, 'km')).toBe('4:31–4:37');
   });
 });

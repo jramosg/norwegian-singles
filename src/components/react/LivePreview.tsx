@@ -1,9 +1,13 @@
-import { useId, useState, useRef, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
+import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import type { Locale, UserInput } from '../../types';
 import './LivePreview.css';
+
+export const LIVE_PREVIEW_COMPUTE_DEBOUNCE_MS = 600;
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/jramosg';
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   '42K': {
     en: 'Marathon',
@@ -67,11 +71,17 @@ export default function LivePreview({
   input,
   distanceLabel,
   validHours,
+  seoPage,
+  submitting = false,
+  onOpenFullPlan,
 }: {
   locale: Locale;
   input: UserInput;
   distanceLabel: string;
   validHours: boolean;
+  seoPage?: string;
+  submitting?: boolean;
+  onOpenFullPlan?: () => void;
 }) {
   const t = useTranslations(locale);
   const livePreview = useMemo(
@@ -84,10 +94,87 @@ export default function LivePreview({
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lastComputedKeyRef = useRef<string | null>(null);
   const [outputTab, setOutputTab] = useState<'nsa' | 'vdot'>('nsa');
   const [vdotSubTab, setVdotSubTab] = useState<'training' | 'equivalent'>(
     'training',
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+  }, []);
+
+  const resolvedSeoPage =
+    seoPage ??
+    (typeof document === 'undefined'
+      ? ''
+      : document.documentElement.dataset.seoPage || window.location.pathname);
+
+  useEffect(() => {
+    if (livePreview.isSample) {
+      lastComputedKeyRef.current = null;
+      return;
+    }
+
+    const computeKey = `${livePreview.effectiveRaceDistance}|${livePreview.effectiveRaceTime}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`;
+    if (lastComputedKeyRef.current === computeKey) return;
+
+    const timer = setTimeout(() => {
+      lastComputedKeyRef.current = computeKey;
+      trackEvent('live_preview_compute', {
+        locale,
+        raceDistance: livePreview.effectiveRaceDistance,
+        weeklyHours: livePreview.weeklyPlan.hours,
+        unit: livePreview.unit,
+        seoPage: resolvedSeoPage,
+      });
+    }, LIVE_PREVIEW_COMPUTE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    livePreview.effectiveRaceDistance,
+    livePreview.effectiveRaceTime,
+    livePreview.isSample,
+    livePreview.unit,
+    livePreview.weeklyPlan.hours,
+    locale,
+    resolvedSeoPage,
+  ]);
+
+  const handleOutputTabChange = (nextTab: 'nsa' | 'vdot') => {
+    if (nextTab === outputTab) return;
+    setOutputTab(nextTab);
+    trackEvent('live_preview_tab_switch', {
+      locale,
+      tab: nextTab,
+      subTab: nextTab === 'vdot' ? vdotSubTab : undefined,
+      isSample: livePreview.isSample,
+      seoPage: resolvedSeoPage,
+    });
+  };
+
+  const handleVdotSubTabChange = (nextSubTab: 'training' | 'equivalent') => {
+    if (nextSubTab === vdotSubTab) return;
+    setVdotSubTab(nextSubTab);
+    trackEvent('live_preview_tab_switch', {
+      locale,
+      tab: 'vdot',
+      subTab: nextSubTab,
+      isSample: livePreview.isSample,
+      seoPage: resolvedSeoPage,
+    });
+  };
+
+  const handleOpenFullPlanClick = () => {
+    trackEvent('live_preview_cta_click', {
+      locale,
+      tab: outputTab,
+      seoPage: resolvedSeoPage,
+    });
+    onOpenFullPlan?.();
+  };
+
   const T = {
     en: {
       sampleBadge: 'Example',
@@ -97,7 +184,9 @@ export default function LivePreview({
       outputTabsLabel: 'Live pace view',
       easySession: '{minutes} min easy',
       doubleEasySession: '{morning} + {afternoon} min easy',
-      liveFooter: 'Updates live as you type or switch km / mi',
+      ctaButton: 'Open full 7-day plan & exports',
+      ctaCaption: 'All 7 days, watch exports, and printable schedule',
+      supportPrompt: 'Helpful paces? Keep this calculator free',
       vdotTraining: 'Zones',
       vdotEquivalent: 'Equivalents',
       vdotEasy: 'Easy (E)',
@@ -105,6 +194,8 @@ export default function LivePreview({
       vdotThreshold: 'Threshold (T)',
       vdotInterval: 'Interval (I)',
       vdotRepetition: 'Repetition (R)',
+      vdotOutOfRange:
+        'This result is outside the usual VDOT range (30 to 85), so treat the numbers as rough.',
     },
     it: {
       sampleBadge: 'Esempio',
@@ -114,7 +205,9 @@ export default function LivePreview({
       outputTabsLabel: 'Vista ritmi live',
       easySession: '{minutes} min corsa lenta',
       doubleEasySession: '{morning} + {afternoon} min lenta',
-      liveFooter: 'Si aggiorna dal vivo digitando o cambiando km / mi',
+      ctaButton: 'Apri il piano 7 giorni ed esportazioni',
+      ctaCaption: 'Tutti i 7 giorni, export per orologio e scheda stampabile',
+      supportPrompt: 'Ritmi utili? Aiuta a tenere gratuito questo strumento',
       vdotTraining: 'Zone',
       vdotEquivalent: 'Equivalenze',
       vdotEasy: 'Lento (E)',
@@ -122,6 +215,8 @@ export default function LivePreview({
       vdotThreshold: 'Soglia (T)',
       vdotInterval: 'Intervallo (I)',
       vdotRepetition: 'Ripetizione (R)',
+      vdotOutOfRange:
+        'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
     },
     'pt-BR': {
       sampleBadge: 'Exemplo',
@@ -131,7 +226,10 @@ export default function LivePreview({
       outputTabsLabel: 'Visualização de ritmos',
       easySession: '{minutes} min leve',
       doubleEasySession: '{morning} + {afternoon} min leve',
-      liveFooter: 'Atualiza ao vivo ao digitar ou trocar km / mi',
+      ctaButton: 'Abrir plano de 7 dias e exportações',
+      ctaCaption:
+        'Todos os 7 dias, exportação para relógio e versão para impressão',
+      supportPrompt: 'Ritmos úteis? Ajude a manter esta calculadora gratuita',
       vdotTraining: 'Zonas',
       vdotEquivalent: 'Equivalências',
       vdotEasy: 'Leve (E)',
@@ -139,6 +237,8 @@ export default function LivePreview({
       vdotThreshold: 'Limiar (T)',
       vdotInterval: 'Intervalado (I)',
       vdotRepetition: 'Repetição (R)',
+      vdotOutOfRange:
+        'Este resultado está fora da faixa usual de VDOT (30 a 85), então trate os números como aproximados.',
     },
     es: {
       sampleBadge: 'Ejemplo',
@@ -148,7 +248,9 @@ export default function LivePreview({
       outputTabsLabel: 'Vista de ritmos en vivo',
       easySession: '{minutes} min fácil',
       doubleEasySession: '{morning} + {afternoon} min fácil',
-      liveFooter: 'Se actualiza al instante al escribir o cambiar km / mi',
+      ctaButton: 'Abrir plan de 7 días y descargas',
+      ctaCaption: 'Los 7 días, exportación al reloj y calendario imprimible',
+      supportPrompt: '¿Te sirven los ritmos? Mantén gratis esta calculadora',
       vdotTraining: 'Zonas',
       vdotEquivalent: 'Equivalentes',
       vdotEasy: 'Fácil (E)',
@@ -156,6 +258,8 @@ export default function LivePreview({
       vdotThreshold: 'Umbral (T)',
       vdotInterval: 'Intervalo (I)',
       vdotRepetition: 'Repetición (R)',
+      vdotOutOfRange:
+        'Este resultado queda fuera del rango habitual de VDOT (30 a 85), así que toma los números como orientativos.',
     },
     ko: {
       sampleBadge: '예시',
@@ -165,7 +269,9 @@ export default function LivePreview({
       outputTabsLabel: '실시간 페이스 보기',
       easySession: '{minutes}분 이지',
       doubleEasySession: '{morning} + {afternoon}분 이지',
-      liveFooter: '입력하거나 km / mi를 바꾸면 즉시 업데이트됩니다',
+      ctaButton: '전체 7일 플랜 및 내보내기 열기',
+      ctaCaption: '7일 전체 일정, 워치 내보내기, 인쇄용 스케줄',
+      supportPrompt: '페이스가 도움이 됐나요? 무료 계산기 유지 응원하기',
       vdotTraining: '훈련 구역',
       vdotEquivalent: '등가 기록',
       vdotEasy: '이지 (E)',
@@ -173,6 +279,8 @@ export default function LivePreview({
       vdotThreshold: '역치 (T)',
       vdotInterval: '인터벌 (I)',
       vdotRepetition: '반복 (R)',
+      vdotOutOfRange:
+        '이 기록은 일반적인 VDOT 범위(30~85)를 벗어나므로 수치를 대략적인 참고용으로만 봐 주세요.',
     },
     de: {
       sampleBadge: 'Beispiel',
@@ -182,7 +290,9 @@ export default function LivePreview({
       outputTabsLabel: 'Live-Pace-Ansicht',
       easySession: '{minutes} min locker',
       doubleEasySession: '{morning} + {afternoon} min locker',
-      liveFooter: 'Aktualisiert live beim Tippen oder Wechseln von km / mi',
+      ctaButton: 'Kompletten 7-Tage-Plan & Exporte öffnen',
+      ctaCaption: 'Alle 7 Tage, Uhr-Exporte und druckbarer Plan',
+      supportPrompt: 'Hilfreiche Paces? Halte diesen Rechner kostenlos',
       vdotTraining: 'Zonen',
       vdotEquivalent: 'Äquivalente',
       vdotEasy: 'Locker (E)',
@@ -190,6 +300,8 @@ export default function LivePreview({
       vdotThreshold: 'Schwelle (T)',
       vdotInterval: 'Intervall (I)',
       vdotRepetition: 'Wiederholung (R)',
+      vdotOutOfRange:
+        'Dieses Ergebnis liegt außerhalb des üblichen VDOT-Bereichs (30 bis 85), nimm die Werte also nur als grobe Orientierung.',
     },
     fr: {
       sampleBadge: 'Exemple',
@@ -199,7 +311,9 @@ export default function LivePreview({
       outputTabsLabel: "Vue d'allures en direct",
       easySession: '{minutes} min facile',
       doubleEasySession: '{morning} + {afternoon} min facile',
-      liveFooter: 'Mise à jour en direct en tapant ou en changeant km / mi',
+      ctaButton: 'Ouvrir le plan 7 jours et exports',
+      ctaCaption: 'Les 7 jours, exports montre et planning imprimable',
+      supportPrompt: 'Allures utiles ? Aidez à garder cet outil gratuit',
       vdotTraining: 'Zones',
       vdotEquivalent: 'Équivalents',
       vdotEasy: 'Facile (E)',
@@ -207,6 +321,8 @@ export default function LivePreview({
       vdotThreshold: 'Seuil (T)',
       vdotInterval: 'Intervalle (I)',
       vdotRepetition: 'Répétition (R)',
+      vdotOutOfRange:
+        'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
     },
   }[locale];
 
@@ -253,12 +369,12 @@ export default function LivePreview({
                 className={
                   'tf-output-tab' + (outputTab === id ? ' is-active' : '')
                 }
-                onClick={() => setOutputTab(id)}
+                onClick={() => handleOutputTabChange(id)}
                 onKeyDown={(event) => {
                   const next = tabIndexForKey(event.key, i, 2);
                   if (next === null) return;
                   event.preventDefault();
-                  setOutputTab(next === 0 ? 'nsa' : 'vdot');
+                  handleOutputTabChange(next === 0 ? 'nsa' : 'vdot');
                   refs.current[next]?.focus();
                 }}
               >
@@ -287,7 +403,7 @@ export default function LivePreview({
                   className={`tf-vdot-subtab ${
                     vdotSubTab === 'training' ? 'is-active' : ''
                   }`}
-                  onClick={() => setVdotSubTab('training')}
+                  onClick={() => handleVdotSubTabChange('training')}
                 >
                   {T.vdotTraining}
                 </button>
@@ -297,7 +413,7 @@ export default function LivePreview({
                   className={`tf-vdot-subtab ${
                     vdotSubTab === 'equivalent' ? 'is-active' : ''
                   }`}
-                  onClick={() => setVdotSubTab('equivalent')}
+                  onClick={() => handleVdotSubTabChange('equivalent')}
                 >
                   {T.vdotEquivalent}
                 </button>
@@ -347,7 +463,10 @@ export default function LivePreview({
                     <strong>{easyTitle}</strong>
                   )}
                 </div>
-                <em className="tf-session-pace">{row.paceWithUnit}</em>
+                <div className="tf-session-pace-wrap">
+                  <em className="tf-session-pace">{row.paceWithUnit}</em>
+                  <span className="tf-session-speed">{row.treadmillSpeed}</span>
+                </div>
               </div>
             );
           })}
@@ -356,6 +475,9 @@ export default function LivePreview({
           {...panelProps(prefix, 'vdot', outputTab)}
           className="tf-vdot-panel"
         >
+          {livePreview.vdot && !livePreview.vdot.inTableRange && (
+            <p className="tf-vdot-note">{T.vdotOutOfRange}</p>
+          )}
           {livePreview.vdot && vdotSubTab === 'training' && (
             <div className="tf-vdot-rows">
               <div className="tf-vdot-row">
@@ -409,7 +531,68 @@ export default function LivePreview({
         </div>
       </div>
 
-      <p className="tf-output-footer">{T.liveFooter}</p>
+      <div className="tf-output-footer">
+        <div className="tf-output-cta-group">
+          <button
+            type="button"
+            className="tf-output-cta-btn"
+            disabled={submitting}
+            onClick={handleOpenFullPlanClick}
+          >
+            <span>{submitting ? '...' : T.ctaButton}</span>
+            {!submitting && (
+              <svg
+                aria-hidden="true"
+                className="tf-output-cta-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            )}
+          </button>
+          <p className="tf-output-cta-caption">{T.ctaCaption}</p>
+        </div>
+
+        <div
+          className="tf-output-support"
+          data-monetization-block="live-preview-support"
+          data-placement="live-preview"
+        >
+          <span className="tf-output-support-copy">
+            <svg
+              aria-hidden="true"
+              className="tf-output-support-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+            </svg>
+            <span>{T.supportPrompt}</span>
+          </span>
+          <a
+            className="tf-output-support-link"
+            href={BUY_ME_A_COFFEE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-monetization="support"
+            data-placement="live-preview"
+            data-item="buy-me-a-coffee"
+          >
+            {t('support.floatingButton')}
+          </a>
+        </div>
+      </div>
     </aside>
   );
 }
