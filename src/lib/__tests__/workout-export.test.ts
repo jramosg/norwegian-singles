@@ -232,6 +232,66 @@ describe('RFC 5545 .ics export', () => {
     });
     expect(ics).toContain(`X-WR-CALNAME:${t('es', 'marathon.calendarName')}`);
   });
+
+  it('adds URL:https://norwegian-singles.app to every VEVENT and support attribution only to milestone events', () => {
+    const plan6h = getPlanByHours(6);
+    const oneWeek = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const ics1w = generateIcs(oneWeek, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    });
+    const unfolded1w = ics1w.replace(/\r\n /g, '');
+    const events1w = unfolded1w.split('BEGIN:VEVENT').slice(1);
+    expect(events1w).toHaveLength(7);
+
+    // Every VEVENT has RFC 5545 URL property
+    for (const ev of events1w) {
+      expect(ev).toContain('URL:https://norwegian-singles.app\r\n');
+    }
+
+    // 1-week plan: only first (0) and last (6) are milestone events
+    expect(events1w[0]).toContain('buymeacoffee.com/jramosg');
+    expect(events1w[6]).toContain('buymeacoffee.com/jramosg');
+    for (let i = 1; i <= 5; i++) {
+      expect(events1w[i]).not.toContain('buymeacoffee.com/jramosg');
+    }
+
+    // Multi-week plan (6 weeks): first session + last session of each week (6 weekly summary days)
+    const sixWeeks = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 6,
+      unit: 'km',
+      locale: 'en',
+    });
+    const ics6w = generateIcs(sixWeeks, {
+      scope: '6w',
+      unit: 'km',
+      locale: 'en',
+    });
+    const encoder = new TextEncoder();
+    for (const rawLine of ics6w.split('\r\n')) {
+      expect(encoder.encode(rawLine).length).toBeLessThanOrEqual(75);
+    }
+
+    const unfolded6w = ics6w.replace(/\r\n /g, '');
+    const events6w = unfolded6w.split('BEGIN:VEVENT').slice(1);
+    expect(events6w).toHaveLength(42);
+    const milestoneIndices = new Set([0, 6, 13, 20, 27, 34, 41]);
+    for (let i = 0; i < events6w.length; i++) {
+      expect(events6w[i]).toContain('URL:https://norwegian-singles.app\r\n');
+      if (milestoneIndices.has(i)) {
+        expect(events6w[i]).toContain('buymeacoffee.com/jramosg');
+      } else {
+        expect(events6w[i]).not.toContain('buymeacoffee.com/jramosg');
+      }
+    }
+  });
 });
 
 describe('Intervals.icu workout text export', () => {
@@ -294,6 +354,50 @@ describe('Intervals.icu workout text export', () => {
     );
     expect(miText).not.toContain('/km Pace');
   });
+
+  it('includes a parser-safe comment line with site and support URLs in workout and schedule exports', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const workoutText = generateIntervalsIcuWorkout(
+      sessions.find((s) => s.kind === 'subT' && s.workout)!.workout!,
+      'km',
+    );
+    const workoutCommentLines = workoutText
+      .split('\n')
+      .filter((line) => line.startsWith('# '));
+    expect(
+      workoutCommentLines.some(
+        (l) =>
+          l.includes('norwegian-singles.app') &&
+          l.includes('buymeacoffee.com/jramosg'),
+      ),
+    ).toBe(true);
+    // Step lines remain valid Intervals.icu syntax
+    const stepLines = workoutText
+      .split('\n')
+      .filter((line) => line.startsWith('- '));
+    expect(stepLines.length).toBeGreaterThanOrEqual(4);
+    for (const step of stepLines) {
+      expect(step).toMatch(/intensity=(warmup|active|rest|cooldown)$/);
+    }
+
+    const scheduleText = generateIntervalsIcuSchedule(sessions, 'km', 'en');
+    const scheduleCommentLines = scheduleText
+      .split('\n')
+      .filter((line) => line.startsWith('# '));
+    expect(
+      scheduleCommentLines.some(
+        (l) =>
+          l.includes('norwegian-singles.app') &&
+          l.includes('buymeacoffee.com/jramosg'),
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('.zwo XML export', () => {
@@ -350,6 +454,28 @@ describe('.zwo XML export', () => {
     expect(zwo).toContain('<SteadyState ');
     expect(zwo).not.toContain('<IntervalsT ');
   });
+
+  it('appends plain-text attribution inside <description> while preserving <author> and <workout> XML', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const primary = selectPrimaryWorkoutForZwo(sessions)!;
+    const zwo = generateZwo(primary, 'km');
+
+    expect(zwo).toContain('<author>Norwegian Singles</author>');
+    const descMatch = zwo.match(/<description>([\s\S]*?)<\/description>/);
+    expect(descMatch).not.toBeNull();
+    expect(descMatch![1]).toContain('https://norwegian-singles.app');
+    expect(descMatch![1]).toContain('https://buymeacoffee.com/jramosg');
+    expect(descMatch![1]).not.toMatch(/[<>]/);
+    expect(zwo).toContain('<workout>');
+    expect(zwo).toContain('</workout>');
+    expect(zwo).toContain('</workout_file>');
+  });
 });
 
 describe('localized CSV export', () => {
@@ -383,6 +509,56 @@ describe('localized CSV export', () => {
       }
     },
   );
+
+  it('keeps 7 columns per row and appends attribution only to the final row notes column', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const csv = generateCsv(sessions, 'en');
+    const parseCsvLine = (line: string): string[] => {
+      const fields: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            current += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          fields.push(current);
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      fields.push(current);
+      return fields;
+    };
+
+    const rows = csv.trim().split('\r\n').map(parseCsvLine);
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(row).toHaveLength(7);
+    }
+    for (let i = 1; i < rows.length - 1; i++) {
+      expect(rows[i][6]).not.toContain('buymeacoffee.com/jramosg');
+    }
+    const lastNotes = rows[rows.length - 1][6];
+    expect(lastNotes).toContain('https://norwegian-singles.app');
+    expect(lastNotes).toContain('https://buymeacoffee.com/jramosg');
+  });
 });
 
 it('keeps a short build anchored to the actual weekday and volume', () => {

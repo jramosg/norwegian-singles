@@ -5,6 +5,7 @@ export type AnalyticsEvent =
   | 'plan_share'
   | 'plan_share_image'
   | 'plan_export'
+  | 'export_drawer_open'
   | 'plan_print'
   | 'monetization_impression'
   | 'affiliate_click'
@@ -30,6 +31,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
   ['plan_export', ['format', 'scope', 'unit']],
+  ['export_drawer_open', ['tab']],
   ['plan_print', ['tab', 'weeklyHours']],
   ['monetization_impression', ['block', 'placement']],
 ]);
@@ -121,63 +123,69 @@ export function observeMonetizationImpressions(
   }
 
   const selector = '[data-monetization-block]:not([data-impression-seen])';
-  const initialTargets = Array.from(
-    root.querySelectorAll<HTMLElement>(selector),
-  ).filter((el) => !isExcludedMonetizationBlock(el));
+  let observer: IntersectionObserver | null = null;
 
-  if (initialTargets.length === 0) {
-    return () => {};
-  }
+  const getTargets = () =>
+    Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !isExcludedMonetizationBlock(el),
+    );
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement;
-        if (
-          document.hidden ||
-          isElementHidden(el) ||
-          isExcludedMonetizationBlock(el) ||
-          el.dataset.impressionSeen ||
-          !isMonetizationEntryVisible(entry)
-        ) {
-          continue;
+  const ensureObserver = () => {
+    if (observer) return observer;
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          if (
+            document.hidden ||
+            isElementHidden(el) ||
+            isExcludedMonetizationBlock(el) ||
+            el.dataset.impressionSeen ||
+            !isMonetizationEntryVisible(entry)
+          ) {
+            continue;
+          }
+
+          el.dataset.impressionSeen = '1';
+          observer?.unobserve(el);
+          trackEvent('monetization_impression', {
+            block: el.dataset.monetizationBlock || 'unknown',
+            placement: el.dataset.placement || 'unknown',
+          });
         }
-
-        el.dataset.impressionSeen = '1';
-        observer.unobserve(el);
-        trackEvent('monetization_impression', {
-          block: el.dataset.monetizationBlock || 'unknown',
-          placement: el.dataset.placement || 'unknown',
-        });
-      }
-    },
-    { threshold: MONETIZATION_IMPRESSION_THRESHOLDS },
-  );
+      },
+      { threshold: MONETIZATION_IMPRESSION_THRESHOLDS },
+    );
+    return observer;
+  };
 
   const refresh = () => {
-    observer.disconnect();
+    const targets = getTargets();
+    if (targets.length === 0 && !observer) return;
+    const activeObserver = ensureObserver();
+    activeObserver.disconnect();
     if (document.hidden) return;
-    for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-      if (!isExcludedMonetizationBlock(el)) {
-        observer.observe(el);
-      }
+    for (const el of targets) {
+      activeObserver.observe(el);
     }
   };
 
-  const onPlanReady = () => queueMicrotask(refresh);
+  const onRefresh = () => queueMicrotask(refresh);
 
   refresh();
   document.addEventListener('visibilitychange', refresh);
   if (typeof window !== 'undefined') {
-    window.addEventListener?.('nsm:plan-ready', onPlanReady);
+    window.addEventListener?.('nsm:plan-ready', onRefresh);
+    window.addEventListener?.('nsm:monetization-refresh', onRefresh);
   }
 
   return () => {
     document.removeEventListener('visibilitychange', refresh);
     if (typeof window !== 'undefined') {
-      window.removeEventListener?.('nsm:plan-ready', onPlanReady);
+      window.removeEventListener?.('nsm:plan-ready', onRefresh);
+      window.removeEventListener?.('nsm:monetization-refresh', onRefresh);
     }
-    observer.disconnect();
+    observer?.disconnect();
   };
 }
 
