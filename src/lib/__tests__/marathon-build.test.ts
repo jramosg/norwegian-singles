@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MARATHON_BUILD,
   buildMarathonPlan,
+  findAdjacentMarathonQualityDays,
   formatBuildDistance,
   formatLocalISODate,
   getAvailableBuildWeeks,
@@ -654,5 +655,126 @@ describe('stable build history', () => {
     const day = MARATHON_BUILD[13].days[6];
     if (day.kind !== 'marathon_specific') throw Error('Expected MP workout');
     expect(getMarathonSpecificDurationMin(day, 420)).toBe(127);
+  });
+});
+
+describe('buildMarathonPlan with custom ScheduleOptions', () => {
+  it('preserves verbatim 8h book plan when default schedule options are passed', () => {
+    const baseline = buildMarathonPlan(8);
+    const explicitDefault = buildMarathonPlan(8, undefined, {
+      runDays: 7,
+      longRunDay: 'sunday',
+      dayOrder: [0, 1, 2, 3, 4, 5, 6],
+    });
+    expect(explicitDefault).toEqual(baseline);
+    expect(explicitDefault).toEqual(MARATHON_BUILD);
+  });
+
+  it.each(PLAN_HOURS)(
+    'adapts runDays (4, 5, 6, 7) across all 15 weeks while keeping quality and races intact (%s h/week)',
+    (tier) => {
+      for (const runDays of [4, 5, 6, 7] as const) {
+        const weeks = buildMarathonPlan(tier, undefined, { runDays });
+        expect(weeks).toHaveLength(15);
+
+        for (let w = 0; w < 15; w++) {
+          const week = weeks[w];
+          const activeDays = week.days.filter((d) => d.kind !== 'rest').length;
+          expect(activeDays).toBe(runDays);
+
+          // All marathon-specific and race sessions from baseline are preserved
+          const baseWeek = MARATHON_BUILD[w];
+          const baseMpCount = baseWeek.days.filter(
+            (d) => d.kind === 'marathon_specific',
+          ).length;
+          const baseRaceCount = baseWeek.days.filter(
+            (d) => d.kind === 'race',
+          ).length;
+          expect(
+            week.days.filter((d) => d.kind === 'marathon_specific').length,
+          ).toBe(baseMpCount);
+          expect(week.days.filter((d) => d.kind === 'race').length).toBe(
+            baseRaceCount,
+          );
+        }
+
+        // Week 15 Sunday is always the Marathon race
+        expect(weeks[14].days[6].kind).toBe('race');
+      }
+    },
+  );
+
+  it('adds a 30-minute easy run on Monday for 7-day 4.5h marathon plans', () => {
+    const weeks = buildMarathonPlan(4.5, undefined, { runDays: 7 });
+    for (const week of weeks) {
+      expect(week.days[0].kind).toBe('easy');
+    }
+    // Week 15 taper Monday has no budget adjustment (has race), so Monday is exactly 30 min
+    expect(weeks[14].days[0]).toEqual({ kind: 'easy', durationMin: 30 });
+  });
+
+  it('places long runs on Saturday for non-race weeks while pinning tune-up and marathon race days', () => {
+    const weeks = buildMarathonPlan(6, undefined, {
+      runDays: 5,
+      longRunDay: 'saturday',
+    });
+
+    // Weeks 1-4: Saturday (5) is the long run, Sunday (6) is subT
+    for (const idx of [0, 1, 2, 3]) {
+      expect(weeks[idx].days[5].kind).toBe('easy');
+      expect(weeks[idx].days[6].kind).toBe('subT');
+      // Long run stays <= 35% of weekly total
+      const total = getWeekDurationMin(weeks[idx]);
+      const longMin =
+        weeks[idx].days[5].kind === 'easy' ? weeks[idx].days[5].durationMin : 0;
+      expect(longMin / total).toBeLessThanOrEqual(0.36);
+    }
+
+    // Weeks 5 & 6: Parkrun stays pinned on Saturday (5), long run stays on Sunday (6)
+    for (const idx of [4, 5]) {
+      expect(weeks[idx].days[5].kind).toBe('race');
+      expect(weeks[idx].days[6].kind).toBe('easy');
+    }
+
+    // Weeks 10, 12, 15: 10K, Half, and Marathon races stay pinned on Sunday (6)
+    for (const idx of [9, 11, 14]) {
+      expect(weeks[idx].days[6].kind).toBe('race');
+    }
+  });
+
+  it('applies custom dayOrder to non-race days while keeping all race days pinned', () => {
+    // Swap Tue (1) <-> Wed (2) and attempt to swap Mon (0) <-> Sun (6)
+    const dayOrder = [6, 2, 1, 3, 4, 5, 0];
+    const weeks = buildMarathonPlan(6, undefined, { dayOrder });
+
+    // Week 15 Marathon stays pinned on Sunday (6)
+    expect(weeks[14].days[6].kind).toBe('race');
+    // Week 10 & 12 tune-up races stay pinned on Sunday (6)
+    expect(weeks[9].days[6].kind).toBe('race');
+    expect(weeks[11].days[6].kind).toBe('race');
+    // Week 5 & 6 Parkrun stays pinned on Saturday (5)
+    expect(weeks[4].days[5].kind).toBe('race');
+    expect(weeks[5].days[5].kind).toBe('race');
+
+    // Week 1 (no race): Tue (1) and Wed (2) swapped so Wed has subT, Tue has easy
+    expect(weeks[0].days[1].kind).toBe('easy');
+    expect(weeks[0].days[2].kind).toBe('subT');
+    // And Mon (0) <-> Sun (6) swapped on non-race week 1
+    expect(weeks[0].days[0].kind).toBe('easy');
+  });
+
+  it('detects adjacent quality sessions via findAdjacentMarathonQualityDays', () => {
+    const defaultWeeks = buildMarathonPlan(6);
+    for (const w of defaultWeeks) {
+      expect(findAdjacentMarathonQualityDays(w.days)).toEqual([]);
+    }
+
+    // Swap Tue (1) and Wed (2) so Wed (2) and Thu (3) are both Sub-T
+    const swappedWeeks = buildMarathonPlan(6, undefined, {
+      dayOrder: [0, 2, 1, 3, 4, 5, 6],
+    });
+    expect(
+      findAdjacentMarathonQualityDays(swappedWeeks[0].days),
+    ).toContainEqual([2, 3]);
   });
 });
