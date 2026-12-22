@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engagementCopy } from '../../i18n/engagement';
 import {
@@ -213,6 +214,20 @@ describe('resolvePlanUrl', () => {
 });
 
 describe('bindRetestSignup', () => {
+  function createJsonResponse(
+    body: unknown,
+    init: { ok?: boolean; status?: number; type?: ResponseType } = {},
+  ) {
+    const status = init.status ?? 200;
+    const ok = init.ok ?? (status >= 200 && status < 300);
+    return {
+      type: init.type ?? 'basic',
+      ok,
+      status,
+      json: vi.fn().mockResolvedValue(body),
+    };
+  }
+
   function stubBrowser(options?: {
     href?: string;
     origin?: string;
@@ -223,7 +238,7 @@ describe('bindRetestSignup', () => {
   }) {
     const fetchMock =
       options?.fetch ??
-      vi.fn().mockResolvedValue({ type: 'opaque', ok: false, status: 0 });
+      vi.fn().mockResolvedValue(createJsonResponse({ success: true }));
     const sendBeaconMock = options?.sendBeacon ?? vi.fn().mockReturnValue(true);
 
     vi.stubGlobal('window', {
@@ -274,7 +289,7 @@ describe('bindRetestSignup', () => {
     expect(consent.getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('succeeds on opaque no-cors response, resets form, re-enables button, and sends beacon', async () => {
+  it('posts same-origin to /api/newsletter/subscribe without no-cors, resets form, and logs newsletter_confirmed on MailerLite acceptance', async () => {
     const { fetchMock, sendBeaconMock } = stubBrowser({
       href: 'https://norwegian-singles.app/en/40-minute-10k-training-plan/',
       pathname: '/en/40-minute-10k-training-plan/',
@@ -288,9 +303,10 @@ describe('bindRetestSignup', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [action, init] = fetchMock.mock.calls[0];
+    expect(action).toBe('/api/newsletter/subscribe');
     expect(action).toBe(NEWSLETTER.action);
     expect(init.method).toBe('POST');
-    expect(init.mode).toBe('no-cors');
+    expect(init.mode).toBeUndefined();
     const body = init.body as URLSearchParams;
     expect(body.get(NEWSLETTER.fields.email)).toBe('runner@example.com');
     expect(body.get(NEWSLETTER.fields.planUrl)).toBe(
@@ -303,33 +319,37 @@ describe('bindRetestSignup', () => {
     );
     expect(status.classList.contains('is-error')).toBe(false);
     expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
-      '/events/outbound?type=newsletter_attempt&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F&delivery=opaque',
+      '/events/outbound?type=newsletter_confirmed&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F&delivery=verified',
     );
   });
 
-  it('logs newsletter_confirmed with verified delivery on non-opaque HTTP 200 response', async () => {
+  it('shows submitError, preserves email input, and emits no beacon when MailerLite returns HTTP 200 with success: false', async () => {
     const { sendBeaconMock } = stubBrowser({
-      fetch: vi.fn().mockResolvedValue({ type: 'cors', ok: true, status: 200 }),
+      fetch: vi.fn().mockResolvedValue(
+        createJsonResponse({
+          success: false,
+          errors: { fields: { email: ['Invalid email'] } },
+        }),
+      ),
     });
-    const { form, button, status, submit } = createRetestFixture();
+    const { form, email, button, status, submit } = createRetestFixture();
 
     await submit();
 
-    expect(form.reset).toHaveBeenCalledOnce();
+    expect(form.reset).not.toHaveBeenCalled();
+    expect(email.value).toBe('runner@example.com');
     expect(button.disabled).toBe(false);
     expect(status.textContent).toBe(
-      'Almost done: check your inbox and confirm your email.',
+      'Could not send your reminder request. Please try again.',
     );
-    expect(status.classList.contains('is-error')).toBe(false);
-    expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
-      '/events/outbound?type=newsletter_confirmed&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=verified',
-    );
+    expect(status.classList.contains('is-error')).toBe(true);
+    expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 
   it('falls back to fetch when navigator.sendBeacon returns false without breaking the UI', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({ type: 'opaque', ok: false, status: 0 })
+      .mockResolvedValueOnce(createJsonResponse({ success: true }))
       .mockResolvedValueOnce({ ok: true, status: 204 });
     const sendBeaconMock = vi.fn().mockReturnValue(false);
     stubBrowser({ fetch: fetchMock, sendBeacon: sendBeaconMock });
@@ -347,7 +367,7 @@ describe('bindRetestSignup', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/events/outbound?type=newsletter_attempt&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=opaque',
+      '/events/outbound?type=newsletter_confirmed&placement=plan&item=retest-reminder&locale=en&path=%2Fen%2Fplan&delivery=verified',
       {
         method: 'POST',
         keepalive: true,
@@ -360,11 +380,12 @@ describe('bindRetestSignup', () => {
     const { sendBeaconMock } = stubBrowser({
       fetch: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
     });
-    const { form, button, status, submit } = createRetestFixture();
+    const { form, email, button, status, submit } = createRetestFixture();
 
     await submit();
 
     expect(form.reset).not.toHaveBeenCalled();
+    expect(email.value).toBe('runner@example.com');
     expect(button.disabled).toBe(false);
     expect(status.textContent).toBe(
       'Could not send your reminder request. Please try again.',
@@ -374,24 +395,29 @@ describe('bindRetestSignup', () => {
     expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 
-  it('treats non-opaque HTTP error responses as submitError', async () => {
-    const { sendBeaconMock } = stubBrowser({
-      fetch: vi
-        .fn()
-        .mockResolvedValue({ type: 'basic', ok: false, status: 500 }),
+  for (const statusCode of [400, 429, 502]) {
+    it(`treats HTTP ${statusCode} proxy error as submitError, preserves email, and emits no beacon`, async () => {
+      const { sendBeaconMock } = stubBrowser({
+        fetch: vi
+          .fn()
+          .mockResolvedValue(
+            createJsonResponse({ success: false }, { status: statusCode }),
+          ),
+      });
+      const { form, email, button, status, submit } = createRetestFixture();
+
+      await submit();
+
+      expect(form.reset).not.toHaveBeenCalled();
+      expect(email.value).toBe('runner@example.com');
+      expect(button.disabled).toBe(false);
+      expect(status.textContent).toBe(
+        'Could not send your reminder request. Please try again.',
+      );
+      expect(status.classList.contains('is-error')).toBe(true);
+      expect(sendBeaconMock).not.toHaveBeenCalled();
     });
-    const { form, button, status, submit } = createRetestFixture();
-
-    await submit();
-
-    expect(form.reset).not.toHaveBeenCalled();
-    expect(button.disabled).toBe(false);
-    expect(status.textContent).toBe(
-      'Could not send your reminder request. Please try again.',
-    );
-    expect(status.classList.contains('is-error')).toBe(true);
-    expect(sendBeaconMock).not.toHaveBeenCalled();
-  });
+  }
 
   it('does not show an error when navigator.sendBeacon throws after success', async () => {
     stubBrowser({
@@ -432,5 +458,27 @@ describe('bindRetestSignup', () => {
     expect(body.get(NEWSLETTER.fields.planUrl)).toBe(
       'https://norwegian-singles.app/en/plan?d=5K&t=19:15&h=6&u=km',
     );
+  });
+});
+
+describe('nginx newsletter proxy configuration', () => {
+  const nginxConf = readFileSync(
+    new URL('../../../nginx.conf', import.meta.url),
+    'utf8',
+  );
+
+  it('proxies POST /api/newsletter/subscribe to MailerLite with SNI, rate limiting, no-store, and no PII body logging', () => {
+    expect(nginxConf).toContain('location = /api/newsletter/subscribe');
+    expect(nginxConf).toContain(
+      'proxy_pass https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe;',
+    );
+    expect(nginxConf).toContain('proxy_ssl_server_name on;');
+    expect(nginxConf).toContain('if ($request_method != POST)');
+    expect(nginxConf).toContain('return 405;');
+    expect(nginxConf).toContain('limit_req_zone');
+    expect(nginxConf).toContain('limit_req zone=newsletter_subscribe');
+    expect(nginxConf).toContain('limit_req_status 429;');
+    expect(nginxConf).toContain('add_header Cache-Control "no-store" always;');
+    expect(nginxConf).not.toContain('$request_body');
   });
 });
