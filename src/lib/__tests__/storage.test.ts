@@ -84,12 +84,38 @@ describe('storage runtime validators', () => {
         unit: 'km',
       }),
     ).toBe(true);
+    expect(
+      isValidUserInput({
+        inputMode: 'threshold',
+        thresholdPace: '4:15',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toBe(true);
   });
 
   it('rejects partial or malformed UserInput objects', () => {
     expect(isValidUserInput(null)).toBe(false);
     expect(isValidUserInput({})).toBe(false);
     expect(isValidUserInput({ weeklyHours: 6, unit: 'km' })).toBe(false);
+    expect(
+      isValidUserInput({
+        inputMode: 'invalid',
+        thresholdPace: '4:15',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toBe(false);
+    expect(
+      isValidUserInput({
+        inputMode: 'threshold',
+        thresholdPace: '4:15',
+        thresholdPaceUnit: 'yards',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toBe(false);
     expect(isValidUserInput({ ...validInput, weeklyHours: Number.NaN })).toBe(
       false,
     );

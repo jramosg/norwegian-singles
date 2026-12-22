@@ -8,15 +8,18 @@ import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
   type Distance,
+  type FitnessInputMode,
   type Unit,
   type UserInput,
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
 import { createPlan, resolve5KSeconds } from './plan-generator';
-import { formatPace, formatTime, parseTime } from './paces';
+import { formatPace, formatTime, KM_PER_MILE, parseTime } from './paces';
+import { parseThresholdPace } from './race-validation';
 import { getPlanByHours, type WeeklyPlan } from './training-plans';
 import {
   calculateVDOT,
+  calculateVDOTFromThresholdPace,
   estimateRaceTime,
   getTrainingPacesFromVDOT,
 } from './vdot';
@@ -62,13 +65,26 @@ export interface LiveVdotPreview {
 
 export interface LiveCalculatorPreview {
   isSample: boolean;
+  inputMode?: FitnessInputMode;
   effectiveRaceTime: string;
   effectiveRaceDistance: UserInput['raceDistance'];
+  effectiveThresholdPace?: string;
+  effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
   weekSessions: LiveWeekSessionRow[];
   vdot: LiveVdotPreview | null;
+}
+
+function isThresholdInput(input: UserInput): boolean {
+  return (
+    input.inputMode === 'threshold' ||
+    (Boolean(input.thresholdPace) &&
+      !input.raceTime &&
+      !input.time5K &&
+      !input.time10K)
+  );
 }
 
 function getDistanceMeters(input: UserInput): number | null {
@@ -92,6 +108,16 @@ function getDistanceMeters(input: UserInput): number | null {
 }
 
 function isValidLiveInput(input: UserInput): boolean {
+  if (isThresholdInput(input)) {
+    if (!input.thresholdPace) return false;
+    try {
+      const fiveK = resolve5KSeconds(input);
+      return Number.isFinite(fiveK) && fiveK > 0;
+    } catch {
+      return false;
+    }
+  }
+
   if (!input.raceTime || !input.raceDistance) return false;
   const parsed = parseTime(input.raceTime);
   if (!parsed || parsed <= 0) return false;
@@ -116,7 +142,7 @@ function isValidLiveInput(input: UserInput): boolean {
 /**
  * Compute the single authoritative live preview for the TrainingForm workbench.
  * Falls back to the default 20:00 5K sample (using the user's selected weekly hours
- * and km/mi unit) until the user enters a valid race time.
+ * and km/mi unit) until the user enters a valid race time or threshold pace.
  */
 export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
@@ -186,40 +212,54 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     }
   });
 
+  const effectiveIsThreshold = !isSample && isThresholdInput(effectiveInput);
+
   let vdotPreview: LiveVdotPreview | null = null;
   try {
-    const totalSeconds = parseTime(effectiveInput.raceTime ?? '');
-    const distMeters = getDistanceMeters(effectiveInput);
-    if (
-      totalSeconds &&
-      totalSeconds > 0 &&
-      distMeters &&
-      distMeters >= MIN_CUSTOM_DISTANCE_METERS
-    ) {
-      const vdot = calculateVDOT(distMeters, totalSeconds);
-      if (vdot > 0) {
-        const vdotPaces = getTrainingPacesFromVDOT(vdot);
-        vdotPreview = {
-          vdot,
-          inTableRange: vdot >= VDOT_TABLE_MIN && vdot <= VDOT_TABLE_MAX,
-          zones: {
-            easyRange: `${formatPace(vdotPaces.easy.min, unit)}–${formatPace(vdotPaces.easy.max, unit)}${paceSuffix}`,
-            marathon: `${formatPace(vdotPaces.marathon, unit)}${paceSuffix}`,
-            threshold: `${formatPace(vdotPaces.threshold, unit)}${paceSuffix}`,
-            interval: `${formatPace(vdotPaces.interval, unit)}${paceSuffix}`,
-            repetition: `${formatPace(vdotPaces.repetition, unit)}${paceSuffix}`,
-          },
-          raceEquivalents: EQUIV_DISTANCES.map((distance) => {
-            const secs = estimateRaceTime(vdot, distance);
-            const paceKm = secs / (DISTANCE_METERS[distance] / 1000);
-            return {
-              distance,
-              time: formatTime(secs),
-              paceWithUnit: `${formatPace(paceKm, unit)}${paceSuffix}`,
-            };
-          }),
-        };
+    let vdot = 0;
+    if (effectiveIsThreshold && effectiveInput.thresholdPace) {
+      const parsedPace = parseThresholdPace(effectiveInput.thresholdPace);
+      if (parsedPace && parsedPace > 0) {
+        const paceUnit = effectiveInput.thresholdPaceUnit ?? unit;
+        const paceSecPerKm =
+          paceUnit === 'mile' ? parsedPace / KM_PER_MILE : parsedPace;
+        vdot = calculateVDOTFromThresholdPace(paceSecPerKm);
       }
+    } else {
+      const totalSeconds = parseTime(effectiveInput.raceTime ?? '');
+      const distMeters = getDistanceMeters(effectiveInput);
+      if (
+        totalSeconds &&
+        totalSeconds > 0 &&
+        distMeters &&
+        distMeters >= MIN_CUSTOM_DISTANCE_METERS
+      ) {
+        vdot = calculateVDOT(distMeters, totalSeconds);
+      }
+    }
+
+    if (Number.isFinite(vdot) && vdot > 0) {
+      const vdotPaces = getTrainingPacesFromVDOT(vdot);
+      vdotPreview = {
+        vdot,
+        inTableRange: vdot >= VDOT_TABLE_MIN && vdot <= VDOT_TABLE_MAX,
+        zones: {
+          easyRange: `${formatPace(vdotPaces.easy.min, unit)}–${formatPace(vdotPaces.easy.max, unit)}${paceSuffix}`,
+          marathon: `${formatPace(vdotPaces.marathon, unit)}${paceSuffix}`,
+          threshold: `${formatPace(vdotPaces.threshold, unit)}${paceSuffix}`,
+          interval: `${formatPace(vdotPaces.interval, unit)}${paceSuffix}`,
+          repetition: `${formatPace(vdotPaces.repetition, unit)}${paceSuffix}`,
+        },
+        raceEquivalents: EQUIV_DISTANCES.map((distance) => {
+          const secs = estimateRaceTime(vdot, distance);
+          const paceKm = secs / (DISTANCE_METERS[distance] / 1000);
+          return {
+            distance,
+            time: formatTime(secs),
+            paceWithUnit: `${formatPace(paceKm, unit)}${paceSuffix}`,
+          };
+        }),
+      };
     }
   } catch {
     vdotPreview = null;
@@ -227,6 +267,13 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
 
   return {
     isSample,
+    ...(effectiveIsThreshold
+      ? {
+          inputMode: 'threshold' as const,
+          effectiveThresholdPace: effectiveInput.thresholdPace,
+          effectiveThresholdPaceUnit: effectiveInput.thresholdPaceUnit ?? unit,
+        }
+      : {}),
     effectiveRaceTime: effectiveInput.raceTime ?? DEFAULT_SAMPLE_RACE_TIME,
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,

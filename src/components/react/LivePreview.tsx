@@ -77,7 +77,14 @@ export default function LivePreview({
   const livePreview = useMemo(
     () =>
       computeLivePreview(
-        validHours ? input : { ...input, weeklyHours: 6, raceTime: undefined },
+        validHours
+          ? input
+          : {
+              ...input,
+              weeklyHours: 6,
+              raceTime: undefined,
+              thresholdPace: undefined,
+            },
       ),
     [input, validHours],
   );
@@ -229,9 +236,18 @@ export default function LivePreview({
     locale,
   );
 
+  const thresholdPaceUnitSuffix =
+    livePreview.effectiveThresholdPaceUnit === 'mile' ? '/mi' : '/km';
+  const inputSummary =
+    !livePreview.isSample &&
+    livePreview.inputMode === 'threshold' &&
+    livePreview.effectiveThresholdPace
+      ? `${livePreview.effectiveThresholdPace}${thresholdPaceUnitSuffix} LT2`
+      : `${livePreview.effectiveRaceTime} ${effectiveDistanceLabel}`;
+
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${livePreview.effectiveRaceTime} ${effectiveDistanceLabel} · ${formattedPlanLabel}`;
+  } · ${inputSummary} · ${formattedPlanLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 
