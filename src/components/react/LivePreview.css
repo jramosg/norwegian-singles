@@ -242,6 +242,11 @@
   opacity: 0.65;
   cursor: not-allowed;
 }
+.tf-output-cta-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
+}
 .tf-output-cta-caption {
   margin: 0;
   text-align: center;

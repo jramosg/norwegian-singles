@@ -37,6 +37,8 @@ describe('LivePreview footer CTA and support cue', () => {
       );
 
       expect(html).toContain('class="tf-output-cta-btn"');
+      expect(html).toContain('class="tf-output-cta-icon"');
+      expect(html).not.toContain('→');
       expect(html).toContain(EXPECTED_CTA_LABELS[locale]);
       expect(html).toContain('class="tf-output-cta-caption"');
       expect(html).toContain('data-monetization-block="live-preview-support"');

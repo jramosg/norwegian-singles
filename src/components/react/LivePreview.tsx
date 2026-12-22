@@ -537,7 +537,21 @@ export default function LivePreview({
             onClick={handleOpenFullPlanClick}
           >
             <span>{submitting ? '...' : T.ctaButton}</span>
-            {!submitting && <span aria-hidden="true">→</span>}
+            {!submitting && (
+              <svg
+                aria-hidden="true"
+                className="tf-output-cta-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            )}
           </button>
           <p className="tf-output-cta-caption">{T.ctaCaption}</p>
         </div>
