@@ -3,27 +3,54 @@ import type { Locale } from '../types';
 /** Copy for the dedicated VDOT calculator pages. */
 export interface VdotCopy {
   calcTitle: string;
+  modes: {
+    label: string;
+    time: string;
+    pace: string;
+    vdot: string;
+  };
   distance: string;
+  customSupported: string;
+  customDistance: string;
+  customDistancePlaceholder: string;
+  invalidCustomDistance: string;
   time: string;
   timePlaceholder: string;
   timeHint: string;
+  pace: string;
+  pacePlaceholder: string;
+  paceHint: string;
+  invalidPace: string;
+  vdotInput: string;
+  vdotPlaceholder: string;
+  vdotInputHint: string;
+  invalidVdot: string;
   unit: string;
+  copyLink: string;
+  linkCopied: string;
   vdotLabel: string;
   vdotNote: string;
   invalidTime: string;
   outOfRange: string;
   distances: {
     '1500M': string;
+    '1600M': string;
     '1MI': string;
     '3K': string;
+    '3200M': string;
+    '2MI': string;
     '5K': string;
     '10K': string;
     '15K': string;
     '21K': string;
     '42K': string;
+    custom: string;
   };
   pacesTitle: string;
   pacesIntro: string;
+  pacesViewLabel: string;
+  pacesTab: string;
+  trackSplitsTab: string;
   zoneCol: string;
   paceCol: string;
   per400Col: string;
@@ -38,6 +65,8 @@ export interface VdotCopy {
   equivIntro: string;
   distanceCol: string;
   timeCol: string;
+  showSplits: string;
+  hideSplits: string;
   ctaTitle: string;
   ctaText: string;
   ctaButton: string;
@@ -54,6 +83,7 @@ export interface VdotCopy {
   chartShowingPreview: string;
   chartShowingAll: string;
   chartScrollHint: string;
+  chartCtaPrompt: string;
   sections: { title: string; text: string }[];
   faqTitle: string;
   faqs: { q: string; a: string }[];
@@ -61,11 +91,31 @@ export interface VdotCopy {
 
 const en: VdotCopy = {
   calcTitle: 'Your race result',
+  modes: {
+    label: 'Input mode',
+    time: 'Time',
+    pace: 'Pace',
+    vdot: 'VDOT',
+  },
   distance: 'Race distance',
+  customSupported: 'Custom supported',
+  customDistance: 'Custom distance',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Enter a distance of at least 0.8 km (0.5 mi).',
   time: 'Finish time',
   timePlaceholder: '20:00',
   timeHint: 'Use a race from the last 6 to 8 weeks, run at full effort.',
+  pace: 'Race pace',
+  pacePlaceholder: '4:00',
+  paceHint: 'Enter your average race pace for the selected distance.',
+  invalidPace: 'Enter a pace like 4:00 or 6:25.',
+  vdotInput: 'VDOT score',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: 'Enter a VDOT score between 30 and 85 for standard tables.',
+  invalidVdot: 'Enter a VDOT number between 15 and 100.',
   unit: 'Pace unit',
+  copyLink: 'Copy link',
+  linkCopied: 'Link copied',
   vdotLabel: 'Your VDOT',
   vdotNote:
     'A fitness score from one race. Higher means faster at every distance.',
@@ -74,16 +124,23 @@ const en: VdotCopy = {
     'This result is outside the usual VDOT range (30 to 85), so treat the numbers as rough.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Mile',
+    '1600M': '1600 m',
+    '1MI': '1 Mile',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Miles',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Half marathon',
     '42K': 'Marathon',
+    custom: 'Custom distance…',
   },
   pacesTitle: 'Training paces',
   pacesIntro: 'The five Daniels zones for your current fitness.',
+  pacesViewLabel: 'Training pace view',
+  pacesTab: 'Paces',
+  trackSplitsTab: 'Track splits',
   zoneCol: 'Zone',
   paceCol: 'Pace',
   per400Col: '400 m',
@@ -105,6 +162,8 @@ const en: VdotCopy = {
     'What the same fitness predicts at other distances. Longer races also need the training to match.',
   distanceCol: 'Distance',
   timeCol: 'Time',
+  showSplits: 'Show race splits',
+  hideSplits: 'Hide race splits',
   ctaTitle: 'Turn your VDOT into a Norwegian Singles week',
   ctaText:
     'The planner uses the same race result to set 3, 6 and 10 minute sub-threshold paces and build a week you can repeat.',
@@ -123,6 +182,7 @@ const en: VdotCopy = {
   chartShowingPreview: 'Compact view · 56 rows',
   chartShowingAll: 'Showing all 56 rows',
   chartScrollHint: 'Swipe for all paces',
+  chartCtaPrompt: 'Ready to train at these paces?',
   sections: [
     {
       title: 'What VDOT means',
@@ -172,11 +232,31 @@ const en: VdotCopy = {
 
 const es: VdotCopy = {
   calcTitle: 'Tu resultado de carrera',
+  modes: {
+    label: 'Modo de entrada',
+    time: 'Tiempo',
+    pace: 'Ritmo',
+    vdot: 'VDOT',
+  },
   distance: 'Distancia de la carrera',
+  customSupported: 'Admite personalizada',
+  customDistance: 'Distancia personalizada',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Introduce una distancia de al menos 0,8 km (0,5 mi).',
   time: 'Tiempo final',
   timePlaceholder: '20:00',
   timeHint: 'Usa una carrera de las últimas 6 a 8 semanas, corrida a tope.',
+  pace: 'Ritmo de carrera',
+  pacePlaceholder: '4:00',
+  paceHint: 'Introduce tu ritmo medio de carrera para la distancia elegida.',
+  invalidPace: 'Introduce un ritmo como 4:00 o 6:25.',
+  vdotInput: 'Puntuación VDOT',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: 'Introduce un VDOT entre 30 y 85 para las tablas estándar.',
+  invalidVdot: 'Introduce un número VDOT entre 15 y 100.',
   unit: 'Unidad de ritmo',
+  copyLink: 'Copiar enlace',
+  linkCopied: 'Enlace copiado',
   vdotLabel: 'Tu VDOT',
   vdotNote:
     'Un índice de forma física a partir de una carrera. Cuanto más alto, más rápido en todas las distancias.',
@@ -185,16 +265,23 @@ const es: VdotCopy = {
     'Este resultado queda fuera del rango habitual de VDOT (30 a 85), así que toma los números como orientativos.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Milla',
+    '1600M': '1600 m',
+    '1MI': '1 Milla',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Millas',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Media maratón',
     '42K': 'Maratón',
+    custom: 'Distancia personalizada…',
   },
   pacesTitle: 'Ritmos de entrenamiento',
   pacesIntro: 'Las cinco zonas de Daniels para tu forma actual.',
+  pacesViewLabel: 'Vista de ritmos de entrenamiento',
+  pacesTab: 'Ritmos',
+  trackSplitsTab: 'Parciales en pista',
   zoneCol: 'Zona',
   paceCol: 'Ritmo',
   per400Col: '400 m',
@@ -225,6 +312,8 @@ const es: VdotCopy = {
     'Lo que predice tu misma forma física en otras distancias. Las carreras más largas también exigen un entrenamiento acorde.',
   distanceCol: 'Distancia',
   timeCol: 'Tiempo',
+  showSplits: 'Ver parciales de carrera',
+  hideSplits: 'Ocultar parciales de carrera',
   ctaTitle: 'Convierte tu VDOT en una semana de Norwegian Singles',
   ctaText:
     'El planificador usa el mismo resultado para fijar ritmos subumbral de 3, 6 y 10 minutos y montar una semana que puedas repetir.',
@@ -243,6 +332,7 @@ const es: VdotCopy = {
   chartShowingPreview: 'Vista compacta · 56 filas',
   chartShowingAll: 'Mostrando las 56 filas',
   chartScrollHint: 'Desliza para ver los ritmos',
+  chartCtaPrompt: '¿Listo para entrenar a estos ritmos?',
   sections: [
     {
       title: 'Qué significa VDOT',
@@ -292,11 +382,31 @@ const es: VdotCopy = {
 
 const ko: VdotCopy = {
   calcTitle: '대회 기록 입력',
+  modes: {
+    label: '입력 방식',
+    time: '기록',
+    pace: '페이스',
+    vdot: 'VDOT',
+  },
   distance: '대회 거리',
+  customSupported: '직접 입력 가능',
+  customDistance: '직접 거리 입력',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: '최소 0.8 km(0.5 mi) 이상의 거리를 입력하세요.',
   time: '완주 기록',
   timePlaceholder: '20:00',
   timeHint: '최근 6~8주 안에 전력으로 달린 대회 기록을 사용하세요.',
+  pace: '대회 페이스',
+  pacePlaceholder: '4:00',
+  paceHint: '선택한 거리의 평균 대회 페이스를 입력하세요.',
+  invalidPace: '4:00 또는 6:25 형식으로 페이스를 입력하세요.',
+  vdotInput: 'VDOT 점수',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: '표준 표 기준 30에서 85 사이의 VDOT 값을 입력하세요.',
+  invalidVdot: '15에서 100 사이의 VDOT 숫자를 입력하세요.',
   unit: '페이스 단위',
+  copyLink: '링크 복사',
+  linkCopied: '복사됨',
   vdotLabel: '내 VDOT',
   vdotNote:
     '대회 한 번의 기록으로 구한 체력 지수예요. 높을수록 모든 거리에서 더 빠릅니다.',
@@ -305,16 +415,23 @@ const ko: VdotCopy = {
     '이 기록은 일반적인 VDOT 범위(30~85)를 벗어나므로 수치를 대략적인 참고용으로만 봐 주세요.',
   distances: {
     '1500M': '1500 m',
-    '1MI': '마일',
+    '1600M': '1600 m',
+    '1MI': '1마일',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2마일',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': '하프 마라톤',
     '42K': '마라톤',
+    custom: '직접 입력…',
   },
   pacesTitle: '훈련 페이스',
   pacesIntro: '현재 체력에 맞는 다니엘스의 다섯 가지 훈련 구간이에요.',
+  pacesViewLabel: '훈련 페이스 보기',
+  pacesTab: '페이스',
+  trackSplitsTab: '트랙 스플릿',
   zoneCol: '구간',
   paceCol: '페이스',
   per400Col: '400 m',
@@ -339,6 +456,8 @@ const ko: VdotCopy = {
     '같은 체력으로 다른 거리에서 낼 수 있는 기록 예측이에요. 긴 거리는 그에 맞는 훈련도 필요합니다.',
   distanceCol: '거리',
   timeCol: '기록',
+  showSplits: '구간별 스플릿 보기',
+  hideSplits: '구간별 스플릿 숨기기',
   ctaTitle: '내 VDOT로 Norwegian Singles 주간 훈련 만들기',
   ctaText:
     '플래너가 같은 대회 기록으로 3분, 6분, 10분 서브 역치 페이스를 정하고 꾸준히 반복할 수 있는 한 주 훈련표를 만들어 줍니다.',
@@ -357,6 +476,7 @@ const ko: VdotCopy = {
   chartShowingPreview: '요약 보기 · 56개 행',
   chartShowingAll: '전체 56개 행 표시',
   chartScrollHint: '옆으로 밀어 페이스 보기',
+  chartCtaPrompt: '이 페이스로 훈련할 준비가 되셨나요?',
   sections: [
     {
       title: 'VDOT란 무엇인가요',
@@ -406,12 +526,33 @@ const ko: VdotCopy = {
 
 const de: VdotCopy = {
   calcTitle: 'Dein Wettkampfergebnis',
+  modes: {
+    label: 'Eingabemodus',
+    time: 'Zeit',
+    pace: 'Tempo',
+    vdot: 'VDOT',
+  },
   distance: 'Wettkampfdistanz',
+  customSupported: 'Eigene Distanz möglich',
+  customDistance: 'Eigene Distanz',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Gib eine Distanz von mindestens 0,8 km (0,5 mi) ein.',
   time: 'Zielzeit',
   timePlaceholder: '20:00',
   timeHint:
     'Nimm einen Wettkampf der letzten 6 bis 8 Wochen, den du mit vollem Einsatz gelaufen bist.',
+  pace: 'Wettkampftempo',
+  pacePlaceholder: '4:00',
+  paceHint: 'Gib dein durchschnittliches Tempo für die gewählte Distanz ein.',
+  invalidPace: 'Gib ein Tempo wie 4:00 oder 6:25 ein.',
+  vdotInput: 'VDOT-Wert',
+  vdotPlaceholder: '49.8',
+  vdotInputHint:
+    'Gib einen VDOT-Wert zwischen 30 und 85 für Standardtabellen ein.',
+  invalidVdot: 'Gib einen VDOT-Wert zwischen 15 und 100 ein.',
   unit: 'Tempo-Einheit',
+  copyLink: 'Link kopieren',
+  linkCopied: 'Link kopiert',
   vdotLabel: 'Dein VDOT',
   vdotNote:
     'Ein Fitnesswert aus einem einzigen Wettkampf. Je höher, desto schneller auf jeder Distanz.',
@@ -420,16 +561,23 @@ const de: VdotCopy = {
     'Dieses Ergebnis liegt außerhalb des üblichen VDOT-Bereichs (30 bis 85), nimm die Werte also nur als grobe Orientierung.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Meile',
+    '1600M': '1600 m',
+    '1MI': '1 Meile',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Meilen',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Halbmarathon',
     '42K': 'Marathon',
+    custom: 'Eigene Distanz…',
   },
   pacesTitle: 'Trainingstempos',
   pacesIntro: 'Die fünf Daniels-Zonen für deine aktuelle Form.',
+  pacesViewLabel: 'Ansicht Trainingstempos',
+  pacesTab: 'Tempos',
+  trackSplitsTab: 'Bahn-Splits',
   zoneCol: 'Zone',
   paceCol: 'Tempo',
   per400Col: '400 m',
@@ -460,6 +608,8 @@ const de: VdotCopy = {
     'Was dieselbe Form auf anderen Distanzen vorhersagt. Für längere Wettkämpfe brauchst du auch das passende Training.',
   distanceCol: 'Distanz',
   timeCol: 'Zeit',
+  showSplits: 'Zwischenzeiten anzeigen',
+  hideSplits: 'Zwischenzeiten ausblenden',
   ctaTitle: 'Mach aus deinem VDOT eine Norwegian-Singles-Woche',
   ctaText:
     'Der Planer nutzt dasselbe Wettkampfergebnis, um Tempos unterhalb der Schwelle für 3, 6 und 10 Minuten festzulegen und eine Woche zu bauen, die du wiederholen kannst.',
@@ -478,6 +628,7 @@ const de: VdotCopy = {
   chartShowingPreview: 'Kompaktansicht · 56 Zeilen',
   chartShowingAll: 'Alle 56 Zeilen sichtbar',
   chartScrollHint: 'Für alle Tempos wischen',
+  chartCtaPrompt: 'Bereit, in diesen Tempos zu trainieren?',
   sections: [
     {
       title: 'Was VDOT bedeutet',
@@ -527,11 +678,31 @@ const de: VdotCopy = {
 
 const fr: VdotCopy = {
   calcTitle: 'Ton résultat de course',
+  modes: {
+    label: 'Mode de saisie',
+    time: 'Temps',
+    pace: 'Allure',
+    vdot: 'VDOT',
+  },
   distance: 'Distance de la course',
+  customSupported: 'Distance libre',
+  customDistance: 'Distance personnalisée',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Saisis une distance d’au moins 0,8 km (0,5 mi).',
   time: 'Temps final',
   timePlaceholder: '20:00',
   timeHint: 'Utilise une course des 6 à 8 dernières semaines, courue à fond.',
+  pace: 'Allure de course',
+  pacePlaceholder: '4:00',
+  paceHint: 'Saisis ton allure moyenne pour la distance choisie.',
+  invalidPace: 'Saisis une allure comme 4:00 ou 6:25.',
+  vdotInput: 'Score VDOT',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: 'Saisis un VDOT entre 30 et 85 pour les tables standards.',
+  invalidVdot: 'Saisis un nombre VDOT entre 15 et 100.',
   unit: 'Unité d’allure',
+  copyLink: 'Copier le lien',
+  linkCopied: 'Lien copié',
   vdotLabel: 'Ton VDOT',
   vdotNote:
     'Un score de forme issu d’une seule course. Plus il est élevé, plus tu es rapide sur toutes les distances.',
@@ -540,16 +711,23 @@ const fr: VdotCopy = {
     'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Mile',
+    '1600M': '1600 m',
+    '1MI': '1 Mile',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Miles',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Semi-marathon',
     '42K': 'Marathon',
+    custom: 'Distance personnalisée…',
   },
   pacesTitle: 'Allures d’entraînement',
   pacesIntro: 'Les cinq zones de Daniels pour ta forme actuelle.',
+  pacesViewLabel: 'Vue des allures d’entraînement',
+  pacesTab: 'Allures',
+  trackSplitsTab: 'Temps piste',
   zoneCol: 'Zone',
   paceCol: 'Allure',
   per400Col: '400 m',
@@ -580,6 +758,8 @@ const fr: VdotCopy = {
     'Ce que la même forme laisse prévoir sur d’autres distances. Les courses plus longues demandent aussi un entraînement adapté.',
   distanceCol: 'Distance',
   timeCol: 'Temps',
+  showSplits: 'Afficher les temps de passage',
+  hideSplits: 'Masquer les temps de passage',
   ctaTitle: 'Transforme ton VDOT en semaine Norwegian Singles',
   ctaText:
     'Le planificateur utilise le même résultat de course pour fixer des allures sous le seuil de 3, 6 et 10 minutes et construire une semaine que tu peux répéter.',
@@ -598,6 +778,7 @@ const fr: VdotCopy = {
   chartShowingPreview: 'Vue compacte · 56 lignes',
   chartShowingAll: 'Toutes les 56 lignes affichées',
   chartScrollHint: 'Glisser pour voir les allures',
+  chartCtaPrompt: 'Prêt à t’entraîner à ces allures ?',
   sections: [
     {
       title: 'Ce que signifie le VDOT',
@@ -647,11 +828,31 @@ const fr: VdotCopy = {
 
 const it: VdotCopy = {
   calcTitle: 'Il tuo risultato in gara',
+  modes: {
+    label: 'Modalità di inserimento',
+    time: 'Tempo',
+    pace: 'Passo',
+    vdot: 'VDOT',
+  },
   distance: 'Distanza della gara',
+  customSupported: 'Anche personalizzata',
+  customDistance: 'Distanza personalizzata',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Inserisci una distanza di almeno 0,8 km (0,5 mi).',
   time: 'Tempo finale',
   timePlaceholder: '20:00',
   timeHint: 'Usa una gara delle ultime 6 a 8 settimane, corsa al massimo.',
+  pace: 'Passo gara',
+  pacePlaceholder: '4:00',
+  paceHint: 'Inserisci il tuo passo medio per la distanza selezionata.',
+  invalidPace: 'Inserisci un passo come 4:00 o 6:25.',
+  vdotInput: 'Punteggio VDOT',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: 'Inserisci un VDOT tra 30 e 85 per le tabelle standard.',
+  invalidVdot: 'Inserisci un numero VDOT tra 15 e 100.',
   unit: 'Unità di passo',
+  copyLink: 'Copia link',
+  linkCopied: 'Link copiato',
   vdotLabel: 'Il tuo VDOT',
   vdotNote:
     'Un punteggio di forma ricavato da una sola gara. Più è alto, più sei veloce su ogni distanza.',
@@ -660,16 +861,23 @@ const it: VdotCopy = {
     'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Miglio',
+    '1600M': '1600 m',
+    '1MI': '1 Miglio',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Miglia',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Mezza maratona',
     '42K': 'Maratona',
+    custom: 'Distanza personalizzata…',
   },
   pacesTitle: 'Passi di allenamento',
   pacesIntro: 'Le cinque zone di Daniels per la tua forma attuale.',
+  pacesViewLabel: 'Vista passi di allenamento',
+  pacesTab: 'Passi',
+  trackSplitsTab: 'Parziali pista',
   zoneCol: 'Zona',
   paceCol: 'Passo',
   per400Col: '400 m',
@@ -700,6 +908,8 @@ const it: VdotCopy = {
     'Cosa prevede la stessa forma su altre distanze. Le gare più lunghe richiedono anche un allenamento adeguato.',
   distanceCol: 'Distanza',
   timeCol: 'Tempo',
+  showSplits: 'Mostra parziali di gara',
+  hideSplits: 'Nascondi parziali di gara',
   ctaTitle: 'Trasforma il tuo VDOT in una settimana Norwegian Singles',
   ctaText:
     'Il planner usa lo stesso risultato di gara per fissare passi sotto soglia da 3, 6 e 10 minuti e costruire una settimana che puoi ripetere.',
@@ -718,6 +928,7 @@ const it: VdotCopy = {
   chartShowingPreview: 'Vista compatta · 56 righe',
   chartShowingAll: 'Tutte le 56 righe visibili',
   chartScrollHint: 'Scorri per tutti i passi',
+  chartCtaPrompt: 'Pronto ad allenarti a questi passi?',
   sections: [
     {
       title: 'Cosa significa VDOT',
@@ -767,12 +978,32 @@ const it: VdotCopy = {
 
 const ptBR: VdotCopy = {
   calcTitle: 'Seu resultado de prova',
+  modes: {
+    label: 'Modo de entrada',
+    time: 'Tempo',
+    pace: 'Pace',
+    vdot: 'VDOT',
+  },
   distance: 'Distância da prova',
+  customSupported: 'Aceita personalizada',
+  customDistance: 'Distância personalizada',
+  customDistancePlaceholder: '8',
+  invalidCustomDistance: 'Digite uma distância de pelo menos 0,8 km (0,5 mi).',
   time: 'Tempo final',
   timePlaceholder: '20:00',
   timeHint:
     'Use uma prova das últimas 6 a 8 semanas, corrida com esforço máximo.',
+  pace: 'Pace da prova',
+  pacePlaceholder: '4:00',
+  paceHint: 'Digite seu pace médio na distância selecionada.',
+  invalidPace: 'Digite um pace como 4:00 ou 6:25.',
+  vdotInput: 'Índice VDOT',
+  vdotPlaceholder: '49.8',
+  vdotInputHint: 'Digite um VDOT entre 30 e 85 para as tabelas padrão.',
+  invalidVdot: 'Digite um número VDOT entre 15 e 100.',
   unit: 'Unidade de pace',
+  copyLink: 'Copiar link',
+  linkCopied: 'Link copiado',
   vdotLabel: 'Seu VDOT',
   vdotNote:
     'Um índice de condicionamento a partir de uma prova. Quanto maior, mais rápido em todas as distâncias.',
@@ -781,16 +1012,23 @@ const ptBR: VdotCopy = {
     'Este resultado está fora da faixa usual de VDOT (30 a 85), então trate os números como aproximados.',
   distances: {
     '1500M': '1500 m',
-    '1MI': 'Milha',
+    '1600M': '1600 m',
+    '1MI': '1 Milha',
     '3K': '3K',
+    '3200M': '3200 m',
+    '2MI': '2 Milhas',
     '5K': '5K',
     '10K': '10K',
     '15K': '15K',
     '21K': 'Meia maratona',
     '42K': 'Maratona',
+    custom: 'Distância personalizada…',
   },
   pacesTitle: 'Paces de treino',
   pacesIntro: 'As cinco zonas de Daniels para o seu condicionamento atual.',
+  pacesViewLabel: 'Visualização dos paces de treino',
+  pacesTab: 'Paces',
+  trackSplitsTab: 'Parciais pista',
   zoneCol: 'Zona',
   paceCol: 'Pace',
   per400Col: '400 m',
@@ -821,6 +1059,8 @@ const ptBR: VdotCopy = {
     'O que o mesmo condicionamento prevê em outras distâncias. Provas mais longas também exigem um treino compatível.',
   distanceCol: 'Distância',
   timeCol: 'Tempo',
+  showSplits: 'Mostrar parciais da prova',
+  hideSplits: 'Ocultar parciais da prova',
   ctaTitle: 'Transforme seu VDOT em uma semana Norwegian Singles',
   ctaText:
     'O planejador usa o mesmo resultado de prova para definir paces abaixo do limiar de 3, 6 e 10 minutos e montar uma semana que você consiga repetir.',
@@ -839,6 +1079,7 @@ const ptBR: VdotCopy = {
   chartShowingPreview: 'Modo compacto · 56 linhas',
   chartShowingAll: 'Mostrando todas as 56 linhas',
   chartScrollHint: 'Deslize para ver os paces',
+  chartCtaPrompt: 'Pronto para treinar nesses paces?',
   sections: [
     {
       title: 'O que significa VDOT',

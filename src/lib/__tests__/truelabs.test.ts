@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import TrueLabsCard from '../../components/react/TrueLabsCard';
+import { MONETIZATION_IMPRESSION_THRESHOLDS } from '../analytics';
 import {
   TRUELABS_DISMISS_KEY,
   TRUELABS_DISMISS_TTL_MS,
@@ -174,7 +175,7 @@ it('marks preview cards with data-preview="1" to override pre-paint hiding', () 
   expect(html).not.toContain('data-monetization-block');
 });
 
-it('counts each visible link once with sanitized path and sendBeacon', () => {
+it('counts each visible link once on /events/funnel with path and without plan or visitor query params', () => {
   const sendBeacon = vi.fn(() => true);
   const fetchMock = vi.fn();
   const link = { dataset: { placement: 'plan', item: 'truehrv' } };
@@ -183,16 +184,22 @@ it('counts each visible link once with sanitized path and sendBeacon', () => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   };
-  vi.stubGlobal('window', { location: { pathname: '/es/plan/?rt=20:00#top' } });
+  vi.stubGlobal('window', {
+    location: { pathname: '/es/plan/?t5=20:00#top' },
+    innerWidth: 1280,
+    innerHeight: 800,
+  });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('navigator', { sendBeacon });
   vi.stubGlobal('fetch', fetchMock);
   let notify: (entries: unknown[]) => void;
+  let observerOptions: IntersectionObserverInit | undefined;
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(callback: typeof notify) {
+      constructor(callback: typeof notify, options?: IntersectionObserverInit) {
         notify = callback;
+        observerOptions = options;
       }
       observe() {}
       unobserve() {}
@@ -203,8 +210,20 @@ it('counts each visible link once with sanitized path and sendBeacon', () => {
     { querySelectorAll: () => [link] } as unknown as HTMLElement,
     'es',
   );
-  const view = (intersectionRatio: number) =>
-    notify([{ target: link, intersectionRatio }]);
+  expect(observerOptions).toEqual({
+    threshold: MONETIZATION_IMPRESSION_THRESHOLDS,
+  });
+  const view = (intersectionRatio: number, isIntersecting = true) =>
+    notify([
+      {
+        target: link,
+        isIntersecting,
+        intersectionRatio,
+        boundingClientRect: { width: 320, height: 120 },
+        intersectionRect: { width: 320, height: 120 * intersectionRatio },
+        rootBounds: { width: 1280, height: 800 },
+      },
+    ]);
   view(0.4);
   doc.hidden = true;
   view(1);
@@ -213,13 +232,13 @@ it('counts each visible link once with sanitized path and sendBeacon', () => {
   view(0.5);
   view(1);
   expect(sendBeacon).toHaveBeenCalledExactlyOnceWith(
-    '/events/outbound?type=truelabs_view&placement=plan&item=truehrv&locale=es&path=%2Fes%2Fplan%2F',
+    '/events/funnel?event=monetization_impression&locale=es&path=%2Fes%2Fplan%2F&detail=block%3Dtruelabs%2Cplacement%3Dplan%2Citem%3Dtruehrv',
   );
   expect(fetchMock).not.toHaveBeenCalled();
   clean?.();
 });
 
-it('falls back to fetch with keepalive when sendBeacon fails or is absent', () => {
+it('uses tall-block viewport visibility fallback and falls back to fetch when sendBeacon returns false', () => {
   const sendBeacon = vi.fn(() => false);
   const fetchMock = vi.fn(() => Promise.resolve(new Response(null)));
   const link = { dataset: { placement: 'home', item: 'truealpha1' } };
@@ -228,7 +247,11 @@ it('falls back to fetch with keepalive when sendBeacon fails or is absent', () =
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   };
-  vi.stubGlobal('window', { location: { pathname: '/en/' } });
+  vi.stubGlobal('window', {
+    location: { pathname: '/en/' },
+    innerWidth: 375,
+    innerHeight: 667,
+  });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('navigator', { sendBeacon });
   vi.stubGlobal('fetch', fetchMock);
@@ -248,9 +271,35 @@ it('falls back to fetch with keepalive when sendBeacon fails or is absent', () =
     { querySelectorAll: () => [link] } as unknown as HTMLElement,
     'en',
   );
-  notify([{ target: link, intersectionRatio: 0.75 }]);
+
+  // Tall mobile element: 100px visible is below 50% of 667px viewport -> skip
+  notify([
+    {
+      target: link,
+      isIntersecting: true,
+      intersectionRatio: 0.05,
+      boundingClientRect: { width: 343, height: 2000 },
+      intersectionRect: { width: 343, height: 100 },
+      rootBounds: { width: 375, height: 667 },
+    },
+  ]);
+  expect(sendBeacon).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  // Tall mobile element: 360px visible (>= 50% of 667px viewport) -> fires via fallback fetch
+  notify([
+    {
+      target: link,
+      isIntersecting: true,
+      intersectionRatio: 0.18,
+      boundingClientRect: { width: 343, height: 2000 },
+      intersectionRect: { width: 343, height: 360 },
+      rootBounds: { width: 375, height: 667 },
+    },
+  ]);
+
   const expectedUrl =
-    '/events/outbound?type=truelabs_view&placement=home&item=truealpha1&locale=en&path=%2Fen%2F';
+    '/events/funnel?event=monetization_impression&locale=en&path=%2Fen%2F&detail=block%3Dtruelabs%2Cplacement%3Dhome%2Citem%3Dtruealpha1';
   expect(sendBeacon).toHaveBeenCalledExactlyOnceWith(expectedUrl);
   expect(fetchMock).toHaveBeenCalledExactlyOnceWith(expectedUrl, {
     method: 'POST',
