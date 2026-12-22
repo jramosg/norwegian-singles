@@ -15,6 +15,10 @@ jobs:
   build-and-deploy:
     name: Build and Deploy to Server
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     # The branches filter and head_branch also match a fork PR from a
     # branch named "master"; require a push to this repository so fork
     # code never runs next to the deploy key. [skip deploy] in the commit
@@ -50,6 +54,23 @@ jobs:
 
       - name: Save image for transfer
         run: docker save norwegian-singles:latest -o norwegian-singles.tar
+
+      - name: Record image tarball digest
+        run: |
+          set -eu
+          digest=$(sha256sum norwegian-singles.tar)
+          echo "$digest"
+          {
+            echo '### Image tarball SHA-256'
+            echo '```'
+            echo "$digest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attest image tarball provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: norwegian-singles.tar
 
       - name: Deploy through the restricted CI gate
         # The key can only run `deploy norwegian-singles` on the server;

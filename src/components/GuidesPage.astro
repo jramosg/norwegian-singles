@@ -190,17 +190,23 @@ const structuredData = createGuidesHubStructuredData(locale);
         </div>
 
         <div class="gh-race-grid">
-          {raceKeys.map((key) => <div class="gh-race-group">
-            <h3>{copy.raceGroupLabels[key]}</h3>
-            <div class="gh-race-pills">
-              {racePagesByDistance[key].map((page) => <a
-                class="gh-race-pill"
-                href={`/${locale}/${page.slug}/`}
+          {raceKeys.map((key) => {
+            const srContext = `, ${copy.raceGroupLabels[key]} ${copy.racePillSrSuffix}`;
+            return <div class="gh-race-group">
+              <h3 id={`race-group-${key}`}>{copy.raceGroupLabels[key]}</h3>
+              <ul
+                class="gh-race-pills"
+                role="list"
+                aria-labelledby={`race-group-${key}`}
               >
-                {page.displayTime}
-              </a>)}
-            </div>
-          </div>)}
+                {racePagesByDistance[key].map((page) => <li>
+                  <a class="gh-race-pill" href={`/${locale}/${page.slug}/`}>
+                    {page.displayTime}<span class="sr-only">{srContext}</span>
+                  </a>
+                </li>)}
+              </ul>
+            </div>;
+          })}
         </div>
       </div>
     </section>
@@ -569,9 +575,13 @@ const structuredData = createGuidesHubStructuredData(locale);
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+    list-style: none;
   }
 
   .gh-race-pill {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
     padding: 0.4rem 0.85rem;
     color: var(--ink);
     background: var(--paper);
