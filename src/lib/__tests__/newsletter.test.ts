@@ -478,7 +478,12 @@ describe('nginx newsletter proxy configuration', () => {
     expect(nginxConf).toContain('limit_req_zone');
     expect(nginxConf).toContain('limit_req zone=newsletter_subscribe');
     expect(nginxConf).toContain('limit_req_status 429;');
-    expect(nginxConf).toContain('add_header Cache-Control "no-store" always;');
+    const proxyBlock = nginxConf.match(
+      /location = \/api\/newsletter\/subscribe \{[\s\S]*?\n    \}/,
+    )?.[0];
+    expect(proxyBlock).toBeDefined();
+    expect(proxyBlock).toContain('include /etc/nginx/security-headers.conf;');
+    expect(proxyBlock).toContain('add_header Cache-Control "no-store" always;');
     expect(nginxConf).not.toContain('$request_body');
   });
 });
