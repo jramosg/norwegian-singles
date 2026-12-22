@@ -106,6 +106,65 @@ describe('weekly volume summary localization across all 7 locales', () => {
   );
 });
 
+describe('pace range and treadmill localization across all 7 locales', () => {
+  const paceModeKeys = [
+    'plan.modeRoad',
+    'plan.modeTreadmill',
+    'plan.displayModeAria',
+    'plan.treadmillLabel',
+    'plan.roadLabel',
+    'plan.paceRangeLabel',
+    'plan.unitKmh',
+    'plan.unitMph',
+    'export.includesPaceRanges',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty pace range and treadmill translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of paceModeKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+      if (locale !== 'en') {
+        expect(translations['plan.modeRoad']).not.toBe('Road');
+        expect(translations['plan.modeTreadmill']).not.toBe('Treadmill');
+        expect(translations['export.includesPaceRanges']).not.toBe(
+          'Includes pace ranges',
+        );
+      }
+    },
+  );
+});
+
+describe('inline workout step chip localization across all 7 locales', () => {
+  const stepKeys = [
+    'plan.stepWarmup',
+    'plan.stepMain',
+    'plan.stepCooldown',
+    'plan.stepRecoveryShort',
+    'plan.stepWarmupShort',
+    'plan.stepCooldownShort',
+    'plan.stepBreakdownAria',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty step chip labels and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of stepKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
+});
+
 it('provides localized marathon.print labels for all seven locales', () => {
   const expected: Record<(typeof locales)[number], string> = {
     en: 'Print',
@@ -135,6 +194,8 @@ describe('untranslated English fallback guard', () => {
     'form.timePlaceholder',
     'unit.km',
     'unit.mile',
+    'plan.unitKmh',
+    'plan.unitMph',
     'distance.5K',
     'distance.10K',
   ]);
