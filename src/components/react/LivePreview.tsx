@@ -2,7 +2,7 @@ import { useId, useState, useRef, useMemo } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
-import type { Locale, UserInput } from '../../types';
+import type { Locale, SubTMode, UserInput } from '../../types';
 import './LivePreview.css';
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   '42K': {
@@ -67,19 +67,40 @@ export default function LivePreview({
   input,
   distanceLabel,
   validHours,
+  onSubTModeChange,
 }: {
   locale: Locale;
   input: UserInput;
   distanceLabel: string;
   validHours: boolean;
+  onSubTModeChange?: (mode: SubTMode) => void;
 }) {
   const t = useTranslations(locale);
+  const [localSubTMode, setLocalSubTMode] = useState<SubTMode>(
+    input.subTMode === 'distance' ? 'distance' : 'time',
+  );
+  const activeSubTMode: SubTMode = onSubTModeChange
+    ? input.subTMode === 'distance'
+      ? 'distance'
+      : 'time'
+    : localSubTMode;
+  const handleSubTModeChange = (mode: SubTMode) => {
+    if (onSubTModeChange) onSubTModeChange(mode);
+    else setLocalSubTMode(mode);
+  };
   const livePreview = useMemo(
     () =>
       computeLivePreview(
-        validHours ? input : { ...input, weeklyHours: 6, raceTime: undefined },
+        validHours
+          ? { ...input, subTMode: activeSubTMode }
+          : {
+              ...input,
+              weeklyHours: 6,
+              raceTime: undefined,
+              subTMode: activeSubTMode,
+            },
       ),
-    [input, validHours],
+    [activeSubTMode, input, validHours],
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
@@ -285,6 +306,35 @@ export default function LivePreview({
           <h3 className="tf-output-title">
             {outputTab === 'nsa' ? T.tabNsa : T.tabVdot}
           </h3>
+          {outputTab === 'nsa' && (
+            <div
+              className="tf-vdot-subtabs"
+              role="group"
+              aria-label={t('schedule.subTModeAria')}
+            >
+              {(
+                [
+                  { value: 'time' as const, label: t('schedule.subTTime') },
+                  {
+                    value: 'distance' as const,
+                    label: t('schedule.subTDistance'),
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={activeSubTMode === opt.value}
+                  className={`tf-vdot-subtab ${
+                    activeSubTMode === opt.value ? 'is-active' : ''
+                  }`}
+                  onClick={() => handleSubTModeChange(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
           {outputTab === 'vdot' && livePreview.vdot && (
             <div className="tf-vdot-meta">
               <span className="tf-vdot-pill">
@@ -349,7 +399,9 @@ export default function LivePreview({
                   {row.kind === 'subT' ? (
                     <>
                       <strong>
-                        {row.reps} × {row.repDurationMin} min
+                        {row.repDistanceLabel
+                          ? `${row.reps} × ${row.repDistanceLabel}`
+                          : `${row.reps} × ${row.repDurationMin} min`}
                       </strong>
                       {detailText && (
                         <span className="tf-session-detail">

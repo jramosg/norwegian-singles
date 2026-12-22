@@ -151,6 +151,27 @@ describe('plan-url', () => {
     );
     expect(decoded?.marathonDate).toBe('2028-02-29');
   });
+
+  it('round-trips subTMode distance via st=dist and omits default time mode', () => {
+    const distInput: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      subTMode: 'distance',
+    };
+    const encoded = encodePlanInput(distInput);
+    expect(encoded).toContain('st=dist');
+    expect(decodePlanInput(new URLSearchParams(encoded))).toEqual(distInput);
+
+    const timeEncoded = encodePlanInput({ ...distInput, subTMode: 'time' });
+    expect(timeEncoded).not.toContain('st=');
+
+    const invalidDecoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&st=unknown'),
+    );
+    expect(invalidDecoded?.subTMode).toBeUndefined();
+  });
 });
 it('preserves the original build length across shared links, ignoring invalid lengths', () => {
   const params = new URLSearchParams(

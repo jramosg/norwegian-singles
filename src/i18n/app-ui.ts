@@ -137,6 +137,10 @@ export const appUiEn = {
     'Sub-T workouts are scheduled on consecutive days ({days}). Norwegian Singles recommends at least one easy or rest day between Sub-T sessions for recovery.',
   'schedule.cardTitle': 'Weekly schedule',
   'schedule.daysShort': '{days}d',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Sub-T interval format',
+  'schedule.subTTime': 'Time',
+  'schedule.subTDistance': 'Distance',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -205,6 +209,10 @@ export const appUiEs = {
     'Tienes sesiones Sub-T en días seguidos ({days}). Norwegian Singles recomienda al menos un día fácil o de descanso entre sesiones Sub-T para recuperar bien.',
   'schedule.cardTitle': 'Semana personalizada',
   'schedule.daysShort': '{days}d',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Formato de intervalos Sub-T',
+  'schedule.subTTime': 'Tiempo',
+  'schedule.subTDistance': 'Distancia',
   'marathon.print': 'Imprimir',
   'marathon.calendarName': 'Plan de maratón',
   'export.week': 'semana',
@@ -375,6 +383,10 @@ export const appUiDe = {
     'Sub-T-Einheiten liegen an aufeinanderfolgenden Tagen ({days}). Norwegian Singles empfiehlt mindestens einen lockeren oder Ruhetag zwischen Sub-T-Einheiten.',
   'schedule.cardTitle': 'Wochenplan',
   'schedule.daysShort': '{days}T',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Sub-T-Intervallformat',
+  'schedule.subTTime': 'Zeit',
+  'schedule.subTDistance': 'Distanz',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -518,6 +530,10 @@ export const appUiFr = {
     'Deux séances sous-seuil sont prévues sur des jours consécutifs ({days}). Norwegian Singles recommande au moins un jour facile ou de repos entre deux séances sous-seuil.',
   'schedule.cardTitle': 'Planning hebdomadaire',
   'schedule.daysShort': '{days}j',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Format des intervalles Sub-T',
+  'schedule.subTTime': 'Temps',
+  'schedule.subTDistance': 'Distance',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -660,6 +676,10 @@ export const appUiIt = {
     'Due sedute Sub-T cadono in giorni consecutivi ({days}). Norwegian Singles consiglia almeno un giorno facile o di riposo tra le sedute Sub-T.',
   'schedule.cardTitle': 'Programma settimanale',
   'schedule.daysShort': '{days}g',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Formato ripetute Sub-T',
+  'schedule.subTTime': 'Tempo',
+  'schedule.subTDistance': 'Distanza',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -803,6 +823,10 @@ export const appUiPtBr = {
     'Há treinos Sub-T em dias consecutivos ({days}). O Norwegian Singles recomenda pelo menos um dia leve ou de descanso entre sessões Sub-T para recuperação.',
   'schedule.cardTitle': 'Agenda semanal',
   'schedule.daysShort': '{days}d',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Formato dos intervalos Sub-T',
+  'schedule.subTTime': 'Tempo',
+  'schedule.subTDistance': 'Distância',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -817,4 +841,8 @@ export const appUiKo = {
   'plan.summaryBarAria': 'Sub-T 대 이지런 비율',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': '이지 {percent}%',
+  'schedule.subTMode': 'Sub-T',
+  'schedule.subTModeAria': 'Sub-T 인터벌 형식',
+  'schedule.subTTime': '시간',
+  'schedule.subTDistance': '거리',
 } satisfies AppUi;

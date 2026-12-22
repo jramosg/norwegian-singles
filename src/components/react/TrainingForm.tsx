@@ -15,6 +15,7 @@ import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
   type SavedPlan,
+  type SubTMode,
   type UserInput,
   type Locale,
   type RaceDistance,
@@ -233,6 +234,9 @@ export default function TrainingForm({
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
+  const [subTMode, setSubTMode] = useState<SubTMode>(
+    initialValues?.subTMode === 'distance' ? 'distance' : 'time',
+  );
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -299,6 +303,7 @@ export default function TrainingForm({
       unit,
       marathonDate: marathonDate || undefined,
       marathonWeeks,
+      ...(subTMode === 'distance' ? { subTMode } : {}),
     }),
     [
       customDistance,
@@ -308,6 +313,7 @@ export default function TrainingForm({
       matchedPlan.hours,
       raceDistance,
       raceTime,
+      subTMode,
       unit,
     ],
   );
@@ -790,6 +796,7 @@ export default function TrainingForm({
           locale={locale}
           input={baseInput}
           validHours={validHours}
+          onSubTModeChange={setSubTMode}
           distanceLabel={
             raceDistance === 'custom'
               ? customDistance +

@@ -12,6 +12,7 @@ import type {
   TrainingPaces,
   RunDays,
   LongRunDay,
+  SubTMode,
   WeekStart,
 } from '../../types';
 import {
@@ -55,6 +56,7 @@ import {
   DAYS_OF_WEEK,
   DEFAULT_DAY_ORDER,
   VALID_RUN_DAYS,
+  applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
   getDefaultRunDays,
@@ -64,6 +66,7 @@ import {
   isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
+import { formatDistanceForUnit } from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,
@@ -165,6 +168,7 @@ interface ScheduleSnapshot {
   longRunDay?: LongRunDay;
   weekStart?: WeekStart;
   dayOrder?: number[];
+  subTMode?: SubTMode;
 }
 
 const SHORT_DAY_KEYS: TranslationKey[] = [
@@ -634,6 +638,7 @@ function PlanViewerContent({ locale }: Props) {
           longRunDay: plan.input.longRunDay,
           weekStart: plan.input.weekStart,
           dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
+          subTMode: plan.input.subTMode,
         },
       ]);
     }
@@ -652,6 +657,8 @@ function PlanViewerContent({ locale }: Props) {
       !isDefaultDayOrder(next.dayOrder)
         ? [...next.dayOrder]
         : undefined;
+    const normalizedSubTMode: SubTMode | undefined =
+      next.subTMode === 'distance' ? 'distance' : undefined;
 
     syncPlanInput({
       ...plan.input,
@@ -659,6 +666,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: normalizedLongRun,
       weekStart: normalizedWeekStart,
       dayOrder: normalizedDayOrder,
+      subTMode: normalizedSubTMode,
     });
     setSwapSourceDay(null);
   };
@@ -677,10 +685,17 @@ function PlanViewerContent({ locale }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder } = plan.input;
+    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
     const updatedPlan = {
       ...edited,
-      input: { ...edited.input, runDays, longRunDay, weekStart, dayOrder },
+      input: {
+        ...edited.input,
+        runDays,
+        longRunDay,
+        weekStart,
+        dayOrder,
+        subTMode,
+      },
     };
     setHistory([]);
     setSwapSourceDay(null);
@@ -724,11 +739,15 @@ function PlanViewerContent({ locale }: Props) {
     setImgBusy(true);
     try {
       const { paces, input: planInput } = plan;
-      const adapted = buildAdaptedWeeklyPlan(planInput.weeklyHours, {
-        runDays: planInput.runDays,
-        longRunDay: planInput.longRunDay,
-        dayOrder: planInput.dayOrder,
-      });
+      const adapted = applySubTModeToWeeklyPlan(
+        buildAdaptedWeeklyPlan(planInput.weeklyHours, {
+          runDays: planInput.runDays,
+          longRunDay: planInput.longRunDay,
+          dayOrder: planInput.dayOrder,
+        }),
+        paces,
+        planInput.subTMode,
+      );
       const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
       const displayIndices = getDisplayDayIndices(activeWeekStart);
       const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
@@ -737,7 +756,10 @@ function PlanViewerContent({ locale }: Props) {
         if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
-        else if (s.kind === 'subT') label = `${s.reps}×${s.repDurationMin}'`;
+        else if (s.kind === 'subT')
+          label = s.repDistanceM
+            ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
+            : `${s.reps}×${s.repDurationMin}'`;
         return {
           dayShort: t(SHORT_DAY_KEYS[idx]),
           label,
@@ -877,16 +899,22 @@ function PlanViewerContent({ locale }: Props) {
   const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
   const activeLongRunDay: LongRunDay = input.longRunDay ?? 'sunday';
   const activeWeekStart: WeekStart = input.weekStart ?? 'monday';
+  const activeSubTMode: SubTMode =
+    input.subTMode === 'distance' ? 'distance' : 'time';
   const activeDayOrder: number[] =
     input.dayOrder && isValidDayOrder(input.dayOrder)
       ? input.dayOrder
       : [...DEFAULT_DAY_ORDER];
 
-  const weekly = buildAdaptedWeeklyPlan(input.weeklyHours, {
-    runDays: activeRunDays,
-    longRunDay: activeLongRunDay,
-    dayOrder: activeDayOrder,
-  });
+  const weekly = applySubTModeToWeeklyPlan(
+    buildAdaptedWeeklyPlan(input.weeklyHours, {
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      dayOrder: activeDayOrder,
+    }),
+    paces,
+    activeSubTMode,
+  );
   const weeklySummary = computeWeeklyVolume(weekly, paces);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number((100 - subTPct).toFixed(1));
@@ -903,6 +931,7 @@ function PlanViewerContent({ locale }: Props) {
     activeRunDays === defaultRunDays &&
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
+    activeSubTMode === 'time' &&
     isDefaultDayOrder(activeDayOrder);
 
   const handleRunDaysChange = (days: RunDays) => {
@@ -912,6 +941,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: undefined,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -932,6 +962,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: day,
       weekStart: activeWeekStart,
       dayOrder: order,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -942,6 +973,18 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: ws,
       dayOrder: activeDayOrder,
+      subTMode: activeSubTMode,
+    });
+  };
+
+  const handleSubTModeChange = (mode: SubTMode) => {
+    if (mode === activeSubTMode) return;
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: activeDayOrder,
+      subTMode: mode,
     });
   };
 
@@ -959,6 +1002,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: nextOrder,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -976,6 +1020,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: undefined,
       weekStart: undefined,
       dayOrder: undefined,
+      subTMode: undefined,
     });
   };
   const { nextPlan, nextPlanUrl } = (() => {
@@ -1014,6 +1059,9 @@ function PlanViewerContent({ locale }: Props) {
     if (session.kind === 'easy') return t('plan.easyRun');
     if (session.kind === 'double') return t('plan.doubleEasy');
     const s = session as SubTSession;
+    if (s.repDistanceM !== undefined && s.repDistanceM > 0) {
+      return `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`;
+    }
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
@@ -1459,6 +1507,36 @@ function PlanViewerContent({ locale }: Props) {
                     aria-pressed={activeWeekStart === opt.value}
                     className={`pv-seg-btn ${activeWeekStart === opt.value ? 'is-active' : ''}`}
                     onClick={() => handleWeekStartChange(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Sub-T Time / Distance segmented control */}
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">{t('schedule.subTMode')}</span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={t('schedule.subTModeAria')}
+              >
+                {(
+                  [
+                    { value: 'time' as const, label: t('schedule.subTTime') },
+                    {
+                      value: 'distance' as const,
+                      label: t('schedule.subTDistance'),
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={activeSubTMode === opt.value}
+                    className={`pv-seg-btn ${activeSubTMode === opt.value ? 'is-active' : ''}`}
+                    onClick={() => handleSubTModeChange(opt.value)}
                   >
                     {opt.label}
                   </button>
@@ -2457,7 +2535,11 @@ function TaperTable({
       case 'subt_normal': {
         if (normalSession.kind === 'subT') {
           const s = normalSession as SubTSession;
-          return `${s.reps} × ${s.repDurationMin} min (${t('plan.normalWorkout')})`;
+          const label =
+            s.repDistanceM !== undefined && s.repDistanceM > 0
+              ? `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`
+              : `${s.reps} × ${s.repDurationMin} min`;
+          return `${label} (${t('plan.normalWorkout')})`;
         }
         return t(d.description as TranslationKey);
       }

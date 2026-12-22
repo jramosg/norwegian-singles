@@ -8,13 +8,19 @@ import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
   type Distance,
+  type SubTMode,
   type Unit,
   type UserInput,
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import { formatPace, formatTime, parseTime } from './paces';
-import { getPlanByHours, type WeeklyPlan } from './training-plans';
+import {
+  applySubTModeToWeeklyPlan,
+  getPlanByHours,
+  type WeeklyPlan,
+} from './training-plans';
+import { formatDistanceForUnit } from './workout-export';
 import {
   calculateVDOT,
   estimateRaceTime,
@@ -34,6 +40,10 @@ export interface LiveWeekSessionRow {
   kind: 'subT' | 'easy';
   reps?: number;
   repDurationMin?: number;
+  /** Distance per rep in meters when distance-based Sub-T mode is active */
+  repDistanceM?: number;
+  /** Formatted rep distance label (e.g. "1 km", "0.62 mi") when distance mode is active */
+  repDistanceLabel?: string;
   totalDurationMin: number;
   /** For double easy days (e.g., 9 h/week Sunday), preserves both segments */
   doubleDurationsMin?: [number, number];
@@ -65,6 +75,7 @@ export interface LiveCalculatorPreview {
   effectiveRaceTime: string;
   effectiveRaceDistance: UserInput['raceDistance'];
   weeklyPlan: WeeklyPlan;
+  subTMode: SubTMode;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
   weekSessions: LiveWeekSessionRow[];
@@ -120,8 +131,10 @@ function isValidLiveInput(input: UserInput): boolean {
  */
 export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
+  const subTMode: SubTMode =
+    input.subTMode === 'distance' ? 'distance' : 'time';
   const paceSuffix: '/km' | '/mi' = unit === 'km' ? '/km' : '/mi';
-  const weeklyPlan = getPlanByHours(
+  const baseWeeklyPlan = getPlanByHours(
     input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS,
   );
 
@@ -129,16 +142,18 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const isSample = !hasValidUserInput;
 
   const effectiveInput: UserInput = hasValidUserInput
-    ? { ...input, weeklyHours: weeklyPlan.hours, unit }
+    ? { ...input, weeklyHours: baseWeeklyPlan.hours, unit, subTMode }
     : {
         raceDistance: DEFAULT_SAMPLE_RACE_DISTANCE,
         raceTime: DEFAULT_SAMPLE_RACE_TIME,
-        weeklyHours: weeklyPlan.hours,
+        weeklyHours: baseWeeklyPlan.hours,
         unit,
+        subTMode,
       };
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
+  const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
 
   const weekSessions: LiveWeekSessionRow[] = [];
 
@@ -151,11 +166,21 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
             ? paces.rep6min
             : paces.rep10min;
       const pace = formatPace(paceSeconds, unit);
+      const repDistanceM =
+        session.repDistanceM !== undefined && session.repDistanceM > 0
+          ? session.repDistanceM
+          : undefined;
       weekSessions.push({
         dayIndex,
         kind: 'subT',
         reps: session.reps,
         repDurationMin: session.repDurationMin,
+        ...(repDistanceM !== undefined
+          ? {
+              repDistanceM,
+              repDistanceLabel: formatDistanceForUnit(repDistanceM, unit),
+            }
+          : {}),
         totalDurationMin: session.totalDurationMin,
         pace,
         paceWithUnit: `${pace}${paceSuffix}`,
@@ -231,6 +256,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
+    subTMode,
     unit,
     paceSuffix,
     weekSessions,

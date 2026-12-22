@@ -106,6 +106,26 @@ describe('weekly volume summary localization across all 7 locales', () => {
   );
 });
 
+describe('Sub-T mode toggle localization across all 7 locales', () => {
+  const subTKeys = [
+    'schedule.subTMode',
+    'schedule.subTModeAria',
+    'schedule.subTTime',
+    'schedule.subTDistance',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty Sub-T mode toggle translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of subTKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+    },
+  );
+});
+
 it('provides localized marathon.print labels for all seven locales', () => {
   const expected: Record<(typeof locales)[number], string> = {
     en: 'Print',

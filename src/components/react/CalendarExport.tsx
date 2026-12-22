@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
-import { getPlanByHours, type WeeklyPlan } from '../../lib/training-plans';
+import {
+  applySubTModeToWeeklyPlan,
+  getPlanByHours,
+  type WeeklyPlan,
+} from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -96,7 +100,11 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
             scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            getPlanByHours(input.weeklyHours),
+            applySubTModeToWeeklyPlan(
+              getPlanByHours(input.weeklyHours),
+              paces,
+              input.subTMode,
+            ),
             paces,
             options,
           )

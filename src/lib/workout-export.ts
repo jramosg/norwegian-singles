@@ -268,8 +268,13 @@ export function buildSubTStructuredWorkout(
   locale: Locale,
 ): StructuredWorkout {
   const repPace = paces[session.paceColumn];
-  const repDurationSec = session.repDurationMin * 60;
-  const workSec = session.reps * repDurationSec;
+  const isDistance =
+    session.repDistanceM !== undefined && session.repDistanceM > 0;
+  const repDistanceM = isDistance ? session.repDistanceM : undefined;
+  const repDurationSec = isDistance ? undefined : session.repDurationMin * 60;
+  const workSec = isDistance
+    ? ((session.reps * repDistanceM!) / 1000) * repPace
+    : session.reps * repDurationSec!;
   const totalRecoverySec =
     Math.max(0, session.reps - 1) * session.recoverySeconds;
   const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
@@ -293,14 +298,18 @@ export function buildSubTStructuredWorkout(
           : session.intensityNote
       }`
     : '';
+  const title = isDistance
+    ? `${session.reps} × ${formatDistanceForUnit(repDistanceM!, unit)}`
+    : `${session.reps} × ${session.repDurationMin} min`;
 
   return {
-    title: `${session.reps} × ${session.repDurationMin} min`,
+    title,
     notes: `${paceStr} · ${totalStr} · ${recStr} rec${noteExtra}`,
     warmupSec,
     cooldownSec,
     reps: session.reps,
-    repDurationSec,
+    ...(repDurationSec !== undefined ? { repDurationSec } : {}),
+    ...(repDistanceM !== undefined ? { repDistanceM } : {}),
     repPaceSecPerKm: repPace,
     recoverySec: session.recoverySeconds,
     recoverySecMax: session.recoverySecondsMax,
@@ -312,6 +321,7 @@ export function buildSubTStructuredWorkout(
       cooldownSec,
       reps: session.reps,
       repDurationSec,
+      repDistanceM,
       repPaceSecPerKm: repPace,
       recoverySec: session.recoverySeconds,
       easyPaceSecPerKm: paces.easy,
