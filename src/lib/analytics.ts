@@ -11,6 +11,9 @@ export type AnalyticsEvent =
   | 'plan_export'
   | 'plan_print'
   | 'monetization_impression'
+  | 'vdot_calculate'
+  | 'vdot_chart_expand'
+  | 'vdot_plan_click'
   | 'affiliate_click'
   | 'support_click'
   | 'truelabs_click';
@@ -40,6 +43,9 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_export', ['format', 'scope', 'unit']],
   ['plan_print', ['tab', 'weeklyHours']],
   ['monetization_impression', ['block', 'placement']],
+  ['vdot_calculate', ['raceDistance', 'unit', 'vdot']],
+  ['vdot_chart_expand', ['unit']],
+  ['vdot_plan_click', ['raceDistance', 'unit', 'placement']],
 ]);
 
 export const MONETIZATION_IMPRESSION_THRESHOLDS = [

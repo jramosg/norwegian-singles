@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
+import { trackEvent } from '../../lib/analytics';
 import { formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
@@ -37,6 +38,23 @@ interface Props {
 
 const METERS_PER_MILE = 1609.344;
 
+export const VDOT_CALCULATE_DEBOUNCE_MS = 600;
+
+export function syncPostChartPlanLinks(
+  root: Pick<Document, 'querySelectorAll'>,
+  planHref: string,
+  raceDistance: RaceDistance,
+  unit: Unit,
+): void {
+  for (const link of root.querySelectorAll<HTMLAnchorElement>(
+    '[data-vdot-chart-plan-link]',
+  )) {
+    link.setAttribute('href', planHref);
+    link.dataset.raceDistance = raceDistance;
+    link.dataset.unit = unit;
+  }
+}
+
 export default function VdotCalculator({
   locale,
   copy,
@@ -60,6 +78,7 @@ export default function VdotCalculator({
 
   const hasHydrated = useRef(false);
   const userEdited = useRef(false);
+  const hasInteracted = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Hydrate calculator state from URL query params on mount (SSR-safe).
@@ -194,6 +213,7 @@ export default function VdotCalculator({
   const handleModeChange = (nextMode: VdotInputMode) => {
     if (nextMode === mode) return;
     userEdited.current = true;
+    hasInteracted.current = true;
     if (shown) {
       const targetMeters = resolvedMeters ?? DISTANCE_METERS['5K'];
       if (nextMode === 'vdot') {
@@ -219,6 +239,7 @@ export default function VdotCalculator({
 
   const handleDistanceChange = (nextDistance: RaceDistance) => {
     userEdited.current = true;
+    hasInteracted.current = true;
     setDistance(nextDistance);
     if (nextDistance !== 'custom') {
       setExpandedDistance(nextDistance);
@@ -228,6 +249,7 @@ export default function VdotCalculator({
   const handleUnitChange = (nextUnit: Unit) => {
     if (nextUnit === unit) return;
     userEdited.current = true;
+    hasInteracted.current = true;
     if (mode === 'pace') {
       const currentPaceSeconds = parsePaceTime(paceInput);
       if (currentPaceSeconds) {
@@ -343,6 +365,35 @@ export default function VdotCalculator({
     locale,
   ]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    syncPostChartPlanLinks(document, planHref, distance, unit);
+  }, [planHref, distance, unit]);
+
+  useEffect(() => {
+    if (!hasInteracted.current || !report) return;
+    const timer = window.setTimeout(() => {
+      trackEvent('vdot_calculate', {
+        locale,
+        raceDistance: distance,
+        unit,
+        vdot: Number(report.vdot.toFixed(1)),
+      });
+    }, VDOT_CALCULATE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [
+    locale,
+    mode,
+    distance,
+    customDistance,
+    customUnit,
+    time,
+    paceInput,
+    vdotInput,
+    unit,
+    report,
+  ]);
+
   if (!shown) return null;
   const { paces } = shown;
   const zones = [
@@ -390,7 +441,6 @@ export default function VdotCalculator({
     <div className="vc">
       <form className="vc-input" onSubmit={(e) => e.preventDefault()}>
         <h2 className="vc-input-title">{copy.calcTitle}</h2>
-
         <div
           className="vc-segmented"
           role="tablist"
@@ -427,6 +477,7 @@ export default function VdotCalculator({
                 aria-describedby={`${id}-hint`}
                 onChange={(e) => {
                   userEdited.current = true;
+                  hasInteracted.current = true;
                   setVdotInput(e.target.value.replace(/[^\d.,]/g, ''));
                 }}
               />
@@ -475,6 +526,7 @@ export default function VdotCalculator({
                     aria-describedby={`${id}-hint`}
                     onChange={(e) => {
                       userEdited.current = true;
+                      hasInteracted.current = true;
                       setTime(formatTimeInput(e.target.value, true));
                     }}
                   />
@@ -495,6 +547,7 @@ export default function VdotCalculator({
                     aria-describedby={`${id}-hint`}
                     onChange={(e) => {
                       userEdited.current = true;
+                      hasInteracted.current = true;
                       setPaceInput(formatTimeInput(e.target.value, false));
                     }}
                   />
@@ -561,7 +614,6 @@ export default function VdotCalculator({
         >
           {hintMessage}
         </p>
-
         <div className="vc-toolbar">
           <div className="unit-toggle" role="group" aria-label={copy.unit}>
             {(['km', 'mile'] as const).map((u) => (
@@ -792,6 +844,14 @@ export default function VdotCalculator({
           className="btn btn-primary btn-lg"
           href={planHref}
           data-vdot-plan-link
+          onClick={() =>
+            trackEvent('vdot_plan_click', {
+              locale,
+              raceDistance: distance,
+              unit,
+              placement: 'vdot-results',
+            })
+          }
         >
           {copy.ctaButton}
         </a>
