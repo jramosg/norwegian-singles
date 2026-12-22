@@ -4,9 +4,11 @@ import Recommendations from './Recommendations.astro';
 import SupportCard from './SupportCard.astro';
 import RetestSignup from './RetestSignup.astro';
 import VdotCalculator from './react/VdotCalculator';
+import { useTranslations } from '../i18n/ui';
 import { vdotCopy } from '../i18n/vdot-page';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
 import { buildVdotChart } from '../lib/vdot-report';
+import { encodePlanInput } from '../lib/plan-url';
 import { formatPace, formatTime } from '../lib/vdot';
 import type { Locale } from '../types';
 import '../styles/vdot.css';
@@ -19,8 +21,15 @@ interface Props {
 
 const { locale, page, structuredData } = Astro.props;
 const copy = vdotCopy[locale];
+const t = useTranslations(locale);
 const chart = buildVdotChart();
 const site = 'https://norwegian-singles.app';
+const defaultPlanHref = `/${locale}/plan?${encodePlanInput({
+  raceDistance: '5K',
+  raceTime: '20:00',
+  weeklyHours: 6,
+  unit: 'km',
+})}`;
 
 // Related guides: the planner tools that pair with a VDOT result.
 const related = [
@@ -77,12 +86,12 @@ const pageData = [
     <div class="container vp-tool">
       <VdotCalculator locale={locale} copy={copy} client:load />
       <div class="vp-support">
+        <SupportCard locale={locale} placement="vdot-results-support" />
         <RetestSignup
           locale={locale}
-          placement="vdot-results"
+          placement="vdot-results-retest"
           planUrlSelector="[data-vdot-plan-link]"
         />
-        <SupportCard locale={locale} placement="vdot-results" />
       </div>
     </div>
   </section>
@@ -94,63 +103,141 @@ const pageData = [
         <p>{copy.chartIntro}</p>
       </div>
 
-      <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
-        <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
-        <label for="vdot-unit-km">km</label>
-        <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
-        <label for="vdot-unit-mi">mi</label>
+      <div class="vp-chart-toolbar">
+        <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
+          <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
+          <label for="vdot-unit-km">km</label>
+          <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
+          <label for="vdot-unit-mi">mi</label>
+        </div>
+
+        <p class="vp-chart-scroll-hint" data-vdot-chart-hint aria-hidden="true">
+          <span>{copy.chartScrollHint}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"></path>
+          </svg>
+        </p>
       </div>
 
-      <div
-        class="vp-chart-scroll"
-        tabindex="0"
-        aria-labelledby="vdot-chart-title"
-      >
-        <table class="vp-chart-table">
-          <thead>
-            <tr>
-              <th scope="col">{copy.chartVdotCol}</th>
-              <th scope="col">5K</th>
-              <th scope="col">10K</th>
-              <th scope="col">{copy.chartHalfCol}</th>
-              <th scope="col">{copy.chartMarathonCol}</th>
-              <th scope="col">
-                {copy.chartEasyCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-              <th scope="col">
-                {copy.chartThresholdCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-              <th scope="col">
-                {copy.chartIntervalCol}
-                <span class="u-km">/km</span><span class="u-mi">/mi</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {chart.map((row) => <tr
-              class:list={{ 'is-major': row.vdot % 5 === 0 }}
-            >
-              <th scope="row">{row.vdot}</th>
-              <td>{formatTime(row.fiveK)}</td>
-              <td>{formatTime(row.tenK)}</td>
-              <td>{formatTime(row.half)}</td>
-              <td>{formatTime(row.marathon)}</td>
-              {[
-                row.paces.easy.min,
-                row.paces.threshold,
-                row.paces.interval,
-              ].map((secondsPerKm) => <td>
-                <span class="u-km">{formatPace(secondsPerKm, 'km')}</span>
-                <span class="u-mi">
-                  {formatPace(secondsPerKm, 'mile')}
-                </span>
-              </td>)}
-            </tr>)}
-          </tbody>
-        </table>
+      <div class="vp-chart-card" data-vdot-chart-card>
+        <div
+          class="vp-chart-scroll"
+          id="vdot-chart-scroll"
+          role="region"
+          tabindex="0"
+          aria-labelledby="vdot-chart-title"
+          data-vdot-chart-scroll
+        >
+          <table class="vp-chart-table">
+            <thead>
+              <tr>
+                <th scope="col">{copy.chartVdotCol}</th>
+                <th scope="col">5K</th>
+                <th scope="col">10K</th>
+                <th scope="col">{copy.chartHalfCol}</th>
+                <th scope="col">{copy.chartMarathonCol}</th>
+                <th scope="col">
+                  {copy.chartEasyCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+                <th scope="col">
+                  {copy.chartThresholdCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+                <th scope="col">
+                  {copy.chartIntervalCol}
+                  <span class="u-km">/km</span><span class="u-mi">/mi</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {chart.map((row) => <tr
+                class:list={{ 'is-major': row.vdot % 5 === 0 }}
+              >
+                <th scope="row">{row.vdot}</th>
+                <td>{formatTime(row.fiveK)}</td>
+                <td>{formatTime(row.tenK)}</td>
+                <td>{formatTime(row.half)}</td>
+                <td>{formatTime(row.marathon)}</td>
+                {[
+                  row.paces.easy.min,
+                  row.paces.threshold,
+                  row.paces.interval,
+                ].map((secondsPerKm) => <td>
+                  <span class="u-km">{formatPace(secondsPerKm, 'km')}</span>
+                  <span class="u-mi">
+                    {formatPace(secondsPerKm, 'mile')}
+                  </span>
+                </td>)}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div class="vp-chart-fade" aria-hidden="true"></div>
+        <div class="vp-chart-edge-right" aria-hidden="true"></div>
       </div>
+
+      <div class="vp-chart-footer">
+        <button
+          type="button"
+          class="vp-chart-toggle"
+          aria-expanded="false"
+          aria-controls="vdot-chart-scroll"
+          data-vdot-chart-toggle
+          data-label-expand={copy.chartExpand}
+          data-label-collapse={copy.chartCollapse}
+        >
+          <span data-vdot-chart-toggle-label>{copy.chartExpand}</span>
+          <svg
+            class="vp-chart-toggle-chevron"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="M4 6l4 4 4-4"></path>
+          </svg>
+        </button>
+        <span
+          class="vp-chart-count"
+          data-vdot-chart-count
+          data-count-collapsed={copy.chartShowingPreview}
+          data-count-expanded={copy.chartShowingAll}
+        >
+          {copy.chartShowingPreview}
+        </span>
+      </div>
+
+      <aside
+        class="vp-chart-cta"
+        aria-labelledby="vdot-chart-cta-title"
+        data-monetization-block="vdot-chart-cta"
+        data-placement="vdot-chart"
+      >
+        <p id="vdot-chart-cta-title" class="vp-chart-cta-prompt">
+          {copy.chartCtaPrompt}
+        </p>
+        <div class="vp-chart-cta-actions">
+          <a
+            class="btn btn-primary"
+            href={defaultPlanHref}
+            data-vdot-chart-plan-link
+            data-race-distance="5K"
+            data-unit="km"
+          >
+            {copy.ctaButton}
+          </a>
+          <a
+            class="vp-chart-support-btn"
+            href="https://buymeacoffee.com/jramosg"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-monetization="support"
+            data-placement="vdot-chart"
+            data-item="buy-me-a-coffee"
+          >
+            {t('support.floatingButton')}
+          </a>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -176,15 +263,125 @@ const pageData = [
     </div>
   </section>
 
-  <Recommendations locale={locale} placement="vdot-results" />
+  <Recommendations locale={locale} placement="vdot-bottom-recs" />
 
-  {related.length > 0 && <nav class="vp-related" aria-label={page.h1}>
+  <nav class="vp-related" aria-label={page.h1}>
     <div class="container">
       <ul>
         {related.map((link) => <li>
           <a href={`/${locale}/${link.slug}/`}>{link.h1}</a>
         </li>)}
+        <li>
+          <a href={`/${locale}/guides/`}>{t('nav.guides')}</a>
+        </li>
       </ul>
     </div>
-  </nav>}
+  </nav>
 </AppLayout>
+
+<script>
+  import { trackEvent } from '../lib/analytics';
+
+  const card = document.querySelector(
+    '[data-vdot-chart-card]',
+  ) as HTMLElement | null;
+  const scroller = document.querySelector(
+    '[data-vdot-chart-scroll]',
+  ) as HTMLElement | null;
+  const hint = document.querySelector(
+    '[data-vdot-chart-hint]',
+  ) as HTMLElement | null;
+  const toggleBtn = document.querySelector(
+    '[data-vdot-chart-toggle]',
+  ) as HTMLButtonElement | null;
+  const toggleLabel = document.querySelector(
+    '[data-vdot-chart-toggle-label]',
+  ) as HTMLElement | null;
+  const countEl = document.querySelector(
+    '[data-vdot-chart-count]',
+  ) as HTMLElement | null;
+  const unitMiInput = document.querySelector(
+    '#vdot-unit-mi',
+  ) as HTMLInputElement | null;
+  const chartPlanLink = document.querySelector(
+    '[data-vdot-chart-plan-link]',
+  ) as HTMLAnchorElement | null;
+
+  chartPlanLink?.addEventListener('click', () => {
+    trackEvent('vdot_plan_click', {
+      raceDistance: chartPlanLink.dataset.raceDistance || '5K',
+      unit: chartPlanLink.dataset.unit || 'km',
+      placement: 'vdot-chart',
+    });
+  });
+
+  if (card && scroller) {
+    const updateScrollCues = () => {
+      const maxScrollX = scroller.scrollWidth - scroller.clientWidth;
+      const hasScrollX = maxScrollX > 2;
+      const isScrolledX = scroller.scrollLeft > 2;
+      const hasScrollRight = hasScrollX && scroller.scrollLeft < maxScrollX - 2;
+
+      const maxScrollY = scroller.scrollHeight - scroller.clientHeight;
+      const isAtBottom =
+        maxScrollY <= 2 || scroller.scrollTop >= maxScrollY - 4;
+
+      card.classList.toggle('has-scroll-x', hasScrollX);
+      card.classList.toggle('is-scrolled-x', isScrolledX);
+      card.classList.toggle('has-scroll-right', hasScrollRight);
+      card.classList.toggle('is-at-bottom', isAtBottom);
+
+      if (hint) {
+        hint.hidden = !hasScrollX;
+      }
+    };
+
+    updateScrollCues();
+    scroller.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues, { passive: true });
+    document.fonts?.ready?.then(updateScrollCues);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const resizeObserver = new ResizeObserver(updateScrollCues);
+      resizeObserver.observe(scroller);
+      const table = scroller.querySelector('table');
+      if (table) resizeObserver.observe(table);
+    }
+
+    toggleBtn?.addEventListener('click', () => {
+      const expanded = !card.classList.contains('is-expanded');
+      card.classList.toggle('is-expanded', expanded);
+      toggleBtn.setAttribute('aria-expanded', String(expanded));
+
+      if (toggleLabel) {
+        toggleLabel.textContent = expanded
+          ? (toggleBtn.dataset.labelCollapse ?? '')
+          : (toggleBtn.dataset.labelExpand ?? '');
+      }
+
+      if (countEl) {
+        countEl.textContent = expanded
+          ? (countEl.dataset.countExpanded ?? '')
+          : (countEl.dataset.countCollapsed ?? '');
+      }
+
+      if (expanded) {
+        trackEvent('vdot_chart_expand', {
+          unit: unitMiInput?.checked ? 'mile' : 'km',
+        });
+      }
+
+      if (!expanded && card.getBoundingClientRect().top < 0) {
+        const reduced = window.matchMedia?.(
+          '(prefers-reduced-motion: reduce)',
+        ).matches;
+        card.scrollIntoView({
+          block: 'start',
+          behavior: reduced ? 'auto' : 'smooth',
+        });
+      }
+
+      requestAnimationFrame(updateScrollCues);
+    });
+  }
+</script>

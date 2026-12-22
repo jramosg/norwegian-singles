@@ -89,7 +89,12 @@ const picks = [
 ].map((pick) => ({ ...pick, photo: productImage(pick.item.cover) }));
 ---
 
-<aside class="gear-strip" aria-label={copy.title}>
+<aside
+  class="gear-strip"
+  aria-label={copy.title}
+  data-monetization-block="gear-strip"
+  data-placement={placement}
+>
   <div class="gear-strip-copy">
     <p class="gear-strip-title">{copy.title}</p>
     <p class="gear-strip-text">{copy.text}</p>

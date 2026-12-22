@@ -138,7 +138,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
     });
   });
 
-  it('preserves and loads a valid nsm-plan-v2 record', () => {
+  it('preserves and loads a valid legacy nsm-plan-v2 record without ranges', () => {
     savePlan(validPlan);
     const result = loadPlanWithStatus();
     expect(result.reason).toBeNull();
@@ -147,6 +147,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
       paces: validPaces,
       createdAt: validPlan.createdAt,
     });
+    expect(result.plan?.paces.ranges).toBeUndefined();
     expect(loadPlan()).not.toBeNull();
   });
 
@@ -172,4 +173,24 @@ describe('loadPlan and loadPlanWithStatus', () => {
     expect(loadPlanWithStatus()).toEqual({ plan: null, reason: null });
     expect(loadPlan()).toBeNull();
   });
+});
+
+it('accepts only valid saved weekly schedule settings', () => {
+  expect(
+    isValidUserInput({
+      ...validInput,
+      runDays: 4,
+      weekStart: 'sunday',
+      longRunDay: 'saturday',
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    }),
+  ).toBe(true);
+  for (const invalid of [
+    { runDays: 3 },
+    { longRunDay: 'monday' },
+    { weekStart: 'friday' },
+    { dayOrder: [0, 1, 2, 3, 4, 5, 5] },
+  ]) {
+    expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
+  }
 });

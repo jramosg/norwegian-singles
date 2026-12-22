@@ -5,13 +5,18 @@ import {
   defaultLocale,
   formatWeeklyPlanLabel,
   getLocaleFromPath,
+  getPathInLocale,
   getTranslations,
   languageLabels,
   locales,
   t,
   ui,
 } from '../ui';
-import { getAlternateSeoPath, getSeoPages } from '../../lib/seo-pages';
+import {
+  getAlternateSeoPath,
+  getSeoPageByEnglishSlug,
+  getSeoPages,
+} from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
 
 const addedLocales = ['it', 'pt-BR'] as const;
@@ -71,6 +76,95 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(formatWeeklyPlanLabel('6.5 h/week', 'ko')).toBe('6.5 시간/주');
 });
 
+describe('weekly volume summary localization across all 7 locales', () => {
+  const summaryKeys = [
+    'plan.summaryRegion',
+    'plan.summaryWeeklyTime',
+    'plan.summaryMinutes',
+    'plan.summaryEstDistance',
+    'plan.summaryAtTargetPaces',
+    'plan.summarySubTQuality',
+    'plan.summarySubTSub',
+    'plan.summaryBarAria',
+    'plan.summarySubTShare',
+    'plan.summaryEasyShare',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty summary translations and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of summaryKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
+});
+
+describe('pace range and treadmill localization across all 7 locales', () => {
+  const paceModeKeys = [
+    'plan.modeRoad',
+    'plan.modeTreadmill',
+    'plan.displayModeAria',
+    'plan.treadmillLabel',
+    'plan.roadLabel',
+    'plan.paceRangeLabel',
+    'plan.unitKmh',
+    'plan.unitMph',
+    'export.includesPaceRanges',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty pace range and treadmill translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of paceModeKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+      if (locale !== 'en') {
+        expect(translations['plan.modeRoad']).not.toBe('Road');
+        expect(translations['plan.modeTreadmill']).not.toBe('Treadmill');
+        expect(translations['export.includesPaceRanges']).not.toBe(
+          'Includes pace ranges',
+        );
+      }
+    },
+  );
+});
+
+describe('inline workout step chip localization across all 7 locales', () => {
+  const stepKeys = [
+    'plan.stepWarmup',
+    'plan.stepMain',
+    'plan.stepCooldown',
+    'plan.stepRecoveryShort',
+    'plan.stepWarmupShort',
+    'plan.stepCooldownShort',
+    'plan.stepBreakdownAria',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty step chip labels and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of stepKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
+});
+
 it('provides localized marathon.print labels for all seven locales', () => {
   const expected: Record<(typeof locales)[number], string> = {
     en: 'Print',
@@ -87,6 +181,105 @@ it('provides localized marathon.print labels for all seven locales', () => {
     expect(label.trim(), locale).not.toBe('');
     expect(label, locale).toBe(expected[locale]);
   }
+});
+
+describe('untranslated English fallback guard', () => {
+  const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
+
+  // Proper names, acronyms, and universal tokens legitimately identical to English across scripts.
+  const universalEnglishAllowlist = new Set([
+    'hero.title',
+    'export.calendarName',
+    'plan.summarySubTShare',
+    'form.timePlaceholder',
+    'unit.km',
+    'unit.mile',
+    'plan.unitKmh',
+    'plan.unitMph',
+    'distance.5K',
+    'distance.10K',
+  ]);
+
+  // Language-specific cognates and abbreviations that legitimately match English.
+  const localeCognateAllowlist: Record<
+    (typeof completeNonEnglishLocales)[number],
+    ReadonlySet<string>
+  > = {
+    ko: new Set(),
+    de: new Set([
+      'plan.summaryMinutes',
+      'export.horizon',
+      'nav.guides',
+      'form.previewThreshold',
+      'distance.42K',
+      'session.threshold',
+      'session.test',
+      'pace.threshold',
+      'pace.unit',
+      'plan.block',
+      'taper.tab',
+      'race.name',
+      'footer.toolsGuides',
+    ]),
+    fr: new Set([
+      'plan.summaryMinutes',
+      'export.phase',
+      'export.date',
+      'export.notes',
+      'export.horizon',
+      'nav.guides',
+      'distance.42K',
+      'session.test',
+      'pace.unit',
+      'race.date',
+      'race.type',
+      'intervals.type',
+      'intervals.structure',
+    ]),
+    it: new Set([
+      'plan.summaryMinutes',
+      'nav.home',
+      'session.test',
+      'pace.unit',
+    ]),
+    'pt-BR': new Set([
+      'plan.summaryMinutes',
+      'schedule.daysShort',
+      'pace.unit',
+    ]),
+  };
+
+  it.each(completeNonEnglishLocales)(
+    'contains no untranslated English fallback strings in ui.%s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const allowlist = localeCognateAllowlist[locale];
+      const untranslated = Object.entries(ui.en)
+        .filter(
+          ([key, english]) =>
+            translations[key] === english &&
+            !universalEnglishAllowlist.has(key) &&
+            !allowlist.has(key),
+        )
+        .map(([key]) => key);
+
+      expect(untranslated, `Unexpected English fallbacks in ${locale}`).toEqual(
+        [],
+      );
+    },
+  );
+
+  it('defines appUiKo explicitly without spreading appUiEn', () => {
+    const appUiSource = readFileSync(
+      new URL('../app-ui.ts', import.meta.url),
+      'utf8',
+    );
+    const appUiKoBlock = appUiSource.match(
+      /export const appUiKo\s*=\s*\{([\s\S]*?)\}\s*satisfies AppUi;/,
+    );
+    expect(appUiKoBlock).not.toBeNull();
+    expect(appUiKoBlock![1]).not.toContain('...appUiEn');
+  });
 });
 
 const rootSource = readFileSync(
@@ -127,6 +320,54 @@ function visitRoot({
   });
   return replace;
 }
+
+describe('navigation, footer, and guides hub localization across all 7 locales', () => {
+  const navAndFooterKeys = [
+    'nav.vdot',
+    'nav.guides',
+    'nav.main',
+    'footer.toolsGuides',
+    'footer.allGuides',
+  ] as const;
+
+  const footerSeoSlugs = [
+    'vdot-calculator',
+    'nsm-training-method',
+    'norwegian-method-marathon-plan',
+    'sub-threshold-pace-calculator',
+  ] as const;
+
+  it.each(locales)(
+    'checks nav/footer keys, resolves footer SEO slugs, and maps /guides/ for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      expect(Object.keys(translations).sort()).toEqual(
+        Object.keys(ui.en).sort(),
+      );
+      for (const [key, english] of Object.entries(ui.en)) {
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english),
+        );
+      }
+
+      for (const key of navAndFooterKeys) {
+        expect(translations[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+      }
+
+      for (const slug of footerSeoSlugs) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim(), `${locale}:${slug}:slug`).toBeTruthy();
+        expect(page!.h1.trim(), `${locale}:${slug}:h1`).toBeTruthy();
+      }
+
+      expect(getPathInLocale('/en/guides/', locale)).toBe(
+        locale === 'en' ? '/en/guides/' : `/${locale}/guides`,
+      );
+    },
+  );
+});
 
 describe('static homepage language selection', () => {
   it('prefers the saved choice over browser settings', () => {
