@@ -15,6 +15,15 @@ export default [
   ...eslintPluginAstro.configs['flat/recommended'],
   ...eslintPluginAstro.configs['flat/jsx-a11y-recommended'],
   {
+    files: ['**/*.astro'],
+    rules: {
+      'astro/jsx-a11y/no-redundant-roles': [
+        'error',
+        { ul: ['list'], ol: ['list'] },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx,astro,js,mjs}'],
     languageOptions: {
       globals: {

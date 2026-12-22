@@ -98,9 +98,11 @@ interface SetupOptions {
   scrollTop?: number;
   cardTop?: number;
   reducedMotion?: boolean;
+  unitMiChecked?: boolean;
 }
 
 function setupVdotChartScript(options: SetupOptions = {}) {
+  const trackEvent = vi.fn();
   const card = createMockElement();
   card.getBoundingClientRect = vi.fn(() => ({
     top: options.cardTop ?? 120,
@@ -129,6 +131,11 @@ function setupVdotChartScript(options: SetupOptions = {}) {
   countEl.dataset.countExpanded = vdotCopy.en.chartShowingAll;
   countEl.textContent = vdotCopy.en.chartShowingPreview;
 
+  const unitMiInput = { checked: Boolean(options.unitMiChecked) };
+  const chartPlanLink = createMockElement();
+  chartPlanLink.dataset.raceDistance = '5K';
+  chartPlanLink.dataset.unit = 'km';
+
   const selectors: Record<string, unknown> = {
     '[data-vdot-chart-card]': card,
     '[data-vdot-chart-scroll]': scroller,
@@ -136,6 +143,8 @@ function setupVdotChartScript(options: SetupOptions = {}) {
     '[data-vdot-chart-toggle]': toggleBtn,
     '[data-vdot-chart-toggle-label]': toggleLabel,
     '[data-vdot-chart-count]': countEl,
+    '#vdot-unit-mi': unitMiInput,
+    '[data-vdot-chart-plan-link]': chartPlanLink,
   };
 
   const windowListeners = new Map<string, Listener[]>();
@@ -198,6 +207,12 @@ function setupVdotChartScript(options: SetupOptions = {}) {
     window: mockWindow,
     requestAnimationFrame,
     ResizeObserver: MockResizeObserver,
+    require: (specifier: string) => {
+      if (specifier === '../lib/analytics') {
+        return { trackEvent };
+      }
+      throw new Error(`Unexpected require in VdotPage script: ${specifier}`);
+    },
     exports: {},
   });
 
@@ -209,6 +224,9 @@ function setupVdotChartScript(options: SetupOptions = {}) {
     toggleBtn,
     toggleLabel,
     countEl,
+    unitMiInput,
+    chartPlanLink,
+    trackEvent,
     mockWindow,
     requestAnimationFrame,
     resolveFonts,
@@ -230,6 +248,7 @@ describe('VdotPage VDOT chart', () => {
       'chartShowingPreview',
       'chartShowingAll',
       'chartScrollHint',
+      'chartCtaPrompt',
     ] as const;
 
     for (const key of keys) {
@@ -420,5 +439,56 @@ describe('VdotPage VDOT chart', () => {
     resizeObserverInstances[0].callback();
     expect(card.classList.contains('has-scroll-x')).toBe(false);
     expect(hint.hidden).toBe(true);
+  });
+
+  it('orders SupportCard above RetestSignup and assigns distinct placements to every VDOT monetization surface', () => {
+    const supportIndex = vdotPageSource.indexOf(
+      '<SupportCard locale={locale} placement="vdot-results-support" />',
+    );
+    const retestIndex = vdotPageSource.indexOf('<RetestSignup');
+    expect(supportIndex).toBeGreaterThan(-1);
+    expect(retestIndex).toBeGreaterThan(-1);
+    expect(supportIndex).toBeLessThan(retestIndex);
+
+    expect(vdotPageSource).toContain('placement="vdot-results-support"');
+    expect(vdotPageSource).toContain('placement="vdot-results-retest"');
+    expect(vdotPageSource).toContain('data-placement="vdot-chart"');
+    expect(vdotPageSource).toContain('placement="vdot-bottom-recs"');
+    expect(vdotPageSource).not.toContain('placement="vdot-results"');
+  });
+
+  it('tracks vdot_chart_expand on expand only with active unit and tracks post-chart vdot_plan_click', () => {
+    const { toggleBtn, unitMiInput, chartPlanLink, trackEvent } =
+      setupVdotChartScript({ unitMiChecked: false });
+
+    // Expanding in km emits vdot_chart_expand with unit=km
+    toggleBtn.dispatch('click');
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    expect(trackEvent).toHaveBeenLastCalledWith('vdot_chart_expand', {
+      unit: 'km',
+    });
+
+    // Collapsing does not emit vdot_chart_expand
+    toggleBtn.dispatch('click');
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+
+    // Expanding after switching to mi emits unit=mile
+    unitMiInput.checked = true;
+    toggleBtn.dispatch('click');
+    expect(trackEvent).toHaveBeenCalledTimes(2);
+    expect(trackEvent).toHaveBeenLastCalledWith('vdot_chart_expand', {
+      unit: 'mile',
+    });
+
+    // Clicking the synchronized post-chart plan CTA emits vdot_plan_click
+    chartPlanLink.dataset.raceDistance = '10K';
+    chartPlanLink.dataset.unit = 'mile';
+    chartPlanLink.dispatch('click');
+    expect(trackEvent).toHaveBeenCalledTimes(3);
+    expect(trackEvent).toHaveBeenLastCalledWith('vdot_plan_click', {
+      raceDistance: '10K',
+      unit: 'mile',
+      placement: 'vdot-chart',
+    });
   });
 });

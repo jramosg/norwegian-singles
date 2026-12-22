@@ -59,6 +59,7 @@ export interface GuidesHubCopy {
   ctaText: string;
   ctaPrimaryLabel: string;
   ctaSecondaryLabel: string;
+  racePillSrSuffix: string;
   raceGroupLabels: Record<RaceDistKey, string>;
   summaries: Record<GuideEnglishSlug, string>;
 }
@@ -100,6 +101,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Enter a recent race result and your weekly hours to generate sub-threshold paces, a repeatable week, or a 15-week marathon build—no account required.',
     ctaPrimaryLabel: 'Open Pace Planner',
     ctaSecondaryLabel: 'Open VDOT Calculator',
+    racePillSrSuffix: 'training paces',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -167,6 +169,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Introduce una marca reciente y tus horas semanales para generar ritmos sub-umbral, una semana repetible o una preparación de maratón de 15 semanas, sin registro.',
     ctaPrimaryLabel: 'Abrir planificador',
     ctaSecondaryLabel: 'Abrir calculadora VDOT',
+    racePillSrSuffix: 'ritmos de entrenamiento',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -234,6 +237,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       '최근 레이스 기록과 주간 훈련 시간을 입력하면 계정 없이도 서브스레숄드 페이스, 주간 구조, 15주 마라톤 빌드업을 바로 생성합니다.',
     ctaPrimaryLabel: '페이스 플래너 열기',
     ctaSecondaryLabel: 'VDOT 계산기 열기',
+    racePillSrSuffix: '훈련 페이스',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -301,6 +305,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Gib ein aktuelles Rennergebnis und deine Wochenstunden ein – für Sub-Threshold-Paces, eine wiederholbare Woche oder einen 15-Wochen-Marathonblock ohne Registrierung.',
     ctaPrimaryLabel: 'Pace-Planer öffnen',
     ctaSecondaryLabel: 'VDOT-Rechner öffnen',
+    racePillSrSuffix: 'Trainingspaces',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -368,6 +373,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Saisissez un chrono récent et vos heures hebdomadaires pour générer vos allures sous-seuil, une semaine répétable ou un bloc marathon de 15 semaines, sans compte.',
     ctaPrimaryLabel: 'Ouvrir le planificateur',
     ctaSecondaryLabel: 'Ouvrir le calculateur VDOT',
+    racePillSrSuffix: 'allures d’entraînement',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -435,6 +441,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Inserisci un risultato recente e le tue ore settimanali per ottenere ritmi sotto soglia, una settimana ripetibile o una preparazione maratona di 15 settimane—senza registrazione.',
     ctaPrimaryLabel: 'Apri il pianificatore',
     ctaSecondaryLabel: 'Apri il calcolatore VDOT',
+    racePillSrSuffix: 'ritmi di allenamento',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -502,6 +509,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Informe um resultado recente e suas horas semanais para gerar ritmos sub-limiar, uma semana repetível ou uma preparação de maratona de 15 semanas—sem cadastro.',
     ctaPrimaryLabel: 'Abrir planejador',
     ctaSecondaryLabel: 'Abrir calculadora VDOT',
+    racePillSrSuffix: 'ritmos de treino',
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
