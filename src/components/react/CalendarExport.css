@@ -18,9 +18,14 @@
 .calendar-export > summary::-webkit-details-marker {
   display: none;
 }
+.calendar-export-badge {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-text-muted);
+}
 .calendar-export > summary:after {
   content: '';
-  margin-left: auto;
   width: 0.5rem;
   height: 0.5rem;
   border: solid currentColor;
