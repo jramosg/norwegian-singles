@@ -13,6 +13,8 @@ import type {
   RunDays,
   LongRunDay,
   WeekStart,
+  DisplayMode,
+  PaceRange,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -44,7 +46,12 @@ import {
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
-import { formatPace } from '../../lib/paces';
+import {
+  formatPaceRange,
+  formatSpeedRange,
+  getTrainingPaceRanges,
+  paceUnitLabel,
+} from '../../lib/paces';
 import {
   computeWeeklyVolume,
   formatEstimatedDistance,
@@ -504,6 +511,7 @@ function PlanViewerContent({ locale }: Props) {
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
   const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const [displayMode, setDisplayMode] = useState<DisplayMode>('road');
   const editing = draftUnit !== null;
   const selectedUnit = draftUnit ?? unit;
   const editorId = useId();
@@ -752,36 +760,48 @@ function PlanViewerContent({ locale }: Props) {
         ? `${basePlanLabel} · ${t('schedule.daysShort').replace('{days}', String(activeDays))}`
         : basePlanLabel;
 
+      const shareRanges = getTrainingPaceRanges(paces);
+      const shareUnitLabel =
+        displayMode === 'treadmill'
+          ? unit === 'km'
+            ? t('plan.unitKmh')
+            : t('plan.unitMph')
+          : paceUnitLabel(unit);
+      const formatShareRange = (range: PaceRange) =>
+        displayMode === 'treadmill'
+          ? formatSpeedRange(range, unit)
+          : formatPaceRange(range, unit);
+
       const card: PlanCardData = {
         planLabel: cardPlanLabel,
         fiveKLabel: formatTime(paces.fiveKSeconds),
-        unitLabel: unit === 'km' ? 'min/km' : 'min/mi',
+        unitLabel: shareUnitLabel,
         schedule: scheduleStrip,
         scheduleTitle: t('schedule.cardTitle'),
         rows: [
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
-            value: formatPace(paces.rep3min, unit),
+            value: formatShareRange(shareRanges.rep3min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
-            value: formatPace(paces.rep6min, unit),
+            value: formatShareRange(shareRanges.rep6min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
-            value: formatPace(paces.rep10min, unit),
+            value: formatShareRange(shareRanges.rep10min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
-            value: formatPace(paces.marathonPace, unit),
+            value: formatShareRange(shareRanges.marathonPace),
             color: '#c8102e',
           },
           {
             label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
-            value: formatPace(paces.easy, unit),
+            value: formatShareRange(shareRanges.easy),
             color: '#2e6b5a',
           },
         ],
@@ -871,7 +891,20 @@ function PlanViewerContent({ locale }: Props) {
   }
 
   const { paces, input } = plan;
-  const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
+  const ranges = getTrainingPaceRanges(paces);
+  const roadUnitLabel = paceUnitLabel(unit);
+  const treadmillUnitLabel =
+    unit === 'km' ? t('plan.unitKmh') : t('plan.unitMph');
+  const unitLabel =
+    displayMode === 'treadmill' ? treadmillUnitLabel : roadUnitLabel;
+  const formatDisplayRange = (range: PaceRange): string =>
+    displayMode === 'treadmill'
+      ? formatSpeedRange(range, unit)
+      : formatPaceRange(range, unit);
+  const formatSecondaryEquivalent = (range: PaceRange): string =>
+    displayMode === 'treadmill'
+      ? `${t('plan.roadLabel')}: ${formatPaceRange(range, unit)} ${roadUnitLabel}`
+      : `${t('plan.treadmillLabel')}: ${formatSpeedRange(range, unit)} ${treadmillUnitLabel}`;
   const baseWeekly = getPlanByHours(input.weeklyHours);
   const defaultRunDays = getDefaultRunDays(baseWeekly);
   const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
@@ -996,10 +1029,12 @@ function PlanViewerContent({ locale }: Props) {
   const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
 
   const paceForSession = (session: DaySession): string | null => {
-    if (session.kind !== 'subT') return null;
+    if (session.kind === 'rest') return null;
+    if (session.kind === 'easy' || session.kind === 'double') {
+      return formatDisplayRange(ranges.easy);
+    }
     const s = session as SubTSession;
-    const raw = paces[s.paceColumn];
-    return formatPace(raw, unit);
+    return formatDisplayRange(ranges[s.paceColumn]);
   };
 
   const sessionColor = (session: DaySession) => {
@@ -1225,6 +1260,23 @@ function PlanViewerContent({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{t('marathon.print')}</span>
           </button>
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-label={t('plan.displayModeAria')}
+          >
+            {(['road', 'treadmill'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={displayMode === mode}
+                className={`unit-toggle-btn ${displayMode === mode ? 'is-active' : ''}`}
+                onClick={() => setDisplayMode(mode)}
+              >
+                {mode === 'road' ? t('plan.modeRoad') : t('plan.modeTreadmill')}
+              </button>
+            ))}
+          </div>
           <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -1686,36 +1738,41 @@ function PlanViewerContent({ locale }: Props) {
       <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
         <PaceCard
           label={t('plan.reps3Title')}
-          pace={formatPace(paces.rep3min, unit)}
+          pace={formatDisplayRange(ranges.rep3min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
           note={t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
-          pace={formatPace(paces.rep6min, unit)}
+          pace={formatDisplayRange(ranges.rep6min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
           note={t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
-          pace={formatPace(paces.rep10min, unit)}
+          pace={formatDisplayRange(ranges.rep10min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
           note={t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}
-          pace={formatPace(paces.marathonPace, unit)}
+          pace={formatDisplayRange(ranges.marathonPace)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.marathonPace)}
           color="var(--color-threshold)"
           note={t('plan.mpNote')}
         />
         <PaceCard
           label={t('plan.easyRun')}
-          pace={formatPace(paces.easy, unit)}
+          pace={formatDisplayRange(ranges.easy)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.easy)}
           color="var(--color-easy)"
           note={t('plan.easyNote')}
         />
@@ -1748,6 +1805,7 @@ function PlanViewerContent({ locale }: Props) {
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.10k')}
           t={t}
@@ -1758,6 +1816,7 @@ function PlanViewerContent({ locale }: Props) {
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.recovery10k')}
           t={t}
@@ -1768,6 +1827,7 @@ function PlanViewerContent({ locale }: Props) {
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.half')}
           t={t}
@@ -1778,6 +1838,7 @@ function PlanViewerContent({ locale }: Props) {
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
           t={t}
@@ -1796,6 +1857,7 @@ function PlanViewerContent({ locale }: Props) {
               paces={paces}
               unit={unit}
               unitLabel={unitLabel}
+              displayMode={displayMode}
               locale={locale}
             />
           )}
@@ -2247,8 +2309,9 @@ function PlanViewerContent({ locale }: Props) {
         .pv-pace-name { font-weight: var(--font-semibold); color: var(--color-text-primary); }
         .pv-pace-note { font-size: var(--text-xs); color: var(--color-text-muted); }
         .pv-pace-right { text-align: right; }
-        .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); }
-        .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); font-variant-numeric: tabular-nums; line-height: 1.1; }
+        .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 4px; }
+        .pv-pace-secondary { font-size: 0.72rem; color: var(--color-text-muted); opacity: 0.85; font-variant-numeric: tabular-nums; margin-top: 2px; }
         .pv-recovery-note {
           display: flex;
           align-items: flex-start;
@@ -2387,12 +2450,14 @@ function PaceCard({
   label,
   pace,
   unit,
+  secondary,
   color,
   note,
 }: {
   label: string;
   pace: string;
   unit: string;
+  secondary?: string;
   color: string;
   note: string;
 }) {
@@ -2407,6 +2472,7 @@ function PaceCard({
           {pace}
         </div>
         <div className="pv-pace-unit-label">{unit}</div>
+        {secondary && <div className="pv-pace-secondary">{secondary}</div>}
       </div>
     </div>
   );
@@ -2426,6 +2492,7 @@ function TaperTable({
   paces,
   unit,
   unitLabel,
+  displayMode,
   locale,
   title,
   t,
@@ -2435,11 +2502,16 @@ function TaperTable({
   paces: import('../../types').TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
+  displayMode: DisplayMode;
   locale: Locale;
   title: string;
   t: (key: TranslationKey) => string;
 }) {
-  const mpLabel = `${formatPace(paces.marathonPace, unit)} ${unitLabel}`;
+  const ranges = getTrainingPaceRanges(paces);
+  const fmtTarget = (range: PaceRange) =>
+    `${displayMode === 'treadmill' ? formatSpeedRange(range, unit) : formatPaceRange(range, unit)} ${unitLabel}`;
+  const mpLabel = fmtTarget(ranges.marathonPace);
+  const easyLabel = fmtTarget(ranges.easy);
   const taperDayLabel = (day: string) =>
     DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
 
@@ -2449,20 +2521,21 @@ function TaperTable({
 
     switch (d.kind) {
       case 'easy_normal':
-        return `${t('plan.easyRun')} ${normalMin} min`;
+        return `${t('plan.easyRun')} ${normalMin} min (${easyLabel})`;
       case 'easy_shorter': {
         const computed = Math.round(normalMin * (d.factor ?? 1));
-        return `${t('plan.easyRun')} ${computed} min`;
+        return `${t('plan.easyRun')} ${computed} min (${easyLabel})`;
       }
       case 'subt_normal': {
         if (normalSession.kind === 'subT') {
           const s = normalSession as SubTSession;
-          return `${s.reps} × ${s.repDurationMin} min (${t('plan.normalWorkout')})`;
+          const subTLabel = fmtTarget(ranges[s.paceColumn]);
+          return `${s.reps} × ${s.repDurationMin} min (${t('plan.normalWorkout')} · ${subTLabel})`;
         }
         return t(d.description as TranslationKey);
       }
       case 'subt_modified':
-        // Inject the actual MP pace into the description where it says "@ MP"
+        // Inject the actual MP pace/speed range into the description where it says "@ MP"
         return t(d.description as TranslationKey).replace(
           /@ (?:MP|AM)/,
           `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
@@ -2529,9 +2602,15 @@ function mbSessionDetail(
   paces: TrainingPaces,
   unit: 'km' | 'mile',
   unitLabel: string,
+  displayMode: DisplayMode,
   locale: Locale,
 ): React.ReactNode {
   const t = useTranslations(locale);
+  const ranges = getTrainingPaceRanges(paces);
+  const fmtTarget = (range: PaceRange) =>
+    displayMode === 'treadmill'
+      ? formatSpeedRange(range, unit)
+      : formatPaceRange(range, unit);
   if (day.kind === 'rest')
     return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
 
@@ -2542,7 +2621,7 @@ function mbSessionDetail(
           {day.durationMin} min · {t('session.easy')}
         </div>
         <div className="mb-day-pace">
-          {formatPace(paces.easy, unit)}{' '}
+          {fmtTarget(ranges.easy)}{' '}
           <span className="mb-day-unit">{unitLabel}</span>
         </div>
       </>
@@ -2558,7 +2637,7 @@ function mbSessionDetail(
   }
 
   if (day.kind === 'subT') {
-    const pace = formatPace(paces[day.paceColumn], unit);
+    const pace = fmtTarget(ranges[day.paceColumn]);
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
     return (
@@ -2583,7 +2662,7 @@ function mbSessionDetail(
   }
 
   if (day.kind === 'marathon_specific') {
-    const pace = formatPace(paces.marathonPace, unit);
+    const pace = fmtTarget(ranges.marathonPace);
     const totalDurationMin = getMarathonSpecificDurationMin(
       day,
       paces.marathonPace,
@@ -2620,6 +2699,7 @@ function MarathonBuildTab({
   paces,
   unit,
   unitLabel,
+  displayMode,
   locale,
 }: {
   marathonDate: string;
@@ -2628,6 +2708,7 @@ function MarathonBuildTab({
   paces: TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
+  displayMode: DisplayMode;
   locale: Locale;
 }) {
   const t = useTranslations(locale);
@@ -2805,7 +2886,14 @@ function MarathonBuildTab({
                       />
                     </div>
                     <div className="mb-day-card-body">
-                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
+                      {mbSessionDetail(
+                        day,
+                        paces,
+                        unit,
+                        unitLabel,
+                        displayMode,
+                        locale,
+                      )}
                     </div>
                   </div>
                 ))}

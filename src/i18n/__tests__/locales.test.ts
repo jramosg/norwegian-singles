@@ -106,6 +106,38 @@ describe('weekly volume summary localization across all 7 locales', () => {
   );
 });
 
+describe('pace range and treadmill localization across all 7 locales', () => {
+  const paceModeKeys = [
+    'plan.modeRoad',
+    'plan.modeTreadmill',
+    'plan.displayModeAria',
+    'plan.treadmillLabel',
+    'plan.roadLabel',
+    'plan.paceRangeLabel',
+    'plan.unitKmh',
+    'plan.unitMph',
+    'export.includesPaceRanges',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty pace range and treadmill translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of paceModeKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+      if (locale !== 'en') {
+        expect(translations['plan.modeRoad']).not.toBe('Road');
+        expect(translations['plan.modeTreadmill']).not.toBe('Treadmill');
+        expect(translations['export.includesPaceRanges']).not.toBe(
+          'Includes pace ranges',
+        );
+      }
+    },
+  );
+});
+
 it('provides localized marathon.print labels for all seven locales', () => {
   const expected: Record<(typeof locales)[number], string> = {
     en: 'Print',
