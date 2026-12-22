@@ -80,6 +80,7 @@ describe('Guides Hub', () => {
       'ctaText',
       'ctaPrimaryLabel',
       'ctaSecondaryLabel',
+      'racePillSrSuffix',
     ] as const;
 
     for (const locale of locales) {
@@ -172,5 +173,23 @@ describe('Guides Hub', () => {
       const source = readFileSync(routePath, 'utf8');
       expect(source).toContain(`<GuidesPage locale="${locale}" />`);
     }
+  });
+
+  it('renders race pills in GuidesPage.astro as labeled lists with sr-only distance context', () => {
+    const componentPath = resolve(
+      process.cwd(),
+      'src/components/GuidesPage.astro',
+    );
+    const source = readFileSync(componentPath, 'utf8');
+
+    expect(source).toContain('<h3 id={`race-group-${key}`}>');
+    expect(source).toContain('copy.raceGroupLabels[key]');
+    expect(source).toContain('copy.racePillSrSuffix');
+    expect(source).toMatch(
+      /<ul[\s\S]*?class="gh-race-pills"[\s\S]*?role="list"[\s\S]*?aria-labelledby=\{`race-group-\$\{key\}`\}/,
+    );
+    expect(source).toMatch(
+      /<li>[\s\S]*?<a[\s\S]*?class="gh-race-pill"[\s\S]*?\{page\.displayTime\}[\s\S]*?<span class="sr-only">[\s\S]*?<\/span>[\s\S]*?<\/a>[\s\S]*?<\/li>/,
+    );
   });
 });
