@@ -1,3 +1,9 @@
+import {
+  MONETIZATION_IMPRESSION_THRESHOLDS,
+  isMonetizationEntryVisible,
+  sendBeaconWithFallback,
+} from './analytics';
+
 const dismissed = 'nsm-truelabs-dismissed';
 export const TRUELABS_DISMISS_TTL_MS = 30 * 86400 * 1000;
 
@@ -40,24 +46,32 @@ export function observeLinks(card: HTMLElement, locale: string) {
       for (const entry of entries) {
         const link = entry.target as HTMLAnchorElement;
         if (
-          entry.intersectionRatio < 0.5 ||
           document.hidden ||
           card.hidden ||
-          link.dataset.seen
+          Boolean(card.closest?.('[hidden]')) ||
+          Boolean(link.dataset.seen) ||
+          !isMonetizationEntryVisible(entry)
         )
           continue;
         link.dataset.seen = '1';
         observer.unobserve(link);
+        const placement = link.dataset.placement || 'unknown';
+        const item = link.dataset.item || 'unknown';
+        const rawPath =
+          (typeof window !== 'undefined'
+            ? window.location?.pathname
+            : undefined) || '/';
+        const path = rawPath.split(/[?#]/, 1)[0];
         const params = new URLSearchParams({
-          type: 'truelabs_view',
-          placement: link.dataset.placement!,
-          item: link.dataset.item!,
+          event: 'monetization_impression',
           locale,
+          path,
+          detail: `block=truelabs,placement=${placement},item=${item}`,
         });
-        navigator.sendBeacon?.(`/events/outbound?${params}`);
+        sendBeaconWithFallback(`/events/funnel?${params.toString()}`);
       }
     },
-    { threshold: 0.5 },
+    { threshold: MONETIZATION_IMPRESSION_THRESHOLDS },
   );
   function refresh() {
     observer.disconnect();

@@ -16,7 +16,12 @@ const copy = engagementCopy[locale].book;
 const book = books.find((b) => b.key === 'nsm')!;
 ---
 
-<aside class="book-card" aria-label={book.title}>
+<aside
+  class="book-card"
+  aria-label={book.title}
+  data-monetization-block="book-card"
+  data-placement={placement}
+>
   <Image
     src={cover}
     alt=""

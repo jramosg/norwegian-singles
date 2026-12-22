@@ -5,6 +5,7 @@ import TrainingForm from './react/TrainingForm';
 import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
 import ThresholdChart from './ThresholdChart.astro';
+import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
 import { useTranslations } from '../i18n/ui';
@@ -1222,6 +1223,10 @@ const sessionShapes = [
     <MethodologySection locale={locale} />
 
     <div class="container landing-support">
+      <RetestSignup
+        locale={locale}
+        placement={isSeoLanding ? 'seo-article' : 'homepage'}
+      />
       <SupportCard locale={locale} placement="landing" />
       {!seoHeading && (
         <TrueLabsCard locale={locale} placement="home" client:idle />
@@ -1431,6 +1436,8 @@ const sessionShapes = [
   }
 
   .landing-support {
+    display: grid;
+    gap: var(--space-6);
     max-width: 920px;
   }
 
