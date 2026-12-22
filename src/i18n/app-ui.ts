@@ -153,6 +153,10 @@ export const appUiEn = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Includes pace ranges',
+  'print.footerTagline': 'Free Norwegian Singles planner',
+  'print.retestLabel': 'Update paces after retesting',
+  'print.supportLabel': 'Support the project',
+  'print.statusThanks': 'Have a great training block! Enjoying this free tool?',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -265,6 +269,11 @@ export const appUiEs = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Incluye rangos de ritmo',
+  'print.footerTagline': 'Planificador gratuito de Norwegian Singles',
+  'print.retestLabel': 'Actualiza tus ritmos al reevaluar',
+  'print.supportLabel': 'Apoya el proyecto',
+  'print.statusThanks':
+    '¡Buen bloque de entrenamiento! ¿Te ayuda esta herramienta gratuita?',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -425,6 +434,11 @@ export const appUiDe = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inkl. Pace-Bereiche',
+  'print.footerTagline': 'Kostenloser Norwegian-Singles-Planer',
+  'print.retestLabel': 'Paces nach dem Retest aktualisieren',
+  'print.supportLabel': 'Projekt unterstützen',
+  'print.statusThanks':
+    'Viel Erfolg im Trainingsblock! Hilft dir dieses kostenlose Tool?',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -584,6 +598,10 @@ export const appUiFr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': "Inclut les plages d'allure",
+  'print.footerTagline': 'Planificateur gratuit Norwegian Singles',
+  'print.retestLabel': 'Mets à jour tes allures après retest',
+  'print.supportLabel': 'Soutenir le projet',
+  'print.statusThanks': 'Bon bloc d’entraînement ! Cet outil gratuit t’aide ?',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -743,6 +761,11 @@ export const appUiIt = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Include intervalli di ritmo',
+  'print.footerTagline': 'Pianificatore gratuito Norwegian Singles',
+  'print.retestLabel': 'Aggiorna i ritmi dopo il retest',
+  'print.supportLabel': 'Sostieni il progetto',
+  'print.statusThanks':
+    'Buon blocco di allenamento! Ti è utile questo strumento gratuito?',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -903,6 +926,11 @@ export const appUiPtBr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inclui faixas de ritmo',
+  'print.footerTagline': 'Planejador gratuito Norwegian Singles',
+  'print.retestLabel': 'Atualize seus ritmos após o reteste',
+  'print.supportLabel': 'Apoie o projeto',
+  'print.statusThanks':
+    'Bom bloco de treinos! Esta ferramenta gratuita está ajudando?',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -1059,4 +1087,9 @@ export const appUiKo = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': '페이스 범위 포함',
+  'print.footerTagline': '무료 노르웨이안 싱글즈 플래너',
+  'print.retestLabel': '재측정 후 페이스 업데이트',
+  'print.supportLabel': '프로젝트 후원',
+  'print.statusThanks':
+    '성공적인 훈련 블록을 응원합니다! 이 무료 도구가 도움이 되나요?',
 } satisfies AppUi;
