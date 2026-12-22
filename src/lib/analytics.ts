@@ -1,6 +1,10 @@
 export type AnalyticsEvent =
   | 'training_form_start'
   | 'training_plan_generate'
+  | 'live_preview_compute'
+  | 'live_preview_tab_switch'
+  | 'live_preview_unit_toggle'
+  | 'live_preview_cta_click'
   | 'language_change'
   | 'plan_share'
   | 'plan_share_image'
@@ -26,6 +30,10 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
     'training_plan_generate',
     ['raceDistance', 'weeklyHours', 'hasMarathonDate', 'seoPage'],
   ],
+  ['live_preview_compute', ['raceDistance', 'weeklyHours', 'unit', 'seoPage']],
+  ['live_preview_tab_switch', ['tab', 'subTab', 'isSample', 'seoPage']],
+  ['live_preview_unit_toggle', ['unit', 'isSample', 'seoPage']],
+  ['live_preview_cta_click', ['tab', 'seoPage']],
   ['language_change', ['to']],
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
@@ -121,63 +129,71 @@ export function observeMonetizationImpressions(
   }
 
   const selector = '[data-monetization-block]:not([data-impression-seen])';
-  const initialTargets = Array.from(
-    root.querySelectorAll<HTMLElement>(selector),
-  ).filter((el) => !isExcludedMonetizationBlock(el));
+  let observer: IntersectionObserver | null = null;
 
-  if (initialTargets.length === 0) {
-    return () => {};
-  }
+  const ensureObserver = () => {
+    if (observer) return observer;
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          if (
+            document.hidden ||
+            isElementHidden(el) ||
+            isExcludedMonetizationBlock(el) ||
+            el.dataset.impressionSeen ||
+            !isMonetizationEntryVisible(entry)
+          ) {
+            continue;
+          }
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement;
-        if (
-          document.hidden ||
-          isElementHidden(el) ||
-          isExcludedMonetizationBlock(el) ||
-          el.dataset.impressionSeen ||
-          !isMonetizationEntryVisible(entry)
-        ) {
-          continue;
+          el.dataset.impressionSeen = '1';
+          observer?.unobserve(el);
+          trackEvent('monetization_impression', {
+            block: el.dataset.monetizationBlock || 'unknown',
+            placement: el.dataset.placement || 'unknown',
+          });
         }
-
-        el.dataset.impressionSeen = '1';
-        observer.unobserve(el);
-        trackEvent('monetization_impression', {
-          block: el.dataset.monetizationBlock || 'unknown',
-          placement: el.dataset.placement || 'unknown',
-        });
-      }
-    },
-    { threshold: MONETIZATION_IMPRESSION_THRESHOLDS },
-  );
+      },
+      { threshold: MONETIZATION_IMPRESSION_THRESHOLDS },
+    );
+    return observer;
+  };
 
   const refresh = () => {
-    observer.disconnect();
+    const targets = Array.from(
+      root.querySelectorAll<HTMLElement>(selector),
+    ).filter((el) => !isExcludedMonetizationBlock(el));
+
+    if (targets.length === 0) {
+      observer?.disconnect();
+      return;
+    }
+
+    const activeObserver = ensureObserver();
+    activeObserver.disconnect();
     if (document.hidden) return;
-    for (const el of root.querySelectorAll<HTMLElement>(selector)) {
-      if (!isExcludedMonetizationBlock(el)) {
-        observer.observe(el);
-      }
+    for (const el of targets) {
+      activeObserver.observe(el);
     }
   };
 
-  const onPlanReady = () => queueMicrotask(refresh);
+  const scheduleRefresh = () => queueMicrotask(refresh);
 
   refresh();
   document.addEventListener('visibilitychange', refresh);
   if (typeof window !== 'undefined') {
-    window.addEventListener?.('nsm:plan-ready', onPlanReady);
+    window.addEventListener?.('nsm:plan-ready', scheduleRefresh);
+    window.addEventListener?.('nsm:monetization-refresh', scheduleRefresh);
   }
 
   return () => {
     document.removeEventListener('visibilitychange', refresh);
     if (typeof window !== 'undefined') {
-      window.removeEventListener?.('nsm:plan-ready', onPlanReady);
+      window.removeEventListener?.('nsm:plan-ready', scheduleRefresh);
+      window.removeEventListener?.('nsm:monetization-refresh', scheduleRefresh);
     }
-    observer.disconnect();
+    observer?.disconnect();
   };
 }
 
