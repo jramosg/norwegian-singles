@@ -296,4 +296,13 @@ describe('Header and footer navigation i18n and structure', () => {
     expect(headerSource).toContain('@media (min-width: 1024px)');
     expect(headerSource).toContain('@media (min-width: 1240px)');
   });
+
+  it('marks the header Buy Me a Coffee link for monetization impression and click tracking', () => {
+    expect(headerSource).toContain('class="coffee-link"');
+    expect(headerSource).toContain("href={buildSupportUrl('header', locale)}");
+    expect(headerSource).toContain('data-monetization="support"');
+    expect(headerSource).toContain('data-monetization-block="header-support"');
+    expect(headerSource).toContain('data-placement="header"');
+    expect(headerSource).toContain('data-item="buy-me-a-coffee"');
+  });
 });
