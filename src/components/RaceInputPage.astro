@@ -322,6 +322,10 @@ const sessionDetail = (session: DaySession): string => {
       </div>
     </section>
 
+    <div class="container race-retest">
+      <RetestSignup locale={locale} placement="race-seo" planUrl={planUrl} />
+    </div>
+
     <section class="race-section">
       <div class="container race-section-grid">
         <div class="race-section-head">
@@ -344,7 +348,6 @@ const sessionDetail = (session: DaySession): string => {
     <section class="race-section">
       <div class="container race-conversion">
         <SupportCard locale={locale} placement="race-page" />
-        <RetestSignup locale={locale} placement="race-page" planUrl={planUrl} />
       </div>
     </section>
 
@@ -542,6 +545,10 @@ const sessionDetail = (session: DaySession): string => {
     font-size: var(--text-4xl);
     font-weight: 500;
     line-height: 1;
+  }
+
+  .race-retest {
+    margin: var(--space-5) auto var(--space-8);
   }
 
   .race-section {

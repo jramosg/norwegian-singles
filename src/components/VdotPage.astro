@@ -8,6 +8,7 @@ import { useTranslations } from '../i18n/ui';
 import { vdotCopy } from '../i18n/vdot-page';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
 import { buildVdotChart } from '../lib/vdot-report';
+import { encodePlanInput } from '../lib/plan-url';
 import { formatPace, formatTime } from '../lib/vdot';
 import type { Locale } from '../types';
 import '../styles/vdot.css';
@@ -23,6 +24,12 @@ const copy = vdotCopy[locale];
 const t = useTranslations(locale);
 const chart = buildVdotChart();
 const site = 'https://norwegian-singles.app';
+const defaultPlanHref = `/${locale}/plan?${encodePlanInput({
+  raceDistance: '5K',
+  raceTime: '20:00',
+  weeklyHours: 6,
+  unit: 'km',
+})}`;
 
 // Related guides: the planner tools that pair with a VDOT result.
 const related = [
@@ -79,12 +86,12 @@ const pageData = [
     <div class="container vp-tool">
       <VdotCalculator locale={locale} copy={copy} client:load />
       <div class="vp-support">
+        <SupportCard locale={locale} placement="vdot-results-support" />
         <RetestSignup
           locale={locale}
-          placement="vdot-results"
+          placement="vdot-results-retest"
           planUrlSelector="[data-vdot-plan-link]"
         />
-        <SupportCard locale={locale} placement="vdot-results" />
       </div>
     </div>
   </section>
@@ -198,6 +205,39 @@ const pageData = [
           {copy.chartShowingPreview}
         </span>
       </div>
+
+      <aside
+        class="vp-chart-cta"
+        aria-labelledby="vdot-chart-cta-title"
+        data-monetization-block="vdot-chart-cta"
+        data-placement="vdot-chart"
+      >
+        <p id="vdot-chart-cta-title" class="vp-chart-cta-prompt">
+          {copy.chartCtaPrompt}
+        </p>
+        <div class="vp-chart-cta-actions">
+          <a
+            class="btn btn-primary"
+            href={defaultPlanHref}
+            data-vdot-chart-plan-link
+            data-race-distance="5K"
+            data-unit="km"
+          >
+            {copy.ctaButton}
+          </a>
+          <a
+            class="vp-chart-support-btn"
+            href="https://buymeacoffee.com/jramosg"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-monetization="support"
+            data-placement="vdot-chart"
+            data-item="buy-me-a-coffee"
+          >
+            {t('support.floatingButton')}
+          </a>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -223,7 +263,7 @@ const pageData = [
     </div>
   </section>
 
-  <Recommendations locale={locale} placement="vdot-results" />
+  <Recommendations locale={locale} placement="vdot-bottom-recs" />
 
   <nav class="vp-related" aria-label={page.h1}>
     <div class="container">
@@ -240,6 +280,8 @@ const pageData = [
 </AppLayout>
 
 <script>
+  import { trackEvent } from '../lib/analytics';
+
   const card = document.querySelector(
     '[data-vdot-chart-card]',
   ) as HTMLElement | null;
@@ -258,6 +300,20 @@ const pageData = [
   const countEl = document.querySelector(
     '[data-vdot-chart-count]',
   ) as HTMLElement | null;
+  const unitMiInput = document.querySelector(
+    '#vdot-unit-mi',
+  ) as HTMLInputElement | null;
+  const chartPlanLink = document.querySelector(
+    '[data-vdot-chart-plan-link]',
+  ) as HTMLAnchorElement | null;
+
+  chartPlanLink?.addEventListener('click', () => {
+    trackEvent('vdot_plan_click', {
+      raceDistance: chartPlanLink.dataset.raceDistance || '5K',
+      unit: chartPlanLink.dataset.unit || 'km',
+      placement: 'vdot-chart',
+    });
+  });
 
   if (card && scroller) {
     const updateScrollCues = () => {
@@ -307,6 +363,12 @@ const pageData = [
         countEl.textContent = expanded
           ? (countEl.dataset.countExpanded ?? '')
           : (countEl.dataset.countCollapsed ?? '');
+      }
+
+      if (expanded) {
+        trackEvent('vdot_chart_expand', {
+          unit: unitMiInput?.checked ? 'mile' : 'km',
+        });
       }
 
       if (!expanded && card.getBoundingClientRect().top < 0) {
