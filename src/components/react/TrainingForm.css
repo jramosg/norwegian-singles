@@ -45,8 +45,16 @@
   font-weight: var(--font-semibold);
 }
 .tf-date-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
   font-family: var(--font-mono);
+}
+.tf-date-input::-webkit-date-and-time-value {
+  text-align: left;
 }
 .tf-custom-unit {
   margin-top: var(--space-3);

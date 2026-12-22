@@ -2,16 +2,21 @@
  * Pace utilities for Norwegian Singles
  */
 
-const KM_PER_MILE = 1.60934;
+import type { PaceRange, TrainingPaceRanges, Unit } from '../types';
+
+export const KM_PER_MILE = 1.60934;
+
+/** Symmetric half-band (s/km) around Sub-T and marathon pace anchors (±3 s/km). */
+export const SUB_T_PACE_BAND_SEC_PER_KM = 3;
+
+/** Slower ceiling offset (s/km) above the easy pace anchor (+20 s/km). */
+export const EASY_PACE_BAND_SEC_PER_KM = 20;
 
 /**
  * Format seconds-per-km as a mm:ss string.
  * Pass unit='mile' to convert to min/mile before formatting.
  */
-export function formatPace(
-  secondsPerKm: number,
-  unit: 'km' | 'mile' = 'km',
-): string {
+export function formatPace(secondsPerKm: number, unit: Unit = 'km'): string {
   const safeSeconds = Number.isFinite(secondsPerKm)
     ? Math.max(0, secondsPerKm)
     : 0;
@@ -21,6 +26,158 @@ export function formatPace(
   const mins = Math.floor(pace / 60);
   const secs = pace % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Derive a symmetric pace range around a Sub-T or marathon pace anchor (s/km).
+ * Example: 254 s/km (4:14/km) ± 3 s/km → { minSecPerKm: 251, maxSecPerKm: 257 }.
+ */
+export function getSubTPaceRange(
+  secondsPerKm: number,
+  halfBandSecPerKm = SUB_T_PACE_BAND_SEC_PER_KM,
+): PaceRange {
+  const safeAnchor =
+    Number.isFinite(secondsPerKm) && secondsPerKm > 0
+      ? Math.round(secondsPerKm)
+      : 1;
+  const safeBand =
+    Number.isFinite(halfBandSecPerKm) && halfBandSecPerKm >= 0
+      ? Math.round(halfBandSecPerKm)
+      : SUB_T_PACE_BAND_SEC_PER_KM;
+  const minSecPerKm = Math.max(1, safeAnchor - safeBand);
+  const maxSecPerKm = Math.max(minSecPerKm, safeAnchor + safeBand);
+  return { minSecPerKm, maxSecPerKm };
+}
+
+/**
+ * Derive an easy pace range from the fastest easy anchor to a slower ceiling (s/km).
+ * Example: 343 s/km (5:43/km) + 20 s/km → { minSecPerKm: 343, maxSecPerKm: 363 }.
+ */
+export function getEasyPaceRange(
+  secondsPerKm: number,
+  slowerBandSecPerKm = EASY_PACE_BAND_SEC_PER_KM,
+): PaceRange {
+  const safeAnchor =
+    Number.isFinite(secondsPerKm) && secondsPerKm > 0
+      ? Math.round(secondsPerKm)
+      : 1;
+  const safeBand =
+    Number.isFinite(slowerBandSecPerKm) && slowerBandSecPerKm >= 0
+      ? Math.round(slowerBandSecPerKm)
+      : EASY_PACE_BAND_SEC_PER_KM;
+  return {
+    minSecPerKm: safeAnchor,
+    maxSecPerKm: safeAnchor + safeBand,
+  };
+}
+
+function isValidPaceRange(value: unknown): value is PaceRange {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<PaceRange>;
+  return (
+    typeof candidate.minSecPerKm === 'number' &&
+    Number.isFinite(candidate.minSecPerKm) &&
+    candidate.minSecPerKm > 0 &&
+    typeof candidate.maxSecPerKm === 'number' &&
+    Number.isFinite(candidate.maxSecPerKm) &&
+    candidate.maxSecPerKm >= candidate.minSecPerKm
+  );
+}
+
+/**
+ * Build deterministic training pace ranges for all NSA zones.
+ * Falls back to deriving ranges from scalar paces when `ranges` is absent
+ * (e.g. legacy localStorage plans).
+ */
+export function getTrainingPaceRanges(paces: {
+  rep3min: number;
+  rep6min: number;
+  rep10min: number;
+  easy: number;
+  marathonPace: number;
+  ranges?: Partial<TrainingPaceRanges>;
+}): TrainingPaceRanges {
+  const existing = paces.ranges;
+  return {
+    rep3min: isValidPaceRange(existing?.rep3min)
+      ? existing.rep3min
+      : getSubTPaceRange(paces.rep3min),
+    rep6min: isValidPaceRange(existing?.rep6min)
+      ? existing.rep6min
+      : getSubTPaceRange(paces.rep6min),
+    rep10min: isValidPaceRange(existing?.rep10min)
+      ? existing.rep10min
+      : getSubTPaceRange(paces.rep10min),
+    easy: isValidPaceRange(existing?.easy)
+      ? existing.easy
+      : getEasyPaceRange(paces.easy),
+    marathonPace: isValidPaceRange(existing?.marathonPace)
+      ? existing.marathonPace
+      : getSubTPaceRange(paces.marathonPace),
+  };
+}
+
+/**
+ * Format a pace range as "mm:ss–mm:ss" (or with a custom separator such as "-"
+ * for Intervals.icu syntax). Always orders faster pace first.
+ */
+export function formatPaceRange(
+  range: PaceRange,
+  unit: Unit = 'km',
+  separator = '–',
+): string {
+  const fast = Math.min(range.minSecPerKm, range.maxSecPerKm);
+  const slow = Math.max(range.minSecPerKm, range.maxSecPerKm);
+  const fastStr = formatPace(fast, unit);
+  const slowStr = formatPace(slow, unit);
+  return fastStr === slowStr ? fastStr : `${fastStr}${separator}${slowStr}`;
+}
+
+/**
+ * Convert seconds-per-km to treadmill speed in km/h (unit='km') or mph (unit='mile'),
+ * rounded to one decimal place. Returns 0 on invalid or non-positive inputs.
+ */
+export function paceToSpeed(secondsPerKm: number, unit: Unit = 'km'): number {
+  if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return 0;
+  const secondsPerUnit =
+    unit === 'mile' ? secondsPerKm * KM_PER_MILE : secondsPerKm;
+  if (!Number.isFinite(secondsPerUnit) || secondsPerUnit <= 0) return 0;
+  return Math.round((3600 / secondsPerUnit) * 10) / 10;
+}
+
+/**
+ * Format seconds-per-km as a treadmill speed string with one decimal place
+ * (e.g. "14.2" for km/h or "8.8" for mph).
+ */
+export function formatSpeed(secondsPerKm: number, unit: Unit = 'km'): string {
+  return paceToSpeed(secondsPerKm, unit).toFixed(1);
+}
+
+/**
+ * Format a pace range as an ascending treadmill speed range
+ * (slower pace = lower speed first, faster pace = higher speed second),
+ * e.g. "14.0–14.3".
+ */
+export function formatSpeedRange(
+  range: PaceRange,
+  unit: Unit = 'km',
+  separator = '–',
+): string {
+  const fastSecPerKm = Math.min(range.minSecPerKm, range.maxSecPerKm);
+  const slowSecPerKm = Math.max(range.minSecPerKm, range.maxSecPerKm);
+  const lowSpeed = formatSpeed(slowSecPerKm, unit);
+  const highSpeed = formatSpeed(fastSecPerKm, unit);
+  return lowSpeed === highSpeed
+    ? lowSpeed
+    : `${lowSpeed}${separator}${highSpeed}`;
+}
+
+export function paceUnitLabel(unit: Unit): 'min/km' | 'min/mi' {
+  return unit === 'km' ? 'min/km' : 'min/mi';
+}
+
+export function speedUnitLabel(unit: Unit): 'km/h' | 'mph' {
+  return unit === 'km' ? 'km/h' : 'mph';
 }
 
 /**

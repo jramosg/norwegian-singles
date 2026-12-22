@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
-import { formatPace } from '../paces';
+import {
+  formatPaceRange,
+  formatSpeedRange,
+  getEasyPaceRange,
+  getSubTPaceRange,
+} from '../paces';
 import { getPlanByHours, type SubTSession } from '../training-plans';
 import {
   REVERSE_TAPER_10K,
@@ -9,7 +14,13 @@ import {
   TAPER_10K,
   TAPER_HALF,
 } from '../tapering';
-import { getBuildStartDate } from '../marathon-build';
+import {
+  buildMarathonPlan,
+  getBuildStartDate,
+  getSubTDurationMin,
+  type MBMarathonSpecificDay,
+  type MBSubTDay,
+} from '../marathon-build';
 import { buildPlanUrl, formatDisplayPlanUrl } from '../plan-url';
 import {
   addDays,
@@ -25,8 +36,10 @@ import {
   generateIntervalsIcuSchedule,
   generateIntervalsIcuWorkout,
   generateZwo,
+  getSessionStepBreakdown,
   getUpcomingMonday,
   selectPrimaryWorkoutForZwo,
+  splitWarmupCooldownSec,
 } from '../workout-export';
 
 const SAMPLE_PACES: TrainingPaces = {
@@ -237,7 +250,7 @@ describe('RFC 5545 .ics export', () => {
 });
 
 describe('Intervals.icu workout text export', () => {
-  it('outputs warmup, repeat block, pace target, recovery, cooldown, and intensity= labels', () => {
+  it('outputs warmup, repeat block, pace range targets, recovery, cooldown, and intensity= labels', () => {
     const plan6h = getPlanByHours(6);
     const tuesday = plan6h.days[1] as SubTSession;
     const workout = buildSubTStructuredWorkout(
@@ -247,23 +260,27 @@ describe('Intervals.icu workout text export', () => {
       'en',
     );
     const text = generateIntervalsIcuWorkout(workout, 'km');
+    const easyRange = formatPaceRange(
+      getEasyPaceRange(SAMPLE_PACES.easy),
+      'km',
+      '-',
+    );
+    const rep10Range = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'km',
+      '-',
+    );
 
     expect(text).toContain('Warmup');
-    expect(text).toContain(
-      `${formatPace(SAMPLE_PACES.easy, 'km')}/km Pace intensity=warmup`,
-    );
+    expect(text).toContain(`${easyRange}/km Pace intensity=warmup`);
     expect(text).toContain('Main Set 2x');
-    expect(text).toContain(
-      `- 10m ${formatPace(SAMPLE_PACES.rep10min, 'km')}/km Pace intensity=active`,
-    );
+    expect(text).toContain(`- 10m ${rep10Range}/km Pace intensity=active`);
     expect(text).toContain('- 90s intensity=rest');
     expect(text).toContain('Cooldown');
-    expect(text).toContain(
-      `${formatPace(SAMPLE_PACES.easy, 'km')}/km Pace intensity=cooldown`,
-    );
+    expect(text).toContain(`${easyRange}/km Pace intensity=cooldown`);
   });
 
-  it('updates paces and distances when switching between KM and MI', () => {
+  it('updates pace ranges and distances when switching between KM and MI', () => {
     const kmSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
@@ -285,21 +302,27 @@ describe('Intervals.icu workout text export', () => {
       'mile',
       'en',
     );
+    const rep10Km = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'km',
+      '-',
+    );
+    const rep10Mi = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'mile',
+      '-',
+    );
 
     expect(kmText).toContain('3.2km');
-    expect(kmText).toContain(
-      `${formatPace(SAMPLE_PACES.rep10min, 'km')}/km Pace`,
-    );
+    expect(kmText).toContain(`${rep10Km}/km Pace`);
     expect(miText).toContain('1.99mi');
-    expect(miText).toContain(
-      `${formatPace(SAMPLE_PACES.rep10min, 'mile')}/mi Pace`,
-    );
+    expect(miText).toContain(`${rep10Mi}/mi Pace`);
     expect(miText).not.toContain('/km Pace');
   });
 });
 
 describe('.zwo XML export', () => {
-  it('generates well-formed Zwift running XML with Warmup, IntervalsT, and Cooldown', () => {
+  it('generates well-formed Zwift running XML with scalar Power attributes and range/speed descriptions', () => {
     const plan6h = getPlanByHours(6);
     const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
       startDate: '2026-12-21',
@@ -310,6 +333,7 @@ describe('.zwo XML export', () => {
     const primary = selectPrimaryWorkoutForZwo(sessions);
     expect(primary).not.toBeNull();
 
+    const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
     const zwoKm = generateZwo(primary!, 'km');
     expect(zwoKm).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(zwoKm).toContain('<workout_file>');
@@ -320,9 +344,10 @@ describe('.zwo XML export', () => {
     );
     expect(zwoKm).toContain('<durationType>time</durationType>');
     expect(zwoKm).toContain('<thresholdSecPerKm>240</thresholdSecPerKm>');
-    expect(zwoKm).toContain('<SteadyState Duration="600"');
+    expect(zwoKm).toContain('<SteadyState Duration="600" Power="0.89"');
     expect(zwoKm).toContain('<Cooldown ');
-    expect(zwoKm).toContain(`${formatPace(SAMPLE_PACES.rep10min, 'km')}/km`);
+    expect(zwoKm).toContain(`${formatPaceRange(rep10Range, 'km')}/km`);
+    expect(zwoKm).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
 
     const primaryMi = selectPrimaryWorkoutForZwo(
       buildWeeklySchedule(plan6h, SAMPLE_PACES, {
@@ -333,7 +358,8 @@ describe('.zwo XML export', () => {
       }),
     );
     const zwoMi = generateZwo(primaryMi!, 'mile');
-    expect(zwoMi).toContain(`${formatPace(SAMPLE_PACES.rep10min, 'mile')}/mi`);
+    expect(zwoMi).toContain(`${formatPaceRange(rep10Range, 'mile')}/mi`);
+    expect(zwoMi).toContain(`${formatSpeedRange(rep10Range, 'mile')} mph`);
     expect(zwoMi).not.toContain('/km');
   });
 
@@ -389,6 +415,28 @@ describe('localized CSV export', () => {
       }
     },
   );
+
+  it('includes pace ranges and treadmill speeds in ICS and CSV notes', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
+    const csv = generateCsv(sessions, 'en');
+    expect(csv).toContain(`${formatPaceRange(rep10Range, 'km')} min/km`);
+    expect(csv).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
+
+    const ics = generateIcs(sessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    }).replace(/\r\n /g, '');
+    expect(ics).toContain(`@ ${formatPaceRange(rep10Range, 'km')}/km`);
+    expect(ics).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
+  });
 });
 
 describe('export attribution (plan URL & Buy Me a Coffee)', () => {
@@ -609,5 +657,183 @@ it('starts on Sunday without moving the workouts to a different weekday', () => 
     dayOfWeek: 'tuesday',
     kind: 'subT',
     date: '2026-12-22',
+  });
+});
+
+describe('session step breakdown helper', () => {
+  it('enforces the 5-minute cool-down floor in splitWarmupCooldownSec', () => {
+    // Very short remaining time -> minimum 10 min split as 5 + 5
+    const floorSplit = splitWarmupCooldownSec(30, 28 * 60, 0);
+    expect(floorSplit).toEqual({ warmupSec: 5 * 60, cooldownSec: 5 * 60 });
+
+    // Explicit warm-up + cool-down time
+    const explicit = splitWarmupCooldownSec(90, 60 * 60, 0, 25);
+    expect(explicit).toEqual({ warmupSec: 13 * 60, cooldownSec: 12 * 60 });
+  });
+
+  it('computes weekly Sub-T breakdown for 6 h/week and 4.5 h/week gateway workouts in km and miles (road and treadmill)', () => {
+    const tuesday6h = getPlanByHours(6).days[1] as SubTSession;
+    const easyRange = getEasyPaceRange(SAMPLE_PACES.easy);
+    const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
+    const kmBreakdown = getSessionStepBreakdown(
+      { kind: 'weekly_subT', session: tuesday6h },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(kmBreakdown).toEqual({
+      warmupMin: 10,
+      cooldownMin: 7,
+      mainSetSummary: '3 × 10 min',
+      recoveryInterval: '1:30–2:00',
+      easyPace: `${formatPaceRange(easyRange, 'km')}/km`,
+      repPace: `${formatPaceRange(rep10Range, 'km')}/km`,
+      totalDurationMin: 50,
+    });
+
+    const treadmillKm = getSessionStepBreakdown(
+      { kind: 'weekly_subT', session: tuesday6h },
+      SAMPLE_PACES,
+      'km',
+      'en',
+      'treadmill',
+    );
+    expect(treadmillKm.easyPace).toBe(
+      `${formatSpeedRange(easyRange, 'km')} km/h`,
+    );
+    expect(treadmillKm.repPace).toBe(
+      `${formatSpeedRange(rep10Range, 'km')} km/h`,
+    );
+
+    const mileBreakdown = getSessionStepBreakdown(
+      { kind: 'weekly_subT', session: tuesday6h },
+      SAMPLE_PACES,
+      'mile',
+      'en',
+    );
+    expect(mileBreakdown.warmupMin).toBe(10);
+    expect(mileBreakdown.cooldownMin).toBe(7);
+    expect(mileBreakdown.easyPace).toBe(
+      `${formatPaceRange(easyRange, 'mile')}/mi`,
+    );
+    expect(mileBreakdown.repPace).toBe(
+      `${formatPaceRange(rep10Range, 'mile')}/mi`,
+    );
+
+    const treadmillMi = getSessionStepBreakdown(
+      { kind: 'weekly_subT', session: tuesday6h },
+      SAMPLE_PACES,
+      'mile',
+      'en',
+      'treadmill',
+    );
+    expect(treadmillMi.easyPace).toBe(
+      `${formatSpeedRange(easyRange, 'mile')} mph`,
+    );
+    expect(treadmillMi.repPace).toBe(
+      `${formatSpeedRange(rep10Range, 'mile')} mph`,
+    );
+
+    // 4.5 h/week short gateway workout keeps >= 5 min cool-down
+    const gatewayTue = getPlanByHours(4.5).days[1] as SubTSession;
+    const gatewayBreakdown = getSessionStepBreakdown(
+      { kind: 'weekly_subT', session: gatewayTue },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(gatewayBreakdown.warmupMin).toBeGreaterThanOrEqual(5);
+    expect(gatewayBreakdown.cooldownMin).toBeGreaterThanOrEqual(5);
+  });
+
+  it('aligns marathon Sub-T warm-up and cool-down with getSubTDurationMin at slower paces', () => {
+    const weeks = buildMarathonPlan(8);
+    const subTDay = weeks[0].days.find(
+      (d): d is MBSubTDay => d.kind === 'subT',
+    )!;
+    const slowPaces: TrainingPaces = {
+      fiveKSeconds: 30 * 60, // 30:00 5K
+      rep3min: 365,
+      rep6min: 380,
+      rep10min: 395,
+      easy: 465,
+      marathonPace: 405,
+    };
+
+    const expectedTotal = getSubTDurationMin(
+      subTDay,
+      slowPaces[subTDay.paceColumn],
+    );
+    expect(expectedTotal).toBeGreaterThan(subTDay.totalDurationMin);
+
+    const breakdown = getSessionStepBreakdown(
+      { kind: 'marathon_subT', day: subTDay },
+      slowPaces,
+      'km',
+      'en',
+    );
+    expect(breakdown.totalDurationMin).toBe(expectedTotal);
+    expect(breakdown.warmupMin).toBe(10);
+    expect(breakdown.cooldownMin).toBeGreaterThanOrEqual(5);
+    expect(breakdown.easyPace).toBe(
+      `${formatPaceRange(getEasyPaceRange(slowPaces.easy), 'km')}/km`,
+    );
+
+    const workPlusRecMin =
+      ((subTDay.reps * subTDay.distanceM * slowPaces[subTDay.paceColumn]) /
+        1000 +
+        Math.max(0, subTDay.reps - 1) * subTDay.recoverySeconds) /
+      60;
+    expect(
+      Math.abs(
+        breakdown.warmupMin +
+          breakdown.cooldownMin +
+          workPlusRecMin -
+          expectedTotal,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('computes breakdown for marathon_specific and modified taper workouts in km and miles', () => {
+    const weeks = buildMarathonPlan(8);
+    const mpDay = weeks
+      .flatMap((w) => w.days)
+      .find(
+        (d): d is MBMarathonSpecificDay =>
+          d.kind === 'marathon_specific' && d.warmupCooldownMin !== undefined,
+      )!;
+
+    const mpBreakdown = getSessionStepBreakdown(
+      { kind: 'marathon_specific', day: mpDay },
+      SAMPLE_PACES,
+      'mile',
+      'en',
+    );
+    expect(mpBreakdown.warmupMin + mpBreakdown.cooldownMin).toBe(
+      mpDay.warmupCooldownMin,
+    );
+    expect(mpBreakdown.easyPace).toBe(
+      `${formatPaceRange(getEasyPaceRange(SAMPLE_PACES.easy), 'mile')}/mi`,
+    );
+    expect(mpBreakdown.repPace).toBe(
+      `${formatPaceRange(getSubTPaceRange(SAMPLE_PACES.marathonPace), 'mile')}/mi`,
+    );
+
+    const modifiedTaperDay = REVERSE_TAPER_HALF.days.find(
+      (d) => d.kind === 'subt_modified',
+    )!;
+    const taperBreakdown = getSessionStepBreakdown(
+      { kind: 'taper_modified', day: modifiedTaperDay },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(taperBreakdown.mainSetSummary).toBe('3 × 6 min');
+    expect(taperBreakdown.warmupMin).toBe(10);
+    expect(taperBreakdown.cooldownMin).toBe(7);
+    expect(taperBreakdown.recoveryInterval).toBe('1:30');
+    expect(taperBreakdown.easyPace).toBe(
+      `${formatPaceRange(getEasyPaceRange(SAMPLE_PACES.easy), 'km')}/km`,
+    );
   });
 });
