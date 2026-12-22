@@ -45,6 +45,7 @@ import {
   buildAdaptedWeeklyPlan,
   getPlanByHours,
 } from '../../lib/training-plans';
+import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
@@ -365,9 +366,7 @@ export default function TrainingForm({
     ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
     : '';
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
+  const submitForm = () => {
     const { errors, firstInvalidField } = validateTrainingFormInput({
       raceDistance,
       raceTime,
@@ -411,6 +410,11 @@ export default function TrainingForm({
       setSubmitting(false);
       focusField(field);
     }
+  };
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    submitForm();
   };
 
   const T = {
@@ -756,7 +760,25 @@ export default function TrainingForm({
                     type="button"
                     aria-pressed={unit === u}
                     className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                    onClick={() => setUnit(u)}
+                    onClick={() => {
+                      if (u === unit) return;
+                      const isSample = computeLivePreview(
+                        validHours
+                          ? baseInput
+                          : {
+                              ...baseInput,
+                              weeklyHours: 6,
+                              raceTime: undefined,
+                            },
+                      ).isSample;
+                      setUnit(u);
+                      trackEvent('live_preview_unit_toggle', {
+                        locale,
+                        unit: u,
+                        isSample,
+                        seoPage,
+                      });
+                    }}
                   >
                     {u === 'km' ? 'km' : 'mi'}
                   </button>
@@ -790,6 +812,9 @@ export default function TrainingForm({
           locale={locale}
           input={baseInput}
           validHours={validHours}
+          seoPage={seoPage}
+          submitting={submitting}
+          onOpenFullPlan={submitForm}
           distanceLabel={
             raceDistance === 'custom'
               ? customDistance +
