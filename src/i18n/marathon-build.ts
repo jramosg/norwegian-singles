@@ -250,7 +250,15 @@ export interface MarathonBuildUICopy {
   title: string;
   weeks: string;
   subtitle: (tierLabel: string, totalWeeks: number) => string;
+  originalSubtitle: (originalTierLabel: string, totalWeeks: number) => string;
   startsScaled: (date: string, tierLabel: string) => string;
+  volumeNote: (tierLabel: string) => string;
+  viewingOriginalNotice: (
+    originalTierLabel: string,
+    tierLabel: string,
+  ) => string;
+  viewOriginalPlan: (originalTierLabel: string) => string;
+  backToScaledPlan: (tierLabel: string) => string;
   shortenedBanner: (
     totalWeeks: number,
     tierLabel: string,
@@ -290,8 +298,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'wks',
       subtitle: (tierLabel, totalWeeks) =>
         `Scaled to ${tierLabel} plan · ${totalWeeks}-week build`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Original ${originalTierLabel} plan · ${totalWeeks}-week build`,
       startsScaled: (date, tierLabel) =>
         `Build starts ${date}. Easy and long runs are scaled to match your ${tierLabel} tier.`,
+      volumeNote: (tierLabel) =>
+        `Marathon training may require more weekly volume than ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Showing the original ${originalTierLabel} marathon plan. Marathon training may require more time than your ${tierLabel} tier.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `View original ${originalTierLabel} plan`,
+      backToScaledPlan: (tierLabel) => `Back to ${tierLabel} plan`,
       shortenedBanner: shortBuild('Shortened build'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'en')} h`,
     },
@@ -300,8 +317,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'sett.',
       subtitle: (tierLabel, totalWeeks) =>
         `Adattato al piano ${tierLabel} · ${totalWeeks} settimane`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Piano originale ${originalTierLabel} · ${totalWeeks} settimane`,
       startsScaled: (date, tierLabel) =>
         `La preparazione inizia il ${date}. Corse lente e lunghi sono adattati al tuo livello ${tierLabel}.`,
+      volumeNote: (tierLabel) =>
+        `Preparare una maratona può richiedere più volume settimanale di ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Stai vedendo il piano maratona originale da ${originalTierLabel}. Una maratona può richiedere più tempo del tuo livello ${tierLabel}.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `Vedi piano originale ${originalTierLabel}`,
+      backToScaledPlan: (tierLabel) => `Torna al piano ${tierLabel}`,
       shortenedBanner: shortBuild('Preparazione ridotta'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'it')} h`,
     },
@@ -310,8 +336,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'sem.',
       subtitle: (tierLabel, totalWeeks) =>
         `Escalado para o plano ${tierLabel} · ${totalWeeks} semanas`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Plano original ${originalTierLabel} · ${totalWeeks} semanas`,
       startsScaled: (date, tierLabel) =>
         `A preparação começa em ${date}. Corridas leves e longões ajustados ao seu nível ${tierLabel}.`,
+      volumeNote: (tierLabel) =>
+        `A preparação para maratona pode exigir mais volume semanal do que ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Mostrando o plano original de maratona de ${originalTierLabel}. Uma maratona pode exigir mais tempo do que o seu nível ${tierLabel}.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `Ver plano original ${originalTierLabel}`,
+      backToScaledPlan: (tierLabel) => `Voltar ao plano ${tierLabel}`,
       shortenedBanner: shortBuild('Preparação reduzida'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'pt-BR')} h`,
     },
@@ -320,8 +355,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'sem.',
       subtitle: (tierLabel, totalWeeks) =>
         `Escalado al plan ${tierLabel} · ${totalWeeks} semanas`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Plan original ${originalTierLabel} · ${totalWeeks} semanas`,
       startsScaled: (date, tierLabel) =>
         `La preparación empieza el ${date}. Rodajes suaves y tiradas largas escalados a tu nivel ${tierLabel}.`,
+      volumeNote: (tierLabel) =>
+        `Preparar un maratón puede requerir más volumen semanal que ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Mostrando el plan de maratón original de ${originalTierLabel}. Un maratón puede requerir más tiempo que tu nivel ${tierLabel}.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `Ver plan original ${originalTierLabel}`,
+      backToScaledPlan: (tierLabel) => `Volver al plan ${tierLabel}`,
       shortenedBanner: shortBuild('Plan abreviado'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'es')} h`,
     },
@@ -330,8 +374,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: '주',
       subtitle: (tierLabel, totalWeeks) =>
         `${tierLabel} 플랜 맞춤 · ${totalWeeks}주 빌드업`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `원본 ${originalTierLabel} 플랜 · ${totalWeeks}주 빌드업`,
       startsScaled: (date, tierLabel) =>
         `빌드업은 ${date}에 시작합니다. 이지런과 장거리주가 ${tierLabel} 볼륨에 맞춰 조정되었습니다.`,
+      volumeNote: (tierLabel) =>
+        `마라톤 준비에는 ${tierLabel}보다 더 많은 주간 훈련 시간이 필요할 수 있습니다.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `원본 ${originalTierLabel} 마라톤 플랜을 표시 중입니다. 마라톤은 ${tierLabel} 볼륨보다 더 많은 시간이 필요할 수 있습니다.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `원본 ${originalTierLabel} 플랜 보기`,
+      backToScaledPlan: (tierLabel) => `${tierLabel} 플랜으로 돌아가기`,
       shortenedBanner: shortBuild('단축 훈련 계획'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'ko')}시간`,
     },
@@ -340,8 +393,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'Wo.',
       subtitle: (tierLabel, totalWeeks) =>
         `Skaliert auf ${tierLabel} · ${totalWeeks}-Wochen-Aufbau`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Originalplan ${originalTierLabel} · ${totalWeeks}-Wochen-Aufbau`,
       startsScaled: (date, tierLabel) =>
         `Aufbau startet am ${date}. Lockere und lange Läufe sind auf dein ${tierLabel}-Volumen skaliert.`,
+      volumeNote: (tierLabel) =>
+        `Ein Marathon erfordert unter Umständen mehr Wochenumfang als ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Angezeigt wird der originale ${originalTierLabel}-Marathonplan. Ein Marathon kann mehr Zeit erfordern als dein ${tierLabel}-Volumen.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `Originalplan (${originalTierLabel}) ansehen`,
+      backToScaledPlan: (tierLabel) => `Zurück zum ${tierLabel}-Plan`,
       shortenedBanner: shortBuild('Verkürzter Plan'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'de')} h`,
     },
@@ -350,8 +412,17 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
       weeks: 'sem.',
       subtitle: (tierLabel, totalWeeks) =>
         `Adapté au plan ${tierLabel} · ${totalWeeks} semaines`,
+      originalSubtitle: (originalTierLabel, totalWeeks) =>
+        `Plan original ${originalTierLabel} · ${totalWeeks} semaines`,
       startsScaled: (date, tierLabel) =>
         `Le plan commence le ${date}. Les sorties faciles et longues sont adaptées à ton volume ${tierLabel}.`,
+      volumeNote: (tierLabel) =>
+        `La préparation marathon peut demander plus de volume hebdomadaire que ${tierLabel}.`,
+      viewingOriginalNotice: (originalTierLabel, tierLabel) =>
+        `Affichage du plan marathon original ${originalTierLabel}. Un marathon peut demander plus de temps que ton volume ${tierLabel}.`,
+      viewOriginalPlan: (originalTierLabel) =>
+        `Voir le plan original ${originalTierLabel}`,
+      backToScaledPlan: (tierLabel) => `Revenir au plan ${tierLabel}`,
       shortenedBanner: shortBuild('Plan raccourci'),
       weekHoursPill: (hours) => `~${formatDecimalHours(hours, 'fr')} h`,
     },

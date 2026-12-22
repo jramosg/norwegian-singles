@@ -87,7 +87,14 @@ export default function LivePreview({
   const livePreview = useMemo(
     () =>
       computeLivePreview(
-        validHours ? input : { ...input, weeklyHours: 6, raceTime: undefined },
+        validHours
+          ? input
+          : {
+              ...input,
+              weeklyHours: 6,
+              raceTime: undefined,
+              thresholdPace: undefined,
+            },
       ),
     [input, validHours],
   );
@@ -117,14 +124,20 @@ export default function LivePreview({
       return;
     }
 
-    const computeKey = `${livePreview.effectiveRaceDistance}|${livePreview.effectiveRaceTime}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`;
+    const computeKey =
+      livePreview.inputMode === 'threshold'
+        ? `threshold|${livePreview.effectiveThresholdPace ?? ''}|${livePreview.effectiveThresholdPaceUnit ?? livePreview.unit}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`
+        : `${livePreview.effectiveRaceDistance}|${livePreview.effectiveRaceTime}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`;
     if (lastComputedKeyRef.current === computeKey) return;
 
     const timer = setTimeout(() => {
       lastComputedKeyRef.current = computeKey;
       trackEvent('live_preview_compute', {
         locale,
-        raceDistance: livePreview.effectiveRaceDistance,
+        raceDistance:
+          livePreview.inputMode === 'threshold'
+            ? 'threshold'
+            : livePreview.effectiveRaceDistance,
         weeklyHours: livePreview.weeklyPlan.hours,
         unit: livePreview.unit,
         seoPage: resolvedSeoPage,
@@ -135,6 +148,9 @@ export default function LivePreview({
   }, [
     livePreview.effectiveRaceDistance,
     livePreview.effectiveRaceTime,
+    livePreview.effectiveThresholdPace,
+    livePreview.effectiveThresholdPaceUnit,
+    livePreview.inputMode,
     livePreview.isSample,
     livePreview.unit,
     livePreview.weeklyPlan.hours,
@@ -331,9 +347,18 @@ export default function LivePreview({
     locale,
   );
 
+  const thresholdPaceUnitSuffix =
+    livePreview.effectiveThresholdPaceUnit === 'mile' ? '/mi' : '/km';
+  const inputSummary =
+    !livePreview.isSample &&
+    livePreview.inputMode === 'threshold' &&
+    livePreview.effectiveThresholdPace
+      ? `${livePreview.effectiveThresholdPace}${thresholdPaceUnitSuffix} LT2`
+      : `${livePreview.effectiveRaceTime} ${effectiveDistanceLabel}`;
+
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${livePreview.effectiveRaceTime} ${effectiveDistanceLabel} · ${formattedPlanLabel}`;
+  } · ${inputSummary} · ${formattedPlanLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 

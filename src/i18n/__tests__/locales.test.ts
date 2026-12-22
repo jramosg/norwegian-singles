@@ -242,6 +242,8 @@ describe('untranslated English fallback guard', () => {
   const universalEnglishAllowlist = new Set([
     'hero.title',
     'export.calendarName',
+    'export.downloadFitZip',
+    'export.downloadZwoZip',
     'plan.summarySubTShare',
     'form.timePlaceholder',
     'unit.km',
