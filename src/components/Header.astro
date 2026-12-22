@@ -6,7 +6,11 @@ import {
   locales,
   useTranslations,
 } from '../i18n/ui';
-import { getAlternateSeoPath } from '../lib/seo-pages';
+import {
+  getAlternateSeoPath,
+  getSeoPageByEnglishSlug,
+  isVdotPage,
+} from '../lib/seo-pages';
 import Logo from './Logo.astro';
 
 interface Props {
@@ -16,6 +20,54 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
+
+const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
+const normalizedPath = normalizePath(currentPath);
+const pathSegments = normalizedPath.split('/').filter(Boolean);
+const currentSlug = pathSegments[0] === locale ? (pathSegments[1] ?? '') : '';
+
+const vdotPage = getSeoPageByEnglishSlug(locale, 'vdot-calculator');
+const isGuidesIndex = normalizedPath === `/${locale}/guides`;
+const isVdotActive =
+  Boolean(vdotPage && normalizedPath === `/${locale}/${vdotPage.slug}`) ||
+  isVdotPage(locale, currentSlug);
+const isGuideChild =
+  Boolean(currentSlug) &&
+  currentSlug !== 'plan' &&
+  currentSlug !== 'privacy' &&
+  currentSlug !== 'guides' &&
+  !isVdotActive;
+
+const navItems = [
+  {
+    href: `/${locale}/`,
+    label: t('nav.home'),
+    currentPage: normalizedPath === `/${locale}`,
+    active: normalizedPath === `/${locale}`,
+  },
+  {
+    href: `/${locale}/plan/`,
+    label: t('nav.plan'),
+    currentPage: normalizedPath === `/${locale}/plan`,
+    active: normalizedPath === `/${locale}/plan`,
+  },
+  ...(vdotPage
+    ? [
+        {
+          href: `/${locale}/${vdotPage.slug}/`,
+          label: t('nav.vdot'),
+          currentPage: isVdotActive,
+          active: isVdotActive,
+        },
+      ]
+    : []),
+  {
+    href: `/${locale}/guides/`,
+    label: t('nav.guides'),
+    currentPage: isGuidesIndex,
+    active: isGuidesIndex || isGuideChild,
+  },
+];
 
 const localizedPath = (lang: Locale) =>
   getAlternateSeoPath(currentPath, locale, lang) ||
@@ -34,11 +86,16 @@ const languageMenuLabel = {
 
 <header class="header" id="site-header">
   <div class="header-container container">
-    <Logo href={`/${locale}`} />
+    <Logo href={`/${locale}/`} />
 
-    <nav class="nav" aria-label="Main">
-      <a href={`/${locale}`} class="nav-link">{t('nav.home')}</a>
-      <a href={`/${locale}/plan`} class="nav-link">{t('nav.plan')}</a>
+    <nav class="nav" aria-label={t('nav.main')}>
+      {navItems.map((item) => <a
+        href={item.href}
+        class:list={['nav-link', { 'is-active': item.active }]}
+        aria-current={item.currentPage ? 'page' : undefined}
+      >
+        {item.label}
+      </a>)}
     </nav>
 
     <div class="header-actions">
@@ -48,7 +105,9 @@ const languageMenuLabel = {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={t('support.floatingButton')}
+        title={t('support.floatingButton')}
         data-monetization="support"
+        data-monetization-block="header-support"
         data-placement="header"
         data-item="buy-me-a-coffee"
       >
@@ -105,7 +164,7 @@ const languageMenuLabel = {
 <!-- Mobile Menu -->
 <dialog class="mobile-menu" id="mobile-menu" aria-label={t('nav.mobileMenu')}>
   <div class="mobile-menu-header">
-    <Logo href={`/${locale}`} />
+    <Logo href={`/${locale}/`} />
     <button
       class="mobile-menu-close"
       aria-label={t('nav.closeMenu')}
@@ -117,9 +176,17 @@ const languageMenuLabel = {
     </button>
   </div>
 
-  <nav class="mobile-nav" aria-label="Main">
-    <a href={`/${locale}`} class="mobile-nav-link">{t('nav.home')}</a>
-    <a href={`/${locale}/plan`} class="mobile-nav-link">{t('nav.plan')}</a>
+  <nav class="mobile-nav" aria-label={t('nav.main')}>
+    {navItems.map((item) => <a
+      href={item.href}
+      class:list={['mobile-nav-link', { 'is-active': item.active }]}
+      aria-current={item.currentPage ? 'page' : undefined}
+    >
+      <span class="mobile-nav-label">{item.label}</span>
+      <svg class="mobile-nav-arrow" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 3.5 10.5 8 6 12.5"></path>
+      </svg>
+    </a>)}
   </nav>
 
   <div class="mobile-lang">
@@ -170,7 +237,7 @@ const languageMenuLabel = {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-6);
+    gap: var(--space-3);
     height: 100%;
   }
 
@@ -229,6 +296,8 @@ const languageMenuLabel = {
     color: var(--color-text-secondary);
     font-size: 0.9375rem;
     font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition:
       background var(--transition-fast),
       color var(--transition-fast);
@@ -237,6 +306,11 @@ const languageMenuLabel = {
   .nav-link:hover {
     color: var(--ink);
     background: rgba(13, 34, 54, 0.06);
+  }
+
+  .nav-link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .header-actions {
@@ -248,9 +322,11 @@ const languageMenuLabel = {
   .coffee-link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.45rem;
+    width: 2.75rem;
     height: 2.75rem;
-    padding: 0 0.85rem;
+    padding: 0;
     color: var(--ink);
     background: #ffdd00;
     border-radius: var(--radius-full);
@@ -280,7 +356,12 @@ const languageMenuLabel = {
     display: none;
   }
 
-  @media (min-width: 560px) {
+  @media (min-width: 600px) and (max-width: 767px) {
+    .coffee-link {
+      width: auto;
+      padding: 0 0.85rem;
+    }
+
     .coffee-label {
       display: inline;
     }
@@ -292,13 +373,150 @@ const languageMenuLabel = {
   }
 
   @media (min-width: 768px) {
-    .nav,
+    .header-container {
+      padding-inline: var(--space-4);
+      gap: var(--space-2);
+    }
+
+    .header :global(.logo) {
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .header :global(.logo-mark) {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .header :global(.logo-text) {
+      font-size: 1.03125rem;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 2px;
+      margin-left: var(--space-2);
+      margin-right: auto;
+      min-width: 0;
+    }
+
+    .nav-link {
+      padding: 0.42rem 0.55rem;
+      font-size: 0.8125rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .nav-link.is-active {
+      color: var(--ink);
+      background: var(--paper);
+      box-shadow:
+        var(--shadow-sm),
+        0 0 0 1px var(--color-border);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      gap: var(--space-2);
+      flex-shrink: 0;
+    }
+
+    .coffee-link {
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .coffee-label {
+      display: none;
+    }
+
     .lang-menu {
       display: flex;
     }
 
+    .lang-trigger-name {
+      display: none;
+    }
+
+    .lang-trigger {
+      padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+      gap: 0.35rem;
+    }
+
     .mobile-menu-btn {
       display: none !important;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .header-container {
+      padding-inline: var(--space-8);
+      gap: var(--space-4);
+    }
+
+    .header :global(.logo) {
+      gap: 0.6rem;
+    }
+
+    .header :global(.logo-mark) {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+
+    .header :global(.logo-text) {
+      font-size: 1.1875rem;
+    }
+
+    .nav {
+      gap: var(--space-1);
+      margin-left: var(--space-4);
+    }
+
+    .nav-link {
+      padding: 0.45rem 0.72rem;
+      font-size: 0.875rem;
+    }
+
+    .header-actions {
+      gap: var(--space-3);
+    }
+
+    .lang-trigger-name {
+      display: inline;
+    }
+
+    .lang-trigger {
+      padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+      gap: 0.55rem;
+    }
+  }
+
+  @media (min-width: 1240px) {
+    .header-container {
+      gap: var(--space-6);
+    }
+
+    .nav {
+      margin-left: var(--space-6);
+    }
+
+    .nav-link {
+      padding: 0.5rem 0.85rem;
+      font-size: 0.9375rem;
+    }
+
+    .coffee-link {
+      width: auto;
+      height: 2.75rem;
+      padding: 0 0.85rem;
+    }
+
+    .coffee-label {
+      display: inline;
     }
   }
 
@@ -439,7 +657,7 @@ const languageMenuLabel = {
     max-height: none;
     margin: 0;
     border: 0;
-    padding: 0 var(--space-4) var(--space-6);
+    padding: 0 var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
     overflow-y: auto;
     background: var(--snow);
     color: var(--ink);
@@ -513,12 +731,64 @@ const languageMenuLabel = {
   }
 
   .mobile-nav-link {
-    padding: var(--space-4) 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0.95rem 0.25rem;
     color: var(--ink);
     border-bottom: 1px solid var(--color-border);
     font-family: var(--font-display);
-    font-size: var(--text-3xl);
+    font-size: clamp(1.375rem, 1.15rem + 1.2vw, 1.75rem);
     font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .mobile-nav-link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .mobile-nav-arrow {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--slate);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.65;
+    transition:
+      stroke var(--transition-fast),
+      opacity var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .mobile-nav-link:hover .mobile-nav-arrow {
+    transform: translateX(2px);
+    opacity: 1;
+  }
+
+  .mobile-nav-link.is-active {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .mobile-nav-link.is-active .mobile-nav-label::before {
+    content: '';
+    display: inline-block;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-right: 0.55rem;
+    border-radius: var(--radius-full);
+    background: var(--flag);
+    vertical-align: middle;
+  }
+
+  .mobile-nav-link.is-active .mobile-nav-arrow {
+    stroke: var(--flag);
+    opacity: 1;
   }
 
   .mobile-lang {
@@ -534,7 +804,7 @@ const languageMenuLabel = {
 
   .mobile-lang-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     gap: var(--space-2);
   }
 
