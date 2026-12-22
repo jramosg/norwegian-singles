@@ -129,7 +129,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
     vi.unstubAllGlobals();
   });
 
-  it('preserves and loads a valid nsm-plan-v2 record and clears it via clearPlan', () => {
+  it('preserves and loads a valid legacy nsm-plan-v2 record without ranges and clears it via clearPlan', () => {
     savePlan(validPlan);
     const result = loadPlanWithStatus();
     expect(result.reason).toBeNull();
@@ -138,6 +138,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
       paces: validPaces,
       createdAt: validPlan.createdAt,
     });
+    expect(result.plan?.paces.ranges).toBeUndefined();
     expect(loadPlan()).not.toBeNull();
 
     clearPlan();
