@@ -281,6 +281,145 @@ describe('analytics', () => {
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 
+  it('sends /events/funnel beacons for all 4 live-preview funnel events', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    const { win, dispatched } = mockBrowser({
+      pathname: '/en/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    const cases: Array<{
+      event: AnalyticsEvent;
+      payload: Record<string, string | number | boolean | undefined>;
+      expectedDetail: string;
+    }> = [
+      {
+        event: 'live_preview_compute',
+        payload: {
+          locale: 'en',
+          raceDistance: '5K',
+          weeklyHours: 6,
+          unit: 'km',
+          seoPage: '/en/',
+        },
+        expectedDetail: 'raceDistance=5K,weeklyHours=6,unit=km,seoPage=/en/',
+      },
+      {
+        event: 'live_preview_tab_switch',
+        payload: {
+          locale: 'es',
+          tab: 'vdot',
+          subTab: 'equivalent',
+          isSample: false,
+          seoPage: '/es/',
+        },
+        expectedDetail:
+          'tab=vdot,subTab=equivalent,isSample=false,seoPage=/es/',
+      },
+      {
+        event: 'live_preview_unit_toggle',
+        payload: {
+          locale: 'de',
+          unit: 'mile',
+          isSample: true,
+          seoPage: '/de/',
+        },
+        expectedDetail: 'unit=mile,isSample=true,seoPage=/de/',
+      },
+      {
+        event: 'live_preview_cta_click',
+        payload: {
+          locale: 'fr',
+          tab: 'nsa',
+          seoPage: '/fr/',
+        },
+        expectedDetail: 'tab=nsa,seoPage=/fr/',
+      },
+    ];
+
+    for (const { event, payload, expectedDetail } of cases) {
+      trackEvent(event, payload);
+
+      const url = sendBeacon.mock.calls.at(-1)?.[0] as string;
+      expect(url).toMatch(/^\/events\/funnel\?/);
+
+      const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+      expect(params.get('event')).toBe(event);
+      expect(params.get('locale')).toBe(String(payload.locale));
+      expect(params.get('detail')).toBe(expectedDetail);
+    }
+
+    expect(sendBeacon).toHaveBeenCalledTimes(4);
+    expect(win.dataLayer).toHaveLength(4);
+    expect(dispatched).toHaveLength(4);
+  });
+
+  it('sends /events/funnel beacons for VDOT funnel events and strips PII fields', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    const { win, dispatched } = mockBrowser({
+      pathname: '/en/vdot-calculator/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    const cases: Array<{
+      event: AnalyticsEvent;
+      payload: Record<string, string | number | boolean | undefined>;
+      expectedDetail: string;
+    }> = [
+      {
+        event: 'vdot_calculate',
+        payload: {
+          locale: 'en',
+          raceDistance: '10K',
+          unit: 'km',
+          vdot: 52.3,
+          email: 'runner@example.com',
+        },
+        expectedDetail: 'raceDistance=10K,unit=km,vdot=52.3',
+      },
+      {
+        event: 'vdot_chart_expand',
+        payload: {
+          locale: 'de',
+          unit: 'mile',
+          email: 'runner@example.com',
+        },
+        expectedDetail: 'unit=mile',
+      },
+      {
+        event: 'vdot_plan_click',
+        payload: {
+          locale: 'es',
+          raceDistance: '21K',
+          unit: 'km',
+          placement: 'vdot-chart',
+          email: 'runner@example.com',
+        },
+        expectedDetail: 'raceDistance=21K,unit=km,placement=vdot-chart',
+      },
+    ];
+
+    for (const { event, payload, expectedDetail } of cases) {
+      trackEvent(event, payload);
+
+      const url = sendBeacon.mock.calls.at(-1)?.[0] as string;
+      expect(url).toMatch(/^\/events\/funnel\?/);
+      expect(url).not.toContain('runner@example.com');
+
+      const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+      expect(params.get('event')).toBe(event);
+      expect(params.get('locale')).toBe(String(payload.locale));
+      expect(params.get('path')).toBe('/en/vdot-calculator/');
+      expect(params.get('detail')).toBe(expectedDetail);
+    }
+
+    expect(sendBeacon).toHaveBeenCalledTimes(3);
+    expect(win.dataLayer).toHaveLength(3);
+    expect(dispatched).toHaveLength(3);
+  });
+
   it('does not double-beacon affiliate_click, support_click, or truelabs_click to /events/funnel', () => {
     const sendBeacon = vi.fn(() => true);
     const { win, dispatched, fetchMock } = mockBrowser({ sendBeacon });
@@ -650,6 +789,113 @@ describe('analytics', () => {
       expect(sendBeacon).toHaveBeenCalledTimes(1);
 
       cleanup();
+    });
+
+    it('observes header-support Buy Me a Coffee button and emits monetization_impression once', () => {
+      const sendBeacon = vi.fn((_url: string) => true);
+      mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      const headerCoffee = createMockElement({
+        block: 'header-support',
+        placement: 'header',
+      });
+      const root = {
+        querySelectorAll: vi.fn(() =>
+          headerCoffee.dataset.impressionSeen ? [] : [headerCoffee],
+        ),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(1);
+      expect(instances[0].observe).toHaveBeenCalledWith(headerCoffee);
+
+      instances[0].trigger([
+        {
+          target: headerCoffee as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 1,
+        },
+      ]);
+
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('event')).toBe('monetization_impression');
+      expect(params.get('locale')).toBe('en');
+      expect(params.get('path')).toBe('/en/plan/');
+      expect(params.get('detail')).toBe(
+        'block=header-support,placement=header',
+      );
+
+      cleanup();
+    });
+
+    it('stays active when initial targets are empty and observes blocks added before nsm:monetization-refresh', async () => {
+      const sendBeacon = vi.fn((_url: string) => true);
+      const { win, winListeners, docListeners } = mockBrowser({
+        pathname: '/en/5k-in-20-minutes/',
+        locale: 'en',
+        sendBeacon,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      let hydratedEl: MockElement | null = null;
+      const root = {
+        querySelectorAll: vi.fn(() =>
+          hydratedEl && !hydratedEl.dataset.impressionSeen ? [hydratedEl] : [],
+        ),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(0);
+      expect(winListeners.get('nsm:monetization-refresh')?.size).toBe(1);
+
+      // Simulate client:idle hydration mounting LivePreview support block
+      hydratedEl = createMockElement({
+        block: 'live-preview-support',
+        placement: 'live-preview',
+      });
+      win.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+      await Promise.resolve();
+
+      expect(instances).toHaveLength(1);
+      expect(instances[0].observe).toHaveBeenCalledWith(hydratedEl);
+
+      instances[0].trigger([
+        {
+          target: hydratedEl as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      expect(hydratedEl.dataset.impressionSeen).toBe('1');
+
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('event')).toBe('monetization_impression');
+      expect(params.get('detail')).toBe(
+        'block=live-preview-support,placement=live-preview',
+      );
+
+      // Subsequent refresh does not duplicate the impression
+      win.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+      await Promise.resolve();
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+
+      cleanup();
+      expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0);
+      expect(winListeners.get('nsm:plan-ready')?.size ?? 0).toBe(0);
+      expect(winListeners.get('nsm:monetization-refresh')?.size ?? 0).toBe(0);
     });
 
     it('excludes TrueLabs blocks by data attribute or .true-labs ancestor', () => {

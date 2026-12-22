@@ -1,6 +1,10 @@
 export type AnalyticsEvent =
   | 'training_form_start'
   | 'training_plan_generate'
+  | 'live_preview_compute'
+  | 'live_preview_tab_switch'
+  | 'live_preview_unit_toggle'
+  | 'live_preview_cta_click'
   | 'language_change'
   | 'plan_share'
   | 'plan_share_image'
@@ -8,6 +12,9 @@ export type AnalyticsEvent =
   | 'export_drawer_open'
   | 'plan_print'
   | 'monetization_impression'
+  | 'vdot_calculate'
+  | 'vdot_chart_expand'
+  | 'vdot_plan_click'
   | 'affiliate_click'
   | 'support_click'
   | 'truelabs_click';
@@ -27,6 +34,10 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
     'training_plan_generate',
     ['raceDistance', 'weeklyHours', 'hasMarathonDate', 'seoPage'],
   ],
+  ['live_preview_compute', ['raceDistance', 'weeklyHours', 'unit', 'seoPage']],
+  ['live_preview_tab_switch', ['tab', 'subTab', 'isSample', 'seoPage']],
+  ['live_preview_unit_toggle', ['unit', 'isSample', 'seoPage']],
+  ['live_preview_cta_click', ['tab', 'seoPage']],
   ['language_change', ['to']],
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
@@ -34,6 +45,9 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['export_drawer_open', ['tab']],
   ['plan_print', ['tab', 'weeklyHours']],
   ['monetization_impression', ['block', 'placement']],
+  ['vdot_calculate', ['raceDistance', 'unit', 'vdot']],
+  ['vdot_chart_expand', ['unit']],
+  ['vdot_plan_click', ['raceDistance', 'unit', 'placement']],
 ]);
 
 export const MONETIZATION_IMPRESSION_THRESHOLDS = [
@@ -125,11 +139,6 @@ export function observeMonetizationImpressions(
   const selector = '[data-monetization-block]:not([data-impression-seen])';
   let observer: IntersectionObserver | null = null;
 
-  const getTargets = () =>
-    Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
-      (el) => !isExcludedMonetizationBlock(el),
-    );
-
   const ensureObserver = () => {
     if (observer) return observer;
     observer = new IntersectionObserver(
@@ -160,8 +169,15 @@ export function observeMonetizationImpressions(
   };
 
   const refresh = () => {
-    const targets = getTargets();
-    if (targets.length === 0 && !observer) return;
+    const targets = Array.from(
+      root.querySelectorAll<HTMLElement>(selector),
+    ).filter((el) => !isExcludedMonetizationBlock(el));
+
+    if (targets.length === 0) {
+      observer?.disconnect();
+      return;
+    }
+
     const activeObserver = ensureObserver();
     activeObserver.disconnect();
     if (document.hidden) return;
@@ -170,20 +186,20 @@ export function observeMonetizationImpressions(
     }
   };
 
-  const onRefresh = () => queueMicrotask(refresh);
+  const scheduleRefresh = () => queueMicrotask(refresh);
 
   refresh();
   document.addEventListener('visibilitychange', refresh);
   if (typeof window !== 'undefined') {
-    window.addEventListener?.('nsm:plan-ready', onRefresh);
-    window.addEventListener?.('nsm:monetization-refresh', onRefresh);
+    window.addEventListener?.('nsm:plan-ready', scheduleRefresh);
+    window.addEventListener?.('nsm:monetization-refresh', scheduleRefresh);
   }
 
   return () => {
     document.removeEventListener('visibilitychange', refresh);
     if (typeof window !== 'undefined') {
-      window.removeEventListener?.('nsm:plan-ready', onRefresh);
-      window.removeEventListener?.('nsm:monetization-refresh', onRefresh);
+      window.removeEventListener?.('nsm:plan-ready', scheduleRefresh);
+      window.removeEventListener?.('nsm:monetization-refresh', scheduleRefresh);
     }
     observer?.disconnect();
   };

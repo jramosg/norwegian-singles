@@ -7,7 +7,11 @@ import {
   getEasyPaceRange,
   getSubTPaceRange,
 } from '../paces';
-import { getPlanByHours, type SubTSession } from '../training-plans';
+import {
+  buildAdaptedWeeklyPlan,
+  getPlanByHours,
+  type SubTSession,
+} from '../training-plans';
 import {
   REVERSE_TAPER_10K,
   REVERSE_TAPER_HALF,
@@ -651,6 +655,124 @@ it('starts on Sunday without moving the workouts to a different weekday', () => 
     dayOfWeek: 'tuesday',
     kind: 'subT',
     date: '2026-12-22',
+  });
+});
+
+describe('custom schedule propagation in taper and marathon exports', () => {
+  it('preserves rest days with zero phantom 30-min runs in 4-day taper exports', () => {
+    const scheduleOptions = { runDays: 4 as const };
+    const weekly4d = buildAdaptedWeeklyPlan(6, scheduleOptions);
+    const sessions = buildTaperSchedule(TAPER_10K, weekly4d, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      unit: 'km',
+      locale: 'en',
+      scheduleOptions,
+    });
+
+    // Mon (0), Fri (4), Sat (5) must be rest with durationMin 0
+    expect(sessions[0]).toMatchObject({
+      dayOfWeek: 'monday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[4]).toMatchObject({
+      dayOfWeek: 'friday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[5]).toMatchObject({
+      dayOfWeek: 'saturday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[6]).toMatchObject({
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+
+    const csv = generateCsv(sessions, 'en');
+    expect(csv).not.toContain('30 min');
+  });
+
+  it('supports Sunday weekStart and custom dayOrder in taper exports while keeping race on Sunday', () => {
+    const scheduleOptions = {
+      runDays: 5 as const,
+      dayOrder: [0, 2, 1, 3, 4, 5, 6],
+    };
+    const weekly = buildAdaptedWeeklyPlan(6, scheduleOptions);
+    const sessions = buildTaperSchedule(TAPER_10K, weekly, SAMPLE_PACES, {
+      startDate: '2026-12-20', // Sunday
+      unit: 'km',
+      locale: 'en',
+      scheduleOptions,
+    });
+
+    expect(sessions[0]).toMatchObject({
+      date: '2026-12-20',
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+    expect(sessions[1]).toMatchObject({
+      date: '2026-12-21',
+      dayOfWeek: 'monday',
+      kind: 'rest',
+    });
+    // Tue and Wed swapped: Tue is easy, Wed is subT
+    expect(sessions[2]).toMatchObject({
+      date: '2026-12-22',
+      dayOfWeek: 'tuesday',
+      kind: 'easy',
+    });
+    expect(sessions[3]).toMatchObject({
+      date: '2026-12-23',
+      dayOfWeek: 'wednesday',
+      kind: 'subT',
+    });
+  });
+
+  it('propagates runDays, longRunDay, and dayOrder into marathon build ICS and CSV exports while keeping marathon date anchored', () => {
+    const marathonDate = '2027-04-18'; // Sunday
+    const scheduleOptions = {
+      runDays: 4 as const,
+      longRunDay: 'saturday' as const,
+      dayOrder: [0, 2, 1, 3, 4, 5, 6],
+    };
+    const sessions = buildMarathonSchedule(SAMPLE_PACES, {
+      marathonDate,
+      weeklyHours: 6,
+      scheduleOptions,
+      unit: 'km',
+      locale: 'en',
+    });
+
+    expect(sessions).toHaveLength(15 * 7);
+    // Final day strictly anchored to marathonDate
+    expect(sessions.at(-1)).toMatchObject({
+      date: marathonDate,
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+
+    // Every week has exactly 4 active days and 3 rest days
+    for (let w = 1; w <= 15; w++) {
+      const weekSessions = sessions.filter((s) => s.week === w);
+      expect(weekSessions.filter((s) => s.kind !== 'rest')).toHaveLength(4);
+      expect(weekSessions.filter((s) => s.kind === 'rest')).toHaveLength(3);
+    }
+
+    // Week 1: Saturday is the long run (easy), Wednesday has swapped Tuesday Sub-T
+    const week1 = sessions.filter((s) => s.week === 1);
+    expect(week1.find((s) => s.dayOfWeek === 'saturday')?.kind).toBe('easy');
+    expect(week1.find((s) => s.dayOfWeek === 'wednesday')?.kind).toBe('subT');
+
+    // ICS and CSV serialize cleanly
+    const ics = generateIcs(sessions, {
+      scope: 'marathon_15w',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270418');
   });
 });
 
