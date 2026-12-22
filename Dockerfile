@@ -26,6 +26,7 @@ COPY --from=build /app/dist /usr/share/nginx/html
 RUN mv /usr/share/nginx/html/nginx-redirects.conf /etc/nginx/redirects.conf
 COPY nginx-security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN nginx -t
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
