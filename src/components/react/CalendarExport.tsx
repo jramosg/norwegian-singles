@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
-import { getPlanByHours, type WeeklyPlan } from '../../lib/training-plans';
+import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -9,11 +9,17 @@ import {
   buildMarathonSchedule,
   buildTaperSchedule,
   buildWeeklySchedule,
+  buildWorkoutEntryFilename,
+  downloadBinaryFile,
   downloadTextFile,
   generateCsv,
+  generateFitWorkout,
+  generateFitZip,
   generateIcs,
+  generateIntervalsIcuSchedule,
   generateIntervalsIcuWorkout,
   generateZwo,
+  generateZwoZip,
   getUpcomingMonday,
   type ExportScope,
   type ExportFormat,
@@ -70,17 +76,22 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [sunday, setSunday] = useState(() =>
     addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
-  const sundayFirst =
-    input.weekStart === 'sunday' && (scope === '1w' || scope === '6w');
+  const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
   const [startDate, setStart] = sundayFirst
     ? [sunday, setSunday]
     : [monday, setMonday];
   const startLabel = t(
     sundayFirst ? 'export.startSunday' : 'export.startMonday',
   );
+  const [mode, setMode] = useState<'all' | 'single'>('all');
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
   const marathon = scope === 'marathon_15w' && input.marathonDate;
+  const scheduleOptions = {
+    runDays: input.runDays,
+    longRunDay: input.longRunDay,
+    dayOrder: input.dayOrder,
+  };
   const options = { locale, unit, startDate };
   const valid =
     marathon ||
@@ -95,13 +106,17 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           weeklyHours: input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
+          scheduleOptions,
         })
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
             scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            getPlanByHours(input.weeklyHours),
+            weekly,
             paces,
-            options,
+            {
+              ...options,
+              scheduleOptions,
+            },
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
@@ -131,20 +146,56 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         generateCsv(sessions, locale),
         'text/csv;charset=utf-8',
       );
-    } else if (chosen?.workout) {
-      if (format === 'zwo')
+    } else if (format === 'intervals_icu_all') {
+      const text = generateIntervalsIcuSchedule(sessions, unit, locale);
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus(t('export.copied'));
+      } catch {
         downloadTextFile(
-          file + '-' + chosen.date + '.zwo',
+          file + '-intervals.txt',
+          text,
+          'text/plain;charset=utf-8',
+        );
+        setStatus(t('export.downloadedTxt'));
+      }
+    } else if (format === 'fit_zip' && workouts.length > 0) {
+      downloadBinaryFile(
+        file + '-fit.zip',
+        generateFitZip(sessions),
+        'application/zip',
+      );
+      setStatus(t('export.downloadedZip'));
+    } else if (format === 'zwo_zip' && workouts.length > 0) {
+      downloadBinaryFile(
+        file + '-zwo.zip',
+        generateZwoZip(sessions, unit),
+        'application/zip',
+      );
+      setStatus(t('export.downloadedZip'));
+    } else if (chosen?.workout) {
+      if (format === 'fit') {
+        downloadBinaryFile(
+          buildWorkoutEntryFilename(chosen, 'fit'),
+          generateFitWorkout(chosen.workout),
+          'application/vnd.ant.fit',
+        );
+        setStatus(t('export.downloadedFit'));
+      } else if (format === 'zwo') {
+        downloadTextFile(
+          buildWorkoutEntryFilename(chosen, 'zwo'),
           generateZwo(chosen.workout, unit),
           'application/xml;charset=utf-8',
         );
-      else {
+        setStatus(t('export.downloadedZwo'));
+      } else if (format === 'intervals_icu') {
         const text = generateIntervalsIcuWorkout(chosen.workout, unit);
         try {
           await navigator.clipboard.writeText(text);
           setStatus(t('export.copied'));
         } catch {
           downloadTextFile(file + '.txt', text, 'text/plain;charset=utf-8');
+          setStatus(t('export.downloadedTxt'));
         }
       }
     }
@@ -208,7 +259,35 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       {valid && (
         <details>
           <summary>{t('export.more')}</summary>
-          {chosen && (
+          {workouts.length > 0 && (
+            <div
+              className="calendar-mode"
+              role="group"
+              aria-label={t('export.mode')}
+            >
+              <button
+                type="button"
+                aria-pressed={mode === 'all'}
+                onClick={() => {
+                  setMode('all');
+                  setStatus('');
+                }}
+              >
+                {t('export.modeAll')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'single'}
+                onClick={() => {
+                  setMode('single');
+                  setStatus('');
+                }}
+              >
+                {t('export.modeSingle')}
+              </button>
+            </div>
+          )}
+          {mode === 'single' && chosen && (
             <label>
               {t('export.session')}
               <select
@@ -224,10 +303,26 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
             </label>
           )}
           <div className="calendar-other">
-            {chosen && (
+            {mode === 'all' && workouts.length > 0 && (
+              <>
+                <button type="button" onClick={() => save('intervals_icu_all')}>
+                  {t('export.intervalsAll')}
+                </button>
+                <button type="button" onClick={() => save('fit_zip')}>
+                  {t('export.downloadFitZip')}
+                </button>
+                <button type="button" onClick={() => save('zwo_zip')}>
+                  {t('export.downloadZwoZip')}
+                </button>
+              </>
+            )}
+            {mode === 'single' && chosen && (
               <>
                 <button type="button" onClick={() => save('intervals_icu')}>
                   {t('export.intervalsText')}
+                </button>
+                <button type="button" onClick={() => save('fit')}>
+                  {t('export.downloadFit')}
                 </button>
                 <button type="button" onClick={() => save('zwo')}>
                   {t('export.downloadZwo')}

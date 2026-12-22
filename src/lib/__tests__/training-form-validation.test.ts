@@ -23,6 +23,9 @@ const ALL_ERROR_CODES: PlanValidationErrorCode[] = [
   'INVALID_RACE_TIME',
   'RACE_PACE_OUT_OF_RANGE',
   'INVALID_RACE_DISTANCE',
+  'MISSING_THRESHOLD_PACE',
+  'INVALID_THRESHOLD_PACE',
+  'THRESHOLD_PACE_OUT_OF_RANGE',
   'INVALID_WEEKLY_HOURS',
   'PAST_MARATHON_DATE',
 ];
@@ -198,6 +201,72 @@ describe('validateTrainingFormInput', () => {
     expect(res.errors).toEqual({});
     expect(res.firstInvalidField).toBeNull();
   });
+
+  it('validates threshold mode missing, malformed, out-of-range, and valid paces', () => {
+    const base = {
+      inputMode: 'threshold' as const,
+      raceDistance: '5K' as const,
+      raceTime: '',
+      customDistanceRaw: '',
+      customDistanceUnit: 'km' as const,
+      weeklyHoursRaw: '6',
+      marathonDate: '',
+      now: fixedNow,
+    };
+
+    const missing = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '',
+      thresholdPaceUnit: 'km',
+    });
+    expect(missing.errors).toEqual({ thresholdPace: 'MISSING_THRESHOLD_PACE' });
+    expect(missing.firstInvalidField).toBe('thresholdPace');
+
+    const malformed = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '4:99',
+      thresholdPaceUnit: 'km',
+    });
+    expect(malformed.errors).toEqual({
+      thresholdPace: 'INVALID_THRESHOLD_PACE',
+    });
+    expect(malformed.firstInvalidField).toBe('thresholdPace');
+
+    const tooFast = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '1:50',
+      thresholdPaceUnit: 'km',
+    });
+    expect(tooFast.errors).toEqual({
+      thresholdPace: 'THRESHOLD_PACE_OUT_OF_RANGE',
+    });
+    expect(tooFast.firstInvalidField).toBe('thresholdPace');
+
+    const tooSlowMile = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '25:00',
+      thresholdPaceUnit: 'mile',
+    });
+    expect(tooSlowMile.errors).toEqual({
+      thresholdPace: 'THRESHOLD_PACE_OUT_OF_RANGE',
+    });
+
+    const validKm = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+    });
+    expect(validKm.errors).toEqual({});
+    expect(validKm.firstInvalidField).toBeNull();
+
+    const validMile = validateTrainingFormInput({
+      ...base,
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+    });
+    expect(validMile.errors).toEqual({});
+    expect(validMile.firstInvalidField).toBeNull();
+  });
 });
 
 describe('focusFirstInvalidField', () => {
@@ -228,6 +297,11 @@ describe('focusFirstInvalidField', () => {
     expect(mapErrorCodeToField('INVALID_RACE_TIME')).toBe('raceTime');
     expect(mapErrorCodeToField('RACE_PACE_OUT_OF_RANGE')).toBe('raceTime');
     expect(mapErrorCodeToField('INVALID_RACE_DISTANCE')).toBe('customDistance');
+    expect(mapErrorCodeToField('MISSING_THRESHOLD_PACE')).toBe('thresholdPace');
+    expect(mapErrorCodeToField('INVALID_THRESHOLD_PACE')).toBe('thresholdPace');
+    expect(mapErrorCodeToField('THRESHOLD_PACE_OUT_OF_RANGE')).toBe(
+      'thresholdPace',
+    );
     expect(mapErrorCodeToField('PAST_MARATHON_DATE')).toBe('marathonDate');
   });
 });

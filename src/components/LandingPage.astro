@@ -5,6 +5,7 @@ import TrainingForm from './react/TrainingForm';
 import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
 import ThresholdChart from './ThresholdChart.astro';
+import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
 import GearStrip from './GearStrip.astro';
@@ -1252,6 +1253,10 @@ const sessionShapes = [
 
     <div class="container landing-support">
       {showGearStrip && <GearStrip locale={locale} placement="landing-strip" />}
+      <RetestSignup
+        locale={locale}
+        placement={isSeoLanding ? 'seo-article' : 'homepage'}
+      />
       <SupportCard locale={locale} placement="landing" />
     </div>
 

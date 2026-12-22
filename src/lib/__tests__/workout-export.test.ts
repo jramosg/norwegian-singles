@@ -7,7 +7,11 @@ import {
   getEasyPaceRange,
   getSubTPaceRange,
 } from '../paces';
-import { getPlanByHours, type SubTSession } from '../training-plans';
+import {
+  buildAdaptedWeeklyPlan,
+  getPlanByHours,
+  type SubTSession,
+} from '../training-plans';
 import {
   REVERSE_TAPER_10K,
   REVERSE_TAPER_HALF,
@@ -27,18 +31,37 @@ import {
   buildSubTStructuredWorkout,
   buildTaperSchedule,
   buildWeeklySchedule,
+  buildWorkoutEntryFilename,
   foldIcsLine,
   formatIsoDate,
   generateCsv,
+  generateFitWorkout,
+  generateFitZip,
   generateIcs,
   generateIntervalsIcuSchedule,
   generateIntervalsIcuWorkout,
   generateZwo,
+  generateZwoZip,
   getSessionStepBreakdown,
   getUpcomingMonday,
   selectPrimaryWorkoutForZwo,
   splitWarmupCooldownSec,
 } from '../workout-export';
+import {
+  FIT_DURATION_DISTANCE,
+  FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT,
+  FIT_DURATION_TIME,
+  FIT_INTENSITY_ACTIVE,
+  FIT_INTENSITY_COOLDOWN,
+  FIT_INTENSITY_REST,
+  FIT_INTENSITY_WARMUP,
+  FIT_TARGET_OPEN,
+  FIT_TARGET_SPEED,
+  fitCrc16,
+  paceSecPerKmToMmPerSec,
+  paceToSpeedRangeMmPerSec,
+} from '../fit-workout';
+import { crc32 } from '../zip-writer';
 
 const SAMPLE_PACES: TrainingPaces = {
   fiveKSeconds: 20 * 60, // 20:00 5K
@@ -475,6 +498,502 @@ it('starts on Sunday without moving the workouts to a different weekday', () => 
     dayOfWeek: 'tuesday',
     kind: 'subT',
     date: '2026-12-22',
+  });
+});
+
+interface DecodedFitMessage {
+  globalMesgNum: number;
+  fields: Map<number, number | string>;
+}
+
+function decodeFitFile(bytes: Uint8Array): {
+  headerSize: number;
+  protocolVersion: number;
+  dataSize: number;
+  magic: string;
+  headerCrc: number;
+  computedHeaderCrc: number;
+  fileCrc: number;
+  computedFileCrc: number;
+  messages: DecodedFitMessage[];
+} {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerSize = bytes[0];
+  const protocolVersion = bytes[1];
+  const dataSize = view.getUint32(4, true);
+  const magic = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+  const headerCrc = view.getUint16(12, true);
+  const computedHeaderCrc = fitCrc16(bytes, 0, 12);
+  const fileCrc = view.getUint16(headerSize + dataSize, true);
+  const computedFileCrc = fitCrc16(bytes, 0, headerSize + dataSize);
+
+  const defs = new Map<
+    number,
+    {
+      globalMesgNum: number;
+      fields: Array<{ num: number; size: number; baseType: number }>;
+    }
+  >();
+  const messages: DecodedFitMessage[] = [];
+  const decoder = new TextDecoder();
+
+  let offset = headerSize;
+  const end = headerSize + dataSize;
+  while (offset < end) {
+    const recordHeader = bytes[offset++];
+    const isDefinition = (recordHeader & 0x40) !== 0;
+    const localNum = recordHeader & 0x0f;
+    if (isDefinition) {
+      offset++; // reserved
+      const arch = bytes[offset++];
+      expect(arch).toBe(0);
+      const globalMesgNum = view.getUint16(offset, true);
+      offset += 2;
+      const fieldCount = bytes[offset++];
+      const fields: Array<{ num: number; size: number; baseType: number }> = [];
+      for (let i = 0; i < fieldCount; i++) {
+        fields.push({
+          num: bytes[offset++],
+          size: bytes[offset++],
+          baseType: bytes[offset++],
+        });
+      }
+      defs.set(localNum, { globalMesgNum, fields });
+    } else {
+      const def = defs.get(localNum);
+      expect(def).toBeDefined();
+      const fields = new Map<number, number | string>();
+      for (const f of def!.fields) {
+        if (f.baseType === 0x07) {
+          const slice = bytes.subarray(offset, offset + f.size);
+          const nullIdx = slice.indexOf(0);
+          fields.set(
+            f.num,
+            decoder.decode(nullIdx >= 0 ? slice.subarray(0, nullIdx) : slice),
+          );
+        } else if (f.size === 1) {
+          fields.set(f.num, bytes[offset]);
+        } else if (f.size === 2) {
+          fields.set(f.num, view.getUint16(offset, true));
+        } else if (f.size === 4) {
+          fields.set(f.num, view.getUint32(offset, true));
+        }
+        offset += f.size;
+      }
+      messages.push({ globalMesgNum: def!.globalMesgNum, fields });
+    }
+  }
+
+  return {
+    headerSize,
+    protocolVersion,
+    dataSize,
+    magic,
+    headerCrc,
+    computedHeaderCrc,
+    fileCrc,
+    computedFileCrc,
+    messages,
+  };
+}
+
+function decodeZipArchive(bytes: Uint8Array): Array<{
+  name: string;
+  data: Uint8Array;
+  crc: number;
+  computedCrc: number;
+}> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder();
+
+  const eocdOffset = bytes.length - 22;
+  expect(view.getUint32(eocdOffset, true)).toBe(0x06054b50);
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+
+  const entries: Array<{
+    name: string;
+    data: Uint8Array;
+    crc: number;
+    computedCrc: number;
+  }> = [];
+
+  let offset = cdOffset;
+  for (let i = 0; i < totalEntries; i++) {
+    expect(view.getUint32(offset, true)).toBe(0x02014b50);
+    const method = view.getUint16(offset + 10, true);
+    expect(method).toBe(0); // STORE
+    const crc = view.getUint32(offset + 16, true);
+    const compSize = view.getUint32(offset + 20, true);
+    const uncompSize = view.getUint32(offset + 24, true);
+    expect(compSize).toBe(uncompSize);
+    const nameLen = view.getUint16(offset + 28, true);
+    const extraLen = view.getUint16(offset + 30, true);
+    const commentLen = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = decoder.decode(
+      bytes.subarray(offset + 46, offset + 46 + nameLen),
+    );
+    offset += 46 + nameLen + extraLen + commentLen;
+
+    // Validate matching local file header
+    expect(view.getUint32(localOffset, true)).toBe(0x04034b50);
+    const localNameLen = view.getUint16(localOffset + 26, true);
+    const localExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    const data = bytes.slice(dataStart, dataStart + uncompSize);
+
+    entries.push({
+      name,
+      data,
+      crc,
+      computedCrc: crc32(data),
+    });
+  }
+
+  return entries;
+}
+
+describe('native FIT binary workout export', () => {
+  it('encodes valid FIT header, CRCs, file_id, workout, and repeat steps for time-based Sub-T sessions', () => {
+    const plan6h = getPlanByHours(6);
+    const tuesday = plan6h.days[1] as SubTSession;
+    const workout = buildSubTStructuredWorkout(
+      tuesday,
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    const fitBytes = generateFitWorkout(workout, {
+      timestamp: new Date('2026-12-21T08:00:00Z'),
+    });
+
+    const decoded = decodeFitFile(fitBytes);
+    expect(decoded.headerSize).toBe(14);
+    expect(decoded.protocolVersion).toBe(0x10);
+    expect(decoded.magic).toBe('.FIT');
+    expect(decoded.dataSize).toBe(fitBytes.length - 16);
+    expect(decoded.headerCrc).toBe(decoded.computedHeaderCrc);
+    expect(decoded.fileCrc).toBe(decoded.computedFileCrc);
+
+    const fileId = decoded.messages.find((m) => m.globalMesgNum === 0);
+    expect(fileId?.fields.get(0)).toBe(5); // workout file type
+
+    const workoutMesg = decoded.messages.find((m) => m.globalMesgNum === 26);
+    expect(workoutMesg?.fields.get(4)).toBe(1); // running
+    expect(workoutMesg?.fields.get(8)).toBe(workout.title);
+
+    const steps = decoded.messages.filter((m) => m.globalMesgNum === 27);
+    // warmup + active work + recovery + repeat + cooldown = 5 steps
+    expect(steps).toHaveLength(5);
+    expect(workoutMesg?.fields.get(6)).toBe(5);
+
+    // Warmup
+    expect(steps[0].fields.get(1)).toBe(FIT_DURATION_TIME);
+    expect(steps[0].fields.get(2)).toBe(workout.warmupSec * 1000);
+    expect(steps[0].fields.get(3)).toBe(FIT_TARGET_SPEED);
+    expect(steps[0].fields.get(7)).toBe(FIT_INTENSITY_WARMUP);
+
+    // Active work
+    expect(steps[1].fields.get(1)).toBe(FIT_DURATION_TIME);
+    expect(steps[1].fields.get(2)).toBe(workout.repDurationSec! * 1000);
+    expect(steps[1].fields.get(3)).toBe(FIT_TARGET_SPEED);
+    expect(steps[1].fields.get(7)).toBe(FIT_INTENSITY_ACTIVE);
+
+    // Recovery
+    expect(steps[2].fields.get(1)).toBe(FIT_DURATION_TIME);
+    expect(steps[2].fields.get(2)).toBe(workout.recoverySec * 1000);
+    expect(steps[2].fields.get(3)).toBe(FIT_TARGET_OPEN);
+    expect(steps[2].fields.get(7)).toBe(FIT_INTENSITY_REST);
+
+    // Repeat step loops back to step index 1 (active work) for workout.reps times
+    expect(steps[3].fields.get(1)).toBe(FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT);
+    expect(steps[3].fields.get(2)).toBe(1);
+    expect(steps[3].fields.get(4)).toBe(workout.reps);
+
+    // Cooldown
+    expect(steps[4].fields.get(1)).toBe(FIT_DURATION_TIME);
+    expect(steps[4].fields.get(2)).toBe(workout.cooldownSec * 1000);
+    expect(steps[4].fields.get(3)).toBe(FIT_TARGET_SPEED);
+    expect(steps[4].fields.get(7)).toBe(FIT_INTENSITY_COOLDOWN);
+  });
+
+  it('encodes distance targets and identical SI mm/s speed targets for km and mile units', () => {
+    const kmSessions = buildMarathonSchedule(SAMPLE_PACES, {
+      marathonDate: '2027-04-18',
+      unit: 'km',
+      locale: 'en',
+    });
+    const miSessions = buildMarathonSchedule(SAMPLE_PACES, {
+      marathonDate: '2027-04-18',
+      unit: 'mile',
+      locale: 'en',
+    });
+
+    const kmMp = kmSessions.find((s) => s.kind === 'marathon_specific')!;
+    const miMp = miSessions.find((s) => s.kind === 'marathon_specific')!;
+    const expectedMmPerSec = paceSecPerKmToMmPerSec(SAMPLE_PACES.marathonPace);
+    const expectedRange = paceToSpeedRangeMmPerSec(
+      SAMPLE_PACES.marathonPace,
+      5,
+    );
+
+    expect(expectedMmPerSec).toBe(Math.round(1_000_000 / 274));
+    expect(expectedRange.low).toBeLessThan(expectedMmPerSec);
+    expect(expectedRange.high).toBeGreaterThan(expectedMmPerSec);
+
+    const kmDecoded = decodeFitFile(generateFitWorkout(kmMp.workout!));
+    const miDecoded = decodeFitFile(generateFitWorkout(miMp.workout!));
+
+    const kmWork = kmDecoded.messages.filter((m) => m.globalMesgNum === 27)[1];
+    const miWork = miDecoded.messages.filter((m) => m.globalMesgNum === 27)[1];
+
+    expect(kmWork.fields.get(1)).toBe(FIT_DURATION_DISTANCE);
+    expect(kmWork.fields.get(2)).toBe(5000 * 100); // 5000m in cm
+    expect(kmWork.fields.get(5)).toBe(expectedRange.low);
+    expect(kmWork.fields.get(6)).toBe(expectedRange.high);
+
+    // FIT speed & distance targets are SI units, so km and mile produce identical targets
+    expect(miWork.fields.get(1)).toBe(FIT_DURATION_DISTANCE);
+    expect(miWork.fields.get(2)).toBe(kmWork.fields.get(2));
+    expect(miWork.fields.get(5)).toBe(kmWork.fields.get(5));
+    expect(miWork.fields.get(6)).toBe(kmWork.fields.get(6));
+  });
+
+  it('omits repeat step for single-rep workouts and easy runs', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const easySession = sessions.find((s) => s.kind === 'easy')!;
+    const decoded = decodeFitFile(generateFitWorkout(easySession.workout!));
+    const steps = decoded.messages.filter((m) => m.globalMesgNum === 27);
+    expect(steps).toHaveLength(1);
+    expect(steps[0].fields.get(1)).toBe(FIT_DURATION_TIME);
+    expect(steps[0].fields.get(7)).toBe(FIT_INTENSITY_ACTIVE);
+  });
+});
+
+describe('ZIP bundle export for FIT and ZWO', () => {
+  it('packages valid FIT and ZWO ZIP archives with unique AM/PM filenames on double days', () => {
+    const plan9h = getPlanByHours(9);
+    const sessions = buildWeeklySchedule(plan9h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const fixedDate = new Date('2026-12-21T08:00:00Z');
+
+    const fitZip = generateFitZip(sessions, fixedDate);
+    const fitEntries = decodeZipArchive(fitZip);
+    expect(fitEntries).toHaveLength(10);
+    expect(new Set(fitEntries.map((e) => e.name)).size).toBe(10);
+
+    const wedEntries = fitEntries.filter((e) =>
+      e.name.startsWith('2026-12-23-'),
+    );
+    expect(wedEntries).toHaveLength(2);
+    expect(wedEntries[0].name).toContain('2026-12-23-AM-');
+    expect(wedEntries[1].name).toContain('2026-12-23-PM-');
+
+    for (const entry of fitEntries) {
+      expect(entry.name.endsWith('.fit')).toBe(true);
+      expect(entry.crc).toBe(entry.computedCrc);
+      const fit = decodeFitFile(entry.data);
+      expect(fit.magic).toBe('.FIT');
+      expect(fit.headerCrc).toBe(fit.computedHeaderCrc);
+      expect(fit.fileCrc).toBe(fit.computedFileCrc);
+    }
+
+    const zwoZip = generateZwoZip(sessions, 'mile', fixedDate);
+    const zwoEntries = decodeZipArchive(zwoZip);
+    expect(zwoEntries).toHaveLength(10);
+    expect(new Set(zwoEntries.map((e) => e.name)).size).toBe(10);
+
+    const decoder = new TextDecoder();
+    for (const entry of zwoEntries) {
+      expect(entry.name.endsWith('.zwo')).toBe(true);
+      expect(entry.crc).toBe(entry.computedCrc);
+      const xml = decoder.decode(entry.data);
+      expect(xml).toContain('<workout_file>');
+      expect(xml).toContain('/mi');
+    }
+  });
+
+  it('skips rest days and produces deterministic URL-safe filenames across locales', () => {
+    const plan45 = getPlanByHours(4.5);
+    const sessions = buildWeeklySchedule(plan45, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'ko',
+    });
+    const workoutCount = sessions.filter((s) => s.workout).length;
+    expect(workoutCount).toBeLessThan(sessions.length);
+
+    const fitEntries = decodeZipArchive(generateFitZip(sessions));
+    expect(fitEntries).toHaveLength(workoutCount);
+    for (const entry of fitEntries) {
+      expect(entry.name).toMatch(
+        /^\d{4}-\d{2}-\d{2}(?:-(?:AM|PM))?-[a-z0-9-]+\.fit$/,
+      );
+    }
+
+    expect(
+      buildWorkoutEntryFilename(
+        { date: '2026-12-22', title: '3 × 10 min' },
+        'fit',
+      ),
+    ).toBe('2026-12-22-3-x-10-min.fit');
+  });
+});
+
+describe('new export translation keys across all 7 locales', () => {
+  const keys = [
+    'export.mode',
+    'export.modeAll',
+    'export.modeSingle',
+    'export.intervalsAll',
+    'export.downloadFit',
+    'export.downloadFitZip',
+    'export.downloadZwoZip',
+    'export.downloadedZip',
+    'export.downloadedFit',
+    'export.downloadedZwo',
+    'export.downloadedTxt',
+  ] as const;
+
+  it.each(locales as Locale[])(
+    'provides non-empty export translations for %s',
+    (locale) => {
+      for (const key of keys) {
+        const value = t(locale, key);
+        expect(value, `${locale}:${key}`).toBeTruthy();
+        expect(value.trim(), `${locale}:${key}`).not.toBe('');
+      }
+    },
+  );
+});
+
+describe('custom schedule propagation in taper and marathon exports', () => {
+  it('preserves rest days with zero phantom 30-min runs in 4-day taper exports', () => {
+    const scheduleOptions = { runDays: 4 as const };
+    const weekly4d = buildAdaptedWeeklyPlan(6, scheduleOptions);
+    const sessions = buildTaperSchedule(TAPER_10K, weekly4d, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      unit: 'km',
+      locale: 'en',
+      scheduleOptions,
+    });
+
+    // Mon (0), Fri (4), Sat (5) must be rest with durationMin 0
+    expect(sessions[0]).toMatchObject({
+      dayOfWeek: 'monday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[4]).toMatchObject({
+      dayOfWeek: 'friday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[5]).toMatchObject({
+      dayOfWeek: 'saturday',
+      kind: 'rest',
+      durationMin: 0,
+    });
+    expect(sessions[6]).toMatchObject({
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+
+    const csv = generateCsv(sessions, 'en');
+    expect(csv).not.toContain('30 min');
+  });
+
+  it('supports Sunday weekStart and custom dayOrder in taper exports while keeping race on Sunday', () => {
+    const scheduleOptions = {
+      runDays: 5 as const,
+      dayOrder: [0, 2, 1, 3, 4, 5, 6],
+    };
+    const weekly = buildAdaptedWeeklyPlan(6, scheduleOptions);
+    const sessions = buildTaperSchedule(TAPER_10K, weekly, SAMPLE_PACES, {
+      startDate: '2026-12-20', // Sunday
+      unit: 'km',
+      locale: 'en',
+      scheduleOptions,
+    });
+
+    expect(sessions[0]).toMatchObject({
+      date: '2026-12-20',
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+    expect(sessions[1]).toMatchObject({
+      date: '2026-12-21',
+      dayOfWeek: 'monday',
+      kind: 'rest',
+    });
+    // Tue and Wed swapped: Tue is easy, Wed is subT
+    expect(sessions[2]).toMatchObject({
+      date: '2026-12-22',
+      dayOfWeek: 'tuesday',
+      kind: 'easy',
+    });
+    expect(sessions[3]).toMatchObject({
+      date: '2026-12-23',
+      dayOfWeek: 'wednesday',
+      kind: 'subT',
+    });
+  });
+
+  it('propagates runDays, longRunDay, and dayOrder into marathon build ICS and CSV exports while keeping marathon date anchored', () => {
+    const marathonDate = '2027-04-18'; // Sunday
+    const scheduleOptions = {
+      runDays: 4 as const,
+      longRunDay: 'saturday' as const,
+      dayOrder: [0, 2, 1, 3, 4, 5, 6],
+    };
+    const sessions = buildMarathonSchedule(SAMPLE_PACES, {
+      marathonDate,
+      weeklyHours: 6,
+      scheduleOptions,
+      unit: 'km',
+      locale: 'en',
+    });
+
+    expect(sessions).toHaveLength(15 * 7);
+    // Final day strictly anchored to marathonDate
+    expect(sessions.at(-1)).toMatchObject({
+      date: marathonDate,
+      dayOfWeek: 'sunday',
+      kind: 'race',
+    });
+
+    // Every week has exactly 4 active days and 3 rest days
+    for (let w = 1; w <= 15; w++) {
+      const weekSessions = sessions.filter((s) => s.week === w);
+      expect(weekSessions.filter((s) => s.kind !== 'rest')).toHaveLength(4);
+      expect(weekSessions.filter((s) => s.kind === 'rest')).toHaveLength(3);
+    }
+
+    // Week 1: Saturday is the long run (easy), Wednesday has swapped Tuesday Sub-T
+    const week1 = sessions.filter((s) => s.week === 1);
+    expect(week1.find((s) => s.dayOfWeek === 'saturday')?.kind).toBe('easy');
+    expect(week1.find((s) => s.dayOfWeek === 'wednesday')?.kind).toBe('subT');
+
+    // ICS and CSV serialize cleanly
+    const ics = generateIcs(sessions, {
+      scope: 'marathon_15w',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270418');
   });
 });
 

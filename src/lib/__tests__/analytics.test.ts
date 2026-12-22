@@ -791,6 +791,52 @@ describe('analytics', () => {
       cleanup();
     });
 
+    it('observes header-support Buy Me a Coffee button and emits monetization_impression once', () => {
+      const sendBeacon = vi.fn((_url: string) => true);
+      mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      const headerCoffee = createMockElement({
+        block: 'header-support',
+        placement: 'header',
+      });
+      const root = {
+        querySelectorAll: vi.fn(() =>
+          headerCoffee.dataset.impressionSeen ? [] : [headerCoffee],
+        ),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(1);
+      expect(instances[0].observe).toHaveBeenCalledWith(headerCoffee);
+
+      instances[0].trigger([
+        {
+          target: headerCoffee as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 1,
+        },
+      ]);
+
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('event')).toBe('monetization_impression');
+      expect(params.get('locale')).toBe('en');
+      expect(params.get('path')).toBe('/en/plan/');
+      expect(params.get('detail')).toBe(
+        'block=header-support,placement=header',
+      );
+
+      cleanup();
+    });
+
     it('stays active when initial targets are empty and observes blocks added before nsm:monetization-refresh', async () => {
       const sendBeacon = vi.fn((_url: string) => true);
       const { win, winListeners, docListeners } = mockBrowser({

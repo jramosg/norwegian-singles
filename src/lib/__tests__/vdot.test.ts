@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculate5KFromThresholdPace,
   calculateVDOT,
+  calculateVDOTFromThresholdPace,
   estimateRaceTime,
   formatPace,
   formatTime,
@@ -229,5 +231,34 @@ describe('time formatting rounding', () => {
   it('carries rounded seconds for mile paces', () => {
     // 186.13 s/km * 1.60934 = 299.55 s/mi
     expect(formatPace(186.13, 'mile')).toBe('5:00');
+  });
+});
+
+describe('reverse-VDOT threshold pace solver', () => {
+  it.each([
+    { label: 'slow VDOT (< 39)', vdot: 30.8 },
+    { label: 'near slow limit (< 39)', vdot: 37.9 },
+    { label: 'at slow limit (39)', vdot: 39.0 },
+    { label: 'medium VDOT (49.8)', vdot: 49.8 },
+    { label: 'high VDOT (66.3)', vdot: 66.3 },
+    { label: 'elite VDOT (76.5)', vdot: 76.5 },
+  ])(
+    'inverts getTrainingPacesFromVDOT().threshold accurately for $label',
+    ({ vdot }) => {
+      const thresholdSecPerKm = getTrainingPacesFromVDOT(vdot).threshold;
+      const recoveredVdot = calculateVDOTFromThresholdPace(thresholdSecPerKm);
+      expect(recoveredVdot).toBeCloseTo(vdot, 1);
+
+      const recovered5K = calculate5KFromThresholdPace(thresholdSecPerKm);
+      const expected5K = estimateRaceTime(vdot, '5K');
+      expect(Math.abs(recovered5K - expected5K)).toBeLessThanOrEqual(2);
+    },
+  );
+
+  it('returns NaN for invalid threshold paces', () => {
+    expect(calculateVDOTFromThresholdPace(0)).toBeNaN();
+    expect(calculateVDOTFromThresholdPace(-200)).toBeNaN();
+    expect(calculateVDOTFromThresholdPace(Number.NaN)).toBeNaN();
+    expect(calculate5KFromThresholdPace(0)).toBeNaN();
   });
 });
