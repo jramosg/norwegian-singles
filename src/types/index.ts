@@ -15,6 +15,7 @@ export type Distance =
 export type RaceDistance = Distance | 'custom';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
+export type DisplayMode = 'road' | 'treadmill';
 export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
@@ -68,6 +69,21 @@ export interface UserInput {
   dayOrder?: number[];
 }
 
+/** Target pace range in seconds per km (min = faster bound, max = slower bound). */
+export interface PaceRange {
+  minSecPerKm: number;
+  maxSecPerKm: number;
+}
+
+/** Deterministic pace ranges for all NSA training zones. */
+export interface TrainingPaceRanges {
+  rep3min: PaceRange;
+  rep6min: PaceRange;
+  rep10min: PaceRange;
+  easy: PaceRange;
+  marathonPace: PaceRange;
+}
+
 /** Resolved NSA/NSM-style training paces. */
 export interface TrainingPaces {
   /** 5K time used for the lookup (seconds) */
@@ -82,6 +98,8 @@ export interface TrainingPaces {
   easy: number;
   /** Estimated marathon race pace (s/km) — used in taper/recovery sessions */
   marathonPace: number;
+  /** Optional target pace ranges per zone (derived when absent on legacy plans) */
+  ranges?: TrainingPaceRanges;
 }
 
 /** Local workout completion log keyed by ISO week and marathon build week */
