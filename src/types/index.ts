@@ -13,6 +13,7 @@ export type Distance =
   | '1600M'
   | '1500M';
 export type RaceDistance = Distance | 'custom';
+export type FitnessInputMode = 'race' | 'threshold';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
 export type TaperTargetRace = '5k' | '10k' | 'half' | 'marathon';
@@ -39,6 +40,8 @@ export const MIN_CUSTOM_DISTANCE_METERS = 800;
 
 /** User input from the form */
 export interface UserInput {
+  /** Fitness input mode ('race' by default when omitted). */
+  inputMode?: FitnessInputMode;
   /** Primary race distance for the entered result. */
   raceDistance?: RaceDistance;
   /** Race time for raceDistance as "mm:ss" or "h:mm:ss". */
@@ -49,6 +52,10 @@ export interface UserInput {
   customDistanceUnit?: Unit;
   /** Legacy custom race distance in kilometers. */
   customDistanceKm?: number;
+  /** Lactate threshold (LT2) pace as "mm:ss", used when inputMode is 'threshold'. */
+  thresholdPace?: string;
+  /** Unit for thresholdPace ('km' or 'mile'), defaults to unit when omitted. */
+  thresholdPaceUnit?: Unit;
   /** 5K race time as "mm:ss" (preferred for pace lookup) */
   time5K?: string;
   /** 10K race time as "mm:ss" or "h:mm:ss" (will estimate 5K) */

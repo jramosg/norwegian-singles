@@ -1,4 +1,4 @@
-import type { Distance, Locale, RaceDistance } from '../types';
+import type { Distance, Locale, RaceDistance, Unit } from '../types';
 import type { PlanValidationErrorCode } from '../lib/race-validation';
 
 const DISTANCE_TIME_EXAMPLES: Record<Distance, { fast: string; slow: string }> =
@@ -124,9 +124,17 @@ interface LocalizedErrorTemplates {
   RACE_PACE_OUT_OF_RANGE: string;
   RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE: string;
   INVALID_RACE_DISTANCE: string;
+  MISSING_THRESHOLD_PACE: string;
+  INVALID_THRESHOLD_PACE: string;
+  THRESHOLD_PACE_OUT_OF_RANGE: string;
   INVALID_WEEKLY_HOURS: string;
   PAST_MARATHON_DATE: string;
 }
+
+const THRESHOLD_PACE_EXAMPLES: Record<Unit, { fast: string; slow: string }> = {
+  km: { fast: '3:45/km', slow: '5:30/km' },
+  mile: { fast: '6:00/mi', slow: '8:50/mi' },
+};
 
 const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
   en: {
@@ -136,6 +144,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Enter a realistic {distance} time (for example, {fast} or {slow}).',
     INVALID_RACE_DISTANCE: 'Enter a valid custom distance.',
+    MISSING_THRESHOLD_PACE: 'Enter your threshold pace.',
+    INVALID_THRESHOLD_PACE: 'Invalid pace format. Use mm:ss.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Enter a realistic threshold pace (for example, {fast} or {slow}).',
     INVALID_WEEKLY_HOURS: 'Enter between 4.5 and 9 hours per week.',
     PAST_MARATHON_DATE: 'Choose today or a future marathon date.',
   },
@@ -147,6 +159,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Inserisci un tempo realistico per {distance} (ad esempio, {fast} o {slow}).',
     INVALID_RACE_DISTANCE: 'Inserisci una distanza personalizzata valida.',
+    MISSING_THRESHOLD_PACE: 'Inserisci il tuo ritmo di soglia.',
+    INVALID_THRESHOLD_PACE: 'Formato del ritmo non valido. Usa mm:ss.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Inserisci un ritmo di soglia realistico (ad esempio, {fast} o {slow}).',
     INVALID_WEEKLY_HOURS: 'Inserisci tra 4,5 e 9 ore a settimana.',
     PAST_MARATHON_DATE:
       'Scegli la data di oggi o una data futura per la maratona.',
@@ -159,6 +175,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Informe um tempo realista para {distance} (por exemplo, {fast} ou {slow}).',
     INVALID_RACE_DISTANCE: 'Informe uma distância personalizada válida.',
+    MISSING_THRESHOLD_PACE: 'Informe seu ritmo de limiar.',
+    INVALID_THRESHOLD_PACE: 'Formato de ritmo inválido. Use mm:ss.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Informe um ritmo de limiar realista (por exemplo, {fast} ou {slow}).',
     INVALID_WEEKLY_HOURS: 'Informe entre 4,5 e 9 horas por semana.',
     PAST_MARATHON_DATE:
       'Escolha a data de hoje ou uma data futura para a maratona.',
@@ -170,6 +190,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Introduce un tiempo realista para {distance} (por ejemplo, {fast} o {slow}).',
     INVALID_RACE_DISTANCE: 'Introduce una distancia personalizada válida.',
+    MISSING_THRESHOLD_PACE: 'Introduce tu ritmo de umbral.',
+    INVALID_THRESHOLD_PACE: 'Formato de ritmo no válido. Usa mm:ss.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Introduce un ritmo de umbral realista (por ejemplo, {fast} o {slow}).',
     INVALID_WEEKLY_HOURS: 'Introduce entre 4,5 y 9 horas semanales.',
     PAST_MARATHON_DATE: 'Elige hoy o una fecha futura para el maratón.',
   },
@@ -181,6 +205,11 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       '현실적인 {distance} 기록을 입력하세요(예: {fast} 또는 {slow}).',
     INVALID_RACE_DISTANCE: '올바른 사용자 지정 거리를 입력하세요.',
+    MISSING_THRESHOLD_PACE: '역치 페이스를 입력하세요.',
+    INVALID_THRESHOLD_PACE:
+      '페이스 형식이 올바르지 않습니다. mm:ss 형식을 사용하세요.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      '현실적인 역치 페이스를 입력하세요(예: {fast} 또는 {slow}).',
     INVALID_WEEKLY_HOURS: '주당 4.5시간에서 9시간 사이로 입력하세요.',
     PAST_MARATHON_DATE: '오늘 또는 이후의 마라톤 날짜를 선택하세요.',
   },
@@ -192,6 +221,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Gib eine realistische {distance}-Zeit ein (z. B. {fast} oder {slow}).',
     INVALID_RACE_DISTANCE: 'Gib eine gültige eigene Distanz ein.',
+    MISSING_THRESHOLD_PACE: 'Gib deine Schwellenpace ein.',
+    INVALID_THRESHOLD_PACE: 'Ungültiges Pace-Format. Verwende mm:ss.',
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Gib eine realistische Schwellenpace ein (z. B. {fast} oder {slow}).',
     INVALID_WEEKLY_HOURS: 'Gib zwischen 4,5 und 9 Stunden pro Woche ein.',
     PAST_MARATHON_DATE: 'Wähle heute oder ein zukünftiges Marathon-Datum.',
   },
@@ -203,6 +236,10 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE:
       'Saisis un temps réaliste pour {distance} (par exemple, {fast} ou {slow}).',
     INVALID_RACE_DISTANCE: 'Saisis une distance personnalisée valide.',
+    MISSING_THRESHOLD_PACE: 'Saisis ton allure au seuil.',
+    INVALID_THRESHOLD_PACE: "Format d'allure invalide. Utilise mm:ss.",
+    THRESHOLD_PACE_OUT_OF_RANGE:
+      'Saisis une allure au seuil réaliste (par exemple, {fast} ou {slow}).',
     INVALID_WEEKLY_HOURS: 'Saisis entre 4,5 et 9 heures par semaine.',
     PAST_MARATHON_DATE: "Choisis aujourd'hui ou une date de marathon future.",
   },
@@ -211,7 +248,7 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
 export function getTrainingFormErrorMessage(
   code: PlanValidationErrorCode,
   locale: Locale,
-  options?: { distance?: RaceDistance; distanceLabel?: string },
+  options?: { distance?: RaceDistance; distanceLabel?: string; unit?: Unit },
 ): string {
   const messages = ERROR_MESSAGES[locale];
 
@@ -229,6 +266,14 @@ export function getTrainingFormErrorMessage(
         .replace('{slow}', examples.slow);
     }
     return messages.RACE_PACE_OUT_OF_RANGE;
+  }
+
+  if (code === 'THRESHOLD_PACE_OUT_OF_RANGE') {
+    const examples = THRESHOLD_PACE_EXAMPLES[options?.unit ?? 'km'];
+    return messages.THRESHOLD_PACE_OUT_OF_RANGE.replace(
+      '{fast}',
+      examples.fast,
+    ).replace('{slow}', examples.slow);
   }
 
   return messages[code];

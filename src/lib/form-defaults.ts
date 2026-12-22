@@ -4,6 +4,7 @@
  */
 
 import type {
+  FitnessInputMode,
   RaceDistance,
   SavedPlan,
   TaperTargetRace,
@@ -12,10 +13,13 @@ import type {
 } from '../types';
 
 export interface ResolvedFormValues {
+  inputMode?: FitnessInputMode;
   raceDistance: RaceDistance;
   raceTime: string;
   customDistanceRaw: string;
   customDistanceUnit: Unit;
+  thresholdPace?: string;
+  thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
   unit: Unit;
   targetRace: TaperTargetRace | '';
@@ -72,7 +76,21 @@ export function resolveInitialFormValues(
     initialValues?.targetRace ?? (marathonDate ? 'marathon' : '');
   const targetRaceDate = initialValues?.targetRaceDate ?? marathonDate;
 
+  const isThresholdMode =
+    initialValues?.inputMode === 'threshold' ||
+    (Boolean(initialValues?.thresholdPace) &&
+      !initialValues?.raceTime &&
+      !initialValues?.time5K &&
+      !initialValues?.time10K);
+
   return {
+    ...(isThresholdMode
+      ? {
+          inputMode: 'threshold' as const,
+          thresholdPace: initialValues?.thresholdPace ?? '',
+          thresholdPaceUnit: initialValues?.thresholdPaceUnit ?? unit,
+        }
+      : {}),
     raceDistance,
     raceTime,
     customDistanceRaw,
