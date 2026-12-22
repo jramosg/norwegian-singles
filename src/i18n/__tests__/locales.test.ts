@@ -203,6 +203,109 @@ it('provides localized marathon.print labels for all seven locales', () => {
   }
 });
 
+describe('untranslated English fallback guard', () => {
+  const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
+
+  // Proper names, acronyms, and universal tokens legitimately identical to English across scripts.
+  const universalEnglishAllowlist = new Set([
+    'hero.title',
+    'export.calendarName',
+    'export.downloadFitZip',
+    'export.downloadZwoZip',
+    'plan.summarySubTShare',
+    'form.timePlaceholder',
+    'unit.km',
+    'unit.mile',
+    'plan.unitKmh',
+    'plan.unitMph',
+    'distance.5K',
+    'distance.10K',
+    'schedule.subTMode',
+  ]);
+
+  // Language-specific cognates and abbreviations that legitimately match English.
+  const localeCognateAllowlist: Record<
+    (typeof completeNonEnglishLocales)[number],
+    ReadonlySet<string>
+  > = {
+    ko: new Set(),
+    de: new Set([
+      'plan.summaryMinutes',
+      'export.horizon',
+      'nav.guides',
+      'form.previewThreshold',
+      'distance.42K',
+      'session.threshold',
+      'session.test',
+      'pace.threshold',
+      'pace.unit',
+      'plan.block',
+      'taper.tab',
+      'race.name',
+      'footer.toolsGuides',
+    ]),
+    fr: new Set([
+      'plan.summaryMinutes',
+      'export.phase',
+      'export.date',
+      'export.notes',
+      'export.horizon',
+      'nav.guides',
+      'distance.42K',
+      'session.test',
+      'pace.unit',
+      'race.date',
+      'race.type',
+      'intervals.type',
+      'intervals.structure',
+      'schedule.subTDistance',
+    ]),
+    it: new Set([
+      'plan.summaryMinutes',
+      'nav.home',
+      'session.test',
+      'pace.unit',
+    ]),
+    'pt-BR': new Set([
+      'plan.summaryMinutes',
+      'schedule.daysShort',
+      'pace.unit',
+    ]),
+  };
+
+  it.each(completeNonEnglishLocales)(
+    'contains no untranslated English fallback strings in ui.%s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const allowlist = localeCognateAllowlist[locale];
+      const untranslated = Object.entries(ui.en)
+        .filter(
+          ([key, english]) =>
+            translations[key] === english &&
+            !universalEnglishAllowlist.has(key) &&
+            !allowlist.has(key),
+        )
+        .map(([key]) => key);
+
+      expect(untranslated, `Unexpected English fallbacks in ${locale}`).toEqual(
+        [],
+      );
+    },
+  );
+
+  it('defines appUiKo explicitly without spreading appUiEn', () => {
+    const appUiSource = readFileSync(
+      new URL('../app-ui.ts', import.meta.url),
+      'utf8',
+    );
+    const appUiKoBlock = appUiSource.match(
+      /export const appUiKo\s*=\s*\{([\s\S]*?)\}\s*satisfies AppUi;/,
+    );
+    expect(appUiKoBlock).not.toBeNull();
+    expect(appUiKoBlock![1]).not.toContain('...appUiEn');
+  });
+});
+
 const rootSource = readFileSync(
   new URL('../../pages/index.astro', import.meta.url),
   'utf8',

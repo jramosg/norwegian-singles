@@ -14,6 +14,7 @@ import {
 import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
+  type FitnessInputMode,
   type SavedPlan,
   type SubTMode,
   type UserInput,
@@ -21,7 +22,7 @@ import {
   type RaceDistance,
   type Unit,
 } from '../../types';
-import { formatTimeInput } from '../../lib/paces';
+import { formatPace, formatTimeInput } from '../../lib/paces';
 import { createPlan } from '../../lib/plan-generator';
 import {
   getLocalTodayISO,
@@ -221,6 +222,9 @@ export default function TrainingForm({
 }: Props) {
   const t = useTranslations(locale);
   const initial = resolveInitialFormValues(initialValues);
+  const [inputMode, setInputMode] = useState<FitnessInputMode>(
+    initial.inputMode ?? 'race',
+  );
   const [raceDistance, setRaceDistance] = useState<RaceDistance>(
     initial.raceDistance,
   );
@@ -231,6 +235,14 @@ export default function TrainingForm({
   const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>(
     initial.customDistanceUnit,
   );
+  const [thresholdPace, setThresholdPace] = useState(
+    initial.thresholdPace ?? '',
+  );
+  const [thresholdPaceUnit, setThresholdPaceUnit] = useState<Unit>(
+    initial.thresholdPaceUnit ?? initial.unit,
+  );
+  const [showTimeTrial, setShowTimeTrial] = useState(false);
+  const [timeTrialDistanceRaw, setTimeTrialDistanceRaw] = useState('');
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
@@ -251,6 +263,7 @@ export default function TrainingForm({
   const startedRef = useRef(false);
   const raceTimeRef = useRef<HTMLInputElement>(null);
   const customDistanceRef = useRef<HTMLInputElement>(null);
+  const thresholdPaceRef = useRef<HTMLInputElement>(null);
   const marathonDateRef = useRef<HTMLInputElement>(null);
   const hoursRef = useRef<HTMLInputElement>(null);
   const hoursErrorId = useId();
@@ -260,6 +273,11 @@ export default function TrainingForm({
   const raceTimeErrorId = useId();
   const customDistanceId = useId();
   const customDistanceErrorId = useId();
+  const thresholdPaceId = useId();
+  const thresholdPaceErrorId = useId();
+  const thresholdUnitLabelId = useId();
+  const timeTrialPanelId = useId();
+  const timeTrialDistanceId = useId();
   const marathonDateId = useId();
   const marathonDateErrorId = useId();
   const unitLabelId = useId();
@@ -287,34 +305,50 @@ export default function TrainingForm({
   );
 
   const baseInput = useMemo<UserInput>(
-    () => ({
-      raceDistance,
-      raceTime: raceTime || undefined,
-      customDistance:
-        raceDistance === 'custom' && Number.isFinite(customDistance)
-          ? customDistance
-          : undefined,
-      customDistanceUnit:
-        raceDistance === 'custom' ? customDistanceUnit : undefined,
-      customDistanceKm:
-        raceDistance === 'custom' && Number.isFinite(customDistance)
-          ? customDistance * (customDistanceUnit === 'mile' ? 1.609344 : 1)
-          : undefined,
-      weeklyHours: matchedPlan.hours,
-      unit,
-      marathonDate: marathonDate || undefined,
-      marathonWeeks,
-      ...(subTMode === 'distance' ? { subTMode } : {}),
-    }),
+    () =>
+      inputMode === 'threshold'
+        ? {
+            inputMode: 'threshold',
+            thresholdPace: thresholdPace || undefined,
+            thresholdPaceUnit,
+            weeklyHours: matchedPlan.hours,
+            unit,
+            marathonDate: marathonDate || undefined,
+            marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
+          }
+        : {
+            raceDistance,
+            raceTime: raceTime || undefined,
+            customDistance:
+              raceDistance === 'custom' && Number.isFinite(customDistance)
+                ? customDistance
+                : undefined,
+            customDistanceUnit:
+              raceDistance === 'custom' ? customDistanceUnit : undefined,
+            customDistanceKm:
+              raceDistance === 'custom' && Number.isFinite(customDistance)
+                ? customDistance *
+                  (customDistanceUnit === 'mile' ? 1.609344 : 1)
+                : undefined,
+            weeklyHours: matchedPlan.hours,
+            unit,
+            marathonDate: marathonDate || undefined,
+            marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
+          },
     [
       customDistance,
       customDistanceUnit,
+      inputMode,
       marathonDate,
       marathonWeeks,
       matchedPlan.hours,
       raceDistance,
       raceTime,
       subTMode,
+      thresholdPace,
+      thresholdPaceUnit,
       unit,
     ],
   );
@@ -324,7 +358,7 @@ export default function TrainingForm({
     startedRef.current = true;
     trackEvent('training_form_start', {
       locale,
-      raceDistance,
+      raceDistance: inputMode === 'threshold' ? 'threshold' : raceDistance,
       seoPage,
     });
   };
@@ -349,6 +383,7 @@ export default function TrainingForm({
     focusFirstInvalidField(field, {
       raceTime: raceTimeRef.current,
       customDistance: customDistanceRef.current,
+      thresholdPace: thresholdPaceRef.current,
       weeklyHours: hoursRef.current,
       marathonDate: marathonDateRef.current,
     });
@@ -365,6 +400,11 @@ export default function TrainingForm({
   const customDistanceError = fieldErrors.customDistance
     ? getTrainingFormErrorMessage(fieldErrors.customDistance, locale)
     : '';
+  const thresholdPaceError = fieldErrors.thresholdPace
+    ? getTrainingFormErrorMessage(fieldErrors.thresholdPace, locale, {
+        unit: thresholdPaceUnit,
+      })
+    : '';
   const hoursError = validHours
     ? ''
     : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
@@ -372,12 +412,31 @@ export default function TrainingForm({
     ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
     : '';
 
+  const timeTrialDistance = parseFloat(timeTrialDistanceRaw);
+  const computedTimeTrialPace =
+    Number.isFinite(timeTrialDistance) && timeTrialDistance > 0
+      ? formatPace(1800 / timeTrialDistance, 'km')
+      : '';
+
+  const handleTimeTrialDistanceChange = (rawValue: string) => {
+    setTimeTrialDistanceRaw(rawValue);
+    const parsedDistance = parseFloat(rawValue);
+    if (Number.isFinite(parsedDistance) && parsedDistance > 0) {
+      const paceStr = formatPace(1800 / parsedDistance, 'km');
+      setThresholdPace(paceStr);
+      clearFieldError('thresholdPace');
+    }
+  };
+
   const submitForm = () => {
     const { errors, firstInvalidField } = validateTrainingFormInput({
+      inputMode,
       raceDistance,
       raceTime,
       customDistanceRaw,
       customDistanceUnit,
+      thresholdPace,
+      thresholdPaceUnit,
       weeklyHoursRaw,
       marathonDate,
     });
@@ -396,7 +455,7 @@ export default function TrainingForm({
       if (!onSubmitPlan) savePlan(plan);
       trackEvent('training_plan_generate', {
         locale,
-        raceDistance,
+        raceDistance: inputMode === 'threshold' ? 'threshold' : raceDistance,
         weeklyHours: matchedPlan.hours,
         hasMarathonDate: Boolean(marathonDate),
         seoPage,
@@ -410,7 +469,11 @@ export default function TrainingForm({
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
     } catch (err) {
       const code =
-        err instanceof PlanValidationError ? err.code : 'INVALID_RACE_TIME';
+        err instanceof PlanValidationError
+          ? err.code
+          : inputMode === 'threshold'
+            ? 'INVALID_THRESHOLD_PACE'
+            : 'INVALID_RACE_TIME';
       const field = mapErrorCodeToField(code);
       setFieldErrors({ [field]: code });
       setSubmitting(false);
@@ -425,10 +488,20 @@ export default function TrainingForm({
 
   const T = {
     en: {
+      inputModeLabel: 'Fitness input mode',
+      modeRace: 'Race result',
+      modeThreshold: 'Threshold pace',
       raceDistance: 'Race distance',
       raceTime: 'Recent race time',
       customDistance: 'Custom distance',
       customDistanceUnit: 'Custom distance unit',
+      thresholdPace: 'Threshold pace (LT2)',
+      thresholdPaceUnit: 'Pace unit',
+      thresholdHint:
+        'Enter your lactate threshold (LT2) pace from a GPS watch, lab test, or 30-minute time trial.',
+      timeTrialToggle: 'Calculate from 30-min time trial',
+      timeTrialLabel: 'Distance covered in 30 minutes',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
@@ -442,10 +515,20 @@ export default function TrainingForm({
         `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
     },
     it: {
+      inputModeLabel: 'Modalità di inserimento forma',
+      modeRace: 'Risultato di gara',
+      modeThreshold: 'Ritmo di soglia',
       raceDistance: 'Distanza di gara',
       raceTime: 'Tempo di gara recente',
       customDistance: 'Distanza personalizzata',
       customDistanceUnit: 'Unità della distanza personalizzata',
+      thresholdPace: 'Ritmo di soglia (LT2)',
+      thresholdPaceUnit: 'Unità del ritmo',
+      thresholdHint:
+        'Inserisci il tuo ritmo di soglia anaerobica (LT2) da orologio GPS, test del lattato o test sui 30 minuti.',
+      timeTrialToggle: 'Calcola da un test di 30 min',
+      timeTrialLabel: 'Distanza coperta in 30 minuti',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
@@ -459,10 +542,20 @@ export default function TrainingForm({
         `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
     },
     'pt-BR': {
+      inputModeLabel: 'Modo de entrada de condicionamento',
+      modeRace: 'Resultado de prova',
+      modeThreshold: 'Ritmo de limiar',
       raceDistance: 'Distância da prova',
       raceTime: 'Tempo de prova recente',
       customDistance: 'Distância personalizada',
       customDistanceUnit: 'Unidade da distância personalizada',
+      thresholdPace: 'Ritmo de limiar (LT2)',
+      thresholdPaceUnit: 'Unidade do ritmo',
+      thresholdHint:
+        'Informe seu ritmo de limiar de lactato (LT2) do relógio GPS, teste de lactato ou contrarrelógio de 30 minutos.',
+      timeTrialToggle: 'Calcular pelo teste de 30 min',
+      timeTrialLabel: 'Distância percorrida em 30 minutos',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
@@ -476,10 +569,20 @@ export default function TrainingForm({
         `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
     },
     es: {
+      inputModeLabel: 'Modo de entrada de estado de forma',
+      modeRace: 'Resultado de carrera',
+      modeThreshold: 'Ritmo de umbral',
       raceDistance: 'Distancia de carrera',
       raceTime: 'Marca reciente',
       customDistance: 'Distancia personalizada',
       customDistanceUnit: 'Unidad de distancia personalizada',
+      thresholdPace: 'Ritmo de umbral (LT2)',
+      thresholdPaceUnit: 'Unidad del ritmo',
+      thresholdHint:
+        'Introduce tu ritmo de umbral de lactato (LT2) desde tu reloj GPS, test de lactato o test de 30 minutos.',
+      timeTrialToggle: 'Calcular desde un test de 30 min',
+      timeTrialLabel: 'Distancia recorrida en 30 minutos',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
@@ -493,10 +596,20 @@ export default function TrainingForm({
         `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
     },
     ko: {
+      inputModeLabel: '체력 입력 방식',
+      modeRace: '레이스 기록',
+      modeThreshold: '역치 페이스',
       raceDistance: '레이스 거리',
       raceTime: '최근 레이스 기록',
       customDistance: '사용자 지정 거리',
       customDistanceUnit: '사용자 지정 거리 단위',
+      thresholdPace: '역치 페이스 (LT2)',
+      thresholdPaceUnit: '페이스 단위',
+      thresholdHint:
+        'GPS 워치, 젖산 테스트 또는 30분 타임트라이얼로 측정한 젖산 역치(LT2) 페이스를 입력하세요.',
+      timeTrialToggle: '30분 타임트라이얼로 계산',
+      timeTrialLabel: '30분 동안 달린 거리',
+      timeTrialHint: '30분 ÷ {distance} {unit} = {pace}/{unit}',
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
@@ -510,10 +623,20 @@ export default function TrainingForm({
         `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
     },
     de: {
+      inputModeLabel: 'Eingabemodus für Leistungsstand',
+      modeRace: 'Wettkampfergebnis',
+      modeThreshold: 'Schwellenpace',
       raceDistance: 'Renndistanz',
       raceTime: 'Aktuelle Rennzeit',
       customDistance: 'Eigene Distanz',
       customDistanceUnit: 'Einheit der eigenen Distanz',
+      thresholdPace: 'Schwellenpace (LT2)',
+      thresholdPaceUnit: 'Pace-Einheit',
+      thresholdHint:
+        'Gib deine Laktatschwellen-Pace (LT2) aus GPS-Uhr, Laktattest oder einem 30-Minuten-Zeitfahren ein.',
+      timeTrialToggle: 'Aus 30-Min-Zeitfahren berechnen',
+      timeTrialLabel: 'In 30 Minuten gelaufene Distanz',
+      timeTrialHint: '30 Min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
@@ -527,10 +650,20 @@ export default function TrainingForm({
         `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
     },
     fr: {
+      inputModeLabel: 'Mode de saisie de forme',
+      modeRace: 'Résultat de course',
+      modeThreshold: 'Allure au seuil',
       raceDistance: 'Distance de course',
       raceTime: 'Temps de course récent',
       customDistance: 'Distance personnalisée',
       customDistanceUnit: 'Unité de distance personnalisée',
+      thresholdPace: 'Allure au seuil (LT2)',
+      thresholdPaceUnit: "Unité d'allure",
+      thresholdHint:
+        'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
+      timeTrialToggle: 'Calculer depuis un test de 30 min',
+      timeTrialLabel: 'Distance parcourue en 30 minutes',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
@@ -545,6 +678,8 @@ export default function TrainingForm({
     },
   }[locale];
 
+  const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
+
   return (
     <div
       className={compact ? 'tf tf--compact' : title ? 'tf tf-workbench' : 'tf'}
@@ -556,115 +691,274 @@ export default function TrainingForm({
         noValidate
       >
         {title && <h2 className="tf-card-title">{title}</h2>}
-        <div className="tf-row">
-          <div className="form-group">
-            <label className="form-label" htmlFor={raceDistanceId}>
-              {T.raceDistance}
-            </label>
-            <select
-              id={raceDistanceId}
-              className="form-select"
-              value={raceDistance}
-              onChange={(e) => {
-                setRaceDistance(e.target.value as RaceDistance);
-                clearFieldError('raceTime', 'customDistance');
+        <div
+          className="tf-mode-toggle"
+          role="group"
+          aria-label={T.inputModeLabel}
+        >
+          {(
+            [
+              { value: 'race', label: T.modeRace },
+              { value: 'threshold', label: T.modeThreshold },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              aria-pressed={inputMode === mode.value}
+              className={`tf-mode-btn${inputMode === mode.value ? ' is-active' : ''}`}
+              onClick={() => {
+                setInputMode(mode.value);
+                clearFieldError('raceTime', 'customDistance', 'thresholdPace');
               }}
             >
-              {RACE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.labels[locale]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor={raceTimeId}>
-              {T.raceTime}
-            </label>
-            <input
-              ref={raceTimeRef}
-              id={raceTimeId}
-              type="text"
-              inputMode="numeric"
-              className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
-              placeholder={raceTimePlaceholder}
-              aria-invalid={raceTimeError ? 'true' : undefined}
-              aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
-              value={raceTime}
-              onChange={(e) => {
-                clearFieldError('raceTime');
-                setRaceTime(formatTimeInput(e.target.value, true));
-              }}
-            />
-            {raceTimeError && (
-              <p id={raceTimeErrorId} className="form-error" role="alert">
-                {raceTimeError}
-              </p>
-            )}
-          </div>
+              {mode.label}
+            </button>
+          ))}
         </div>
-        {raceDistance === 'custom' && (
-          <div className="form-group tf-custom-distance">
-            <label className="form-label" htmlFor={customDistanceId}>
-              {T.customDistance}
-            </label>
-            <div className="tf-hours-input-wrap">
-              <input
-                ref={customDistanceRef}
-                id={customDistanceId}
-                type="number"
-                inputMode="decimal"
-                className={`form-input tf-hours-input${
-                  customDistanceError ? ' is-invalid' : ''
-                }`}
-                min={customDistanceMin}
-                max={customDistanceMax}
-                step={0.1}
-                aria-invalid={customDistanceError ? 'true' : undefined}
-                aria-describedby={
-                  customDistanceError ? customDistanceErrorId : undefined
-                }
-                value={customDistanceRaw}
-                onChange={(e) => {
-                  clearFieldError('customDistance', 'raceTime');
-                  setCustomDistanceRaw(e.target.value);
-                }}
-                placeholder="15"
-              />
-              <span className="tf-hours-unit">
-                {customDistanceUnit === 'mile' ? 'mi' : 'km'}
-              </span>
-            </div>
-            {customDistanceError && (
-              <p id={customDistanceErrorId} className="form-error" role="alert">
-                {customDistanceError}
-              </p>
-            )}
-            <div
-              className="unit-toggle tf-custom-unit"
-              role="group"
-              aria-label={T.customDistanceUnit}
-            >
-              {(['km', 'mile'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  aria-pressed={customDistanceUnit === u}
-                  className={`unit-toggle-btn ${
-                    customDistanceUnit === u ? 'is-active' : ''
-                  }`}
-                  onClick={() => {
-                    clearFieldError('customDistance', 'raceTime');
-                    setCustomDistanceUnit(u);
+
+        {inputMode === 'race' ? (
+          <>
+            <div className="tf-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor={raceDistanceId}>
+                  {T.raceDistance}
+                </label>
+                <select
+                  id={raceDistanceId}
+                  className="form-select"
+                  value={raceDistance}
+                  onChange={(e) => {
+                    setRaceDistance(e.target.value as RaceDistance);
+                    clearFieldError('raceTime', 'customDistance');
                   }}
                 >
-                  {u === 'km' ? 'km' : 'mi'}
-                </button>
-              ))}
+                  {RACE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.labels[locale]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor={raceTimeId}>
+                  {T.raceTime}
+                </label>
+                <input
+                  ref={raceTimeRef}
+                  id={raceTimeId}
+                  type="text"
+                  inputMode="numeric"
+                  className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
+                  placeholder={raceTimePlaceholder}
+                  aria-invalid={raceTimeError ? 'true' : undefined}
+                  aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
+                  value={raceTime}
+                  onChange={(e) => {
+                    clearFieldError('raceTime');
+                    setRaceTime(formatTimeInput(e.target.value, true));
+                  }}
+                />
+                {raceTimeError && (
+                  <p id={raceTimeErrorId} className="form-error" role="alert">
+                    {raceTimeError}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+            {raceDistance === 'custom' && (
+              <div className="form-group tf-custom-distance">
+                <label className="form-label" htmlFor={customDistanceId}>
+                  {T.customDistance}
+                </label>
+                <div className="tf-hours-input-wrap">
+                  <input
+                    ref={customDistanceRef}
+                    id={customDistanceId}
+                    type="number"
+                    inputMode="decimal"
+                    className={`form-input tf-hours-input${
+                      customDistanceError ? ' is-invalid' : ''
+                    }`}
+                    min={customDistanceMin}
+                    max={customDistanceMax}
+                    step={0.1}
+                    aria-invalid={customDistanceError ? 'true' : undefined}
+                    aria-describedby={
+                      customDistanceError ? customDistanceErrorId : undefined
+                    }
+                    value={customDistanceRaw}
+                    onChange={(e) => {
+                      clearFieldError('customDistance', 'raceTime');
+                      setCustomDistanceRaw(e.target.value);
+                    }}
+                    placeholder="15"
+                  />
+                  <span className="tf-hours-unit">
+                    {customDistanceUnit === 'mile' ? 'mi' : 'km'}
+                  </span>
+                </div>
+                {customDistanceError && (
+                  <p
+                    id={customDistanceErrorId}
+                    className="form-error"
+                    role="alert"
+                  >
+                    {customDistanceError}
+                  </p>
+                )}
+                <div
+                  className="unit-toggle tf-custom-unit"
+                  role="group"
+                  aria-label={T.customDistanceUnit}
+                >
+                  {(['km', 'mile'] as const).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      aria-pressed={customDistanceUnit === u}
+                      className={`unit-toggle-btn ${
+                        customDistanceUnit === u ? 'is-active' : ''
+                      }`}
+                      onClick={() => {
+                        clearFieldError('customDistance', 'raceTime');
+                        setCustomDistanceUnit(u);
+                      }}
+                    >
+                      {u === 'km' ? 'km' : 'mi'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!compact && <p className="form-hint">{T.hint}</p>}
+          </>
+        ) : (
+          <>
+            <div className="tf-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor={thresholdPaceId}>
+                  {T.thresholdPace}
+                </label>
+                <div className="tf-hours-input-wrap">
+                  <input
+                    ref={thresholdPaceRef}
+                    id={thresholdPaceId}
+                    type="text"
+                    inputMode="numeric"
+                    className={`form-input tf-hours-input${
+                      thresholdPaceError ? ' is-invalid' : ''
+                    }`}
+                    placeholder={thresholdPaceUnit === 'mile' ? '6:50' : '4:15'}
+                    aria-invalid={thresholdPaceError ? 'true' : undefined}
+                    aria-describedby={
+                      thresholdPaceError ? thresholdPaceErrorId : undefined
+                    }
+                    value={thresholdPace}
+                    onChange={(e) => {
+                      clearFieldError('thresholdPace');
+                      setThresholdPace(formatTimeInput(e.target.value, false));
+                    }}
+                  />
+                  <span className="tf-hours-unit">/{thresholdUnitLabel}</span>
+                </div>
+                {thresholdPaceError && (
+                  <p
+                    id={thresholdPaceErrorId}
+                    className="form-error"
+                    role="alert"
+                  >
+                    {thresholdPaceError}
+                  </p>
+                )}
+              </div>
+              <div className="form-group">
+                <span className="form-label" id={thresholdUnitLabelId}>
+                  {T.thresholdPaceUnit}
+                </span>
+                <div
+                  className="unit-toggle"
+                  role="group"
+                  aria-labelledby={thresholdUnitLabelId}
+                >
+                  {(['km', 'mile'] as const).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      aria-pressed={thresholdPaceUnit === u}
+                      className={`unit-toggle-btn ${
+                        thresholdPaceUnit === u ? 'is-active' : ''
+                      }`}
+                      onClick={() => {
+                        if (thresholdPaceUnit !== u) {
+                          setThresholdPaceUnit(u);
+                          setTimeTrialDistanceRaw('');
+                          clearFieldError('thresholdPace');
+                        }
+                      }}
+                    >
+                      {u === 'km' ? 'km' : 'mi'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="tf-tt-wrap">
+              <button
+                type="button"
+                className="tf-tt-toggle"
+                aria-expanded={showTimeTrial}
+                aria-controls={timeTrialPanelId}
+                onClick={() => setShowTimeTrial((prev) => !prev)}
+              >
+                <span className="tf-tt-chevron" aria-hidden="true">
+                  {showTimeTrial ? '▾' : '▸'}
+                </span>
+                {T.timeTrialToggle}
+              </button>
+
+              {showTimeTrial && (
+                <div id={timeTrialPanelId} className="tf-tt-panel">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor={timeTrialDistanceId}>
+                      {T.timeTrialLabel}
+                    </label>
+                    <div className="tf-hours-input-wrap">
+                      <input
+                        id={timeTrialDistanceId}
+                        type="number"
+                        inputMode="decimal"
+                        className="form-input tf-hours-input"
+                        min={0.1}
+                        step={0.01}
+                        placeholder={
+                          thresholdPaceUnit === 'mile' ? '4.39' : '7.06'
+                        }
+                        value={timeTrialDistanceRaw}
+                        onChange={(e) =>
+                          handleTimeTrialDistanceChange(e.target.value)
+                        }
+                      />
+                      <span className="tf-hours-unit">
+                        {thresholdUnitLabel}
+                      </span>
+                    </div>
+                    {computedTimeTrialPace && (
+                      <p className="form-hint tf-tt-result" aria-live="polite">
+                        {T.timeTrialHint
+                          .replace('{distance}', timeTrialDistanceRaw.trim())
+                          .replaceAll('{unit}', thresholdUnitLabel)
+                          .replace('{pace}', computedTimeTrialPace)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            {!compact && <p className="form-hint">{T.thresholdHint}</p>}
+          </>
         )}
-        {!compact && <p className="form-hint">{T.hint}</p>}
 
         <div className="tf-row">
           {/* Weekly Hours */}
@@ -775,9 +1069,11 @@ export default function TrainingForm({
                               ...baseInput,
                               weeklyHours: 6,
                               raceTime: undefined,
+                              thresholdPace: undefined,
                             },
                       ).isSample;
                       setUnit(u);
+                      if (!thresholdPace) setThresholdPaceUnit(u);
                       trackEvent('live_preview_unit_toggle', {
                         locale,
                         unit: u,

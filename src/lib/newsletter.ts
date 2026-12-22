@@ -1,16 +1,15 @@
 import { sendBeaconWithFallback } from './analytics';
 
 /**
- * Retest-reminder signup, posted to an email provider's embedded form.
+ * Retest-reminder signup, posted through the same-origin Nginx proxy
+ * (`/api/newsletter/subscribe`) to MailerLite's embedded form endpoint.
  *
- * Defaults follow MailerLite's embedded form fields. Paste the form's
- * action URL (e.g. https://assets.mailerlite.com/jsonp/<account>/forms/
- * <form>/subscribe) into `action`; while it is empty the signup is hidden.
- * The provider handles double opt-in, unsubscribes and the 6-week email.
+ * Defaults follow MailerLite's embedded form fields; while `action` is empty
+ * the signup is hidden. The provider handles double opt-in, unsubscribes and
+ * the 6-week email.
  */
 export const NEWSLETTER = {
-  action:
-    'https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe',
+  action: '/api/newsletter/subscribe',
   fields: {
     email: 'fields[email]',
     locale: 'fields[locale]',
@@ -19,6 +18,14 @@ export const NEWSLETTER = {
   },
   extra: { 'ml-submit': '1', anticsrf: 'true' } as Record<string, string>,
 } as const;
+
+function isMailerLiteAccepted(payload: unknown): boolean {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    (payload as { success?: unknown }).success === true
+  );
+}
 
 /** Days until the suggested retest (the method retests every ~6 weeks). */
 export const RETEST_AFTER_DAYS = 42;
@@ -138,19 +145,21 @@ export function bindRetestSignup(root: HTMLElement): void {
     show(root.dataset.msgSending);
 
     let succeeded = false;
-    let delivery: 'opaque' | 'verified' = 'opaque';
     try {
-      // Embedded provider forms do not send CORS headers, so the response
-      // is opaque. The provider confirms by email (double opt-in).
       const res = await fetch(NEWSLETTER.action, {
         method: 'POST',
-        mode: 'no-cors',
+        headers: {
+          Accept: 'application/json',
+        },
         body,
       });
-      if (res.type !== 'opaque' && !res.ok) {
+      if (res.type === 'opaque' || !res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      delivery = res.type === 'opaque' ? 'opaque' : 'verified';
+      const payload: unknown = await res.json();
+      if (!isMailerLiteAccepted(payload)) {
+        throw new Error('Newsletter provider rejected submission');
+      }
       form.reset();
       show(root.dataset.msgSuccess);
       succeeded = true;
@@ -162,20 +171,14 @@ export function bindRetestSignup(root: HTMLElement): void {
 
     if (succeeded) {
       try {
-        // Opaque no-cors responses cannot confirm server acceptance, so log them
-        // separately as attempts; only non-opaque HTTP 2xx responses are verified.
-        const type =
-          delivery === 'verified'
-            ? 'newsletter_confirmed'
-            : 'newsletter_attempt';
         sendBeaconWithFallback(
           `/events/outbound?${new URLSearchParams({
-            type,
+            type: 'newsletter_confirmed',
             placement: root.dataset.placement ?? 'unknown',
             item: 'retest-reminder',
             locale: root.dataset.locale ?? 'unknown',
             path: window.location.pathname,
-            delivery,
+            delivery: 'verified',
           })}`,
         );
       } catch {

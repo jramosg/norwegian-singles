@@ -110,6 +110,28 @@ export function isValidUserInput(value: unknown): value is UserInput {
   }
 
   if (
+    value.inputMode !== undefined &&
+    value.inputMode !== 'race' &&
+    value.inputMode !== 'threshold'
+  ) {
+    return false;
+  }
+
+  if (
+    value.thresholdPace !== undefined &&
+    typeof value.thresholdPace !== 'string'
+  ) {
+    return false;
+  }
+
+  if (
+    value.thresholdPaceUnit !== undefined &&
+    !isUnit(value.thresholdPaceUnit)
+  ) {
+    return false;
+  }
+
+  if (
     value.marathonDate !== undefined &&
     (typeof value.marathonDate !== 'string' ||
       parseIsoDate(value.marathonDate) === null)
@@ -120,7 +142,9 @@ export function isValidUserInput(value: unknown): value is UserInput {
   const hasTime =
     (typeof value.raceTime === 'string' && value.raceTime.trim().length > 0) ||
     (typeof value.time5K === 'string' && value.time5K.trim().length > 0) ||
-    (typeof value.time10K === 'string' && value.time10K.trim().length > 0);
+    (typeof value.time10K === 'string' && value.time10K.trim().length > 0) ||
+    (typeof value.thresholdPace === 'string' &&
+      value.thresholdPace.trim().length > 0);
   if (
     value.marathonWeeks !== undefined &&
     (!value.marathonDate || !isBuildLength(value.marathonWeeks))

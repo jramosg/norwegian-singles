@@ -28,3 +28,29 @@ it.each([true, false])(
     expect(html.includes('Actualizar plan')).toBe(compact);
   },
 );
+
+it.each([true, false])(
+  'hydrates threshold mode with prefilled LT2 pace in compact=%s mode',
+  (compact) => {
+    const html = renderToStaticMarkup(
+      createElement(TrainingForm, {
+        locale: 'en',
+        compact,
+        initialValues: {
+          inputMode: 'threshold',
+          thresholdPace: '4:15',
+          thresholdPaceUnit: 'km',
+          weeklyHours: 6,
+          unit: 'km',
+        },
+        onCancel: compact ? vi.fn() : undefined,
+        onSubmitPlan: compact ? vi.fn() : undefined,
+      }),
+    );
+    expect(html).toContain('Threshold pace');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('value="4:15"');
+    expect(html).toContain('Calculate from 30-min time trial');
+    expect(html).not.toContain('<select');
+  },
+);
