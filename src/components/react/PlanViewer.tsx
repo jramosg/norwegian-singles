@@ -88,6 +88,10 @@ import {
   getSubTDurationMin,
   getMarathonSpecificDurationMin,
 } from '../../lib/marathon-build';
+import {
+  getSessionStepBreakdown,
+  type SessionStepBreakdown,
+} from '../../lib/workout-export';
 import type { MarathonBuildDay } from '../../lib/marathon-build';
 
 interface Props {
@@ -1529,6 +1533,15 @@ function PlanViewerContent({ locale }: Props) {
           const day = DAYS_OF_WEEK[weekdayIdx];
           const session = weekly.days[weekdayIdx];
           const pace = paceForSession(session);
+          const stepBreakdown: SessionStepBreakdown | null =
+            session.kind === 'subT'
+              ? getSessionStepBreakdown(
+                  { kind: 'weekly_subT', session },
+                  paces,
+                  unit,
+                  locale,
+                )
+              : null;
           const isSelected = swapSourceDay === weekdayIdx;
           const isSwapTarget =
             swapSourceDay !== null && swapSourceDay !== weekdayIdx;
@@ -1616,6 +1629,44 @@ function PlanViewerContent({ locale }: Props) {
                   <span className="pv-day-pace">
                     {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
+                )}
+                {stepBreakdown && (
+                  <div
+                    className="pv-step-chips"
+                    role="list"
+                    aria-label={t('plan.stepBreakdownAria')}
+                  >
+                    <span
+                      className="pv-step-chip pv-step-chip--easy"
+                      role="listitem"
+                    >
+                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+                      {stepBreakdown.easyPace}
+                    </span>
+                    <span className="pv-step-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span
+                      className="pv-step-chip pv-step-chip--main"
+                      role="listitem"
+                    >
+                      {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
+                      {stepBreakdown.repPace}
+                      {stepBreakdown.recoveryInterval
+                        ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+                        : ''}
+                    </span>
+                    <span className="pv-step-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span
+                      className="pv-step-chip pv-step-chip--easy"
+                      role="listitem"
+                    >
+                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+                      {stepBreakdown.easyPace}
+                    </span>
+                  </div>
                 )}
               </div>
               <div className="pv-day-action">
@@ -2180,6 +2231,48 @@ function PlanViewerContent({ locale }: Props) {
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
         .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
+        .pv-step-chips {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          margin-top: var(--space-2);
+        }
+        .pv-step-chip {
+          display: inline-flex;
+          align-items: center;
+          padding: 4px 10px;
+          border-radius: var(--radius-full);
+          font-size: 11px;
+          font-weight: var(--font-medium);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .pv-step-chip--easy {
+          background: rgba(46, 107, 90, 0.08);
+          border: 1px solid rgba(46, 107, 90, 0.24);
+          color: var(--color-easy);
+        }
+        .pv-step-chip--main {
+          background: rgba(181, 101, 13, 0.08);
+          border: 1px solid rgba(181, 101, 13, 0.24);
+          color: var(--color-threshold);
+        }
+        .pv-step-arrow {
+          color: var(--color-text-muted);
+          font-size: 11px;
+          line-height: 1;
+          user-select: none;
+          opacity: 0.7;
+        }
+        .pv-taper-steps {
+          margin-top: 2px;
+          font-size: var(--text-xs);
+          color: var(--color-easy);
+          font-variant-numeric: tabular-nums;
+          line-height: 1.35;
+        }
         .pv-day-action { display: flex; align-items: flex-start; }
         .pv-swap-btn {
           padding: var(--space-1) var(--space-3);
@@ -2350,6 +2443,11 @@ function PlanViewerContent({ locale }: Props) {
             padding-left: 26px;
           }
           .pv-day-name { font-size: var(--text-xs); }
+          .pv-step-chips { gap: 4px; }
+          .pv-step-chip {
+            white-space: normal;
+            padding: 3px 8px;
+          }
         }
         @media print {
           .pv { max-width: none; margin: 0; }
@@ -2364,6 +2462,10 @@ function PlanViewerContent({ locale }: Props) {
             page-break-inside: avoid;
           }
           .pv-day--rest { opacity: 1; }
+          .pv-step-chip {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
           .pv-pace-card,
           .pv-recovery-note,
           .pv-taper-section {
@@ -2474,17 +2576,52 @@ function TaperTable({
     }
   };
 
+  const stepBreakdownFor = (
+    d: import('../../lib/tapering').TaperDay,
+  ): SessionStepBreakdown | null => {
+    const normalSession = weekly.days[d.dayIndex];
+    if (d.kind === 'subt_normal' && normalSession.kind === 'subT') {
+      return getSessionStepBreakdown(
+        { kind: 'weekly_subT', session: normalSession },
+        paces,
+        unit,
+        locale,
+      );
+    }
+    if (d.kind === 'subt_modified') {
+      return getSessionStepBreakdown(
+        { kind: 'taper_modified', day: d },
+        paces,
+        unit,
+        locale,
+      );
+    }
+    return null;
+  };
+
   return (
     <div className="pv-taper-section">
       <h3 className="pv-taper-title">{title}</h3>
       <table className="pv-taper-table">
         <tbody>
-          {plan.days.map((d) => (
-            <tr key={d.day}>
-              <td>{taperDayLabel(d.day)}</td>
-              <td>{descFor(d)}</td>
-            </tr>
-          ))}
+          {plan.days.map((d) => {
+            const breakdown = stepBreakdownFor(d);
+            return (
+              <tr key={d.day}>
+                <td>{taperDayLabel(d.day)}</td>
+                <td>
+                  <div>{descFor(d)}</div>
+                  {breakdown && (
+                    <div className="pv-taper-steps">
+                      {t('plan.stepWarmup')} {breakdown.warmupMin} min ·{' '}
+                      {t('plan.stepCooldown')} {breakdown.cooldownMin} min ·{' '}
+                      {breakdown.easyPace}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -2561,6 +2698,12 @@ function mbSessionDetail(
     const pace = formatPace(paces[day.paceColumn], unit);
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
+    const breakdown = getSessionStepBreakdown(
+      { kind: 'marathon_subT', day },
+      paces,
+      unit,
+      locale,
+    );
     return (
       <>
         <div
@@ -2578,6 +2721,11 @@ function mbSessionDetail(
             String(getSubTDurationMin(day, paces[day.paceColumn])),
           )}
         </div>
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {breakdown.easyPace}
+        </div>
       </>
     );
   }
@@ -2592,6 +2740,12 @@ function mbSessionDetail(
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
     const paceNote = formatMarathonPaceNote(day, unit, locale);
+    const breakdown = getSessionStepBreakdown(
+      { kind: 'marathon_specific', day },
+      paces,
+      unit,
+      locale,
+    );
     return (
       <>
         <div className="mb-day-main mb-day-mp">{repLabel}</div>
@@ -2605,6 +2759,11 @@ function mbSessionDetail(
             '{minutes}',
             String(totalDurationMin),
           )}
+        </div>
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {breakdown.easyPace}
         </div>
       </>
     );
@@ -3033,6 +3192,13 @@ function MarathonBuildTab({
           color: var(--color-text-muted);
           line-height: 1.3;
         }
+        .mb-day-steps {
+          font-size: 9px;
+          color: var(--color-easy);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+          margin-top: 2px;
+        }
         @media (max-width: 600px) {
           .mb-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .mb-day-card {
@@ -3042,7 +3208,7 @@ function MarathonBuildTab({
           .mb-day-card:nth-child(even) { border-right: none; }
           .mb-day-card:nth-child(-n+2) { border-top: none; }
           .mb-day-main { font-size: var(--text-sm); }
-          .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
+          .mb-day-pace, .mb-day-meta, .mb-day-steps { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
         }
         @media print {
@@ -3075,7 +3241,12 @@ function MarathonBuildTab({
           }
           .mb-day-main { font-size: var(--text-xs); }
           .mb-day-pace { font-size: 10px; }
-          .mb-day-meta { font-size: 9px; }
+          .mb-day-meta,
+          .mb-day-steps {
+            font-size: 9px;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
         }
       `}</style>
     </div>
