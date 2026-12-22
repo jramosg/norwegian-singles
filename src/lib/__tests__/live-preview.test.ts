@@ -151,3 +151,42 @@ it('flags VDOT results outside the 30-85 table range', () => {
   expect(preview.vdot).not.toBeNull();
   expect(preview.vdot?.inTableRange).toBe(false);
 });
+
+it('computes live NSA sessions and VDOT zones from threshold pace in km and mile', () => {
+  const kmPreview = computeLivePreview({
+    inputMode: 'threshold',
+    thresholdPace: '4:15',
+    thresholdPaceUnit: 'km',
+    weeklyHours: 6,
+    unit: 'km',
+  });
+  expect(kmPreview.isSample).toBe(false);
+  expect(kmPreview.inputMode).toBe('threshold');
+  expect(kmPreview.effectiveThresholdPace).toBe('4:15');
+  expect(kmPreview.effectiveThresholdPaceUnit).toBe('km');
+  expect(kmPreview.weekSessions).toHaveLength(4);
+  expect(kmPreview.vdot).not.toBeNull();
+  expect(kmPreview.vdot?.vdot).toBeCloseTo(50.0, 0);
+  expect(kmPreview.vdot?.zones.threshold).toBe('4:15/km');
+
+  const milePreview = computeLivePreview({
+    inputMode: 'threshold',
+    thresholdPace: '6:50',
+    thresholdPaceUnit: 'mile',
+    weeklyHours: 6,
+    unit: 'mile',
+  });
+  expect(milePreview.isSample).toBe(false);
+  expect(milePreview.effectiveThresholdPaceUnit).toBe('mile');
+  expect(milePreview.paceSuffix).toBe('/mi');
+  expect(milePreview.vdot?.zones.threshold).toMatch(/\/mi$/);
+
+  const invalidPreview = computeLivePreview({
+    inputMode: 'threshold',
+    thresholdPace: '1:00',
+    thresholdPaceUnit: 'km',
+    weeklyHours: 6,
+    unit: 'km',
+  });
+  expect(invalidPreview.isSample).toBe(true);
+});

@@ -75,6 +75,36 @@
   font-weight: 600;
   border-top: 1px solid var(--color-border);
 }
+.calendar-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  margin-bottom: 0.7rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--mist);
+}
+.calendar-mode button {
+  border: 0;
+  background: transparent;
+  color: var(--slate);
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+  font-weight: 600;
+  border-radius: calc(var(--radius-sm) - 2px);
+  min-height: 36px;
+  cursor: pointer;
+}
+.calendar-mode button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.calendar-mode button:focus-visible {
+  outline: 2px solid var(--flag);
+  outline-offset: 1px;
+}
 .calendar-other {
   display: flex;
   flex-wrap: wrap;

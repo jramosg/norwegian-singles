@@ -151,6 +151,46 @@ describe('plan-url', () => {
     );
     expect(decoded?.marathonDate).toBe('2028-02-29');
   });
+
+  it('round-trips threshold pace inputs (tp and tpu) without race params', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6.5,
+      unit: 'km',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('tp=4%3A15');
+    expect(encoded).toContain('tpu=km');
+    expect(encoded).not.toContain('rt=');
+    expect(encoded).not.toContain('d=');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('decodes threshold pace URLs with mile unit and when optional tpu is omitted', () => {
+    const miInput: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+      weeklyHours: 7,
+      unit: 'mile',
+    };
+    expect(
+      decodePlanInput(new URLSearchParams(encodePlanInput(miInput))),
+    ).toEqual(miInput);
+
+    const noTpu = decodePlanInput(new URLSearchParams('tp=4%3A15&h=6&u=km'));
+    expect(noTpu).toMatchObject({
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+    expect(noTpu?.thresholdPaceUnit).toBeUndefined();
+  });
 });
 it('preserves the original build length across shared links, ignoring invalid lengths', () => {
   const params = new URLSearchParams(
