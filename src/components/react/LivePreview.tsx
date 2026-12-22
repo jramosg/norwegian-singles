@@ -361,7 +361,10 @@ export default function LivePreview({
                     <strong>{easyTitle}</strong>
                   )}
                 </div>
-                <em className="tf-session-pace">{row.paceWithUnit}</em>
+                <div className="tf-session-pace-wrap">
+                  <em className="tf-session-pace">{row.paceWithUnit}</em>
+                  <span className="tf-session-speed">{row.treadmillSpeed}</span>
+                </div>
               </div>
             );
           })}
