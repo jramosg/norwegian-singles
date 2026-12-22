@@ -92,6 +92,7 @@ import type { MarathonBuildDay } from '../../lib/marathon-build';
 
 interface Props {
   locale: Locale;
+  initialPlan?: SavedPlan;
 }
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
@@ -479,24 +480,80 @@ const RECOVERY_COPY: Record<
   },
 };
 
-export default function PlanViewer({ locale }: Props) {
+export interface WeeklySummaryBarProps {
+  locale: Locale;
+  subTPct: number;
+  easyPct: number;
+}
+
+export function WeeklySummaryBar({
+  locale,
+  subTPct,
+  easyPct,
+}: WeeklySummaryBarProps) {
+  const t = useTranslations(locale);
+  const subTPctLabel = formatVolumePercent(subTPct, locale);
+  const easyPctLabel = formatVolumePercent(easyPct, locale);
+  const subTShareText = t('plan.summarySubTShare').replace(
+    '{percent}',
+    subTPctLabel,
+  );
+  const easyShareText = t('plan.summaryEasyShare').replace(
+    '{percent}',
+    easyPctLabel,
+  );
+  const summaryBarAriaLabel = `${t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+
+  return (
+    <div className="pv-summary-bar-wrap">
+      <div
+        className="pv-summary-bar"
+        role="img"
+        aria-label={summaryBarAriaLabel}
+      >
+        {subTPct > 0 && (
+          <div
+            className="pv-summary-bar-subt"
+            aria-hidden="true"
+            style={{ flex: `${subTPct} 1 0%` }}
+          />
+        )}
+        {easyPct > 0 && (
+          <div
+            className="pv-summary-bar-easy"
+            aria-hidden="true"
+            style={{ flex: `${easyPct} 1 0%` }}
+          />
+        )}
+      </div>
+      <div className="pv-summary-bar-labels">
+        <span>{subTShareText}</span>
+        <span>{easyShareText}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function PlanViewer({ locale, initialPlan }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
-      <PlanViewerContent locale={locale} />
+      <PlanViewerContent locale={locale} initialPlan={initialPlan} />
     </PlanErrorBoundary>
   );
 }
 
-function PlanViewerContent({ locale }: Props) {
+function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
-  const [plan, setPlan] = useState<SavedPlan | null>(null);
-  const [unit, setUnit] = useState<'km' | 'mile'>('km');
+  const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
+  const [unit, setUnit] = useState<'km' | 'mile'>(
+    initialPlan?.input.unit ?? 'km',
+  );
   const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
     'week',
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
@@ -890,8 +947,6 @@ function PlanViewerContent({ locale }: Props) {
   const weeklySummary = computeWeeklyVolume(weekly, paces);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number((100 - subTPct).toFixed(1));
-  const subTPctLabel = formatVolumePercent(subTPct, locale);
-  const easyPctLabel = formatVolumePercent(easyPct, locale);
   const subTPctDisplay = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 1,
@@ -1351,33 +1406,11 @@ function PlanViewerContent({ locale }: Props) {
               </span>
             </div>
           </div>
-          <div className="pv-summary-bar-wrap">
-            <div
-              className="pv-summary-bar"
-              role="progressbar"
-              aria-label={t('plan.summaryBarAria')}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={subTPct}
-            >
-              <div
-                className="pv-summary-bar-subt"
-                style={{ width: `${subTPct}%` }}
-              />
-              <div
-                className="pv-summary-bar-easy"
-                style={{ width: `${easyPct}%` }}
-              />
-            </div>
-            <div className="pv-summary-bar-labels">
-              <span>
-                {t('plan.summarySubTShare').replace('{percent}', subTPctLabel)}
-              </span>
-              <span>
-                {t('plan.summaryEasyShare').replace('{percent}', easyPctLabel)}
-              </span>
-            </div>
-          </div>
+          <WeeklySummaryBar
+            locale={locale}
+            subTPct={subTPct}
+            easyPct={easyPct}
+          />
         </section>
 
         {/* Schedule Toolbar */}
@@ -1997,11 +2030,17 @@ function PlanViewerContent({ locale }: Props) {
         }
         .pv-summary-bar {
           display: flex;
+          gap: 2px;
           width: 100%;
           height: 8px;
           border-radius: var(--radius-full);
           overflow: hidden;
-          background: var(--mist);
+          background: var(--paper);
+        }
+        @media (forced-colors: active) {
+          .pv-summary-bar {
+            border: 1px solid CanvasText;
+          }
         }
         .pv-summary-bar-subt {
           height: 100%;
