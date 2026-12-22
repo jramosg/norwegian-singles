@@ -45,6 +45,7 @@ export function createPlan(input: UserInput): SavedPlan {
     rep10min: subT.rep10min,
     easy: subT.easy,
     marathonPace: subT.marathonPace,
+    ranges: subT.ranges,
   };
 
   const now = new Date().toISOString();

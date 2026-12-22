@@ -61,7 +61,10 @@ export default function CalendarExport(props: Props) {
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
         </svg>
-        {t('export.button')}
+        <span>{t('export.button')}</span>
+        <span className="calendar-export-badge">
+          {t('export.includesPaceRanges')}
+        </span>
       </summary>
       {open && <Options {...props} />}
     </details>

@@ -123,7 +123,7 @@
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   gap: var(--space-3);
-  align-items: baseline;
+  align-items: center;
   padding: 0.78rem 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   font-size: var(--text-sm);
@@ -152,12 +152,26 @@
   color: #94a3b8;
   font-size: var(--text-xs);
 }
+.tf-session-pace-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.12rem;
+  text-align: right;
+}
 .tf-session-pace {
   color: #ffffff;
   font-family: var(--font-mono);
   font-style: normal;
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tf-session-speed {
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
