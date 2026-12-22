@@ -14,7 +14,16 @@ import {
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
 import { createPlan, resolve5KSeconds } from './plan-generator';
-import { formatPace, formatTime, KM_PER_MILE, parseTime } from './paces';
+import {
+  formatPace,
+  formatPaceRange,
+  formatSpeedRange,
+  formatTime,
+  getTrainingPaceRanges,
+  KM_PER_MILE,
+  parseTime,
+  speedUnitLabel,
+} from './paces';
 import { parseThresholdPace } from './race-validation';
 import { getPlanByHours, type WeeklyPlan } from './training-plans';
 import {
@@ -40,10 +49,12 @@ export interface LiveWeekSessionRow {
   totalDurationMin: number;
   /** For double easy days (e.g., 9 h/week Sunday), preserves both segments */
   doubleDurationsMin?: [number, number];
-  /** Formatted pace string without unit suffix, e.g. "4:29" */
+  /** Formatted pace range string without unit suffix, e.g. "4:26–4:32" */
   pace: string;
-  /** Formatted pace string with unit suffix, e.g. "4:29/km" or "7:13/mi" */
+  /** Formatted pace range string with unit suffix, e.g. "4:26–4:32/km" or "7:08–7:18/mi" */
   paceWithUnit: string;
+  /** Formatted treadmill speed range with unit, e.g. "13.2–13.5 km/h" or "8.2–8.4 mph" */
+  treadmillSpeed: string;
 }
 
 export interface LiveVdotPreview {
@@ -165,18 +176,20 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
+  const ranges = getTrainingPaceRanges(paces);
+  const speedUnit = speedUnitLabel(unit);
 
   const weekSessions: LiveWeekSessionRow[] = [];
 
   weeklyPlan.days.forEach((session, dayIndex) => {
     if (session.kind === 'subT') {
-      const paceSeconds =
+      const range =
         session.paceColumn === 'rep3min'
-          ? paces.rep3min
+          ? ranges.rep3min
           : session.paceColumn === 'rep6min'
-            ? paces.rep6min
-            : paces.rep10min;
-      const pace = formatPace(paceSeconds, unit);
+            ? ranges.rep6min
+            : ranges.rep10min;
+      const pace = formatPaceRange(range, unit);
       weekSessions.push({
         dayIndex,
         kind: 'subT',
@@ -185,18 +198,20 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
         totalDurationMin: session.totalDurationMin,
         pace,
         paceWithUnit: `${pace}${paceSuffix}`,
+        treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
       });
     } else if (dayIndex === 6 && session.kind === 'easy') {
-      const pace = formatPace(paces.easy, unit);
+      const pace = formatPaceRange(ranges.easy, unit);
       weekSessions.push({
         dayIndex,
         kind: 'easy',
         totalDurationMin: session.durationMin,
         pace,
         paceWithUnit: `${pace}${paceSuffix}`,
+        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
       });
     } else if (dayIndex === 6 && session.kind === 'double') {
-      const pace = formatPace(paces.easy, unit);
+      const pace = formatPaceRange(ranges.easy, unit);
       weekSessions.push({
         dayIndex,
         kind: 'easy',
@@ -208,6 +223,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
         ],
         pace,
         paceWithUnit: `${pace}${paceSuffix}`,
+        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
       });
     }
   });

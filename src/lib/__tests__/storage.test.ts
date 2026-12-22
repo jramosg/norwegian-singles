@@ -164,7 +164,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
     });
   });
 
-  it('preserves and loads a valid nsm-plan-v2 record', () => {
+  it('preserves and loads a valid legacy nsm-plan-v2 record without ranges', () => {
     savePlan(validPlan);
     const result = loadPlanWithStatus();
     expect(result.reason).toBeNull();
@@ -173,6 +173,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
       paces: validPaces,
       createdAt: validPlan.createdAt,
     });
+    expect(result.plan?.paces.ranges).toBeUndefined();
     expect(loadPlan()).not.toBeNull();
   });
 
