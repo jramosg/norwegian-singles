@@ -26,6 +26,14 @@ export interface GearItem {
   link: string;
 }
 
+export type BookKey = Book['key'];
+
+export type RecommendationTopic =
+  'default' | 'books-nsm' | 'books-bakken' | 'watches' | 'hr';
+
+export type RecommendationEntry =
+  { kind: 'gear'; item: GearItem } | { kind: 'book'; item: Book };
+
 export interface Book {
   key: 'nsm' | 'bakken';
   title: string;
@@ -119,5 +127,102 @@ export const books: Book[] = [
     author: 'Marius Bakken, MD',
     cover: '/book-bakken.jpg',
     link: 'https://link.amazon/B0hEe3cFw',
+    // kindleLink is optional; omit until a verified Amazon SiteStripe link exists.
   },
 ];
+
+type RecommendationKey = GearItem['key'] | BookKey;
+
+const topicOrder: Record<RecommendationTopic, readonly RecommendationKey[]> = {
+  default: [
+    'polar-h10',
+    'coros-pace4',
+    'garmin-fr265',
+    'coospo',
+    'coros',
+    'garmin-hrm',
+    'garmin-fr165',
+    'nsm',
+    'bakken',
+  ],
+  'books-nsm': [
+    'nsm',
+    'bakken',
+    'polar-h10',
+    'coros-pace4',
+    'garmin-fr265',
+    'coospo',
+    'coros',
+    'garmin-hrm',
+    'garmin-fr165',
+  ],
+  'books-bakken': [
+    'bakken',
+    'nsm',
+    'coros-pace4',
+    'polar-h10',
+    'garmin-fr265',
+    'garmin-fr165',
+    'coospo',
+    'coros',
+    'garmin-hrm',
+  ],
+  watches: [
+    'coros-pace4',
+    'garmin-fr265',
+    'garmin-fr165',
+    'polar-h10',
+    'coospo',
+    'coros',
+    'garmin-hrm',
+    'nsm',
+    'bakken',
+  ],
+  hr: [
+    'polar-h10',
+    'coospo',
+    'coros',
+    'garmin-hrm',
+    'coros-pace4',
+    'garmin-fr265',
+    'garmin-fr165',
+    'nsm',
+    'bakken',
+  ],
+};
+
+/**
+ * Returns a topic-ordered copy of all 9 recommendation entries (gear + books)
+ * without mutating the exported catalog arrays.
+ */
+export function getOrderedRecommendations(
+  topic: RecommendationTopic = 'default',
+): RecommendationEntry[] {
+  const allEntries: RecommendationEntry[] = [
+    ...gear.map((item): RecommendationEntry => ({ kind: 'gear', item })),
+    ...books.map((item): RecommendationEntry => ({ kind: 'book', item })),
+  ];
+  const byKey = new Map<RecommendationKey, RecommendationEntry>(
+    allEntries.map((entry) => [entry.item.key, entry]),
+  );
+  const preferredKeys = topicOrder[topic] ?? topicOrder.default;
+  const ordered: RecommendationEntry[] = [];
+  const seen = new Set<RecommendationKey>();
+
+  for (const key of preferredKeys) {
+    const entry = byKey.get(key);
+    if (entry && !seen.has(key)) {
+      ordered.push(entry);
+      seen.add(key);
+    }
+  }
+
+  for (const entry of allEntries) {
+    if (!seen.has(entry.item.key)) {
+      ordered.push(entry);
+      seen.add(entry.item.key);
+    }
+  }
+
+  return ordered;
+}
