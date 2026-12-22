@@ -1,16 +1,15 @@
 import { sendBeaconWithFallback } from './analytics';
 
 /**
- * Retest-reminder signup, posted to an email provider's embedded form.
+ * Retest-reminder signup, posted through the same-origin Nginx proxy
+ * (`/api/newsletter/subscribe`) to MailerLite's embedded form endpoint.
  *
- * Defaults follow MailerLite's embedded form fields. Paste the form's
- * action URL (e.g. https://assets.mailerlite.com/jsonp/<account>/forms/
- * <form>/subscribe) into `action`; while it is empty the signup is hidden.
- * The provider handles double opt-in, unsubscribes and the 6-week email.
+ * Defaults follow MailerLite's embedded form fields; while `action` is empty
+ * the signup is hidden. The provider handles double opt-in, unsubscribes and
+ * the 6-week email.
  */
 export const NEWSLETTER = {
-  action:
-    'https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe',
+  action: '/api/newsletter/subscribe',
   fields: {
     email: 'fields[email]',
     locale: 'fields[locale]',
@@ -20,20 +19,7 @@ export const NEWSLETTER = {
   extra: { 'ml-submit': '1', anticsrf: 'true' } as Record<string, string>,
 } as const;
 
-/** Days until the suggested retest (the method retests every ~6 weeks). */
-export const RETEST_AFTER_DAYS = 42;
-
-/** Maximum time to wait for MailerLite's JSONP callback before failing. */
-export const NEWSLETTER_TIMEOUT_MS = 10_000;
-
-export interface NewsletterSubscribeFields {
-  email: string;
-  locale: string;
-  planUrl: string;
-  retestDate: string;
-}
-
-export interface MailerLiteJsonpResponse {
+export interface MailerLiteResponse {
   success?: boolean;
   errors?: {
     email?: unknown;
@@ -41,23 +27,12 @@ export interface MailerLiteJsonpResponse {
   };
 }
 
-let jsonpCallbackSeq = 0;
-
-export function buildNewsletterJsonpUrl(
-  fields: NewsletterSubscribeFields,
-  callbackName: string,
-  action: string = NEWSLETTER.action,
-): string {
-  const url = new URL(action);
-  for (const [key, value] of Object.entries(NEWSLETTER.extra)) {
-    url.searchParams.set(key, value);
-  }
-  url.searchParams.set(NEWSLETTER.fields.email, fields.email);
-  url.searchParams.set(NEWSLETTER.fields.locale, fields.locale);
-  url.searchParams.set(NEWSLETTER.fields.planUrl, fields.planUrl);
-  url.searchParams.set(NEWSLETTER.fields.retestDate, fields.retestDate);
-  url.searchParams.set('callback', callbackName);
-  return url.toString();
+function isMailerLiteAccepted(payload: unknown): boolean {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    (payload as { success?: unknown }).success === true
+  );
 }
 
 function hasNonEmptyError(value: unknown): boolean {
@@ -66,10 +41,10 @@ function hasNonEmptyError(value: unknown): boolean {
   return false;
 }
 
-export function isMailerLiteEmailError(
-  response: MailerLiteJsonpResponse | null | undefined,
-): boolean {
-  if (!response || response.success === true || !response.errors) return false;
+export function isMailerLiteEmailError(payload: unknown): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const response = payload as MailerLiteResponse;
+  if (response.success === true || !response.errors) return false;
   const { errors } = response;
   return (
     hasNonEmptyError(errors.email) ||
@@ -78,95 +53,8 @@ export function isMailerLiteEmailError(
   );
 }
 
-export interface SubmitNewsletterJsonpOptions {
-  action?: string;
-  timeoutMs?: number;
-}
-
-export function submitNewsletterJsonp(
-  fields: NewsletterSubscribeFields,
-  options: SubmitNewsletterJsonpOptions = {},
-): Promise<MailerLiteJsonpResponse> {
-  const timeoutMs = options.timeoutMs ?? NEWSLETTER_TIMEOUT_MS;
-  const callbackName = `__nsmMailerLiteCb_${Date.now()}_${++jsonpCallbackSeq}`;
-  const url = buildNewsletterJsonpUrl(fields, callbackName, options.action);
-
-  return new Promise<MailerLiteJsonpResponse>((resolve, reject) => {
-    const parent =
-      document.head ?? document.body ?? document.documentElement ?? null;
-    if (!parent) {
-      reject(new Error('No document container available for JSONP script'));
-      return;
-    }
-
-    const globalWindow = window as unknown as Record<string, unknown>;
-    const script = document.createElement('script');
-    let settled = false;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
-
-    const cleanup = () => {
-      if (timerId !== undefined) {
-        clearTimeout(timerId);
-        timerId = undefined;
-      }
-      script.onload = null;
-      script.onerror = null;
-      script.remove?.();
-      try {
-        delete globalWindow[callbackName];
-      } catch {
-        globalWindow[callbackName] = undefined;
-      }
-    };
-
-    const finishResolve = (payload: MailerLiteJsonpResponse) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(payload);
-    };
-
-    const finishReject = (error: Error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(error);
-    };
-
-    globalWindow[callbackName] = (payload: unknown) => {
-      const response =
-        payload && typeof payload === 'object'
-          ? (payload as MailerLiteJsonpResponse)
-          : {};
-      finishResolve(response);
-    };
-
-    script.async = true;
-    script.src = url;
-    script.onload = () => {
-      if (!settled) {
-        finishReject(new Error('Newsletter JSONP callback was not invoked'));
-      }
-    };
-    script.onerror = () => {
-      finishReject(new Error('Newsletter JSONP script failed to load'));
-    };
-
-    timerId = setTimeout(() => {
-      finishReject(new Error('Newsletter JSONP request timed out'));
-    }, timeoutMs);
-
-    try {
-      parent.appendChild(script);
-    } catch (error) {
-      finishReject(
-        error instanceof Error
-          ? error
-          : new Error('Failed to append JSONP script'),
-      );
-    }
-  });
-}
+/** Days until the suggested retest (the method retests every ~6 weeks). */
+export const RETEST_AFTER_DAYS = 42;
 
 export function retestDate(from: Date, days = RETEST_AFTER_DAYS): string {
   const date = new Date(from);
@@ -274,22 +162,33 @@ export function bindRetestSignup(root: HTMLElement): void {
         document.querySelector<HTMLAnchorElement>(selector),
     });
 
+    const body = new URLSearchParams(NEWSLETTER.extra);
+    body.set(NEWSLETTER.fields.email, email.value.trim());
+    body.set(NEWSLETTER.fields.locale, root.dataset.locale ?? '');
+    body.set(NEWSLETTER.fields.planUrl, resolvedPlanUrl);
+    body.set(NEWSLETTER.fields.retestDate, retestDate(new Date()));
+
     button.disabled = true;
     show(root.dataset.msgSending);
 
     let succeeded = false;
     try {
-      const response = await submitNewsletterJsonp({
-        email: email.value.trim(),
-        locale: root.dataset.locale ?? '',
-        planUrl: resolvedPlanUrl,
-        retestDate: retestDate(new Date()),
+      const res = await fetch(NEWSLETTER.action, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+        },
+        body,
       });
-      if (response?.success === true) {
+      if (res.type === 'opaque' || !res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const payload: unknown = await res.json();
+      if (isMailerLiteAccepted(payload)) {
         form.reset();
         show(root.dataset.msgSuccess);
         succeeded = true;
-      } else if (isMailerLiteEmailError(response)) {
+      } else if (isMailerLiteEmailError(payload)) {
         email.setAttribute('aria-invalid', 'true');
         show(root.dataset.msgEmail, true);
         email.focus();
@@ -304,8 +203,6 @@ export function bindRetestSignup(root: HTMLElement): void {
 
     if (succeeded) {
       try {
-        // JSONP callbacks verify `response.success === true` from the provider,
-        // so successful signups are logged as confirmed with verified delivery.
         sendBeaconWithFallback(
           `/events/outbound?${new URLSearchParams({
             type: 'newsletter_confirmed',

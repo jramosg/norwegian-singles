@@ -7,6 +7,8 @@
  * All paces in seconds per km.
  */
 
+import type { TrainingPaceRanges } from '../types';
+import { getEasyPaceRange, getSubTPaceRange } from './paces';
 import { MAX_RACE_SPEED_MPS } from './race-validation';
 
 /** Defensive lower bound for 5K extrapolation. */
@@ -79,6 +81,8 @@ export interface SubTPaces {
    * Used in taper/recovery sessions described as "@ MP".
    */
   marathonPace: number;
+  /** Target pace ranges per zone (s/km). */
+  ranges?: TrainingPaceRanges;
 }
 
 /**
@@ -149,13 +153,24 @@ function buildPaces(
 ): SubTPaces {
   // Marathon pace ≈ 5K pace × 1.14 (standard VDOT equivalence)
   const fiveKPacePerKm = fiveKSeconds / 5;
+  const rep3min = Math.max(1, Math.round(rep3));
+  const rep6min = Math.max(1, Math.round(rep6));
+  const rep10min = Math.max(1, Math.round(rep10));
+  const easyPace = Math.max(1, Math.round(easy));
   const marathonPace = Math.max(1, Math.round(fiveKPacePerKm * 1.14));
   return {
-    rep3min: Math.max(1, Math.round(rep3)),
-    rep6min: Math.max(1, Math.round(rep6)),
-    rep10min: Math.max(1, Math.round(rep10)),
-    easy: Math.max(1, Math.round(easy)),
+    rep3min,
+    rep6min,
+    rep10min,
+    easy: easyPace,
     marathonPace,
+    ranges: {
+      rep3min: getSubTPaceRange(rep3min),
+      rep6min: getSubTPaceRange(rep6min),
+      rep10min: getSubTPaceRange(rep10min),
+      easy: getEasyPaceRange(easyPace),
+      marathonPace: getSubTPaceRange(marathonPace),
+    },
   };
 }
 
