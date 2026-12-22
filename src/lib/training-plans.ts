@@ -491,6 +491,37 @@ export function isDefaultDayOrder(order?: readonly number[]): boolean {
   return order.every((v, i) => v === i);
 }
 
+/**
+ * Apply a valid 7-day `dayOrder` permutation to `days` while keeping every
+ * index in `pinnedIndices` strictly anchored at its original slot.
+ * Uses cycle-skipping so non-pinned items form an exact bijection with no
+ * duplicates or dropped sessions.
+ */
+export function applyDayOrderWithPinned<T>(
+  days: readonly T[],
+  dayOrder: readonly number[] | undefined,
+  pinnedIndices: ReadonlySet<number>,
+): T[] {
+  if (!dayOrder || !isValidDayOrder(dayOrder) || isDefaultDayOrder(dayOrder)) {
+    return [...days];
+  }
+  if (pinnedIndices.size === 0) {
+    return dayOrder.map((sourceIdx) => days[sourceIdx]);
+  }
+  return days.map((_, targetIdx) => {
+    if (pinnedIndices.has(targetIdx)) {
+      return days[targetIdx];
+    }
+    let sourceIdx = dayOrder[targetIdx];
+    let guard = 0;
+    while (pinnedIndices.has(sourceIdx) && guard < 7) {
+      sourceIdx = dayOrder[sourceIdx];
+      guard++;
+    }
+    return days[sourceIdx];
+  });
+}
+
 /** Total running minutes for a day session. */
 export function getSessionMinutes(session: DaySession): number {
   if (session.kind === 'rest') return 0;
