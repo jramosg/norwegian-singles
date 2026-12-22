@@ -83,6 +83,7 @@ export interface VdotCopy {
   chartShowingPreview: string;
   chartShowingAll: string;
   chartScrollHint: string;
+  chartCtaPrompt: string;
   sections: { title: string; text: string }[];
   faqTitle: string;
   faqs: { q: string; a: string }[];
@@ -181,6 +182,7 @@ const en: VdotCopy = {
   chartShowingPreview: 'Compact view · 56 rows',
   chartShowingAll: 'Showing all 56 rows',
   chartScrollHint: 'Swipe for all paces',
+  chartCtaPrompt: 'Ready to train at these paces?',
   sections: [
     {
       title: 'What VDOT means',
@@ -330,6 +332,7 @@ const es: VdotCopy = {
   chartShowingPreview: 'Vista compacta · 56 filas',
   chartShowingAll: 'Mostrando las 56 filas',
   chartScrollHint: 'Desliza para ver los ritmos',
+  chartCtaPrompt: '¿Listo para entrenar a estos ritmos?',
   sections: [
     {
       title: 'Qué significa VDOT',
@@ -473,6 +476,7 @@ const ko: VdotCopy = {
   chartShowingPreview: '요약 보기 · 56개 행',
   chartShowingAll: '전체 56개 행 표시',
   chartScrollHint: '옆으로 밀어 페이스 보기',
+  chartCtaPrompt: '이 페이스로 훈련할 준비가 되셨나요?',
   sections: [
     {
       title: 'VDOT란 무엇인가요',
@@ -624,6 +628,7 @@ const de: VdotCopy = {
   chartShowingPreview: 'Kompaktansicht · 56 Zeilen',
   chartShowingAll: 'Alle 56 Zeilen sichtbar',
   chartScrollHint: 'Für alle Tempos wischen',
+  chartCtaPrompt: 'Bereit, in diesen Tempos zu trainieren?',
   sections: [
     {
       title: 'Was VDOT bedeutet',
@@ -773,6 +778,7 @@ const fr: VdotCopy = {
   chartShowingPreview: 'Vue compacte · 56 lignes',
   chartShowingAll: 'Toutes les 56 lignes affichées',
   chartScrollHint: 'Glisser pour voir les allures',
+  chartCtaPrompt: 'Prêt à t’entraîner à ces allures ?',
   sections: [
     {
       title: 'Ce que signifie le VDOT',
@@ -922,6 +928,7 @@ const it: VdotCopy = {
   chartShowingPreview: 'Vista compatta · 56 righe',
   chartShowingAll: 'Tutte le 56 righe visibili',
   chartScrollHint: 'Scorri per tutti i passi',
+  chartCtaPrompt: 'Pronto ad allenarti a questi passi?',
   sections: [
     {
       title: 'Cosa significa VDOT',
@@ -1072,6 +1079,7 @@ const ptBR: VdotCopy = {
   chartShowingPreview: 'Modo compacto · 56 linhas',
   chartShowingAll: 'Mostrando todas as 56 linhas',
   chartScrollHint: 'Deslize para ver os paces',
+  chartCtaPrompt: 'Pronto para treinar nesses paces?',
   sections: [
     {
       title: 'O que significa VDOT',

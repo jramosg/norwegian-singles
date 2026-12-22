@@ -3,7 +3,7 @@ import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import { gear } from '../../lib/affiliate';
 import { buildPlanUrl } from '../../lib/plan-url';
-import { getPlanByHours, type WeeklyPlan } from '../../lib/training-plans';
+import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -72,8 +72,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [sunday, setSunday] = useState(() =>
     addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
-  const sundayFirst =
-    input.weekStart === 'sunday' && (scope === '1w' || scope === '6w');
+  const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
   const [startDate, setStart] = sundayFirst
     ? [sunday, setSunday]
     : [monday, setMonday];
@@ -83,6 +82,11 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
   const marathon = scope === 'marathon_15w' && input.marathonDate;
+  const scheduleOptions = {
+    runDays: input.runDays,
+    longRunDay: input.longRunDay,
+    dayOrder: input.dayOrder,
+  };
   const options = { locale, unit, startDate };
   const valid =
     marathon ||
@@ -97,13 +101,17 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           weeklyHours: input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
+          scheduleOptions,
         })
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
             scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            getPlanByHours(input.weeklyHours),
+            weekly,
             paces,
-            options,
+            {
+              ...options,
+              scheduleOptions,
+            },
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
