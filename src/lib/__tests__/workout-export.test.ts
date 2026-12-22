@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
-import { formatPace } from '../paces';
+import {
+  formatPaceRange,
+  formatSpeedRange,
+  getEasyPaceRange,
+  getSubTPaceRange,
+} from '../paces';
 import { getPlanByHours, type SubTSession } from '../training-plans';
 import {
   REVERSE_TAPER_10K,
@@ -235,7 +240,7 @@ describe('RFC 5545 .ics export', () => {
 });
 
 describe('Intervals.icu workout text export', () => {
-  it('outputs warmup, repeat block, pace target, recovery, cooldown, and intensity= labels', () => {
+  it('outputs warmup, repeat block, pace range targets, recovery, cooldown, and intensity= labels', () => {
     const plan6h = getPlanByHours(6);
     const tuesday = plan6h.days[1] as SubTSession;
     const workout = buildSubTStructuredWorkout(
@@ -245,23 +250,27 @@ describe('Intervals.icu workout text export', () => {
       'en',
     );
     const text = generateIntervalsIcuWorkout(workout, 'km');
+    const easyRange = formatPaceRange(
+      getEasyPaceRange(SAMPLE_PACES.easy),
+      'km',
+      '-',
+    );
+    const rep10Range = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'km',
+      '-',
+    );
 
     expect(text).toContain('Warmup');
-    expect(text).toContain(
-      `${formatPace(SAMPLE_PACES.easy, 'km')}/km Pace intensity=warmup`,
-    );
+    expect(text).toContain(`${easyRange}/km Pace intensity=warmup`);
     expect(text).toContain('Main Set 2x');
-    expect(text).toContain(
-      `- 10m ${formatPace(SAMPLE_PACES.rep10min, 'km')}/km Pace intensity=active`,
-    );
+    expect(text).toContain(`- 10m ${rep10Range}/km Pace intensity=active`);
     expect(text).toContain('- 90s intensity=rest');
     expect(text).toContain('Cooldown');
-    expect(text).toContain(
-      `${formatPace(SAMPLE_PACES.easy, 'km')}/km Pace intensity=cooldown`,
-    );
+    expect(text).toContain(`${easyRange}/km Pace intensity=cooldown`);
   });
 
-  it('updates paces and distances when switching between KM and MI', () => {
+  it('updates pace ranges and distances when switching between KM and MI', () => {
     const kmSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
@@ -283,21 +292,27 @@ describe('Intervals.icu workout text export', () => {
       'mile',
       'en',
     );
+    const rep10Km = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'km',
+      '-',
+    );
+    const rep10Mi = formatPaceRange(
+      getSubTPaceRange(SAMPLE_PACES.rep10min),
+      'mile',
+      '-',
+    );
 
     expect(kmText).toContain('3.2km');
-    expect(kmText).toContain(
-      `${formatPace(SAMPLE_PACES.rep10min, 'km')}/km Pace`,
-    );
+    expect(kmText).toContain(`${rep10Km}/km Pace`);
     expect(miText).toContain('1.99mi');
-    expect(miText).toContain(
-      `${formatPace(SAMPLE_PACES.rep10min, 'mile')}/mi Pace`,
-    );
+    expect(miText).toContain(`${rep10Mi}/mi Pace`);
     expect(miText).not.toContain('/km Pace');
   });
 });
 
 describe('.zwo XML export', () => {
-  it('generates well-formed Zwift running XML with Warmup, IntervalsT, and Cooldown', () => {
+  it('generates well-formed Zwift running XML with scalar Power attributes and range/speed descriptions', () => {
     const plan6h = getPlanByHours(6);
     const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
       startDate: '2026-12-21',
@@ -308,6 +323,7 @@ describe('.zwo XML export', () => {
     const primary = selectPrimaryWorkoutForZwo(sessions);
     expect(primary).not.toBeNull();
 
+    const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
     const zwoKm = generateZwo(primary!, 'km');
     expect(zwoKm).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(zwoKm).toContain('<workout_file>');
@@ -318,9 +334,10 @@ describe('.zwo XML export', () => {
     );
     expect(zwoKm).toContain('<durationType>time</durationType>');
     expect(zwoKm).toContain('<thresholdSecPerKm>240</thresholdSecPerKm>');
-    expect(zwoKm).toContain('<SteadyState Duration="600"');
+    expect(zwoKm).toContain('<SteadyState Duration="600" Power="0.89"');
     expect(zwoKm).toContain('<Cooldown ');
-    expect(zwoKm).toContain(`${formatPace(SAMPLE_PACES.rep10min, 'km')}/km`);
+    expect(zwoKm).toContain(`${formatPaceRange(rep10Range, 'km')}/km`);
+    expect(zwoKm).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
 
     const primaryMi = selectPrimaryWorkoutForZwo(
       buildWeeklySchedule(plan6h, SAMPLE_PACES, {
@@ -331,7 +348,8 @@ describe('.zwo XML export', () => {
       }),
     );
     const zwoMi = generateZwo(primaryMi!, 'mile');
-    expect(zwoMi).toContain(`${formatPace(SAMPLE_PACES.rep10min, 'mile')}/mi`);
+    expect(zwoMi).toContain(`${formatPaceRange(rep10Range, 'mile')}/mi`);
+    expect(zwoMi).toContain(`${formatSpeedRange(rep10Range, 'mile')} mph`);
     expect(zwoMi).not.toContain('/km');
   });
 
@@ -383,6 +401,28 @@ describe('localized CSV export', () => {
       }
     },
   );
+
+  it('includes pace ranges and treadmill speeds in ICS and CSV notes', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
+    const csv = generateCsv(sessions, 'en');
+    expect(csv).toContain(`${formatPaceRange(rep10Range, 'km')} min/km`);
+    expect(csv).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
+
+    const ics = generateIcs(sessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    }).replace(/\r\n /g, '');
+    expect(ics).toContain(`@ ${formatPaceRange(rep10Range, 'km')}/km`);
+    expect(ics).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
+  });
 });
 
 it('keeps a short build anchored to the actual weekday and volume', () => {

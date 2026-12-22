@@ -137,6 +137,15 @@ export const appUiEn = {
     'Sub-T workouts are scheduled on consecutive days ({days}). Norwegian Singles recommends at least one easy or rest day between Sub-T sessions for recovery.',
   'schedule.cardTitle': 'Weekly schedule',
   'schedule.daysShort': '{days}d',
+  'plan.modeRoad': 'Road',
+  'plan.modeTreadmill': 'Treadmill',
+  'plan.displayModeAria': 'Display mode: road pace or treadmill speed',
+  'plan.treadmillLabel': 'Treadmill',
+  'plan.roadLabel': 'Road',
+  'plan.paceRangeLabel': 'Pace range',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': 'Includes pace ranges',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -232,6 +241,16 @@ export const appUiEs = {
   'export.scopeTaperHalf': 'Tapering MM',
   'export.copied': 'Copiado',
   'export.calendarName': 'Norwegian Singles',
+  'plan.modeRoad': 'Asfalto',
+  'plan.modeTreadmill': 'Cinta',
+  'plan.displayModeAria':
+    'Modo de visualización: ritmo en asfalto o velocidad en cinta',
+  'plan.treadmillLabel': 'Cinta',
+  'plan.roadLabel': 'Asfalto',
+  'plan.paceRangeLabel': 'Rango de ritmo',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': 'Incluye rangos de ritmo',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -375,6 +394,16 @@ export const appUiDe = {
     'Sub-T-Einheiten liegen an aufeinanderfolgenden Tagen ({days}). Norwegian Singles empfiehlt mindestens einen lockeren oder Ruhetag zwischen Sub-T-Einheiten.',
   'schedule.cardTitle': 'Wochenplan',
   'schedule.daysShort': '{days}T',
+  'plan.modeRoad': 'Straße',
+  'plan.modeTreadmill': 'Laufband',
+  'plan.displayModeAria':
+    'Anzeigemodus: Straßen-Pace oder Laufband-Geschwindigkeit',
+  'plan.treadmillLabel': 'Laufband',
+  'plan.roadLabel': 'Straße',
+  'plan.paceRangeLabel': 'Pace-Bereich',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': 'Inkl. Pace-Bereiche',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -518,6 +547,15 @@ export const appUiFr = {
     'Deux séances sous-seuil sont prévues sur des jours consécutifs ({days}). Norwegian Singles recommande au moins un jour facile ou de repos entre deux séances sous-seuil.',
   'schedule.cardTitle': 'Planning hebdomadaire',
   'schedule.daysShort': '{days}j',
+  'plan.modeRoad': 'Route',
+  'plan.modeTreadmill': 'Tapis',
+  'plan.displayModeAria': "Mode d'affichage : allure route ou vitesse tapis",
+  'plan.treadmillLabel': 'Tapis',
+  'plan.roadLabel': 'Route',
+  'plan.paceRangeLabel': "Plage d'allure",
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': "Inclut les plages d'allure",
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -660,6 +698,16 @@ export const appUiIt = {
     'Due sedute Sub-T cadono in giorni consecutivi ({days}). Norwegian Singles consiglia almeno un giorno facile o di riposo tra le sedute Sub-T.',
   'schedule.cardTitle': 'Programma settimanale',
   'schedule.daysShort': '{days}g',
+  'plan.modeRoad': 'Strada',
+  'plan.modeTreadmill': 'Tapis roulant',
+  'plan.displayModeAria':
+    'Modalità di visualizzazione: ritmo su strada o velocità tapis roulant',
+  'plan.treadmillLabel': 'Tapis roulant',
+  'plan.roadLabel': 'Strada',
+  'plan.paceRangeLabel': 'Intervallo di ritmo',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': 'Include intervalli di ritmo',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -803,6 +851,16 @@ export const appUiPtBr = {
     'Há treinos Sub-T em dias consecutivos ({days}). O Norwegian Singles recomenda pelo menos um dia leve ou de descanso entre sessões Sub-T para recuperação.',
   'schedule.cardTitle': 'Agenda semanal',
   'schedule.daysShort': '{days}d',
+  'plan.modeRoad': 'Rua',
+  'plan.modeTreadmill': 'Esteira',
+  'plan.displayModeAria':
+    'Modo de exibição: ritmo na rua ou velocidade na esteira',
+  'plan.treadmillLabel': 'Esteira',
+  'plan.roadLabel': 'Rua',
+  'plan.paceRangeLabel': 'Faixa de ritmo',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': 'Inclui faixas de ritmo',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -817,4 +875,13 @@ export const appUiKo = {
   'plan.summaryBarAria': 'Sub-T 대 이지런 비율',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': '이지 {percent}%',
+  'plan.modeRoad': '로드',
+  'plan.modeTreadmill': '트레드밀',
+  'plan.displayModeAria': '표시 모드: 로드 페이스 또는 트레드밀 속도',
+  'plan.treadmillLabel': '트레드밀',
+  'plan.roadLabel': '로드',
+  'plan.paceRangeLabel': '페이스 범위',
+  'plan.unitKmh': 'km/h',
+  'plan.unitMph': 'mph',
+  'export.includesPaceRanges': '페이스 범위 포함',
 } satisfies AppUi;
