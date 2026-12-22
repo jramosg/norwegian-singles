@@ -151,6 +151,99 @@ describe('createPlan', () => {
     };
     expect(() => createPlan(input)).toThrow();
   });
+
+  it('creates a valid plan for a 1:05:00 10K without time corruption', () => {
+    const input: UserInput = {
+      raceDistance: '10K',
+      raceTime: '1:05:00',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    const plan = createPlan(input);
+    // 1:05:00 10K ≈ 31:15 5K -> ~6:28/km (388 s/km) 3-min rep pace
+    expect(plan.paces.fiveKSeconds).toBeGreaterThan(1800);
+    expect(plan.paces.fiveKSeconds).toBeLessThan(1950);
+    expect(plan.paces.rep3min).toBeGreaterThanOrEqual(380);
+    expect(plan.paces.rep3min).toBeLessThanOrEqual(395);
+    expect(plan.paces.easy).toBeGreaterThan(plan.paces.rep10min);
+  });
+
+  it('creates a valid plan for a 1:20:00 15K', () => {
+    const input: UserInput = {
+      raceDistance: '15K',
+      raceTime: '1:20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    const plan = createPlan(input);
+    expect(plan.paces.fiveKSeconds).toBeGreaterThan(1400);
+    expect(plan.paces.fiveKSeconds).toBeLessThan(1650);
+    expect(plan.paces.rep3min).toBeGreaterThan(0);
+    expect(plan.paces.easy).toBeGreaterThan(plan.paces.rep10min);
+  });
+
+  it('creates a valid plan for a custom over-60-minute distance', () => {
+    const input: UserInput = {
+      raceDistance: 'custom',
+      raceTime: '1:15:00',
+      customDistance: 12,
+      customDistanceUnit: 'km',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    const plan = createPlan(input);
+    expect(plan.paces.fiveKSeconds).toBeGreaterThan(1600);
+    expect(plan.paces.rep3min).toBeGreaterThan(0);
+    expect(plan.paces.easy).toBeGreaterThan(plan.paces.rep10min);
+  });
+
+  it('rejects physiologically impossible fast or slow race times', () => {
+    expect(() =>
+      createPlan({
+        raceDistance: '10K',
+        raceTime: '1:00',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      createPlan({
+        raceDistance: '5K',
+        raceTime: '5:00',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      createPlan({
+        raceDistance: '5K',
+        raceTime: '3:00:00',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      createPlan({
+        raceDistance: 'custom',
+        raceTime: '1:00',
+        customDistance: 10,
+        customDistanceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      createPlan({
+        time10K: '1:00',
+        weeklyHours: 6,
+        unit: 'km',
+      }),
+    ).toThrow();
+  });
 });
 
 describe('resolve5KSeconds validation and error codes', () => {
