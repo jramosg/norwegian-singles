@@ -5,6 +5,7 @@ import TrainingForm from './react/TrainingForm';
 import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
 import ThresholdChart from './ThresholdChart.astro';
+import RetestSignup from './RetestSignup.astro';
 import BookCard from './BookCard.astro';
 import { useTranslations } from '../i18n/ui';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
@@ -1224,6 +1225,13 @@ const sessionShapes = [
 
     <MethodologySection locale={locale} />
 
+    <div class="container landing-support">
+      <RetestSignup
+        locale={locale}
+        placement={isSeoLanding ? 'seo-article' : 'homepage'}
+      />
+    </div>
+
     <Recommendations locale={locale} />
 
     {paceCard && <section class="pace-card-section">
@@ -1424,6 +1432,12 @@ const sessionShapes = [
 
   .hero-chart-wrap {
     margin-top: clamp(2rem, 4vw, 3.25rem);
+  }
+
+  .landing-support {
+    display: grid;
+    gap: var(--space-6);
+    max-width: 920px;
   }
 
   /* ---------- Shared section rhythm ---------- */

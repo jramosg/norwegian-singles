@@ -296,4 +296,14 @@ describe('Header and footer navigation i18n and structure', () => {
     expect(headerSource).toContain('@media (min-width: 1024px)');
     expect(headerSource).toContain('@media (min-width: 1240px)');
   });
+
+  it('omits the Buy Me a Coffee pill from the header (consolidated in Footer)', () => {
+    expect(headerSource).not.toContain('class="coffee-link"');
+    expect(headerSource).not.toContain(
+      'href="https://buymeacoffee.com/jramosg"',
+    );
+    expect(headerSource).not.toContain(
+      'data-monetization-block="header-support"',
+    );
+  });
 });
