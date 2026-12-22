@@ -28,7 +28,20 @@ import {
   type MarathonBuildDay,
 } from './marathon-build';
 
-export type ExportFormat = 'ics' | 'intervals_icu' | 'zwo' | 'csv';
+import { generateFitWorkout } from './fit-workout';
+import { createZipArchive, type ZipEntry } from './zip-writer';
+
+export { generateFitWorkout } from './fit-workout';
+
+export type ExportFormat =
+  | 'ics'
+  | 'intervals_icu'
+  | 'intervals_icu_all'
+  | 'zwo'
+  | 'zwo_zip'
+  | 'fit'
+  | 'fit_zip'
+  | 'csv';
 export type ExportScope =
   '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
 
@@ -1260,17 +1273,105 @@ export function generateCsv(
 }
 
 // ---------------------------------------------------------------------------
-// Browser file download helper
+// Format 5: Deterministic filenames & ZIP bundles (.fit / .zwo)
 // ---------------------------------------------------------------------------
 
-/** Trigger a client-side file download using Blob and URL.createObjectURL. */
-export function downloadTextFile(
-  filename: string,
-  content: string,
-  mimeType: string,
-): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const blob = new Blob([content], { type: mimeType });
+/** Convert a workout title into a URL- and watch-filesystem-safe ASCII slug. */
+export function slugifyWorkoutTitle(title: string): string {
+  const slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/×/g, 'x')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/, '');
+  return slug || 'workout';
+}
+
+/**
+ * Build a deterministic workout filename: YYYY-MM-DD[-AM|-PM]-<slug>.<ext>
+ */
+export function buildWorkoutEntryFilename(
+  session: Pick<ScheduledSession, 'date' | 'slot' | 'title'>,
+  ext: 'fit' | 'zwo',
+): string {
+  const parts = [session.date];
+  if (session.slot) {
+    parts.push(session.slot);
+  }
+  parts.push(slugifyWorkoutTitle(session.title));
+  return `${parts.join('-')}.${ext}`;
+}
+
+function buildUniqueEntryFilename(
+  session: Pick<ScheduledSession, 'date' | 'slot' | 'title'>,
+  ext: 'fit' | 'zwo',
+  usedNames: Set<string>,
+): string {
+  const baseName = buildWorkoutEntryFilename(session, ext);
+  if (!usedNames.has(baseName)) {
+    usedNames.add(baseName);
+    return baseName;
+  }
+  const stem = baseName.slice(0, -(ext.length + 1));
+  let counter = 2;
+  let candidate = `${stem}-${counter}.${ext}`;
+  while (usedNames.has(candidate)) {
+    counter++;
+    candidate = `${stem}-${counter}.${ext}`;
+  }
+  usedNames.add(candidate);
+  return candidate;
+}
+
+/**
+ * Build an uncompressed ZIP archive containing one .fit file per structured
+ * workout in the schedule.
+ */
+export function generateFitZip(
+  sessions: ScheduledSession[],
+  timestamp?: Date,
+): Uint8Array {
+  const usedNames = new Set<string>();
+  const entries: ZipEntry[] = [];
+  for (const session of sessions) {
+    if (!session.workout) continue;
+    entries.push({
+      name: buildUniqueEntryFilename(session, 'fit', usedNames),
+      data: generateFitWorkout(session.workout, { timestamp }),
+    });
+  }
+  return createZipArchive(entries, timestamp);
+}
+
+/**
+ * Build an uncompressed ZIP archive containing one .zwo file per structured
+ * workout in the schedule.
+ */
+export function generateZwoZip(
+  sessions: ScheduledSession[],
+  unit: Unit,
+  timestamp?: Date,
+): Uint8Array {
+  const usedNames = new Set<string>();
+  const entries: ZipEntry[] = [];
+  for (const session of sessions) {
+    if (!session.workout) continue;
+    entries.push({
+      name: buildUniqueEntryFilename(session, 'zwo', usedNames),
+      data: generateZwo(session.workout, unit),
+    });
+  }
+  return createZipArchive(entries, timestamp);
+}
+
+// ---------------------------------------------------------------------------
+// Browser file download helpers
+// ---------------------------------------------------------------------------
+
+function triggerBlobDownload(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1280,4 +1381,26 @@ export function downloadTextFile(
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Trigger a client-side text file download using Blob and URL.createObjectURL. */
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mimeType: string,
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  triggerBlobDownload(filename, new Blob([content], { type: mimeType }));
+}
+
+/** Trigger a client-side binary file download using Blob and URL.createObjectURL. */
+export function downloadBinaryFile(
+  filename: string,
+  data: Uint8Array,
+  mimeType: string,
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  triggerBlobDownload(filename, new Blob([copy], { type: mimeType }));
 }

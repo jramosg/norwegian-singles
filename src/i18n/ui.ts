@@ -1183,6 +1183,17 @@ export const ui = {
     'export.scopeTaperHalf': '하프 테이퍼',
     'export.copied': '복사됨',
     'export.calendarName': 'Norwegian Singles',
+    'export.mode': '범위',
+    'export.modeAll': '전체 플랜',
+    'export.modeSingle': '단일 세션',
+    'export.intervalsAll': '전체 플랜 복사 (Intervals.icu)',
+    'export.downloadFit': 'Garmin / COROS 운동 (.fit)',
+    'export.downloadFitZip': 'Garmin / COROS (.fit ZIP)',
+    'export.downloadZwoZip': 'Zwift (.zwo ZIP)',
+    'export.downloadedZip': 'ZIP 아카이브 다운로드 완료',
+    'export.downloadedFit': 'FIT 운동 파일 다운로드 완료',
+    'export.downloadedZwo': 'Zwift 운동 파일 다운로드 완료',
+    'export.downloadedTxt': 'Intervals.icu 파일 다운로드 완료',
 
     // Misc
     loading: '불러오는 중...',
