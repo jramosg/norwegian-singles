@@ -5,12 +5,14 @@
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
+  type FitnessInputMode,
   type Locale,
   type LongRunDay,
   type RaceDistance,
   type RetestEntry,
   type RunDays,
   type SavedPlan,
+  type SubTMode,
   type TrainingPaces,
   type Unit,
   type UserInput,
@@ -428,6 +430,9 @@ export function applyRetest(
     ...(plan.input.dayOrder !== undefined
       ? { dayOrder: [...plan.input.dayOrder] }
       : {}),
+    ...(plan.input.subTMode !== undefined
+      ? { subTMode: plan.input.subTMode }
+      : {}),
     raceDistance: submission.raceDistance,
     raceTime: submission.raceTime.trim(),
     ...(submission.raceDistance === 'custom'
@@ -740,6 +745,33 @@ export function parseAndValidateBackup(
   if (rawInput.dayOrder !== undefined && !isValidDayOrder(rawInput.dayOrder)) {
     return { ok: false, errorCode: 'invalid_schema' };
   }
+  if (
+    rawInput.subTMode !== undefined &&
+    rawInput.subTMode !== 'time' &&
+    rawInput.subTMode !== 'distance'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.inputMode !== undefined &&
+    rawInput.inputMode !== 'race' &&
+    rawInput.inputMode !== 'threshold'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.thresholdPace !== undefined &&
+    typeof rawInput.thresholdPace !== 'string'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.thresholdPaceUnit !== undefined &&
+    rawInput.thresholdPaceUnit !== 'km' &&
+    rawInput.thresholdPaceUnit !== 'mile'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
 
   const paces = validatePaces(candidate.paces);
   if (!paces) {
@@ -830,6 +862,18 @@ export function parseAndValidateBackup(
       : {}),
     ...(rawInput.dayOrder !== undefined
       ? { dayOrder: [...(rawInput.dayOrder as number[])] }
+      : {}),
+    ...(rawInput.subTMode !== undefined
+      ? { subTMode: rawInput.subTMode as SubTMode }
+      : {}),
+    ...(rawInput.inputMode !== undefined
+      ? { inputMode: rawInput.inputMode as FitnessInputMode }
+      : {}),
+    ...(rawInput.thresholdPace
+      ? { thresholdPace: rawInput.thresholdPace }
+      : {}),
+    ...(rawInput.thresholdPaceUnit !== undefined
+      ? { thresholdPaceUnit: rawInput.thresholdPaceUnit as Unit }
       : {}),
   };
 

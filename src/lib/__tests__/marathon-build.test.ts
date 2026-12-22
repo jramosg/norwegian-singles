@@ -610,7 +610,14 @@ describe('marathon-build i18n coverage', () => {
       const copy = getMarathonBuildCopy(locale);
       expect(copy.title.trim()).not.toBe('');
       expect(copy.subtitle('6 h/week', 15)).toContain('15');
+      expect(copy.originalSubtitle('8 h/week', 15)).toContain('8 h/week');
       expect(copy.startsScaled('4 Jan', '6 h/week')).toContain('4 Jan');
+      expect(copy.volumeNote('6 h/week')).toContain('6 h/week');
+      expect(copy.viewingOriginalNotice('8 h/week', '6 h/week')).toContain(
+        '8 h/week',
+      );
+      expect(copy.viewOriginalPlan('8 h/week')).toContain('8 h/week');
+      expect(copy.backToScaledPlan('6 h/week')).toContain('6 h/week');
       expect(copy.shortenedBanner(6, '6 h/week')).toContain('6');
       expect(copy.weekHoursPill(6.0).trim()).not.toBe('');
 
