@@ -106,6 +106,26 @@ describe('weekly volume summary localization across all 7 locales', () => {
   );
 });
 
+describe('Sub-T mode toggle localization across all 7 locales', () => {
+  const subTKeys = [
+    'schedule.subTMode',
+    'schedule.subTModeAria',
+    'schedule.subTTime',
+    'schedule.subTDistance',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty Sub-T mode toggle translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of subTKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+    },
+  );
+});
+
 describe('pace range and treadmill localization across all 7 locales', () => {
   const paceModeKeys = [
     'plan.modeRoad',
@@ -200,6 +220,7 @@ describe('untranslated English fallback guard', () => {
     'plan.unitMph',
     'distance.5K',
     'distance.10K',
+    'schedule.subTMode',
   ]);
 
   // Language-specific cognates and abbreviations that legitimately match English.
@@ -237,6 +258,7 @@ describe('untranslated English fallback guard', () => {
       'race.type',
       'intervals.type',
       'intervals.structure',
+      'schedule.subTDistance',
     ]),
     it: new Set([
       'plan.summaryMinutes',
