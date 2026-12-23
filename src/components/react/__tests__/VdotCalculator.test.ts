@@ -1,8 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { locales } from '../../../i18n/ui';
 import { vdotCopy } from '../../../i18n/vdot-page';
 import VdotCalculator, { syncPostChartPlanLinks } from '../VdotCalculator';
+
+const vdotCalculatorSource = readFileSync(
+  new URL('../VdotCalculator.tsx', import.meta.url),
+  'utf8',
+);
+const vdotCss = readFileSync(
+  new URL('../../../styles/vdot.css', import.meta.url),
+  'utf8',
+);
 
 describe('VdotCalculator', () => {
   it('renders the calculator with default plan link and does not fire analytics during SSR', () => {
@@ -16,6 +27,59 @@ describe('VdotCalculator', () => {
     expect(html).toContain('data-vdot-plan-link');
     expect(html).toContain('/en/plan?');
     expect(html).toContain(vdotCopy.en.ctaButton);
+  });
+
+  it('renders keyboard-focusable region attributes on expanded .vc-race-splits', () => {
+    const enHtml = renderToStaticMarkup(
+      createElement(VdotCalculator, {
+        locale: 'en',
+        copy: vdotCopy.en,
+        defaultDistance: '21K',
+        defaultTime: '1:30:00',
+      }),
+    );
+
+    expect(enHtml).toContain(
+      `<div class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
+    );
+
+    const esHtml = renderToStaticMarkup(
+      createElement(VdotCalculator, {
+        locale: 'es',
+        copy: vdotCopy.es,
+        defaultDistance: '42K',
+        defaultTime: '3:15:00',
+      }),
+    );
+
+    expect(esHtml).toContain(
+      `<div class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
+    );
+  });
+
+  it('defines region focus attributes for .vc-table-scroll and focus-visible rings in vdot.css', () => {
+    expect(vdotCalculatorSource).toMatch(
+      /<div\s+className="vc-table-scroll"\s+role="region"\s+tabIndex=\{0\}\s+aria-label=\{copy\.trackSplitsTab\}\s*>/,
+    );
+    expect(vdotCss).toMatch(
+      /\.vc-table-scroll:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ink\);[^}]*outline-offset:\s*-2px;[^}]*border-radius:\s*var\(--radius-sm\);[^}]*\}/,
+    );
+    expect(vdotCss).toMatch(
+      /\.vc-race-splits:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ink\);[^}]*outline-offset:\s*-2px;[^}]*border-radius:\s*var\(--radius-sm\);[^}]*\}/,
+    );
+  });
+
+  it('provides non-empty localized raceSplitsLabel across all 7 locales', () => {
+    const english = vdotCopy.en.raceSplitsLabel;
+    expect(english.trim()).not.toBe('');
+
+    for (const locale of locales) {
+      const value = vdotCopy[locale].raceSplitsLabel;
+      expect(value.trim(), `${locale}.raceSplitsLabel`).not.toBe('');
+      if (locale !== 'en') {
+        expect(value, `${locale}.raceSplitsLabel`).not.toBe(english);
+      }
+    }
   });
 
   it('synchronizes href, raceDistance, and unit onto post-chart plan links', () => {

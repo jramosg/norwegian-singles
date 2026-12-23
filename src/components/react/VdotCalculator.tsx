@@ -730,7 +730,12 @@ export default function VdotCalculator({
             </tbody>
           </table>
         ) : (
-          <div className="vc-table-scroll">
+          <div
+            className="vc-table-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={copy.trackSplitsTab}
+          >
             <table className="vc-table vc-splits-table">
               <thead>
                 <tr>
@@ -816,7 +821,12 @@ export default function VdotCalculator({
                 </button>
 
                 {isExpanded && splits.length > 0 && (
-                  <div className="vc-race-splits">
+                  <div
+                    className="vc-race-splits"
+                    role="region"
+                    tabIndex={0}
+                    aria-label={`${copy.distances[e.distance]} — ${copy.raceSplitsLabel}`}
+                  >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
                         <span className="vc-split-chip-dist">

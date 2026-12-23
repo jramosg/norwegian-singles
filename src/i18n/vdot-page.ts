@@ -67,6 +67,7 @@ export interface VdotCopy {
   timeCol: string;
   showSplits: string;
   hideSplits: string;
+  raceSplitsLabel: string;
   ctaTitle: string;
   ctaText: string;
   ctaButton: string;
@@ -164,6 +165,7 @@ const en: VdotCopy = {
   timeCol: 'Time',
   showSplits: 'Show race splits',
   hideSplits: 'Hide race splits',
+  raceSplitsLabel: 'Race splits',
   ctaTitle: 'Turn your VDOT into a Norwegian Singles week',
   ctaText:
     'The planner uses the same race result to set 3, 6 and 10 minute sub-threshold paces and build a week you can repeat.',
@@ -314,6 +316,7 @@ const es: VdotCopy = {
   timeCol: 'Tiempo',
   showSplits: 'Ver parciales de carrera',
   hideSplits: 'Ocultar parciales de carrera',
+  raceSplitsLabel: 'Parciales de carrera',
   ctaTitle: 'Convierte tu VDOT en una semana de Norwegian Singles',
   ctaText:
     'El planificador usa el mismo resultado para fijar ritmos subumbral de 3, 6 y 10 minutos y montar una semana que puedas repetir.',
@@ -458,6 +461,7 @@ const ko: VdotCopy = {
   timeCol: '기록',
   showSplits: '구간별 스플릿 보기',
   hideSplits: '구간별 스플릿 숨기기',
+  raceSplitsLabel: '구간별 스플릿',
   ctaTitle: '내 VDOT로 Norwegian Singles 주간 훈련 만들기',
   ctaText:
     '플래너가 같은 대회 기록으로 3분, 6분, 10분 서브 역치 페이스를 정하고 꾸준히 반복할 수 있는 한 주 훈련표를 만들어 줍니다.',
@@ -610,6 +614,7 @@ const de: VdotCopy = {
   timeCol: 'Zeit',
   showSplits: 'Zwischenzeiten anzeigen',
   hideSplits: 'Zwischenzeiten ausblenden',
+  raceSplitsLabel: 'Zwischenzeiten',
   ctaTitle: 'Mach aus deinem VDOT eine Norwegian-Singles-Woche',
   ctaText:
     'Der Planer nutzt dasselbe Wettkampfergebnis, um Tempos unterhalb der Schwelle für 3, 6 und 10 Minuten festzulegen und eine Woche zu bauen, die du wiederholen kannst.',
@@ -760,6 +765,7 @@ const fr: VdotCopy = {
   timeCol: 'Temps',
   showSplits: 'Afficher les temps de passage',
   hideSplits: 'Masquer les temps de passage',
+  raceSplitsLabel: 'Temps de passage',
   ctaTitle: 'Transforme ton VDOT en semaine Norwegian Singles',
   ctaText:
     'Le planificateur utilise le même résultat de course pour fixer des allures sous le seuil de 3, 6 et 10 minutes et construire une semaine que tu peux répéter.',
@@ -910,6 +916,7 @@ const it: VdotCopy = {
   timeCol: 'Tempo',
   showSplits: 'Mostra parziali di gara',
   hideSplits: 'Nascondi parziali di gara',
+  raceSplitsLabel: 'Parziali di gara',
   ctaTitle: 'Trasforma il tuo VDOT in una settimana Norwegian Singles',
   ctaText:
     'Il planner usa lo stesso risultato di gara per fissare passi sotto soglia da 3, 6 e 10 minuti e costruire una settimana che puoi ripetere.',
@@ -1061,6 +1068,7 @@ const ptBR: VdotCopy = {
   timeCol: 'Tempo',
   showSplits: 'Mostrar parciais da prova',
   hideSplits: 'Ocultar parciais da prova',
+  raceSplitsLabel: 'Parciais da prova',
   ctaTitle: 'Transforme seu VDOT em uma semana Norwegian Singles',
   ctaText:
     'O planejador usa o mesmo resultado de prova para definir paces abaixo do limiar de 3, 6 e 10 minutos e montar uma semana que você consiga repetir.',
