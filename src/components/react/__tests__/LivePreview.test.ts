@@ -37,6 +37,9 @@ describe('LivePreview footer CTA and support cue', () => {
       );
 
       expect(html).toContain('class="tf-output-cta-btn"');
+      expect(html).toContain(
+        `data-live-preview-plan-link="/${locale}/plan?d=5K&amp;rt=19%3A30&amp;h=6&amp;u=km"`,
+      );
       expect(html).toContain('class="tf-output-cta-icon"');
       expect(html).not.toContain('→');
       expect(html).toContain(EXPECTED_CTA_LABELS[locale]);
