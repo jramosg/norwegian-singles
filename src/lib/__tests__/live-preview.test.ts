@@ -237,3 +237,43 @@ it('computes live NSA sessions and VDOT zones from threshold pace in km and mile
   });
   expect(invalidPreview.isSample).toBe(true);
 });
+
+it('attaches weeklyVolume and locale-aware estimatedDistanceLabel across units and expanded tiers', () => {
+  const sampleKm = computeLivePreview(
+    { raceDistance: '5K', weeklyHours: 6, unit: 'km' },
+    'en',
+  );
+  expect(sampleKm.weeklyVolume.totalMinutes).toBe(360);
+  expect(sampleKm.estimatedDistanceLabel).toBe('~67.7 km');
+
+  const sampleMi = computeLivePreview(
+    { raceDistance: '5K', weeklyHours: 6, unit: 'mile' },
+    'en',
+  );
+  expect(sampleMi.estimatedDistanceLabel).toBe('~42.1 mi');
+
+  const sampleEs = computeLivePreview(
+    { raceDistance: '5K', weeklyHours: 6, unit: 'km' },
+    'es',
+  );
+  expect(sampleEs.estimatedDistanceLabel).toBe('~67,7 km');
+
+  const tier35 = computeLivePreview(
+    { raceDistance: '5K', raceTime: '20:00', weeklyHours: 3.5, unit: 'km' },
+    'en',
+  );
+  expect(tier35.weeklyPlan.hours).toBe(3.5);
+  expect(tier35.weeklyVolume.subTPercent).toBeGreaterThanOrEqual(20);
+  expect(tier35.weeklyVolume.subTPercent).toBeLessThanOrEqual(25);
+
+  const tier12 = computeLivePreview(
+    { raceDistance: '5K', raceTime: '20:00', weeklyHours: 12, unit: 'km' },
+    'en',
+  );
+  expect(tier12.weeklyPlan.hours).toBe(12);
+  expect(tier12.weeklyVolume.subTPercent).toBeGreaterThanOrEqual(20);
+  expect(tier12.weeklyVolume.subTPercent).toBeLessThanOrEqual(25);
+  expect(tier12.weeklyVolume.distanceKm).toBeGreaterThan(
+    sampleKm.weeklyVolume.distanceKm,
+  );
+});

@@ -471,6 +471,7 @@ export const MARATHON_BUILD: MarathonBuildWeek[] = [
 // ---------------------------------------------------------------------------
 
 const LONG_RUN_CAPS: Record<PlanHours, number> = {
+  3.5: 70,
   4.5: 95,
   5.5: 105,
   6: 115,
@@ -479,6 +480,9 @@ const LONG_RUN_CAPS: Record<PlanHours, number> = {
   7.5: 135,
   8: 140,
   9: 140,
+  10: 145,
+  11: 150,
+  12: 150,
 };
 
 function roundTo5(n: number): number {
@@ -533,7 +537,7 @@ function scaleEasyDay(
   isTaperWeek: boolean,
   runDays?: RunDays,
 ): MBEasyDay | MBRestDay {
-  if (tier === 4.5 && dayIndex === 0) {
+  if (tier <= 4.5 && dayIndex === 0) {
     if (runDays === 7) {
       return { kind: 'easy', durationMin: 30 };
     }
@@ -551,7 +555,8 @@ function scaleEasyDay(
 }
 
 function scaleSundayLongRun(day: MBEasyDay, tier: PlanHours): MBEasyDay {
-  const scale = tier === 4.5 ? 0.62 : tier === 9 ? 1.0 : tier / 8;
+  const scale =
+    tier === 3.5 ? 0.5 : tier === 4.5 ? 0.62 : tier >= 9 ? 1.0 : tier / 8;
   const scaled = Math.max(45, roundTo5(day.durationMin * scale));
   const capped = Math.min(LONG_RUN_CAPS[tier], scaled);
   return { kind: 'easy', durationMin: capped };
@@ -578,7 +583,7 @@ function scaleSubTDay(day: MBSubTDay, tier: PlanHours): MBSubTDay {
   let distanceM = day.distanceM;
 
   if (day.reps === 3 && day.distanceM === 3200) {
-    if (tier === 4.5) {
+    if (tier <= 4.5) {
       reps = 2;
       distanceM = 2500;
     } else if (tier === 6) {
@@ -592,7 +597,7 @@ function scaleSubTDay(day: MBSubTDay, tier: PlanHours): MBSubTDay {
       distanceM = Math.max(2000, roundTo100(day.distanceM * (tier / 8)));
     }
   } else if (day.reps === 3 && day.distanceM === 5000) {
-    if (tier === 4.5) {
+    if (tier <= 4.5) {
       reps = 2;
       distanceM = 3500;
     } else {

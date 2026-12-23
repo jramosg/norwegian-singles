@@ -51,10 +51,10 @@ describe('WEEKLY_PLANS structure', () => {
     expect(days[4].kind).toBe('double'); // Friday
   });
 
-  it('Sunday (index 6) is easy for all plans except 9h (which is double)', () => {
+  it('Sunday (index 6) is easy for plans <= 8h and double for plans >= 9h', () => {
     for (const hours of PLAN_HOURS) {
       const sunday = WEEKLY_PLANS[hours].days[6];
-      if (hours === 9) {
+      if (hours >= 9) {
         expect(sunday.kind).toBe('double');
       } else {
         expect(sunday.kind).toBe('easy');
@@ -62,14 +62,31 @@ describe('WEEKLY_PLANS structure', () => {
     }
   });
 
-  it('4.5h plan has rest on Monday', () => {
+  it('3.5h and 4.5h gateway plans have rest on Monday', () => {
+    expect(WEEKLY_PLANS[3.5].days[0].kind).toBe('rest');
     expect(WEEKLY_PLANS[4.5].days[0].kind).toBe('rest');
   });
 
-  it('all other plans have easy or double on Monday', () => {
-    for (const hours of PLAN_HOURS.filter((h) => h !== 4.5)) {
+  it('all plans >= 5.5h have easy or double on Monday', () => {
+    for (const hours of PLAN_HOURS.filter((h) => h >= 5.5)) {
       const mon = WEEKLY_PLANS[hours].days[0];
       expect(['easy', 'double']).toContain(mon.kind);
+    }
+  });
+
+  it('10h-12h high-mileage plans use easy double days and stay within 20-25% Sub-T share', () => {
+    for (const hours of [10, 11, 12] as const) {
+      const days = WEEKLY_PLANS[hours].days;
+      expect(days[0].kind).toBe('double');
+      expect(days[1].kind).toBe('subT');
+      expect(days[2].kind).toBe('double');
+      expect(days[3].kind).toBe('subT');
+      expect(days[4].kind).toBe('double');
+      expect(days[5].kind).toBe('subT');
+      expect(days[6].kind).toBe('double');
+      const ratio = getSubTVolumeRatio(days);
+      expect(ratio).toBeGreaterThanOrEqual(0.2);
+      expect(ratio).toBeLessThanOrEqual(0.25);
     }
   });
 
@@ -131,13 +148,16 @@ describe('getPlanByHours', () => {
 
 describe('getNextPlan', () => {
   it('returns next tier for all but the last', () => {
+    expect(getNextPlan(3.5)?.hours).toBe(4.5);
     expect(getNextPlan(4.5)?.hours).toBe(5.5);
     expect(getNextPlan(7.5)?.hours).toBe(8);
     expect(getNextPlan(8)?.hours).toBe(9);
+    expect(getNextPlan(9)?.hours).toBe(10);
+    expect(getNextPlan(11)?.hours).toBe(12);
   });
 
   it('returns null for the highest tier', () => {
-    expect(getNextPlan(9)).toBeNull();
+    expect(getNextPlan(12)).toBeNull();
   });
 });
 

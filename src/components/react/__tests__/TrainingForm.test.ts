@@ -54,3 +54,47 @@ it.each([true, false])(
     expect(html).not.toContain('<select');
   },
 );
+
+it('renders Hours/km volume toggle, distance mode input, and live estimated distance hint', () => {
+  const html = renderToStaticMarkup(
+    createElement(TrainingForm, {
+      locale: 'en',
+      compact: false,
+      initialValues: {
+        raceDistance: '5K',
+        raceTime: '20:00',
+        weeklyHours: 6,
+        volumeMode: 'distance',
+        weeklyDistance: 67,
+        unit: 'km',
+      },
+    }),
+  );
+
+  expect(html).toContain('Weekly volume');
+  expect(html).toContain('tf-volume-toggle');
+  expect(html).toContain('value="67"');
+  expect(html).toContain('km/week');
+  expect(html).toContain('6 h/week (~67.7 km)');
+  expect(html).toContain('3.5–12 h/week tiers');
+  expect(html).toContain('~67.7 km');
+});
+
+it('accepts expanded 3.5 and 12 h/week tiers without validation errors', () => {
+  for (const weeklyHours of [3.5, 12]) {
+    const html = renderToStaticMarkup(
+      createElement(TrainingForm, {
+        locale: 'en',
+        compact: false,
+        initialValues: {
+          raceDistance: '5K',
+          raceTime: '20:00',
+          weeklyHours,
+          unit: 'km',
+        },
+      }),
+    );
+    expect(html).not.toContain('role="alert"');
+    expect(html).toContain(`${weeklyHours} h/week`);
+  }
+});

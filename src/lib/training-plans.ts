@@ -84,13 +84,54 @@ export interface WeeklyPlan {
 }
 
 /** Available hours tiers in ascending order */
-export const PLAN_HOURS = [4.5, 5.5, 6, 6.5, 7, 7.5, 8, 9] as const;
+export const PLAN_HOURS = [
+  3.5, 4.5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 11, 12,
+] as const;
 export type PlanHours = (typeof PLAN_HOURS)[number];
 
 /**
- * All weekly plans from the book (Tables 2.5–3.1).
+ * All weekly plans from the book (Tables 2.5–3.1) plus gateway 3.5 h/week
+ * and high-mileage 10–12 h/week tiers keeping Sub-T share within 20–25%.
  */
 export const WEEKLY_PLANS: Record<PlanHours, WeeklyPlan> = {
+  3.5: {
+    label: '3.5 h/week',
+    hours: 3.5,
+    days: [
+      { kind: 'rest' },
+      {
+        kind: 'subT',
+        reps: 2,
+        repDurationMin: 8,
+        totalDurationMin: 35,
+        paceColumn: 'rep10min',
+        recoverySeconds: 90,
+        recoverySecondsMax: 120,
+        intensityNote: '~95% of marathon pace (gateway intensity)',
+      },
+      { kind: 'easy', durationMin: 30 },
+      {
+        kind: 'subT',
+        reps: 3,
+        repDurationMin: 5,
+        totalDurationMin: 35,
+        paceColumn: 'rep6min',
+        recoverySeconds: 60,
+        recoverySecondsMax: 90,
+      },
+      { kind: 'easy', durationMin: 25 },
+      {
+        kind: 'subT',
+        reps: 6,
+        repDurationMin: 3,
+        totalDurationMin: 35,
+        paceColumn: 'rep3min',
+        recoverySeconds: 60,
+      },
+      { kind: 'easy', durationMin: 50 },
+    ],
+  },
+
   4.5: {
     label: '4–4.5 h/week',
     hours: 4.5,
@@ -399,6 +440,165 @@ export const WEEKLY_PLANS: Record<PlanHours, WeeklyPlan> = {
       },
     ],
   },
+
+  10: {
+    label: '10 h/week',
+    hours: 10,
+    days: [
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 40 },
+        afternoon: { kind: 'easy', durationMin: 35 },
+      },
+      {
+        kind: 'subT',
+        reps: 4,
+        repDurationMin: 12,
+        totalDurationMin: 80,
+        paceColumn: 'rep10min',
+        recoverySeconds: 90,
+        recoverySecondsMax: 120,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 45 },
+        afternoon: { kind: 'easy', durationMin: 40 },
+      },
+      {
+        kind: 'subT',
+        reps: 7,
+        repDurationMin: 6,
+        totalDurationMin: 75,
+        paceColumn: 'rep6min',
+        recoverySeconds: 60,
+        recoverySecondsMax: 90,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 45 },
+        afternoon: { kind: 'easy', durationMin: 40 },
+      },
+      {
+        kind: 'subT',
+        reps: 12,
+        repDurationMin: 3,
+        totalDurationMin: 70,
+        paceColumn: 'rep3min',
+        recoverySeconds: 60,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 95 },
+        afternoon: { kind: 'easy', durationMin: 35 },
+      },
+    ],
+  },
+
+  11: {
+    label: '11 h/week',
+    hours: 11,
+    days: [
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 45 },
+        afternoon: { kind: 'easy', durationMin: 40 },
+      },
+      {
+        kind: 'subT',
+        reps: 5,
+        repDurationMin: 10,
+        totalDurationMin: 85,
+        paceColumn: 'rep10min',
+        recoverySeconds: 90,
+        recoverySecondsMax: 120,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 50 },
+        afternoon: { kind: 'easy', durationMin: 45 },
+      },
+      {
+        kind: 'subT',
+        reps: 8,
+        repDurationMin: 6,
+        totalDurationMin: 80,
+        paceColumn: 'rep6min',
+        recoverySeconds: 60,
+        recoverySecondsMax: 90,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 50 },
+        afternoon: { kind: 'easy', durationMin: 45 },
+      },
+      {
+        kind: 'subT',
+        reps: 13,
+        repDurationMin: 3,
+        totalDurationMin: 75,
+        paceColumn: 'rep3min',
+        recoverySeconds: 60,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 105 },
+        afternoon: { kind: 'easy', durationMin: 40 },
+      },
+    ],
+  },
+
+  12: {
+    label: '12 h/week',
+    hours: 12,
+    days: [
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 50 },
+        afternoon: { kind: 'easy', durationMin: 45 },
+      },
+      {
+        kind: 'subT',
+        reps: 5,
+        repDurationMin: 12,
+        totalDurationMin: 95,
+        paceColumn: 'rep10min',
+        recoverySeconds: 90,
+        recoverySecondsMax: 120,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 55 },
+        afternoon: { kind: 'easy', durationMin: 50 },
+      },
+      {
+        kind: 'subT',
+        reps: 9,
+        repDurationMin: 6,
+        totalDurationMin: 90,
+        paceColumn: 'rep6min',
+        recoverySeconds: 60,
+        recoverySecondsMax: 90,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 55 },
+        afternoon: { kind: 'easy', durationMin: 50 },
+      },
+      {
+        kind: 'subT',
+        reps: 14,
+        repDurationMin: 3,
+        totalDurationMin: 80,
+        paceColumn: 'rep3min',
+        recoverySeconds: 60,
+      },
+      {
+        kind: 'double',
+        morning: { kind: 'easy', durationMin: 110 },
+        afternoon: { kind: 'easy', durationMin: 40 },
+      },
+    ],
+  },
 };
 
 /**
@@ -446,6 +646,7 @@ export interface ScheduleOptions {
  * one easy or rest day between Sub-T sessions.
  */
 const FOUR_DAY_EASY: Record<PlanHours, { mid: number; long: number }> = {
+  3.5: { mid: 25, long: 45 },
   4.5: { mid: 35, long: 60 },
   5.5: { mid: 50, long: 90 },
   6: { mid: 55, long: 100 },
@@ -454,12 +655,16 @@ const FOUR_DAY_EASY: Record<PlanHours, { mid: number; long: number }> = {
   7.5: { mid: 60, long: 110 },
   8: { mid: 65, long: 120 },
   9: { mid: 70, long: 125 },
+  10: { mid: 85, long: 140 },
+  11: { mid: 95, long: 150 },
+  12: { mid: 125, long: 170 },
 };
 
 const FIVE_DAY_EASY: Record<
   PlanHours,
   { mid: number; easy: number; long: number }
 > = {
+  3.5: { mid: 20, easy: 20, long: 35 },
   4.5: { mid: 30, easy: 30, long: 55 },
   5.5: { mid: 40, easy: 40, long: 70 },
   6: { mid: 45, easy: 45, long: 75 },
@@ -468,6 +673,9 @@ const FIVE_DAY_EASY: Record<
   7.5: { mid: 50, easy: 50, long: 90 },
   8: { mid: 55, easy: 55, long: 105 },
   9: { mid: 55, easy: 55, long: 110 },
+  10: { mid: 65, easy: 65, long: 120 },
+  11: { mid: 70, easy: 70, long: 130 },
+  12: { mid: 90, easy: 90, long: 145 },
 };
 
 /** Return the number of non-rest running days in a weekly plan (4–7). */
