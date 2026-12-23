@@ -11,8 +11,11 @@ import type {
   LongRunDay,
   RunDays,
   SubTMode,
+  SubTPaceColumn,
   TrainingPaces,
   WeekStart,
+  WorkoutOverride,
+  WorkoutOverrides,
 } from '../types';
 
 export type { LongRunDay, RunDays, SubTMode, WeekStart };
@@ -59,6 +62,10 @@ export interface SubTSession {
   recoverySeconds: number;
   /** Recovery max (when a range applies, e.g. 60–90s) */
   recoverySecondsMax?: number;
+  /** Optional explicit warm-up duration in minutes (used by customized sessions) */
+  warmupMin?: number;
+  /** Optional explicit cool-down duration in minutes (used by customized sessions) */
+  cooldownMin?: number;
   /** Note for reduced-intensity gateway plans */
   intensityNote?: string;
 }
@@ -438,6 +445,313 @@ export interface ScheduleOptions {
   runDays?: RunDays;
   longRunDay?: LongRunDay;
   dayOrder?: readonly number[];
+  workoutOverrides?: WorkoutOverrides;
+}
+
+/** Safe physiological bounds for editable workout fields */
+export const WORKOUT_BOUNDS = {
+  repsMin: 1,
+  repsMax: 20,
+  repDurationMin: 1,
+  repDurationMax: 30,
+  repDistanceMin: 200,
+  repDistanceMax: 10000,
+  recoveryMin: 15,
+  recoveryMax: 300,
+  warmupMin: 0,
+  warmupMax: 45,
+  cooldownMin: 0,
+  cooldownMax: 45,
+  easyMin: 15,
+  easyMax: 180,
+} as const;
+
+export const SUB_T_PRESET_DURATION_MIN: Record<SubTPaceColumn, number> = {
+  rep3min: 3,
+  rep6min: 6,
+  rep10min: 10,
+};
+
+export const SUB_T_PRESET_DEFAULT_RECOVERY_SEC: Record<SubTPaceColumn, number> =
+  {
+    rep3min: 60,
+    rep6min: 60,
+    rep10min: 90,
+  };
+
+const VALID_PACE_COLUMNS = new Set<string>(['rep3min', 'rep6min', 'rep10min']);
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function isIntInRange(
+  value: unknown,
+  min: number,
+  max: number,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= min &&
+    value <= max
+  );
+}
+
+/** Runtime validator for a single WorkoutOverride object. */
+export function isValidWorkoutOverride(
+  value: unknown,
+): value is WorkoutOverride {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  if (v.kind === 'rest') {
+    return true;
+  }
+  if (v.kind === 'easy') {
+    return isIntInRange(
+      v.durationMin,
+      WORKOUT_BOUNDS.easyMin,
+      WORKOUT_BOUNDS.easyMax,
+    );
+  }
+  if (v.kind === 'double') {
+    return (
+      isIntInRange(
+        v.morningMin,
+        WORKOUT_BOUNDS.easyMin,
+        WORKOUT_BOUNDS.easyMax,
+      ) &&
+      isIntInRange(
+        v.afternoonMin,
+        WORKOUT_BOUNDS.easyMin,
+        WORKOUT_BOUNDS.easyMax,
+      )
+    );
+  }
+  if (v.kind === 'subT') {
+    if (
+      typeof v.paceColumn !== 'string' ||
+      !VALID_PACE_COLUMNS.has(v.paceColumn)
+    ) {
+      return false;
+    }
+    if (
+      !isIntInRange(v.reps, WORKOUT_BOUNDS.repsMin, WORKOUT_BOUNDS.repsMax) ||
+      !isIntInRange(
+        v.repDurationMin,
+        WORKOUT_BOUNDS.repDurationMin,
+        WORKOUT_BOUNDS.repDurationMax,
+      ) ||
+      !isIntInRange(
+        v.recoverySeconds,
+        WORKOUT_BOUNDS.recoveryMin,
+        WORKOUT_BOUNDS.recoveryMax,
+      ) ||
+      !isIntInRange(
+        v.warmupMin,
+        WORKOUT_BOUNDS.warmupMin,
+        WORKOUT_BOUNDS.warmupMax,
+      ) ||
+      !isIntInRange(
+        v.cooldownMin,
+        WORKOUT_BOUNDS.cooldownMin,
+        WORKOUT_BOUNDS.cooldownMax,
+      )
+    ) {
+      return false;
+    }
+    if (
+      v.repDistanceM !== undefined &&
+      !isIntInRange(
+        v.repDistanceM,
+        WORKOUT_BOUNDS.repDistanceMin,
+        WORKOUT_BOUNDS.repDistanceMax,
+      )
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Runtime validator for a WorkoutOverrides map (keys '0'..'6'). */
+export function isValidWorkoutOverrides(
+  value: unknown,
+): value is WorkoutOverrides {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (!/^[0-6]$/.test(key)) return false;
+    if (entry === undefined) continue;
+    if (!isValidWorkoutOverride(entry)) return false;
+  }
+  return true;
+}
+
+/** Clamp a WorkoutOverride to safe physiological bounds. */
+export function sanitizeWorkoutOverride(
+  override: WorkoutOverride,
+): WorkoutOverride {
+  if (override.kind === 'rest') {
+    return { kind: 'rest' };
+  }
+  if (override.kind === 'easy') {
+    return {
+      kind: 'easy',
+      durationMin: clampInt(
+        override.durationMin,
+        WORKOUT_BOUNDS.easyMin,
+        WORKOUT_BOUNDS.easyMax,
+      ),
+    };
+  }
+  if (override.kind === 'double') {
+    return {
+      kind: 'double',
+      morningMin: clampInt(
+        override.morningMin,
+        WORKOUT_BOUNDS.easyMin,
+        WORKOUT_BOUNDS.easyMax,
+      ),
+      afternoonMin: clampInt(
+        override.afternoonMin,
+        WORKOUT_BOUNDS.easyMin,
+        WORKOUT_BOUNDS.easyMax,
+      ),
+    };
+  }
+  const paceColumn: SubTPaceColumn = VALID_PACE_COLUMNS.has(override.paceColumn)
+    ? override.paceColumn
+    : 'rep6min';
+  return {
+    kind: 'subT',
+    paceColumn,
+    reps: clampInt(
+      override.reps,
+      WORKOUT_BOUNDS.repsMin,
+      WORKOUT_BOUNDS.repsMax,
+    ),
+    repDurationMin: clampInt(
+      override.repDurationMin,
+      WORKOUT_BOUNDS.repDurationMin,
+      WORKOUT_BOUNDS.repDurationMax,
+    ),
+    ...(override.repDistanceM !== undefined
+      ? {
+          repDistanceM: clampInt(
+            override.repDistanceM,
+            WORKOUT_BOUNDS.repDistanceMin,
+            WORKOUT_BOUNDS.repDistanceMax,
+          ),
+        }
+      : {}),
+    recoverySeconds: clampInt(
+      override.recoverySeconds,
+      WORKOUT_BOUNDS.recoveryMin,
+      WORKOUT_BOUNDS.recoveryMax,
+    ),
+    warmupMin: clampInt(
+      override.warmupMin,
+      WORKOUT_BOUNDS.warmupMin,
+      WORKOUT_BOUNDS.warmupMax,
+    ),
+    cooldownMin: clampInt(
+      override.cooldownMin,
+      WORKOUT_BOUNDS.cooldownMin,
+      WORKOUT_BOUNDS.cooldownMax,
+    ),
+  };
+}
+
+/** True when at least one valid day override is present. */
+export function hasWorkoutOverrides(overrides?: WorkoutOverrides): boolean {
+  if (!overrides) return false;
+  return Object.keys(overrides).some(
+    (k) => /^[0-6]$/.test(k) && overrides[k] !== undefined,
+  );
+}
+
+/** Convert a WorkoutOverride into a concrete DaySession. */
+export function workoutOverrideToSession(
+  override: WorkoutOverride,
+  paces?: TrainingPaces,
+): DaySession {
+  const safe = sanitizeWorkoutOverride(override);
+  if (safe.kind === 'rest') {
+    return { kind: 'rest' };
+  }
+  if (safe.kind === 'easy') {
+    return { kind: 'easy', durationMin: safe.durationMin };
+  }
+  if (safe.kind === 'double') {
+    return {
+      kind: 'double',
+      morning: { kind: 'easy', durationMin: safe.morningMin },
+      afternoon: { kind: 'easy', durationMin: safe.afternoonMin },
+    };
+  }
+  const isDistance = safe.repDistanceM !== undefined && safe.repDistanceM > 0;
+  const repPace = paces?.[safe.paceColumn];
+  const workMin =
+    isDistance && repPace && repPace > 0
+      ? ((safe.reps * safe.repDistanceM!) / 1000) * (repPace / 60)
+      : safe.reps * safe.repDurationMin;
+  const recoveryMin = Math.max(0, safe.reps - 1) * (safe.recoverySeconds / 60);
+  const totalDurationMin = Math.max(
+    1,
+    Math.round(safe.warmupMin + workMin + recoveryMin + safe.cooldownMin),
+  );
+  return {
+    kind: 'subT',
+    reps: safe.reps,
+    repDurationMin: safe.repDurationMin,
+    ...(isDistance ? { repDistanceM: safe.repDistanceM } : {}),
+    totalDurationMin,
+    paceColumn: safe.paceColumn,
+    recoverySeconds: safe.recoverySeconds,
+    warmupMin: safe.warmupMin,
+    cooldownMin: safe.cooldownMin,
+  };
+}
+
+/**
+ * Apply optional per-day workout overrides on top of a WeeklyPlan.
+ * Returns the original plan untouched when no valid overrides exist.
+ */
+export function applyWorkoutOverrides(
+  plan: WeeklyPlan,
+  overrides?: WorkoutOverrides,
+  paces?: TrainingPaces,
+): WeeklyPlan {
+  if (!overrides || !hasWorkoutOverrides(overrides)) {
+    return plan;
+  }
+
+  let changed = false;
+  const nextDays = [...plan.days] as WeeklyPlan['days'];
+
+  for (let i = 0; i < 7; i++) {
+    const entry = overrides[String(i)];
+    if (!entry || !isValidWorkoutOverride(entry)) continue;
+    nextDays[i] = workoutOverrideToSession(entry, paces);
+    changed = true;
+  }
+
+  if (!changed) return plan;
+
+  const totalMinutes = nextDays.reduce(
+    (sum, day) => sum + getSessionMinutes(day),
+    0,
+  );
+  return {
+    ...plan,
+    hours: totalMinutes / 60,
+    days: nextDays,
+  };
 }
 
 /**
@@ -860,7 +1174,7 @@ export function buildAdaptedWeeklyPlan(
     0,
   );
   const actualHours = minutes / 60;
-  return {
+  const adapted: WeeklyPlan = {
     hours: actualHours,
     label:
       runDays === defaultDays
@@ -868,4 +1182,7 @@ export function buildAdaptedWeeklyPlan(
         : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,
   };
+  return options.workoutOverrides
+    ? applyWorkoutOverrides(adapted, options.workoutOverrides)
+    : adapted;
 }

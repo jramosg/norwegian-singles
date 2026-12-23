@@ -225,7 +225,41 @@ it('accepts only valid saved weekly schedule settings', () => {
     { dayOrder: [0, 1, 2, 3, 4, 5, 5] },
     { subTMode: 'meters' },
     { subTMode: 42 },
+    { workoutOverrides: 'bad' },
+    { workoutOverrides: { '9': { kind: 'rest' } } },
+    { workoutOverrides: { '2': { kind: 'easy', durationMin: 5 } } },
+    {
+      workoutOverrides: {
+        '1': {
+          kind: 'subT',
+          paceColumn: 'rep6min',
+          reps: 50,
+          repDurationMin: 6,
+          recoverySeconds: 60,
+          warmupMin: 10,
+          cooldownMin: 6,
+        },
+      },
+    },
   ]) {
     expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
   }
+
+  expect(
+    isValidUserInput({
+      ...validInput,
+      workoutOverrides: {
+        '1': {
+          kind: 'subT',
+          paceColumn: 'rep6min',
+          reps: 5,
+          repDurationMin: 6,
+          recoverySeconds: 60,
+          warmupMin: 10,
+          cooldownMin: 6,
+        },
+        '2': { kind: 'easy', durationMin: 30 },
+      },
+    }),
+  ).toBe(true);
 });

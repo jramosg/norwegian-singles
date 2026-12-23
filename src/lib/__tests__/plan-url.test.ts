@@ -232,3 +232,49 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
 });
+
+it('round-trips compact workoutOverrides via wo= and drops corrupted tokens gracefully', () => {
+  const input: UserInput = {
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    workoutOverrides: {
+      '1': {
+        kind: 'subT',
+        paceColumn: 'rep6min',
+        reps: 5,
+        repDurationMin: 6,
+        recoverySeconds: 60,
+        warmupMin: 10,
+        cooldownMin: 6,
+      },
+      '2': { kind: 'easy', durationMin: 30 },
+      '4': { kind: 'rest' },
+      '6': { kind: 'double', morningMin: 60, afternoonMin: 30 },
+    },
+  };
+
+  const encoded = encodePlanInput(input);
+  expect(encoded).toContain('wo=');
+  const decoded = decodePlanInput(new URLSearchParams(encoded));
+  expect(decoded).toEqual(input);
+
+  // Corrupted tokens are ignored without crashing or dropping valid siblings
+  const mixed = decodePlanInput(
+    new URLSearchParams(
+      'd=5K&rt=20%3A00&h=6&u=km&wo=bad,9:r,1:s:99:5:6:60:10:6,2:e:30,3:e:999',
+    ),
+  );
+  expect(mixed).not.toBeNull();
+  expect(mixed?.workoutOverrides).toEqual({
+    '2': { kind: 'easy', durationMin: 30 },
+  });
+
+  // Completely corrupted wo= yields undefined workoutOverrides
+  const allBad = decodePlanInput(
+    new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&wo=garbage:1:2:3'),
+  );
+  expect(allBad).not.toBeNull();
+  expect(allBad?.workoutOverrides).toBeUndefined();
+});

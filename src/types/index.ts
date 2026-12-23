@@ -21,6 +21,43 @@ export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type SubTPaceColumn = 'rep3min' | 'rep6min' | 'rep10min';
+export type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface SubTWorkoutOverride {
+  kind: 'subT';
+  paceColumn: SubTPaceColumn;
+  reps: number;
+  repDurationMin: number;
+  repDistanceM?: number;
+  recoverySeconds: number;
+  warmupMin: number;
+  cooldownMin: number;
+}
+
+export interface EasyWorkoutOverride {
+  kind: 'easy';
+  durationMin: number;
+}
+
+export interface DoubleWorkoutOverride {
+  kind: 'double';
+  morningMin: number;
+  afternoonMin: number;
+}
+
+export interface RestWorkoutOverride {
+  kind: 'rest';
+}
+
+export type WorkoutOverride =
+  | SubTWorkoutOverride
+  | EasyWorkoutOverride
+  | DoubleWorkoutOverride
+  | RestWorkoutOverride;
+
+/** Per-day workout overrides keyed by weekday index ('0'=Monday .. '6'=Sunday) */
+export type WorkoutOverrides = Partial<Record<string, WorkoutOverride>>;
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -77,6 +114,8 @@ export interface UserInput {
   dayOrder?: number[];
   /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
   subTMode?: SubTMode;
+  /** Optional per-day workout overrides keyed by weekday index ('0'=Mon .. '6'=Sun) */
+  workoutOverrides?: WorkoutOverrides;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */
