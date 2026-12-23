@@ -69,6 +69,34 @@
   color: var(--slate);
   line-height: 1.55;
 }
+.calendar-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0.5rem;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.calendar-snap {
+  border: 1px solid var(--input-border);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.25rem 0.7rem;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.calendar-snap:hover {
+  background: var(--mist);
+}
+.calendar-snap:focus-visible {
+  outline: 2px solid var(--flag);
+  outline-offset: 2px;
+}
 .calendar-body summary {
   cursor: pointer;
   padding: 0.7rem 0;

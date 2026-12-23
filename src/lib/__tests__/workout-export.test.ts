@@ -45,6 +45,8 @@ import {
   generateZwoZip,
   getSessionStepBreakdown,
   getUpcomingMonday,
+  getUpcomingWeekStart,
+  isValidIsoDate,
   selectPrimaryWorkoutForZwo,
   splitWarmupCooldownSec,
 } from '../workout-export';
@@ -83,6 +85,32 @@ describe('date helpers', () => {
   it('adds days cleanly across month and year boundaries', () => {
     expect(addDays('2026-12-28', 7)).toBe('2027-01-04');
     expect(addDays('2026-02-27', 3)).toBe('2026-03-02');
+  });
+
+  it('computes upcoming week start for Monday and Sunday', () => {
+    expect(getUpcomingWeekStart('monday', new Date(2026, 11, 23))).toBe(
+      '2026-12-28',
+    ); // Wed -> +5d Mon
+    expect(getUpcomingWeekStart('sunday', new Date(2026, 11, 23))).toBe(
+      '2026-12-27',
+    ); // Wed -> +4d Sun
+    expect(getUpcomingWeekStart('sunday', new Date(2026, 11, 20))).toBe(
+      '2026-12-20',
+    ); // Sun -> same day
+    expect(getUpcomingWeekStart('sunday', new Date(2026, 11, 21))).toBe(
+      '2026-12-27',
+    ); // Mon -> +6d Sun
+  });
+
+  it('validates ISO date strings strictly', () => {
+    expect(isValidIsoDate('2026-12-23')).toBe(true);
+    expect(isValidIsoDate('2024-02-29')).toBe(true); // leap year
+    expect(isValidIsoDate('')).toBe(false);
+    expect(isValidIsoDate(undefined)).toBe(false);
+    expect(isValidIsoDate('not-a-date')).toBe(false);
+    expect(isValidIsoDate('2026-02-29')).toBe(false); // non-leap year
+    expect(isValidIsoDate('2026-02-30')).toBe(false);
+    expect(isValidIsoDate('2026-13-01')).toBe(false);
   });
 });
 
@@ -141,6 +169,53 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
     expect(sessions[1].kind).toBe('subT');
     expect(sessions[1].notes).toContain('gateway intensity');
   });
+
+  it('builds mid-week 1-week and 6-week schedules accurately from Wednesday', () => {
+    const plan6h = getPlanByHours(6);
+    const oneWeek = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-23', // Wednesday
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(oneWeek).toHaveLength(7);
+    expect(oneWeek[0].date).toBe('2026-12-23');
+    expect(oneWeek[0].dayOfWeek).toBe('wednesday');
+    expect(oneWeek[1].date).toBe('2026-12-24');
+    expect(oneWeek[1].dayOfWeek).toBe('thursday');
+    expect(oneWeek[6].date).toBe('2026-12-29');
+    expect(oneWeek[6].dayOfWeek).toBe('tuesday');
+    expect(oneWeek.filter((s) => s.kind === 'subT')).toHaveLength(3);
+
+    const sixWeeks = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-23', // Wednesday
+      weeks: 6,
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(sixWeeks).toHaveLength(42);
+    expect(sixWeeks[0].date).toBe('2026-12-23');
+    expect(sixWeeks[0].dayOfWeek).toBe('wednesday');
+    expect(sixWeeks[41].week).toBe(6);
+    expect(sixWeeks[41].date).toBe('2027-02-02');
+    expect(sixWeeks[41].dayOfWeek).toBe('tuesday');
+  });
+
+  it('falls back to upcoming Monday when given invalid date strings', () => {
+    const plan6h = getPlanByHours(6);
+    const fallback = getUpcomingMonday();
+    for (const badDate of ['', 'not-a-date', '2026-02-30']) {
+      const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+        startDate: badDate,
+        weeks: 1,
+        unit: 'km',
+        locale: 'en',
+      });
+      expect(sessions).toHaveLength(7);
+      expect(sessions[0].date).toBe(fallback);
+      expect(sessions[0].dayOfWeek).toBe('monday');
+    }
+  });
 });
 
 describe('taper schedules', () => {
@@ -167,6 +242,40 @@ describe('taper schedules', () => {
         expect(s.workout!.warmupSec).toBeGreaterThan(0);
         expect(s.workout!.cooldownSec).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('builds mid-week 10K and Half Marathon taper schedules from Wednesday', () => {
+    const plan6h = getPlanByHours(6);
+    for (const taperPlan of [TAPER_10K, TAPER_HALF]) {
+      const sessions = buildTaperSchedule(taperPlan, plan6h, SAMPLE_PACES, {
+        startDate: '2026-12-23', // Wednesday
+        unit: 'km',
+        locale: 'en',
+      });
+      expect(sessions).toHaveLength(7);
+      expect(sessions[0].date).toBe('2026-12-23');
+      expect(sessions[0].dayOfWeek).toBe('wednesday');
+      expect(sessions[6].date).toBe('2026-12-29');
+      expect(sessions[6].dayOfWeek).toBe('tuesday');
+      const raceDay = sessions.find((s) => s.kind === 'race');
+      expect(raceDay?.date).toBe('2026-12-27');
+      expect(raceDay?.dayOfWeek).toBe('sunday');
+    }
+  });
+
+  it('falls back to upcoming Monday for invalid taper start dates', () => {
+    const plan6h = getPlanByHours(6);
+    const fallback = getUpcomingMonday();
+    for (const badDate of ['', 'not-a-date', '2026-02-30']) {
+      const sessions = buildTaperSchedule(TAPER_10K, plan6h, SAMPLE_PACES, {
+        startDate: badDate,
+        unit: 'km',
+        locale: 'en',
+      });
+      expect(sessions).toHaveLength(7);
+      expect(sessions[0].date).toBe(fallback);
+      expect(sessions[0].dayOfWeek).toBe('monday');
     }
   });
 });

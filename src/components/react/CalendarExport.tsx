@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
@@ -20,7 +20,8 @@ import {
   generateIntervalsIcuWorkout,
   generateZwo,
   generateZwoZip,
-  getUpcomingMonday,
+  getUpcomingWeekStart,
+  isValidIsoDate,
   type ExportScope,
   type ExportFormat,
 } from '../../lib/workout-export';
@@ -33,6 +34,12 @@ interface Props {
   unit: Unit;
   input: UserInput;
   tab: string;
+}
+
+function defaultScopeForTab(tab: string, marathonDate?: string): ExportScope {
+  if (tab === 'marathon' && marathonDate) return 'marathon_15w';
+  if (tab === 'taper') return 'taper_10k';
+  return '1w';
 }
 
 export default function CalendarExport(props: Props) {
@@ -69,34 +76,55 @@ export default function CalendarExport(props: Props) {
 
 function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const t = useTranslations(locale);
-  const [scope, setScope] = useState<ExportScope>(
-    tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
+  const [scope, setScope] = useState<ExportScope>(() =>
+    defaultScopeForTab(tab, input.marathonDate),
   );
-  const [monday, setMonday] = useState(getUpcomingMonday);
-  const [sunday, setSunday] = useState(() =>
-    addDays(monday, new Date().getDay() === 1 ? 6 : -1),
-  );
-  const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
-  const [startDate, setStart] = sundayFirst
-    ? [sunday, setSunday]
-    : [monday, setMonday];
-  const startLabel = t(
-    sundayFirst ? 'export.startSunday' : 'export.startMonday',
+  const [scopeManuallySet, setScopeManuallySet] = useState(false);
+  const [startDate, setStartDate] = useState(() =>
+    getUpcomingWeekStart(input.weekStart === 'sunday' ? 'sunday' : 'monday'),
   );
   const [mode, setMode] = useState<'all' | 'single'>('all');
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
-  const marathon = scope === 'marathon_15w' && input.marathonDate;
+
+  useEffect(() => {
+    if (!scopeManuallySet) {
+      const nextScope = defaultScopeForTab(tab, input.marathonDate);
+      setScope((prev) => {
+        if (prev !== nextScope) {
+          setIndex(0);
+        }
+        return nextScope;
+      });
+    }
+  }, [tab, input.marathonDate, scopeManuallySet]);
+
+  useEffect(() => {
+    if (scope === 'marathon_15w' && !input.marathonDate) {
+      setScope('1w');
+      setIndex(0);
+    }
+  }, [scope, input.marathonDate]);
+
+  const effectiveScope: ExportScope =
+    scope === 'marathon_15w' && !input.marathonDate ? '1w' : scope;
+  const marathon = effectiveScope === 'marathon_15w' && input.marathonDate;
+  const sundayFirst =
+    input.weekStart === 'sunday' && effectiveScope !== 'marathon_15w';
   const scheduleOptions = {
     runDays: input.runDays,
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
   const options = { locale, unit, startDate };
-  const valid =
-    marathon ||
-    (startDate &&
-      new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
+  const hasValidDate = isValidIsoDate(startDate);
+  const valid = Boolean(marathon) || hasValidDate;
+  const targetWeekStartDay = sundayFirst ? 0 : 1;
+  const currentDay = hasValidDate
+    ? new Date(startDate + 'T12:00:00').getDay()
+    : targetWeekStartDay;
+  const showSnap =
+    !marathon && hasValidDate && currentDay !== targetWeekStartDay;
   const sessions = !valid
     ? []
     : marathon
@@ -108,9 +136,9 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           marathonDate: marathon,
           scheduleOptions,
         })
-      : scope === 'taper_10k' || scope === 'taper_half'
+      : effectiveScope === 'taper_10k' || effectiveScope === 'taper_half'
         ? buildTaperSchedule(
-            scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+            effectiveScope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
             weekly,
             paces,
             {
@@ -120,7 +148,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
-            weeks: scope === '1w' ? 1 : 6,
+            weeks: effectiveScope === '1w' ? 1 : 6,
           });
   const workouts = sessions.filter((s) => s.workout);
   const chosen = workouts[index] ?? workouts[0];
@@ -130,13 +158,19 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       month: 'short',
       year: 'numeric',
     });
+  function snapToWeekStart() {
+    if (!hasValidDate) return;
+    const delta = (targetWeekStartDay - currentDay + 7) % 7;
+    setStartDate(addDays(startDate, delta));
+    setStatus('');
+  }
   async function save(format: ExportFormat) {
-    const file = 'norwegian-singles-' + scope;
+    const file = 'norwegian-singles-' + effectiveScope;
     setStatus('');
     if (format === 'ics') {
       downloadTextFile(
         file + '.ics',
-        generateIcs(sessions, { scope, unit, locale }),
+        generateIcs(sessions, { scope: effectiveScope, unit, locale }),
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
@@ -199,7 +233,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         }
       }
     }
-    trackEvent('plan_export', { format, scope, unit, locale });
+    trackEvent('plan_export', { format, scope: effectiveScope, unit, locale });
   }
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>
@@ -207,9 +241,10 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         <label>
           {t('export.horizon')}
           <select
-            value={scope}
+            value={effectiveScope}
             onChange={(e) => {
               setScope(e.target.value as ExportScope);
+              setScopeManuallySet(true);
               setIndex(0);
             }}
           >
@@ -224,15 +259,13 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         </label>
         {!marathon && (
           <label>
-            {startLabel}
+            {t('export.startDate')}
             <input
               type="date"
               required
-              min={sundayFirst ? '1900-01-07' : '1900-01-01'}
-              step="7"
               value={startDate}
               aria-invalid={!valid}
-              onChange={(e) => setStart(e.target.value)}
+              onChange={(e) => setStartDate(e.target.value)}
             />
           </label>
         )}
@@ -245,15 +278,24 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           {t('export.downloadIcs')}
         </button>
       </div>
-      {valid ? (
-        <p>
+      {valid && sessions.length > 0 ? (
+        <div className="calendar-range">
           <strong>
             {date(sessions[0].date)} –{' '}
             {date(sessions[sessions.length - 1].date)}
           </strong>
-        </p>
+          {showSnap && (
+            <button
+              type="button"
+              className="calendar-snap"
+              onClick={snapToWeekStart}
+            >
+              {t(sundayFirst ? 'export.snapSunday' : 'export.snapMonday')}
+            </button>
+          )}
+        </div>
       ) : (
-        <p role="alert">{startLabel}</p>
+        <p role="alert">{t('export.invalidDate')}</p>
       )}
       <p>{t('export.help')}</p>
       {valid && (
