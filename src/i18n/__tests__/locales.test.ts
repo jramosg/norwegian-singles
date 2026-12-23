@@ -649,3 +649,45 @@ describe('404 page locale detection', () => {
     expect(visitNotFound({ pathname: '/unknown' }).lang).toBe('en');
   });
 });
+
+describe('Intervals.icu direct sync localization across all 7 locales', () => {
+  const intervalsKeys = [
+    'export.intervalsSyncTitle',
+    'export.intervalsSyncDesc',
+    'export.intervalsAthleteId',
+    'export.intervalsAthleteIdHint',
+    'export.intervalsApiKey',
+    'export.intervalsApiKeyPlaceholder',
+    'export.intervalsShowKey',
+    'export.intervalsHideKey',
+    'export.intervalsRememberKey',
+    'export.intervalsForgetKey',
+    'export.intervalsKeyForgotten',
+    'export.intervalsFindKey',
+    'export.intervalsPreview',
+    'export.intervalsSyncButton',
+    'export.intervalsSyncing',
+    'export.intervalsSyncSuccess',
+    'export.intervalsErrorMissingKey',
+    'export.intervalsErrorUnauthorized',
+    'export.intervalsErrorRateLimited',
+    'export.intervalsErrorNetwork',
+    'export.intervalsErrorGeneric',
+    'export.intervalsFallbackHint',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty Intervals.icu sync copy and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of intervalsKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+      }
+    },
+  );
+});

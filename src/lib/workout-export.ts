@@ -1104,6 +1104,65 @@ export function generateIntervalsIcuSchedule(
   return blocks.join('\n\n---\n\n');
 }
 
+export interface IntervalsIcuEventPayload {
+  category: 'WORKOUT';
+  start_date_local: string;
+  type: 'Run';
+  name: string;
+  description: string;
+  external_id: string;
+}
+
+/**
+ * Serialize non-rest ScheduledSession entries into Intervals.icu bulk WORKOUT
+ * event payloads with deterministic external_id values for idempotent upserts.
+ */
+export function buildIntervalsIcuEvents(
+  sessions: ScheduledSession[],
+  options: {
+    scope: ExportScope;
+    unit: Unit;
+  },
+): IntervalsIcuEventPayload[] {
+  const { scope, unit } = options;
+  const dateSlotCounts = new Map<string, number>();
+  const usedIds = new Set<string>();
+  const events: IntervalsIcuEventPayload[] = [];
+
+  for (const session of sessions) {
+    if (session.kind === 'rest') continue;
+
+    const slotIdx = dateSlotCounts.get(session.date) ?? 0;
+    dateSlotCounts.set(session.date, slotIdx + 1);
+
+    const slotTag = session.slot ? session.slot.toLowerCase() : String(slotIdx);
+    let externalId = `nsm-${scope}-${session.date}-${slotTag}`;
+    if (usedIds.has(externalId)) {
+      let suffix = 2;
+      while (usedIds.has(`${externalId}-${suffix}`)) {
+        suffix++;
+      }
+      externalId = `${externalId}-${suffix}`;
+    }
+    usedIds.add(externalId);
+
+    const description = session.workout
+      ? generateIntervalsIcuWorkout(session.workout, unit)
+      : session.notes || session.title;
+
+    events.push({
+      category: 'WORKOUT',
+      start_date_local: `${session.date}T00:00:00`,
+      type: 'Run',
+      name: session.title,
+      description,
+      external_id: externalId,
+    });
+  }
+
+  return events;
+}
+
 // ---------------------------------------------------------------------------
 // Format 2: RFC 5545 .ics iCalendar
 // ---------------------------------------------------------------------------

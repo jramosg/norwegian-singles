@@ -168,6 +168,37 @@ export const appUiEn = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Includes pace ranges',
+  'export.intervalsSyncTitle': 'Sync directly to Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Push dated workouts straight to your Intervals.icu calendar for automatic Garmin and COROS watch sync. Re-syncing updates existing workouts without duplicates.',
+  'export.intervalsAthleteId': 'Athlete ID',
+  'export.intervalsAthleteIdHint':
+    'Leave as 0 to sync to the account that owns the API key.',
+  'export.intervalsApiKey': 'Personal API key',
+  'export.intervalsApiKeyPlaceholder': 'Enter your Intervals.icu API key',
+  'export.intervalsShowKey': 'Show',
+  'export.intervalsHideKey': 'Hide',
+  'export.intervalsRememberKey': 'Remember key in this browser',
+  'export.intervalsForgetKey': 'Forget key',
+  'export.intervalsKeyForgotten':
+    'Saved Intervals.icu key removed from this browser.',
+  'export.intervalsFindKey': 'Where to find my API key',
+  'export.intervalsPreview': 'Ready to push {count} workouts · {range}',
+  'export.intervalsSyncButton': 'Sync {count} workouts',
+  'export.intervalsSyncing': 'Syncing…',
+  'export.intervalsSyncSuccess':
+    'Synced {count} workouts ({range}) to Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Enter your Intervals.icu personal API key to sync.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu rejected your credentials. Check your Athlete ID (use 0 for your own account) and API key in Intervals.icu Settings.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu rate limit reached. Wait a moment and try again.',
+  'export.intervalsErrorNetwork':
+    'Could not reach Intervals.icu from this browser (network or CORS issue). Check your connection or use a fallback export below.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu sync failed (HTTP {status}). Check your settings or use a fallback export below.',
+  'export.intervalsFallbackHint': 'Immediate fallback:',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -295,6 +326,38 @@ export const appUiEs = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Incluye rangos de ritmo',
+  'export.intervalsSyncTitle': 'Sincronizar directamente con Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envía los entrenamientos con fecha a tu calendario de Intervals.icu para sincronizarlos automáticamente con Garmin o COROS. Volver a sincronizar actualiza los existentes sin duplicados.',
+  'export.intervalsAthleteId': 'ID de atleta',
+  'export.intervalsAthleteIdHint':
+    'Déjalo en 0 para sincronizar con la cuenta propietaria de la clave API.',
+  'export.intervalsApiKey': 'Clave API personal',
+  'export.intervalsApiKeyPlaceholder':
+    'Introduce tu clave API de Intervals.icu',
+  'export.intervalsShowKey': 'Mostrar',
+  'export.intervalsHideKey': 'Ocultar',
+  'export.intervalsRememberKey': 'Recordar clave en este navegador',
+  'export.intervalsForgetKey': 'Olvidar clave',
+  'export.intervalsKeyForgotten':
+    'Clave de Intervals.icu eliminada de este navegador.',
+  'export.intervalsFindKey': 'Dónde encontrar mi clave API',
+  'export.intervalsPreview': 'Listo para enviar {count} sesiones · {range}',
+  'export.intervalsSyncButton': 'Sincronizar {count} sesiones',
+  'export.intervalsSyncing': 'Sincronizando…',
+  'export.intervalsSyncSuccess':
+    'Sincronizadas {count} sesiones ({range}) en Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Introduce tu clave API personal de Intervals.icu para sincronizar.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu rechazó tus credenciales. Comprueba tu ID de atleta (usa 0 para tu propia cuenta) y tu clave API en los ajustes de Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Se alcanzó el límite de peticiones de Intervals.icu. Espera un momento e inténtalo de nuevo.',
+  'export.intervalsErrorNetwork':
+    'No se pudo conectar con Intervals.icu desde este navegador (red o CORS). Comprueba tu conexión o usa una alternativa abajo.',
+  'export.intervalsErrorGeneric':
+    'Error al sincronizar con Intervals.icu (HTTP {status}). Revisa tus datos o usa una alternativa abajo.',
+  'export.intervalsFallbackHint': 'Alternativa inmediata:',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -470,6 +533,38 @@ export const appUiDe = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inkl. Pace-Bereiche',
+  'export.intervalsSyncTitle': 'Direkt mit Intervals.icu synchronisieren',
+  'export.intervalsSyncDesc':
+    'Übertrage datierte Einheiten direkt in deinen Intervals.icu-Kalender für automatische Garmin- und COROS-Synchronisierung. Erneutes Synchronisieren aktualisiert bestehende Einheiten ohne Duplikate.',
+  'export.intervalsAthleteId': 'Athleten-ID',
+  'export.intervalsAthleteIdHint':
+    'Lasse 0 stehen, um mit dem Konto des API-Schlüssels zu synchronisieren.',
+  'export.intervalsApiKey': 'Persönlicher API-Schlüssel',
+  'export.intervalsApiKeyPlaceholder':
+    'Gib deinen Intervals.icu API-Schlüssel ein',
+  'export.intervalsShowKey': 'Anzeigen',
+  'export.intervalsHideKey': 'Verbergen',
+  'export.intervalsRememberKey': 'Schlüssel in diesem Browser merken',
+  'export.intervalsForgetKey': 'Schlüssel vergessen',
+  'export.intervalsKeyForgotten':
+    'Gespeicherter Intervals.icu-Schlüssel wurde aus diesem Browser entfernt.',
+  'export.intervalsFindKey': 'Wo finde ich meinen API-Schlüssel?',
+  'export.intervalsPreview': 'Bereit für {count} Einheiten · {range}',
+  'export.intervalsSyncButton': '{count} Einheiten synchronisieren',
+  'export.intervalsSyncing': 'Synchronisiere…',
+  'export.intervalsSyncSuccess':
+    '{count} Einheiten ({range}) mit Intervals.icu synchronisiert.',
+  'export.intervalsErrorMissingKey':
+    'Gib deinen persönlichen Intervals.icu API-Schlüssel zum Synchronisieren ein.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu hat deine Zugangsdaten abgelehnt. Prüfe deine Athleten-ID (0 für dein eigenes Konto) und deinen API-Schlüssel in den Intervals.icu-Einstellungen.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu-Ratenlimit erreicht. Warte kurz und versuche es erneut.',
+  'export.intervalsErrorNetwork':
+    'Intervals.icu konnte von diesem Browser nicht erreicht werden (Netzwerk- oder CORS-Fehler). Prüfe deine Verbindung oder nutze unten einen direkten Export.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu-Synchronisierung fehlgeschlagen (HTTP {status}). Prüfe deine Einstellungen oder nutze unten einen direkten Export.',
+  'export.intervalsFallbackHint': 'Sofortige Alternative:',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -644,6 +739,37 @@ export const appUiFr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': "Inclut les plages d'allure",
+  'export.intervalsSyncTitle': 'Synchroniser directement avec Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envoyez vos séances datées directement dans votre calendrier Intervals.icu pour une synchronisation automatique Garmin et COROS. Resynchroniser met à jour les séances sans doublons.',
+  'export.intervalsAthleteId': 'ID athlète',
+  'export.intervalsAthleteIdHint':
+    'Laissez 0 pour synchroniser avec le compte propriétaire de la clé API.',
+  'export.intervalsApiKey': 'Clé API personnelle',
+  'export.intervalsApiKeyPlaceholder': 'Saisissez votre clé API Intervals.icu',
+  'export.intervalsShowKey': 'Afficher',
+  'export.intervalsHideKey': 'Masquer',
+  'export.intervalsRememberKey': 'Mémoriser la clé dans ce navigateur',
+  'export.intervalsForgetKey': 'Oublier la clé',
+  'export.intervalsKeyForgotten':
+    'Clé Intervals.icu enregistrée supprimée de ce navigateur.',
+  'export.intervalsFindKey': 'Où trouver ma clé API',
+  'export.intervalsPreview': 'Prêt à envoyer {count} séances · {range}',
+  'export.intervalsSyncButton': 'Synchroniser {count} séances',
+  'export.intervalsSyncing': 'Synchronisation…',
+  'export.intervalsSyncSuccess':
+    '{count} séances ({range}) synchronisées sur Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Saisissez votre clé API personnelle Intervals.icu pour synchroniser.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu a refusé vos identifiants. Vérifiez votre ID athlète (utilisez 0 pour votre propre compte) et votre clé API dans les paramètres Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite de requêtes Intervals.icu atteinte. Patientez un instant puis réessayez.',
+  'export.intervalsErrorNetwork':
+    'Impossible de joindre Intervals.icu depuis ce navigateur (réseau ou CORS). Vérifiez votre connexion ou utilisez une alternative ci-dessous.',
+  'export.intervalsErrorGeneric':
+    'Échec de la synchronisation Intervals.icu (HTTP {status}). Vérifiez vos paramètres ou utilisez une alternative ci-dessous.',
+  'export.intervalsFallbackHint': 'Alternative immédiate :',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -818,6 +944,38 @@ export const appUiIt = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Include intervalli di ritmo',
+  'export.intervalsSyncTitle': 'Sincronizza direttamente con Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Invia gli allenamenti datati al tuo calendario Intervals.icu per la sincronizzazione automatica con Garmin e COROS. Risincronizzando aggiorni le sedute senza duplicati.',
+  'export.intervalsAthleteId': 'ID atleta',
+  'export.intervalsAthleteIdHint':
+    'Lascia 0 per sincronizzare con l’account associato alla chiave API.',
+  'export.intervalsApiKey': 'Chiave API personale',
+  'export.intervalsApiKeyPlaceholder':
+    'Inserisci la tua chiave API di Intervals.icu',
+  'export.intervalsShowKey': 'Mostra',
+  'export.intervalsHideKey': 'Nascondi',
+  'export.intervalsRememberKey': 'Ricorda chiave in questo browser',
+  'export.intervalsForgetKey': 'Dimentica chiave',
+  'export.intervalsKeyForgotten':
+    'Chiave Intervals.icu salvata rimossa da questo browser.',
+  'export.intervalsFindKey': 'Dove trovare la mia chiave API',
+  'export.intervalsPreview': 'Pronto a inviare {count} sedute · {range}',
+  'export.intervalsSyncButton': 'Sincronizza {count} sedute',
+  'export.intervalsSyncing': 'Sincronizzazione…',
+  'export.intervalsSyncSuccess':
+    'Sincronizzate {count} sedute ({range}) su Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Inserisci la tua chiave API personale di Intervals.icu per sincronizzare.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu ha rifiutato le credenziali. Controlla il tuo ID atleta (usa 0 per il tuo account) e la chiave API nelle impostazioni di Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite di richieste Intervals.icu raggiunto. Attendi un momento e riprova.',
+  'export.intervalsErrorNetwork':
+    'Impossibile raggiungere Intervals.icu da questo browser (rete o CORS). Controlla la connessione o usa un’alternativa qui sotto.',
+  'export.intervalsErrorGeneric':
+    'Sincronizzazione Intervals.icu non riuscita (HTTP {status}). Controlla i dati o usa un’alternativa qui sotto.',
+  'export.intervalsFallbackHint': 'Alternativa immediata:',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -993,6 +1151,38 @@ export const appUiPtBr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inclui faixas de ritmo',
+  'export.intervalsSyncTitle': 'Sincronizar diretamente com Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envie os treinos com data direto para o seu calendário do Intervals.icu para sincronização automática com Garmin e COROS. Ressincronizar atualiza os treinos existentes sem duplicatas.',
+  'export.intervalsAthleteId': 'ID do atleta',
+  'export.intervalsAthleteIdHint':
+    'Deixe 0 para sincronizar com a conta dona da chave de API.',
+  'export.intervalsApiKey': 'Chave de API pessoal',
+  'export.intervalsApiKeyPlaceholder':
+    'Digite sua chave de API do Intervals.icu',
+  'export.intervalsShowKey': 'Mostrar',
+  'export.intervalsHideKey': 'Ocultar',
+  'export.intervalsRememberKey': 'Lembrar chave neste navegador',
+  'export.intervalsForgetKey': 'Esquecer chave',
+  'export.intervalsKeyForgotten':
+    'Chave salva do Intervals.icu removida deste navegador.',
+  'export.intervalsFindKey': 'Onde encontrar minha chave de API',
+  'export.intervalsPreview': 'Pronto para enviar {count} treinos · {range}',
+  'export.intervalsSyncButton': 'Sincronizar {count} treinos',
+  'export.intervalsSyncing': 'Sincronizando…',
+  'export.intervalsSyncSuccess':
+    '{count} treinos ({range}) sincronizados no Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Digite sua chave de API pessoal do Intervals.icu para sincronizar.',
+  'export.intervalsErrorUnauthorized':
+    'O Intervals.icu rejeitou suas credenciais. Verifique seu ID do atleta (use 0 para sua própria conta) e sua chave de API nas configurações do Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite de requisições do Intervals.icu atingido. Aguarde um momento e tente novamente.',
+  'export.intervalsErrorNetwork':
+    'Não foi possível acessar o Intervals.icu neste navegador (rede ou CORS). Verifique sua conexão ou use uma alternativa abaixo.',
+  'export.intervalsErrorGeneric':
+    'Falha ao sincronizar com Intervals.icu (HTTP {status}). Verifique suas configurações ou use uma alternativa abaixo.',
+  'export.intervalsFallbackHint': 'Alternativa imediata:',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -1164,4 +1354,35 @@ export const appUiKo = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': '페이스 범위 포함',
+  'export.intervalsSyncTitle': 'Intervals.icu로 바로 동기화',
+  'export.intervalsSyncDesc':
+    '날짜가 지정된 훈련을 Intervals.icu 캘린더로 바로 보내 Garmin 및 COROS 워치와 자동 동기화하세요. 다시 동기화해도 중복 없이 기존 훈련이 업데이트됩니다.',
+  'export.intervalsAthleteId': '선수 ID',
+  'export.intervalsAthleteIdHint':
+    'API 키 소유 계정에 동기화하려면 0으로 두세요.',
+  'export.intervalsApiKey': '개인 API 키',
+  'export.intervalsApiKeyPlaceholder': 'Intervals.icu API 키를 입력하세요',
+  'export.intervalsShowKey': '표시',
+  'export.intervalsHideKey': '숨기기',
+  'export.intervalsRememberKey': '이 브라우저에 키 저장',
+  'export.intervalsForgetKey': '키 삭제',
+  'export.intervalsKeyForgotten':
+    '이 브라우저에 저장된 Intervals.icu 키를 삭제했습니다.',
+  'export.intervalsFindKey': 'API 키 찾는 방법',
+  'export.intervalsPreview': '{count}개 훈련 전송 준비 완료 · {range}',
+  'export.intervalsSyncButton': '{count}개 훈련 동기화',
+  'export.intervalsSyncing': '동기화 중…',
+  'export.intervalsSyncSuccess':
+    'Intervals.icu에 {count}개 훈련({range})을 동기화했습니다.',
+  'export.intervalsErrorMissingKey':
+    '동기화하려면 Intervals.icu 개인 API 키를 입력하세요.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu에서 인증이 거부되었습니다. Intervals.icu 설정에서 선수 ID(본인 계정은 0)와 API 키를 확인하세요.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu 요청 한도에 도달했습니다. 잠시 후 다시 시도하세요.',
+  'export.intervalsErrorNetwork':
+    '이 브라우저에서 Intervals.icu에 연결할 수 없습니다(네트워크 또는 CORS 오류). 연결을 확인하거나 아래 대체 내보내기를 사용하세요.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu 동기화에 실패했습니다(HTTP {status}). 설정을 확인하거나 아래 대체 내보내기를 사용하세요.',
+  'export.intervalsFallbackHint': '바로 사용할 대체 방법:',
 } satisfies AppUi;

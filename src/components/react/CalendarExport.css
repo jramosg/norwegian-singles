@@ -53,7 +53,8 @@
   align-items: end;
   gap: 0.7rem;
 }
-.calendar-body :is(input, select, .calendar-other button) {
+.calendar-body
+  :is(input:not([type='checkbox']), select, .calendar-other button) {
   border: 1px solid var(--input-border);
   background: var(--paper);
   color: var(--ink);
@@ -63,6 +64,194 @@
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
+}
+.intervals-sync {
+  margin-top: 1rem;
+  padding: 1rem 0 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.intervals-sync-title {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--ink);
+}
+.intervals-sync-desc {
+  margin: 0 0 0.9rem;
+  font-size: var(--text-xs);
+  color: var(--slate);
+  line-height: 1.55;
+}
+.intervals-sync-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
+}
+.intervals-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.intervals-field label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink);
+}
+.intervals-field-hint {
+  font-size: var(--text-xs);
+  color: var(--slate);
+  line-height: 1.4;
+}
+.intervals-key-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.intervals-key-wrap input {
+  width: 100%;
+  padding-right: 4.5rem;
+}
+.intervals-key-toggle {
+  position: absolute;
+  right: 0.45rem;
+  border: 0;
+  background: transparent;
+  color: var(--slate);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.intervals-key-toggle:hover {
+  color: var(--ink);
+  background: var(--mist);
+}
+.intervals-key-toggle:focus-visible,
+.intervals-forget-btn:focus-visible,
+.intervals-find-key:focus-visible,
+.intervals-sync-fallback button:focus-visible {
+  outline: 2px solid var(--flag);
+  outline-offset: 2px;
+}
+.intervals-sync-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
+}
+.intervals-sync-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.calendar-body label.intervals-remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--slate);
+  cursor: pointer;
+  user-select: none;
+}
+.intervals-remember-label input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--flag);
+  cursor: pointer;
+}
+.intervals-forget-btn {
+  border: 0;
+  background: transparent;
+  color: var(--flag);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.intervals-forget-btn:hover {
+  opacity: 0.85;
+}
+.intervals-find-key {
+  font-size: var(--text-xs);
+  color: var(--slate);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.intervals-find-key:hover {
+  color: var(--ink);
+}
+.intervals-sync-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.calendar-body p.intervals-sync-preview {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--slate);
+}
+.intervals-sync-btn {
+  min-height: 40px;
+}
+.intervals-sync-status:not(:empty) {
+  margin-top: 0.7rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--spruce);
+}
+.intervals-sync-error {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(200, 16, 46, 0.28);
+  border-radius: var(--radius-sm);
+  background: rgba(200, 16, 46, 0.05);
+  color: var(--ink);
+  font-size: var(--text-xs);
+}
+.calendar-body .intervals-sync-error p {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+.intervals-sync-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.intervals-sync-fallback span {
+  color: var(--slate);
+  font-weight: 600;
+}
+.intervals-sync-fallback button {
+  border: 1px solid var(--input-border);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.35rem 0.65rem;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.intervals-sync-fallback button:hover {
+  background: var(--mist);
 }
 .calendar-body p {
   margin: 0.65rem 0;
@@ -123,10 +312,12 @@
   font-weight: 600;
 }
 @media (max-width: 720px) {
-  .calendar-fields {
+  .calendar-fields,
+  .intervals-sync-grid {
     grid-template-columns: 1fr;
   }
-  .calendar-other > * {
+  .calendar-other > *,
+  .intervals-sync-btn {
     width: 100%;
   }
 }
