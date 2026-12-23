@@ -6,6 +6,7 @@ import {
   PLAN_HOURS,
   DAYS_OF_WEEK,
   SUB_T_REP_DISTANCES_M,
+  SUB_T_REP_DISTANCES_IMPERIAL_M,
   applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
@@ -361,6 +362,102 @@ describe('applySubTModeToWeeklyPlan', () => {
           expect(
             ratioPct,
             `${hours}h ${runDays}d 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+          ).toBeLessThanOrEqual(25.5);
+        }
+      }
+    }
+  });
+
+  it('maps Sub-T sessions to native imperial repeats (0.5 / 1 / 1.5 mi) and handles unit-switch idempotency', () => {
+    const paces = { fiveKSeconds: 1200, ...getSubTPaces(1200) };
+    const base = WEEKLY_PLANS[6];
+    const miPlan = applySubTModeToWeeklyPlan(base, paces, 'distance', 'mile');
+
+    const tue = miPlan.days[1] as SubTSession;
+    const thu = miPlan.days[3] as SubTSession;
+    const sat = miPlan.days[5] as SubTSession;
+
+    expect(tue.repDistanceM).toBe(SUB_T_REP_DISTANCES_IMPERIAL_M.rep10min);
+    expect(thu.repDistanceM).toBe(SUB_T_REP_DISTANCES_IMPERIAL_M.rep6min);
+    expect(sat.repDistanceM).toBe(SUB_T_REP_DISTANCES_IMPERIAL_M.rep3min);
+
+    // Idempotent when called again with the same unit
+    expect(applySubTModeToWeeklyPlan(miPlan, paces, 'distance', 'mile')).toBe(
+      miPlan,
+    );
+
+    // Switching from imperial to metric recalculates repeat distances cleanly
+    const kmPlan = applySubTModeToWeeklyPlan(miPlan, paces, 'distance', 'km');
+    expect(kmPlan).not.toBe(miPlan);
+    expect((kmPlan.days[1] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_M.rep10min,
+    );
+    expect((kmPlan.days[3] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_M.rep6min,
+    );
+    expect((kmPlan.days[5] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_M.rep3min,
+    );
+
+    // Switching back from metric to imperial recalculates imperial repeat distances
+    const backToMi = applySubTModeToWeeklyPlan(
+      kmPlan,
+      paces,
+      'distance',
+      'mile',
+    );
+    expect(backToMi).not.toBe(kmPlan);
+    expect((backToMi.days[1] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_IMPERIAL_M.rep10min,
+    );
+    expect((backToMi.days[3] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_IMPERIAL_M.rep6min,
+    );
+    expect((backToMi.days[5] as SubTSession).repDistanceM).toBe(
+      SUB_T_REP_DISTANCES_IMPERIAL_M.rep3min,
+    );
+  });
+
+  it('keeps weekly Sub-T quality share inside 20%–25% for imperial distance repeats across all hours tiers and paces (15:00–30:00 5K)', () => {
+    for (const hours of PLAN_HOURS) {
+      const base = WEEKLY_PLANS[hours];
+      for (let fiveK = 900; fiveK <= 1800; fiveK += 60) {
+        const paces = { fiveKSeconds: fiveK, ...getSubTPaces(fiveK) };
+        const distPlan = applySubTModeToWeeklyPlan(
+          base,
+          paces,
+          'distance',
+          'mile',
+        );
+        const ratioPct = getSubTVolumeRatio(distPlan.days, paces) * 100;
+        expect(
+          ratioPct,
+          `imperial base ${hours}h 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+        ).toBeGreaterThanOrEqual(20);
+        expect(
+          ratioPct,
+          `imperial base ${hours}h 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+        ).toBeLessThanOrEqual(25);
+      }
+
+      for (const runDays of [4, 5, 6, 7] as const) {
+        const adapted = buildAdaptedWeeklyPlan(hours, { runDays });
+        for (let fiveK = 900; fiveK <= 1800; fiveK += 60) {
+          const paces = { fiveKSeconds: fiveK, ...getSubTPaces(fiveK) };
+          const distPlan = applySubTModeToWeeklyPlan(
+            adapted,
+            paces,
+            'distance',
+            'mile',
+          );
+          const ratioPct = getSubTVolumeRatio(distPlan.days, paces) * 100;
+          expect(
+            ratioPct,
+            `imperial ${hours}h ${runDays}d 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+          ).toBeGreaterThanOrEqual(19.5);
+          expect(
+            ratioPct,
+            `imperial ${hours}h ${runDays}d 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
           ).toBeLessThanOrEqual(25.5);
         }
       }

@@ -1023,6 +1023,19 @@ export function buildMarathonPlan(
 // ---------------------------------------------------------------------------
 
 /**
+ * Format a distance in metres as imperial miles rounded to one decimal,
+ * dropping trailing `.0` values (e.g. 1600m / 1609m -> "1 mi", 3200m / 3219m -> "2 mi").
+ */
+export function formatImperialDistance(
+  distanceM: number,
+  compact = false,
+): string {
+  const miles = Math.round((distanceM / 1609.344) * 10) / 10;
+  const value = Number.isInteger(miles) ? String(miles) : miles.toFixed(1);
+  return compact ? `${value}mi` : `${value} mi`;
+}
+
+/**
  * Format a rep distance in metres into metric (km/m) or imperial (mi).
  * Examples:
  *  - 3200m, 'km', false -> "3.2 km"  | compact: "3.2K"
@@ -1036,9 +1049,7 @@ export function formatBuildDistance(
   compact = false,
 ): string {
   if (unit === 'mile') {
-    const miles = Math.round((distanceM / 1609.344) * 10) / 10;
-    const value = Number.isInteger(miles) ? String(miles) : miles.toFixed(1);
-    return compact ? `${value}mi` : `${value} mi`;
+    return formatImperialDistance(distanceM, compact);
   }
   if (distanceM >= 1000) {
     const km = Math.round((distanceM / 1000) * 10) / 10;

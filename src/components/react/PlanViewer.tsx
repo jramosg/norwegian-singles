@@ -819,6 +819,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }),
         paces,
         planInput.subTMode,
+        planInput.unit,
       );
       const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
       const displayIndices = getDisplayDayIndices(activeWeekStart);
@@ -1012,6 +1013,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     buildAdaptedWeeklyPlan(input.weeklyHours, scheduleOptions),
     paces,
     activeSubTMode,
+    unit,
   );
   const weeklySummary = computeWeeklyVolume(weekly, paces);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));

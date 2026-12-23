@@ -34,6 +34,7 @@ import {
   buildWeeklySchedule,
   buildWorkoutEntryFilename,
   foldIcsLine,
+  formatDistanceForUnit,
   formatIsoDate,
   generateCsv,
   generateFitWorkout,
@@ -337,7 +338,7 @@ describe('Intervals.icu workout text export', () => {
 
     expect(kmText).toContain('3.2km');
     expect(kmText).toContain(`${rep10Km}/km Pace`);
-    expect(miText).toContain('1.99mi');
+    expect(miText).toContain('2mi');
     expect(miText).toContain(`${rep10Mi}/mi Pace`);
     expect(miText).not.toContain('/km Pace');
   });
@@ -539,18 +540,64 @@ describe('distance-mode weekly Sub-T exports', () => {
     );
     expect(kmZwo).toContain('OnDuration="247"');
 
-    // mile unit
-    const miWorkout = buildSubTStructuredWorkout(
-      satSession,
+    // mile unit with native imperial Sub-T repeats (0.5 mi / 1 mi / 1.5 mi)
+    const miDistPlan = applySubTModeToWeeklyPlan(
+      getPlanByHours(6),
+      SAMPLE_PACES,
+      'distance',
+      'mile',
+    );
+    const miTue = miDistPlan.days[1] as SubTSession;
+    const miThu = miDistPlan.days[3] as SubTSession;
+    const miSat = miDistPlan.days[5] as SubTSession;
+    expect(miTue.repDistanceM).toBe(2414);
+    expect(miThu.repDistanceM).toBe(1609);
+    expect(miSat.repDistanceM).toBe(805);
+
+    const miTueWorkout = buildSubTStructuredWorkout(
+      miTue,
       SAMPLE_PACES,
       'mile',
       'en',
     );
-    expect(miWorkout.title).toBe(`${satSession.reps} × 0.62 mi`);
-    const miIntervals = generateIntervalsIcuWorkout(miWorkout, 'mile');
-    expect(miIntervals).toContain('- 0.62mi ');
+    const miThuWorkout = buildSubTStructuredWorkout(
+      miThu,
+      SAMPLE_PACES,
+      'mile',
+      'en',
+    );
+    const miSatWorkout = buildSubTStructuredWorkout(
+      miSat,
+      SAMPLE_PACES,
+      'mile',
+      'en',
+    );
+    expect(miTueWorkout.title).toBe(`${miTue.reps} × 1.5 mi`);
+    expect(miThuWorkout.title).toBe(`${miThu.reps} × 1 mi`);
+    expect(miSatWorkout.title).toBe(`${miSat.reps} × 0.5 mi`);
 
-    // ICS and CSV schedule export
+    expect(generateIntervalsIcuWorkout(miTueWorkout, 'mile')).toContain(
+      '- 1.5mi ',
+    );
+    expect(generateIntervalsIcuWorkout(miThuWorkout, 'mile')).toContain(
+      '- 1mi ',
+    );
+    expect(generateIntervalsIcuWorkout(miSatWorkout, 'mile')).toContain(
+      '- 0.5mi ',
+    );
+
+    // Unified imperial formatting for marathon and track distances
+    expect(formatDistanceForUnit(1600, 'mile')).toBe('1 mi');
+    expect(formatDistanceForUnit(1609, 'mile')).toBe('1 mi');
+    expect(formatDistanceForUnit(3200, 'mile')).toBe('2 mi');
+    expect(formatDistanceForUnit(3219, 'mile')).toBe('2 mi');
+    expect(formatDistanceForUnit(1600, 'mile', true)).toBe('1mi');
+    expect(formatDistanceForUnit(3200, 'mile', true)).toBe('2mi');
+    expect(formatDistanceForUnit(1000, 'mile')).toBe('0.6 mi');
+    expect(formatDistanceForUnit(5000, 'mile')).toBe('3.1 mi');
+    expect(formatDistanceForUnit(10000, 'mile')).toBe('6.2 mi');
+
+    // ICS and CSV schedule export (km + mile)
     const sessions = buildWeeklySchedule(distPlan, SAMPLE_PACES, {
       startDate: '2026-12-21',
       weeks: 1,
@@ -570,6 +617,33 @@ describe('distance-mode weekly Sub-T exports', () => {
     expect(csv).toContain('× 3 km');
     expect(csv).toContain('× 2 km');
     expect(csv).toContain('× 1 km');
+
+    const miSessions = buildWeeklySchedule(miDistPlan, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'mile',
+      locale: 'en',
+    });
+    const miIcs = generateIcs(miSessions, {
+      scope: '1w',
+      unit: 'mile',
+      locale: 'en',
+    });
+    expect(miIcs).toContain('× 1.5 mi');
+    expect(miIcs).toContain('× 1 mi');
+    expect(miIcs).toContain('× 0.5 mi');
+
+    // Marathon build imperial export titles use clean 1 mi and 2 mi labels
+    const marathonMiSessions = buildMarathonSchedule(SAMPLE_PACES, {
+      marathonDate: '2027-04-18',
+      unit: 'mile',
+      locale: 'en',
+    });
+    const marathonTitles = marathonMiSessions.map((s) => s.title).join('\n');
+    expect(marathonTitles).toContain('× 2 mi');
+    expect(marathonTitles).toContain('× 1 mi');
+    expect(marathonTitles).not.toContain('1.99 mi');
+    expect(marathonTitles).not.toContain('0.99 mi');
   });
 });
 
