@@ -1,3 +1,7 @@
 # Install scripts pnpm may run (pnpm 10+ blocks them unless listed).
 allowBuilds:
   esbuild: true
+
+# Patch transitive high-severity advisories in domutils (via astro > svgo > css-select).
+overrides:
+  domutils: '>=4.1.0'
