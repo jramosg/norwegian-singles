@@ -2,6 +2,5 @@
 allowBuilds:
   esbuild: true
 
-# Patch transitive high-severity advisories in domutils (via astro > svgo > css-select).
 overrides:
-  domutils: '>=4.1.0'
+  'domutils@<=4.0.2': '>=4.1.0'
