@@ -5,13 +5,19 @@
 import type { UserInput, TrainingPaces, SavedPlan } from '../types';
 import { DISTANCE_METERS, MIN_CUSTOM_DISTANCE_METERS } from '../types';
 import { getSubTPaces, estimate5KFrom10K } from './nsa-pace-table';
-import { parseTime } from './paces';
+import { KM_PER_MILE, parseTime } from './paces';
 import {
   isValidRaceSpeed,
+  isValidThresholdPace,
+  parseThresholdPace,
   PlanValidationError,
   type PlanValidationErrorCode,
 } from './race-validation';
-import { calculateTimeFromVDOT, calculateVDOT } from './vdot';
+import {
+  calculate5KFromThresholdPace,
+  calculateTimeFromVDOT,
+  calculateVDOT,
+} from './vdot';
 
 export { PlanValidationError, type PlanValidationErrorCode };
 
@@ -45,6 +51,7 @@ export function createPlan(input: UserInput): SavedPlan {
     rep10min: subT.rep10min,
     easy: subT.easy,
     marathonPace: subT.marathonPace,
+    ranges: subT.ranges,
   };
 
   const now = new Date().toISOString();
@@ -53,9 +60,43 @@ export function createPlan(input: UserInput): SavedPlan {
 
 /**
  * Resolve 5K time in seconds from user input.
- * Preference: explicit raceDistance + raceTime → explicit 5K → estimate from 10K.
+ * Preference: threshold pace (when in threshold mode or supplied without race fields)
+ * → explicit raceDistance + raceTime → explicit 5K → estimate from 10K.
  */
 export function resolve5KSeconds(input: UserInput): number {
+  const useThresholdMode =
+    input.inputMode === 'threshold' ||
+    (!input.raceTime &&
+      !input.time5K &&
+      !input.time10K &&
+      input.thresholdPace !== undefined);
+
+  if (useThresholdMode) {
+    const rawPace = input.thresholdPace?.trim() ?? '';
+    if (!rawPace) {
+      throw new PlanValidationError('MISSING_THRESHOLD_PACE');
+    }
+
+    const parsedPace = parseThresholdPace(rawPace);
+    if (!parsedPace) {
+      throw new PlanValidationError('INVALID_THRESHOLD_PACE');
+    }
+
+    const paceUnit = input.thresholdPaceUnit ?? input.unit ?? 'km';
+    const paceSecPerKm =
+      paceUnit === 'mile' ? parsedPace / KM_PER_MILE : parsedPace;
+
+    if (!isValidThresholdPace(paceSecPerKm)) {
+      throw new PlanValidationError('THRESHOLD_PACE_OUT_OF_RANGE');
+    }
+
+    const fiveK = calculate5KFromThresholdPace(paceSecPerKm);
+    if (!Number.isFinite(fiveK) || fiveK <= 0) {
+      throw new PlanValidationError('THRESHOLD_PACE_OUT_OF_RANGE');
+    }
+    return fiveK;
+  }
+
   if (input.raceTime && input.raceDistance) {
     const t = parseTime(input.raceTime);
     if (!t || t <= 0) throw new PlanValidationError('INVALID_RACE_TIME');

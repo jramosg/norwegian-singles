@@ -12,7 +12,10 @@ import type {
   TrainingPaces,
   RunDays,
   LongRunDay,
+  SubTMode,
   WeekStart,
+  DisplayMode,
+  PaceRange,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -44,11 +47,23 @@ import {
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
-import { formatPace } from '../../lib/paces';
+import {
+  formatPaceRange,
+  formatSpeedRange,
+  getTrainingPaceRanges,
+  paceUnitLabel,
+} from '../../lib/paces';
+import {
+  computeWeeklyVolume,
+  formatEstimatedDistance,
+  formatVolumePercent,
+  formatWeeklyDuration,
+} from '../../lib/weekly-volume';
 import {
   DAYS_OF_WEEK,
   DEFAULT_DAY_ORDER,
   VALID_RUN_DAYS,
+  applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
   getDefaultRunDays,
@@ -58,20 +73,24 @@ import {
   isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
+import { formatDistanceForUnit } from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,
   DoubleDaySession,
   PlanHours,
+  ScheduleOptions,
 } from '../../lib/training-plans';
 import {
   TAPER_10K,
   REVERSE_TAPER_10K,
   TAPER_HALF,
   REVERSE_TAPER_HALF,
+  adaptTaperPlan,
 } from '../../lib/tapering';
 import {
   buildMarathonPlan,
+  findAdjacentMarathonQualityDays,
   formatBuildDistance,
   parseIsoDate,
   getBuildStartDate,
@@ -82,10 +101,15 @@ import {
   getSubTDurationMin,
   getMarathonSpecificDurationMin,
 } from '../../lib/marathon-build';
+import {
+  getSessionStepBreakdown,
+  type SessionStepBreakdown,
+} from '../../lib/workout-export';
 import type { MarathonBuildDay } from '../../lib/marathon-build';
 
 interface Props {
   locale: Locale;
+  initialPlan?: SavedPlan;
 }
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
@@ -159,6 +183,7 @@ interface ScheduleSnapshot {
   longRunDay?: LongRunDay;
   weekStart?: WeekStart;
   dayOrder?: number[];
+  subTMode?: SubTMode;
 }
 
 const SHORT_DAY_KEYS: TranslationKey[] = [
@@ -520,24 +545,80 @@ const RECOVERY_COPY: Record<
   },
 };
 
-export default function PlanViewer({ locale }: Props) {
+export interface WeeklySummaryBarProps {
+  locale: Locale;
+  subTPct: number;
+  easyPct: number;
+}
+
+export function WeeklySummaryBar({
+  locale,
+  subTPct,
+  easyPct,
+}: WeeklySummaryBarProps) {
+  const t = useTranslations(locale);
+  const subTPctLabel = formatVolumePercent(subTPct, locale);
+  const easyPctLabel = formatVolumePercent(easyPct, locale);
+  const subTShareText = t('plan.summarySubTShare').replace(
+    '{percent}',
+    subTPctLabel,
+  );
+  const easyShareText = t('plan.summaryEasyShare').replace(
+    '{percent}',
+    easyPctLabel,
+  );
+  const summaryBarAriaLabel = `${t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+
+  return (
+    <div className="pv-summary-bar-wrap">
+      <div
+        className="pv-summary-bar"
+        role="img"
+        aria-label={summaryBarAriaLabel}
+      >
+        {subTPct > 0 && (
+          <div
+            className="pv-summary-bar-subt"
+            aria-hidden="true"
+            style={{ flex: `${subTPct} 1 0%` }}
+          />
+        )}
+        {easyPct > 0 && (
+          <div
+            className="pv-summary-bar-easy"
+            aria-hidden="true"
+            style={{ flex: `${easyPct} 1 0%` }}
+          />
+        )}
+      </div>
+      <div className="pv-summary-bar-labels">
+        <span>{subTShareText}</span>
+        <span>{easyShareText}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function PlanViewer({ locale, initialPlan }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
-      <PlanViewerContent locale={locale} />
+      <PlanViewerContent locale={locale} initialPlan={initialPlan} />
     </PlanErrorBoundary>
   );
 }
 
-function PlanViewerContent({ locale }: Props) {
+function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
-  const [plan, setPlan] = useState<SavedPlan | null>(null);
-  const [unit, setUnit] = useState<'km' | 'mile'>('km');
+  const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
+  const [unit, setUnit] = useState<'km' | 'mile'>(
+    initialPlan?.input.unit ?? 'km',
+  );
   const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
     'week',
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
   const [postExportFormat, setPostExportFormat] = useState<string | null>(null);
@@ -546,6 +627,7 @@ function PlanViewerContent({ locale }: Props) {
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
   const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
+  const [displayMode, setDisplayMode] = useState<DisplayMode>('road');
   const editing = draftUnit !== null;
   const selectedUnit = draftUnit ?? unit;
   const editorId = useId();
@@ -676,6 +758,7 @@ function PlanViewerContent({ locale }: Props) {
           longRunDay: plan.input.longRunDay,
           weekStart: plan.input.weekStart,
           dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
+          subTMode: plan.input.subTMode,
         },
       ]);
     }
@@ -694,6 +777,8 @@ function PlanViewerContent({ locale }: Props) {
       !isDefaultDayOrder(next.dayOrder)
         ? [...next.dayOrder]
         : undefined;
+    const normalizedSubTMode: SubTMode | undefined =
+      next.subTMode === 'distance' ? 'distance' : undefined;
 
     syncPlanInput({
       ...plan.input,
@@ -701,6 +786,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: normalizedLongRun,
       weekStart: normalizedWeekStart,
       dayOrder: normalizedDayOrder,
+      subTMode: normalizedSubTMode,
     });
     setSwapSourceDay(null);
   };
@@ -719,10 +805,17 @@ function PlanViewerContent({ locale }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder } = plan.input;
+    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
     const updatedPlan = {
       ...edited,
-      input: { ...edited.input, runDays, longRunDay, weekStart, dayOrder },
+      input: {
+        ...edited.input,
+        runDays,
+        longRunDay,
+        weekStart,
+        dayOrder,
+        subTMode,
+      },
     };
     setHistory([]);
     setSwapSourceDay(null);
@@ -766,11 +859,15 @@ function PlanViewerContent({ locale }: Props) {
     setImgBusy(true);
     try {
       const { paces, input: planInput } = plan;
-      const adapted = buildAdaptedWeeklyPlan(planInput.weeklyHours, {
-        runDays: planInput.runDays,
-        longRunDay: planInput.longRunDay,
-        dayOrder: planInput.dayOrder,
-      });
+      const adapted = applySubTModeToWeeklyPlan(
+        buildAdaptedWeeklyPlan(planInput.weeklyHours, {
+          runDays: planInput.runDays,
+          longRunDay: planInput.longRunDay,
+          dayOrder: planInput.dayOrder,
+        }),
+        paces,
+        planInput.subTMode,
+      );
       const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
       const displayIndices = getDisplayDayIndices(activeWeekStart);
       const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
@@ -779,7 +876,10 @@ function PlanViewerContent({ locale }: Props) {
         if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
-        else if (s.kind === 'subT') label = `${s.reps}×${s.repDurationMin}'`;
+        else if (s.kind === 'subT')
+          label = s.repDistanceM
+            ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
+            : `${s.reps}×${s.repDurationMin}'`;
         return {
           dayShort: t(SHORT_DAY_KEYS[idx]),
           label,
@@ -794,36 +894,48 @@ function PlanViewerContent({ locale }: Props) {
         ? `${basePlanLabel} · ${t('schedule.daysShort').replace('{days}', String(activeDays))}`
         : basePlanLabel;
 
+      const shareRanges = getTrainingPaceRanges(paces);
+      const shareUnitLabel =
+        displayMode === 'treadmill'
+          ? unit === 'km'
+            ? t('plan.unitKmh')
+            : t('plan.unitMph')
+          : paceUnitLabel(unit);
+      const formatShareRange = (range: PaceRange) =>
+        displayMode === 'treadmill'
+          ? formatSpeedRange(range, unit)
+          : formatPaceRange(range, unit);
+
       const card: PlanCardData = {
         planLabel: cardPlanLabel,
         fiveKLabel: formatTime(paces.fiveKSeconds),
-        unitLabel: unit === 'km' ? 'min/km' : 'min/mi',
+        unitLabel: shareUnitLabel,
         schedule: scheduleStrip,
         scheduleTitle: t('schedule.cardTitle'),
         rows: [
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
-            value: formatPace(paces.rep3min, unit),
+            value: formatShareRange(shareRanges.rep3min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
-            value: formatPace(paces.rep6min, unit),
+            value: formatShareRange(shareRanges.rep6min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
-            value: formatPace(paces.rep10min, unit),
+            value: formatShareRange(shareRanges.rep10min),
             color: '#b5650d',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
-            value: formatPace(paces.marathonPace, unit),
+            value: formatShareRange(shareRanges.marathonPace),
             color: '#c8102e',
           },
           {
             label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
-            value: formatPace(paces.easy, unit),
+            value: formatShareRange(shareRanges.easy),
             color: '#2e6b5a',
           },
         ],
@@ -904,28 +1016,57 @@ function PlanViewerContent({ locale }: Props) {
   }
 
   const { paces, input } = plan;
-  const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
+  const ranges = getTrainingPaceRanges(paces);
+  const roadUnitLabel = paceUnitLabel(unit);
+  const treadmillUnitLabel =
+    unit === 'km' ? t('plan.unitKmh') : t('plan.unitMph');
+  const unitLabel =
+    displayMode === 'treadmill' ? treadmillUnitLabel : roadUnitLabel;
+  const formatDisplayRange = (range: PaceRange): string =>
+    displayMode === 'treadmill'
+      ? formatSpeedRange(range, unit)
+      : formatPaceRange(range, unit);
+  const formatSecondaryEquivalent = (range: PaceRange): string =>
+    displayMode === 'treadmill'
+      ? `${t('plan.roadLabel')}: ${formatPaceRange(range, unit)} ${roadUnitLabel}`
+      : `${t('plan.treadmillLabel')}: ${formatSpeedRange(range, unit)} ${treadmillUnitLabel}`;
   const baseWeekly = getPlanByHours(input.weeklyHours);
   const defaultRunDays = getDefaultRunDays(baseWeekly);
   const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
   const activeLongRunDay: LongRunDay = input.longRunDay ?? 'sunday';
   const activeWeekStart: WeekStart = input.weekStart ?? 'monday';
+  const activeSubTMode: SubTMode =
+    input.subTMode === 'distance' ? 'distance' : 'time';
   const activeDayOrder: number[] =
     input.dayOrder && isValidDayOrder(input.dayOrder)
       ? input.dayOrder
       : [...DEFAULT_DAY_ORDER];
 
-  const weekly = buildAdaptedWeeklyPlan(input.weeklyHours, {
+  const scheduleOptions: ScheduleOptions = {
     runDays: activeRunDays,
     longRunDay: activeLongRunDay,
     dayOrder: activeDayOrder,
-  });
+  };
+  const weekly = applySubTModeToWeeklyPlan(
+    buildAdaptedWeeklyPlan(input.weeklyHours, scheduleOptions),
+    paces,
+    activeSubTMode,
+  );
+  const weeklySummary = computeWeeklyVolume(weekly, paces);
+  const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
+  const easyPct = Number((100 - subTPct).toFixed(1));
+  const subTPctDisplay = new Intl.NumberFormat(locale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(subTPct / 100);
   const displayDayIndices = getDisplayDayIndices(activeWeekStart);
   const adjacentSubTPairs = findAdjacentSubTDays(weekly.days);
   const isDefaultSchedule =
     activeRunDays === defaultRunDays &&
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
+    activeSubTMode === 'time' &&
     isDefaultDayOrder(activeDayOrder);
 
   const handleRunDaysChange = (days: RunDays) => {
@@ -935,6 +1076,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: undefined,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -955,6 +1097,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: day,
       weekStart: activeWeekStart,
       dayOrder: order,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -965,6 +1108,18 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: ws,
       dayOrder: activeDayOrder,
+      subTMode: activeSubTMode,
+    });
+  };
+
+  const handleSubTModeChange = (mode: SubTMode) => {
+    if (mode === activeSubTMode) return;
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: activeDayOrder,
+      subTMode: mode,
     });
   };
 
@@ -982,6 +1137,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: nextOrder,
+      subTMode: activeSubTMode,
     });
   };
 
@@ -999,6 +1155,7 @@ function PlanViewerContent({ locale }: Props) {
       longRunDay: undefined,
       weekStart: undefined,
       dayOrder: undefined,
+      subTMode: undefined,
     });
   };
   const { nextPlan, nextPlanUrl } = (() => {
@@ -1019,10 +1176,12 @@ function PlanViewerContent({ locale }: Props) {
   const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
 
   const paceForSession = (session: DaySession): string | null => {
-    if (session.kind !== 'subT') return null;
+    if (session.kind === 'rest') return null;
+    if (session.kind === 'easy' || session.kind === 'double') {
+      return formatDisplayRange(ranges.easy);
+    }
     const s = session as SubTSession;
-    const raw = paces[s.paceColumn];
-    return formatPace(raw, unit);
+    return formatDisplayRange(ranges[s.paceColumn]);
   };
 
   const sessionColor = (session: DaySession) => {
@@ -1037,6 +1196,9 @@ function PlanViewerContent({ locale }: Props) {
     if (session.kind === 'easy') return t('plan.easyRun');
     if (session.kind === 'double') return t('plan.doubleEasy');
     const s = session as SubTSession;
+    if (s.repDistanceM !== undefined && s.repDistanceM > 0) {
+      return `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`;
+    }
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
@@ -1265,6 +1427,23 @@ function PlanViewerContent({ locale }: Props) {
             </svg>
             <span className="pv-share-label">{text.print}</span>
           </button>
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-label={t('plan.displayModeAria')}
+          >
+            {(['road', 'treadmill'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={displayMode === mode}
+                className={`unit-toggle-btn ${displayMode === mode ? 'is-active' : ''}`}
+                onClick={() => setDisplayMode(mode)}
+              >
+                {mode === 'road' ? t('plan.modeRoad') : t('plan.modeTreadmill')}
+              </button>
+            ))}
+          </div>
           <div className="unit-toggle" role="group" aria-label={text.unit}>
             {(['km', 'mile'] as const).map((u) => (
               <button
@@ -1399,6 +1578,55 @@ function PlanViewerContent({ locale }: Props) {
       )}
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
+        <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
+          <div className="pv-summary-metrics">
+            <div className="pv-summary-metric">
+              <span className="pv-summary-label">
+                {t('plan.summaryWeeklyTime')}
+              </span>
+              <span className="pv-summary-val">
+                {formatWeeklyDuration(weeklySummary.totalMinutes)}
+              </span>
+              <span className="pv-summary-sub">
+                {t('plan.summaryMinutes').replace(
+                  '{minutes}',
+                  String(weeklySummary.totalMinutes),
+                )}
+              </span>
+            </div>
+            <div className="pv-summary-metric">
+              <span className="pv-summary-label">
+                {t('plan.summaryEstDistance')}
+              </span>
+              <span className="pv-summary-val">
+                {formatEstimatedDistance(weeklySummary, unit, locale)}
+              </span>
+              <span className="pv-summary-sub">
+                {t('plan.summaryAtTargetPaces')}
+              </span>
+            </div>
+            <div className="pv-summary-metric pv-summary-metric--quality">
+              <span className="pv-summary-label">
+                {t('plan.summarySubTQuality')}
+              </span>
+              <span className="pv-summary-val pv-summary-val--subt">
+                {subTPctDisplay}
+              </span>
+              <span className="pv-summary-sub">
+                {t('plan.summarySubTSub').replace(
+                  '{minutes}',
+                  String(weeklySummary.subTMinutes),
+                )}
+              </span>
+            </div>
+          </div>
+          <WeeklySummaryBar
+            locale={locale}
+            subTPct={subTPct}
+            easyPct={easyPct}
+          />
+        </section>
+
         {/* Schedule Toolbar */}
         <section
           className="pv-schedule-toolbar"
@@ -1484,6 +1712,36 @@ function PlanViewerContent({ locale }: Props) {
                 ))}
               </div>
             </div>
+
+            {/* Sub-T Time / Distance segmented control */}
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">{t('schedule.subTMode')}</span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={t('schedule.subTModeAria')}
+              >
+                {(
+                  [
+                    { value: 'time' as const, label: t('schedule.subTTime') },
+                    {
+                      value: 'distance' as const,
+                      label: t('schedule.subTDistance'),
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={activeSubTMode === opt.value}
+                    className={`pv-seg-btn ${activeSubTMode === opt.value ? 'is-active' : ''}`}
+                    onClick={() => handleSubTModeChange(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="pv-toolbar-actions">
@@ -1548,6 +1806,16 @@ function PlanViewerContent({ locale }: Props) {
           const day = DAYS_OF_WEEK[weekdayIdx];
           const session = weekly.days[weekdayIdx];
           const pace = paceForSession(session);
+          const stepBreakdown: SessionStepBreakdown | null =
+            session.kind === 'subT'
+              ? getSessionStepBreakdown(
+                  { kind: 'weekly_subT', session },
+                  paces,
+                  unit,
+                  locale,
+                  displayMode,
+                )
+              : null;
           const isSelected = swapSourceDay === weekdayIdx;
           const isSwapTarget =
             swapSourceDay !== null && swapSourceDay !== weekdayIdx;
@@ -1636,6 +1904,44 @@ function PlanViewerContent({ locale }: Props) {
                     {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
                   </span>
                 )}
+                {stepBreakdown && (
+                  <div
+                    className="pv-step-chips"
+                    role="list"
+                    aria-label={t('plan.stepBreakdownAria')}
+                  >
+                    <span
+                      className="pv-step-chip pv-step-chip--easy"
+                      role="listitem"
+                    >
+                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+                      {stepBreakdown.easyPace}
+                    </span>
+                    <span className="pv-step-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span
+                      className="pv-step-chip pv-step-chip--main"
+                      role="listitem"
+                    >
+                      {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
+                      {stepBreakdown.repPace}
+                      {stepBreakdown.recoveryInterval
+                        ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+                        : ''}
+                    </span>
+                    <span className="pv-step-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span
+                      className="pv-step-chip pv-step-chip--easy"
+                      role="listitem"
+                    >
+                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+                      {stepBreakdown.easyPace}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="pv-day-action">
                 <button
@@ -1705,36 +2011,41 @@ function PlanViewerContent({ locale }: Props) {
       <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
         <PaceCard
           label={t('plan.reps3Title')}
-          pace={formatPace(paces.rep3min, unit)}
+          pace={formatDisplayRange(ranges.rep3min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
           note={t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
-          pace={formatPace(paces.rep6min, unit)}
+          pace={formatDisplayRange(ranges.rep6min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
           note={t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
-          pace={formatPace(paces.rep10min, unit)}
+          pace={formatDisplayRange(ranges.rep10min)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
           note={t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}
-          pace={formatPace(paces.marathonPace, unit)}
+          pace={formatDisplayRange(ranges.marathonPace)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.marathonPace)}
           color="var(--color-threshold)"
           note={t('plan.mpNote')}
         />
         <PaceCard
           label={t('plan.easyRun')}
-          pace={formatPace(paces.easy, unit)}
+          pace={formatDisplayRange(ranges.easy)}
           unit={unitLabel}
+          secondary={formatSecondaryEquivalent(ranges.easy)}
           color="var(--color-easy)"
           note={t('plan.easyNote')}
         />
@@ -1763,40 +2074,52 @@ function PlanViewerContent({ locale }: Props) {
       <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
         <TaperTable
           plan={TAPER_10K}
-          weekly={baseWeekly}
+          weekly={weekly}
+          scheduleOptions={scheduleOptions}
+          weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.10k')}
           t={t}
         />
         <TaperTable
           plan={REVERSE_TAPER_10K}
-          weekly={baseWeekly}
+          weekly={weekly}
+          scheduleOptions={scheduleOptions}
+          weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.recovery10k')}
           t={t}
         />
         <TaperTable
           plan={TAPER_HALF}
-          weekly={baseWeekly}
+          weekly={weekly}
+          scheduleOptions={scheduleOptions}
+          weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.half')}
           t={t}
         />
         <TaperTable
           plan={REVERSE_TAPER_HALF}
-          weekly={baseWeekly}
+          weekly={weekly}
+          scheduleOptions={scheduleOptions}
+          weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
           unitLabel={unitLabel}
+          displayMode={displayMode}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
           t={t}
@@ -1812,9 +2135,14 @@ function PlanViewerContent({ locale }: Props) {
               marathonDate={input.marathonDate}
               weeklyHours={input.weeklyHours}
               availableWeeks={input.marathonWeeks}
+              runDays={activeRunDays}
+              longRunDay={activeLongRunDay}
+              dayOrder={activeDayOrder}
+              weekStart={activeWeekStart}
               paces={paces}
               unit={unit}
               unitLabel={unitLabel}
+              displayMode={displayMode}
               locale={locale}
             />
           )}
@@ -2045,6 +2373,85 @@ function PlanViewerContent({ locale }: Props) {
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
         .pv-week { display: grid; gap: var(--space-3); }
+        .pv-summary {
+          padding: var(--space-5);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-sm);
+          margin-bottom: var(--space-1);
+        }
+        .pv-summary-metrics {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .pv-summary-metric {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+          padding-right: var(--space-4);
+        }
+        .pv-summary-metric + .pv-summary-metric {
+          padding-left: var(--space-5);
+          border-left: 1px solid var(--color-border);
+        }
+        .pv-summary-metric:last-child {
+          padding-right: 0;
+        }
+        .pv-summary-label {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          line-height: 1.3;
+        }
+        .pv-summary-val {
+          font-family: var(--font-mono);
+          font-size: var(--text-xl);
+          font-weight: var(--font-bold);
+          color: var(--color-text-primary);
+          line-height: 1.2;
+        }
+        .pv-summary-val--subt {
+          color: var(--color-threshold);
+        }
+        .pv-summary-sub {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          line-height: 1.35;
+        }
+        .pv-summary-bar-wrap {
+          margin-top: var(--space-4);
+        }
+        .pv-summary-bar {
+          display: flex;
+          gap: 2px;
+          width: 100%;
+          height: 8px;
+          border-radius: var(--radius-full);
+          overflow: hidden;
+          background: var(--paper);
+        }
+        @media (forced-colors: active) {
+          .pv-summary-bar {
+            border: 1px solid CanvasText;
+          }
+        }
+        .pv-summary-bar-subt {
+          height: 100%;
+          background: var(--color-threshold);
+        }
+        .pv-summary-bar-easy {
+          height: 100%;
+          background: var(--color-easy);
+        }
+        .pv-summary-bar-labels {
+          display: flex;
+          justify-content: space-between;
+          gap: var(--space-2);
+          margin-top: var(--space-2);
+          font-size: 0.6875rem;
+          color: var(--color-text-muted);
+        }
         .pv-schedule-toolbar {
           display: flex;
           flex-wrap: wrap;
@@ -2206,6 +2613,48 @@ function PlanViewerContent({ locale }: Props) {
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
         .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
+        .pv-step-chips {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          margin-top: var(--space-2);
+        }
+        .pv-step-chip {
+          display: inline-flex;
+          align-items: center;
+          padding: 4px 10px;
+          border-radius: var(--radius-full);
+          font-size: 11px;
+          font-weight: var(--font-medium);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .pv-step-chip--easy {
+          background: rgba(46, 107, 90, 0.08);
+          border: 1px solid rgba(46, 107, 90, 0.24);
+          color: var(--color-easy);
+        }
+        .pv-step-chip--main {
+          background: rgba(181, 101, 13, 0.08);
+          border: 1px solid rgba(181, 101, 13, 0.24);
+          color: var(--color-threshold);
+        }
+        .pv-step-arrow {
+          color: var(--color-text-muted);
+          font-size: 11px;
+          line-height: 1;
+          user-select: none;
+          opacity: 0.7;
+        }
+        .pv-taper-steps {
+          margin-top: 2px;
+          font-size: var(--text-xs);
+          color: var(--color-easy);
+          font-variant-numeric: tabular-nums;
+          line-height: 1.35;
+        }
         .pv-day-action { display: flex; align-items: flex-start; }
         .pv-swap-btn {
           padding: var(--space-1) var(--space-3);
@@ -2273,8 +2722,9 @@ function PlanViewerContent({ locale }: Props) {
         .pv-pace-name { font-weight: var(--font-semibold); color: var(--color-text-primary); }
         .pv-pace-note { font-size: var(--text-xs); color: var(--color-text-muted); }
         .pv-pace-right { text-align: right; }
-        .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); }
-        .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); font-variant-numeric: tabular-nums; line-height: 1.1; }
+        .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 4px; }
+        .pv-pace-secondary { font-size: 0.72rem; color: var(--color-text-muted); opacity: 0.85; font-variant-numeric: tabular-nums; margin-top: 2px; }
         .pv-recovery-note {
           display: flex;
           align-items: flex-start;
@@ -2297,15 +2747,65 @@ function PlanViewerContent({ locale }: Props) {
         .pv-taper-table td:last-child { color: var(--color-text-primary); }
         .pv-taper-table tr:last-child td { border-bottom: none; }
         @media screen and (max-width: 520px) {
+          .pv-tabs {
+            margin-bottom: var(--space-3);
+          }
           .pv-tab {
             padding: var(--space-2) var(--space-3);
             font-size: var(--text-xs);
           }
-          .pv-schedule-toolbar {
+          .pv-week {
+            gap: var(--space-2);
+          }
+          .pv-summary {
             padding: var(--space-3);
+            margin-bottom: 0;
+          }
+          .pv-summary-metrics {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: var(--space-2);
+          }
+          .pv-summary-metric {
+            padding-right: 0;
+          }
+          .pv-summary-metric + .pv-summary-metric {
+            padding-left: var(--space-2);
+            border-left: 1px solid var(--color-border);
+          }
+          .pv-summary-label,
+          .pv-summary-sub {
+            font-size: 0.6875rem;
+            line-height: 1.25;
+          }
+          .pv-summary-val {
+            font-size: clamp(0.875rem, 3.8vw, 1.05rem);
+            white-space: nowrap;
+          }
+          .pv-summary-bar-wrap {
+            margin-top: var(--space-2);
+          }
+          .pv-summary-bar {
+            height: 6px;
+          }
+          .pv-summary-bar-labels {
+            margin-top: var(--space-1);
+          }
+          .pv-schedule-toolbar {
+            padding: var(--space-2) var(--space-3);
+            gap: var(--space-2);
+            margin-bottom: 0;
           }
           .pv-toolbar-groups {
-            gap: var(--space-2) var(--space-3);
+            gap: var(--space-2);
+          }
+          .pv-seg-btn {
+            min-width: 28px;
+            min-height: 30px;
+            padding: 3px 6px;
+          }
+          .pv-ghost-btn {
+            min-height: 28px;
+            padding: 2px var(--space-2);
           }
           .pv-day {
             grid-template-columns: 1fr auto;
@@ -2326,6 +2826,11 @@ function PlanViewerContent({ locale }: Props) {
             padding-left: 26px;
           }
           .pv-day-name { font-size: var(--text-xs); }
+          .pv-step-chips { gap: 4px; }
+          .pv-step-chip {
+            white-space: normal;
+            padding: 3px 8px;
+          }
         }
         @media print {
           .pv { max-width: none; margin: 0; }
@@ -2340,6 +2845,10 @@ function PlanViewerContent({ locale }: Props) {
             page-break-inside: avoid;
           }
           .pv-day--rest { opacity: 1; }
+          .pv-step-chip {
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
           .pv-pace-card,
           .pv-recovery-note,
           .pv-taper-section {
@@ -2363,12 +2872,14 @@ function PaceCard({
   label,
   pace,
   unit,
+  secondary,
   color,
   note,
 }: {
   label: string;
   pace: string;
   unit: string;
+  secondary?: string;
   color: string;
   note: string;
 }) {
@@ -2383,62 +2894,68 @@ function PaceCard({
           {pace}
         </div>
         <div className="pv-pace-unit-label">{unit}</div>
+        {secondary && <div className="pv-pace-secondary">{secondary}</div>}
       </div>
     </div>
   );
 }
 
-function getEasyMinutes(session: DaySession): number {
-  if (session.kind === 'easy') return session.durationMin;
-  if (session.kind === 'double')
-    return session.morning.durationMin + session.afternoon.durationMin;
-  if (session.kind === 'subT') return session.totalDurationMin;
-  return 30; // rest day fallback
-}
-
 function TaperTable({
   plan,
   weekly,
+  scheduleOptions,
+  weekStart,
   paces,
   unit,
   unitLabel,
+  displayMode,
   locale,
   title,
   t,
 }: {
   plan: import('../../lib/tapering').TaperPlan;
   weekly: import('../../lib/training-plans').WeeklyPlan;
+  scheduleOptions: ScheduleOptions;
+  weekStart: WeekStart;
   paces: import('../../types').TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
+  displayMode: DisplayMode;
   locale: Locale;
   title: string;
   t: (key: TranslationKey) => string;
 }) {
-  const mpLabel = `${formatPace(paces.marathonPace, unit)} ${unitLabel}`;
+  const ranges = getTrainingPaceRanges(paces);
+  const fmtTarget = (range: PaceRange) =>
+    `${displayMode === 'treadmill' ? formatSpeedRange(range, unit) : formatPaceRange(range, unit)} ${unitLabel}`;
+  const mpLabel = fmtTarget(ranges.marathonPace);
+  const easyLabel = fmtTarget(ranges.easy);
+  const adapted = adaptTaperPlan(plan, weekly, scheduleOptions);
+  const displayIndices = getDisplayDayIndices(weekStart);
   const taperDayLabel = (day: string) =>
     DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
 
-  const descFor = (d: import('../../lib/tapering').TaperDay): string => {
-    const normalSession = weekly.days[d.dayIndex];
-    const normalMin = getEasyMinutes(normalSession);
-
-    switch (d.kind) {
+  const descFor = (d: import('../../lib/tapering').AdaptedTaperDay): string => {
+    switch (d.resolvedKind) {
+      case 'rest':
+        return t('session.rest');
       case 'easy_normal':
-        return `${t('plan.easyRun')} ${normalMin} min`;
-      case 'easy_shorter': {
-        const computed = Math.round(normalMin * (d.factor ?? 1));
-        return `${t('plan.easyRun')} ${computed} min`;
-      }
+      case 'easy_shorter':
+        return `${t('plan.easyRun')} ${d.durationMin ?? 0} min (${easyLabel})`;
       case 'subt_normal': {
-        if (normalSession.kind === 'subT') {
-          const s = normalSession as SubTSession;
-          return `${s.reps} × ${s.repDurationMin} min (${t('plan.normalWorkout')})`;
+        if (d.subTSession) {
+          const s = d.subTSession;
+          const label =
+            s.repDistanceM !== undefined && s.repDistanceM > 0
+              ? `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`
+              : `${s.reps} × ${s.repDurationMin} min`;
+          const subTLabel = fmtTarget(ranges[s.paceColumn]);
+          return `${label} (${t('plan.normalWorkout')} · ${subTLabel})`;
         }
         return t(d.description as TranslationKey);
       }
       case 'subt_modified':
-        // Inject the actual MP pace into the description where it says "@ MP"
+        // Inject the actual MP pace/speed range into the description where it says "@ MP"
         return t(d.description as TranslationKey).replace(
           /@ (?:MP|AM)/,
           `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
@@ -2450,17 +2967,54 @@ function TaperTable({
     }
   };
 
+  const stepBreakdownFor = (
+    d: import('../../lib/tapering').AdaptedTaperDay,
+  ): SessionStepBreakdown | null => {
+    if (d.resolvedKind === 'subt_normal' && d.subTSession) {
+      return getSessionStepBreakdown(
+        { kind: 'weekly_subT', session: d.subTSession },
+        paces,
+        unit,
+        locale,
+        displayMode,
+      );
+    }
+    if (d.resolvedKind === 'subt_modified') {
+      return getSessionStepBreakdown(
+        { kind: 'taper_modified', day: d },
+        paces,
+        unit,
+        locale,
+        displayMode,
+      );
+    }
+    return null;
+  };
+
   return (
     <div className="pv-taper-section">
       <h3 className="pv-taper-title">{title}</h3>
       <table className="pv-taper-table">
         <tbody>
-          {plan.days.map((d) => (
-            <tr key={d.day}>
-              <td>{taperDayLabel(d.day)}</td>
-              <td>{descFor(d)}</td>
-            </tr>
-          ))}
+          {displayIndices.map((idx) => {
+            const d = adapted.days[idx];
+            const breakdown = stepBreakdownFor(d);
+            return (
+              <tr key={d.day}>
+                <td>{taperDayLabel(d.day)}</td>
+                <td>
+                  <div>{descFor(d)}</div>
+                  {breakdown && (
+                    <div className="pv-taper-steps">
+                      {t('plan.stepWarmup')} {breakdown.warmupMin} min ·{' '}
+                      {t('plan.stepCooldown')} {breakdown.cooldownMin} min ·{' '}
+                      {breakdown.easyPace}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -2505,9 +3059,15 @@ function mbSessionDetail(
   paces: TrainingPaces,
   unit: 'km' | 'mile',
   unitLabel: string,
+  displayMode: DisplayMode,
   locale: Locale,
 ): React.ReactNode {
   const t = useTranslations(locale);
+  const ranges = getTrainingPaceRanges(paces);
+  const fmtTarget = (range: PaceRange) =>
+    displayMode === 'treadmill'
+      ? formatSpeedRange(range, unit)
+      : formatPaceRange(range, unit);
   if (day.kind === 'rest')
     return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
 
@@ -2518,7 +3078,7 @@ function mbSessionDetail(
           {day.durationMin} min · {t('session.easy')}
         </div>
         <div className="mb-day-pace">
-          {formatPace(paces.easy, unit)}{' '}
+          {fmtTarget(ranges.easy)}{' '}
           <span className="mb-day-unit">{unitLabel}</span>
         </div>
       </>
@@ -2534,9 +3094,16 @@ function mbSessionDetail(
   }
 
   if (day.kind === 'subT') {
-    const pace = formatPace(paces[day.paceColumn], unit);
+    const pace = fmtTarget(ranges[day.paceColumn]);
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
+    const breakdown = getSessionStepBreakdown(
+      { kind: 'marathon_subT', day },
+      paces,
+      unit,
+      locale,
+      displayMode,
+    );
     return (
       <>
         <div
@@ -2554,12 +3121,17 @@ function mbSessionDetail(
             String(getSubTDurationMin(day, paces[day.paceColumn])),
           )}
         </div>
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {breakdown.easyPace}
+        </div>
       </>
     );
   }
 
   if (day.kind === 'marathon_specific') {
-    const pace = formatPace(paces.marathonPace, unit);
+    const pace = fmtTarget(ranges.marathonPace);
     const totalDurationMin = getMarathonSpecificDurationMin(
       day,
       paces.marathonPace,
@@ -2568,6 +3140,13 @@ function mbSessionDetail(
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
     const paceNote = formatMarathonPaceNote(day, unit, locale);
+    const breakdown = getSessionStepBreakdown(
+      { kind: 'marathon_specific', day },
+      paces,
+      unit,
+      locale,
+      displayMode,
+    );
     return (
       <>
         <div className="mb-day-main mb-day-mp">{repLabel}</div>
@@ -2582,6 +3161,11 @@ function mbSessionDetail(
             String(totalDurationMin),
           )}
         </div>
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {breakdown.easyPace}
+        </div>
       </>
     );
   }
@@ -2593,24 +3177,47 @@ function MarathonBuildTab({
   marathonDate,
   availableWeeks,
   weeklyHours,
+  runDays,
+  longRunDay,
+  dayOrder,
+  weekStart,
   paces,
   unit,
   unitLabel,
+  displayMode,
   locale,
 }: {
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
+  runDays: RunDays;
+  longRunDay: LongRunDay;
+  dayOrder: readonly number[];
+  weekStart: WeekStart;
   paces: TrainingPaces;
   unit: 'km' | 'mile';
   unitLabel: string;
+  displayMode: DisplayMode;
   locale: Locale;
 }) {
   const t = useTranslations(locale);
   const copy = getMarathonBuildCopy(locale);
   const matchedPlan = getPlanByHours(weeklyHours);
   const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
-  const weeks = buildMarathonPlan(weeklyHours, availableWeeks);
+  const originalTierLabel = formatWeeklyPlanLabel(
+    getPlanByHours(8).label,
+    locale,
+  );
+  const isScaled = matchedPlan.hours !== 8;
+  const [showOriginal, setShowOriginal] = useState(false);
+  const viewingOriginal = isScaled && showOriginal;
+  const weeks = viewingOriginal
+    ? buildMarathonPlan(8, availableWeeks)
+    : buildMarathonPlan(weeklyHours, availableWeeks, {
+        runDays,
+        longRunDay,
+        dayOrder,
+      });
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
   const currentWeek = getCurrentBuildWeek(marathonDate, totalWeeks);
@@ -2643,6 +3250,28 @@ function MarathonBuildTab({
   const shortDayNames = dayDates.map((date) =>
     date.toLocaleDateString(localeCode, { weekday: 'short' }),
   );
+  const targetStartDow = weekStart === 'sunday' ? 0 : 1;
+  const startOffset = Math.max(
+    0,
+    dayDates.findIndex((d) => d.getDay() === targetStartDow),
+  );
+  const displayIndices = Array.from(
+    { length: 7 },
+    (_, idx) => (startOffset + idx) % 7,
+  );
+
+  // Collect unique adjacent quality-day pairs across the build when custom schedule is active
+  const adjacentPairKeys = new Set<string>();
+  const adjacentQualityPairs: Array<[number, number]> = [];
+  for (const w of weeks) {
+    for (const pair of findAdjacentMarathonQualityDays(w.days)) {
+      const key = `${pair[0]}-${pair[1]}`;
+      if (!adjacentPairKeys.has(key)) {
+        adjacentPairKeys.add(key);
+        adjacentQualityPairs.push(pair);
+      }
+    }
+  }
 
   const fmt = (d: Date) =>
     d.toLocaleDateString(localeCode, {
@@ -2664,7 +3293,9 @@ function MarathonBuildTab({
             })}
           </div>
           <div className="mb-header-subtitle">
-            {copy.subtitle(tierLabel, totalWeeks)}
+            {viewingOriginal
+              ? copy.originalSubtitle(originalTierLabel, totalWeeks)
+              : copy.subtitle(tierLabel, totalWeeks)}
           </div>
         </div>
         <div className="mb-header-badge">
@@ -2685,31 +3316,119 @@ function MarathonBuildTab({
       </div>
 
       {isShortened ? (
-        <div className="mb-notice" role="note">
-          {copy.shortenedBanner(
-            totalWeeks,
-            tierLabel,
-            notStarted ? fmt(startDate) : undefined,
+        <div
+          className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
+          role="note"
+        >
+          <div className="mb-notice-body">
+            <span>
+              {copy.shortenedBanner(
+                totalWeeks,
+                viewingOriginal ? originalTierLabel : tierLabel,
+                notStarted ? fmt(startDate) : undefined,
+              )}
+            </span>
+            {isScaled && (
+              <span className="mb-notice-note">
+                {viewingOriginal
+                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
+                  : copy.volumeNote(tierLabel)}
+              </span>
+            )}
+          </div>
+          {isScaled && (
+            <button
+              type="button"
+              className="mb-notice-toggle"
+              aria-pressed={viewingOriginal}
+              onClick={() => setShowOriginal((prev) => !prev)}
+            >
+              {viewingOriginal
+                ? copy.backToScaledPlan(tierLabel)
+                : copy.viewOriginalPlan(originalTierLabel)}
+            </button>
           )}
         </div>
       ) : (
-        notStarted && (
-          <div className="mb-notice" role="note">
-            {copy.startsScaled(fmt(startDate), tierLabel)}
+        (notStarted || isScaled) && (
+          <div
+            className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
+            role="note"
+          >
+            <div className="mb-notice-body">
+              <span>
+                {viewingOriginal
+                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
+                  : notStarted
+                    ? copy.startsScaled(fmt(startDate), tierLabel)
+                    : copy.volumeNote(tierLabel)}
+              </span>
+              {!viewingOriginal && notStarted && isScaled && (
+                <span className="mb-notice-note">
+                  {copy.volumeNote(tierLabel)}
+                </span>
+              )}
+            </div>
+            {isScaled && (
+              <button
+                type="button"
+                className="mb-notice-toggle"
+                aria-pressed={viewingOriginal}
+                onClick={() => setShowOriginal((prev) => !prev)}
+              >
+                {viewingOriginal
+                  ? copy.backToScaledPlan(tierLabel)
+                  : copy.viewOriginalPlan(originalTierLabel)}
+              </button>
+            )}
           </div>
         )
+      )}
+
+      {adjacentQualityPairs.length > 0 && (
+        <div className="pv-recovery-warning mb-warning" role="status">
+          <svg
+            className="pv-warning-icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <div className="pv-warning-text">
+            <strong className="pv-warning-title">
+              {t('schedule.adjacentWarningTitle')}
+            </strong>
+            <span className="pv-warning-body">
+              {t('schedule.adjacentWarningBody').replace(
+                '{days}',
+                adjacentQualityPairs
+                  .map(([a, b]) => `${dayNames[a]} & ${dayNames[b]}`)
+                  .join(', '),
+              )}
+            </span>
+          </div>
+        </div>
       )}
 
       {/* Week list */}
       <div className="mb-weeks">
         {weeks.map((week) => {
-          const weekStart = getWeekStartDate(
+          const weekStartDate = getWeekStartDate(
             marathonDate,
             week.weekNumber,
             totalWeeks,
           );
-          if (!weekStart) return null;
-          const weekEnd = new Date(weekStart);
+          if (!weekStartDate) return null;
+          const weekEnd = new Date(weekStartDate);
           weekEnd.setDate(weekEnd.getDate() + 6);
           const weekHours =
             getWeekDurationMin(week, paces.marathonPace, paces) / 60;
@@ -2742,7 +3461,7 @@ function MarathonBuildTab({
                     {copy.weekHoursPill(weekHours)}
                   </span>
                   <span className="mb-week-dates">
-                    {fmt(weekStart)} – {fmt(weekEnd)}
+                    {fmt(weekStartDate)} – {fmt(weekEnd)}
                   </span>
                   <span className="mb-week-chevron">{isOpen ? '▲' : '▼'}</span>
                 </div>
@@ -2750,41 +3469,65 @@ function MarathonBuildTab({
 
               {/* Compact day strip (always visible) */}
               <div className="mb-day-strip">
-                {week.days.map((day, i) => (
-                  <div key={i} className="mb-strip-cell" title={dayNames[i]}>
-                    <span className="mb-strip-abbr">{shortDayNames[i]}</span>
-                    <span
-                      className="mb-strip-dot"
-                      style={{ background: mbSessionColor(day) }}
-                    />
-                    <span className="mb-strip-label">
-                      {mbSessionLabel(day, unit, locale)}
-                    </span>
-                  </div>
-                ))}
+                {displayIndices.map((i) => {
+                  const day = week.days[i];
+                  const cellDate = new Date(weekStartDate);
+                  cellDate.setDate(weekStartDate.getDate() + i);
+                  return (
+                    <div
+                      key={i}
+                      className="mb-strip-cell"
+                      title={`${dayNames[i]}, ${fmt(cellDate)}`}
+                    >
+                      <span className="mb-strip-abbr">{shortDayNames[i]}</span>
+                      <span
+                        className="mb-strip-dot"
+                        style={{ background: mbSessionColor(day) }}
+                      />
+                      <span className="mb-strip-label">
+                        {mbSessionLabel(day, unit, locale)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Expanded day details (always mounted; screen accordion controlled by CSS so @media print shows all weeks) */}
               <div className="mb-day-grid">
-                {week.days.map((day, i) => (
-                  <div
-                    key={i}
-                    className={`mb-day-card mb-day-card--${day.kind}`}
-                  >
-                    <div className="mb-day-card-header">
-                      <span className="mb-day-card-name">
-                        {shortDayNames[i]}
-                      </span>
-                      <span
-                        className="mb-day-card-dot"
-                        style={{ background: mbSessionColor(day) }}
-                      />
+                {displayIndices.map((i) => {
+                  const day = week.days[i];
+                  const cellDate = new Date(weekStartDate);
+                  cellDate.setDate(weekStartDate.getDate() + i);
+                  return (
+                    <div
+                      key={i}
+                      className={`mb-day-card mb-day-card--${day.kind}`}
+                    >
+                      <div className="mb-day-card-header">
+                        <span className="mb-day-card-name">
+                          {shortDayNames[i]}
+                        </span>
+                        <span className="mb-day-card-date">
+                          {fmt(cellDate)}
+                        </span>
+                        <span
+                          className="mb-day-card-dot"
+                          style={{ background: mbSessionColor(day) }}
+                        />
+                      </div>
+                      <div className="mb-day-card-body">
+                        {mbSessionDetail(
+                          day,
+                          paces,
+                          unit,
+                          unitLabel,
+                          displayMode,
+                          locale,
+                        )}
+                      </div>
                     </div>
-                    <div className="mb-day-card-body">
-                      {mbSessionDetail(day, paces, unit, unitLabel, locale)}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           );
@@ -2845,13 +3588,66 @@ function MarathonBuildTab({
           color: var(--color-easy);
         }
         .mb-notice {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
           padding: var(--space-3) var(--space-4);
-          background: rgba(200, 16, 46, 0.06);
-          border: 1px dashed rgba(200, 16, 46, 0.3);
+          background: rgba(200, 16, 46, 0.05);
+          border: 1px solid rgba(200, 16, 46, 0.22);
           border-radius: var(--radius-md);
           font-size: var(--text-sm);
           color: var(--color-text-secondary);
+          line-height: 1.45;
           margin-bottom: var(--space-4);
+          transition: background-color var(--transition-fast), border-color var(--transition-fast);
+        }
+        .mb-notice--original {
+          background: var(--mist);
+          border-color: var(--color-border-accent);
+        }
+        .mb-notice-body {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+          flex: 1 1 240px;
+        }
+        .mb-notice-note {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+        }
+        .mb-notice-toggle {
+          flex-shrink: 0;
+          padding: var(--space-2) var(--space-3);
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border-accent);
+          border-radius: var(--radius-md);
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+        }
+        .mb-notice-toggle:hover {
+          background: var(--mist);
+          border-color: var(--color-text-primary);
+        }
+        .mb-notice-toggle:focus-visible {
+          outline: 2px solid var(--color-accent-primary);
+          outline-offset: 2px;
+        }
+        .mb-notice-toggle[aria-pressed='true'] {
+          background: var(--ink);
+          border-color: var(--ink);
+          color: var(--color-on-accent);
+        }
+        .mb-notice-toggle[aria-pressed='true']:hover {
+          background: #1a3550;
+          border-color: #1a3550;
         }
         .mb-weeks { display: grid; gap: var(--space-2); }
         .mb-week {
@@ -2971,10 +3767,19 @@ function MarathonBuildTab({
           gap: var(--space-1);
           margin-bottom: var(--space-2);
         }
+        .mb-warning {
+          margin-bottom: var(--space-4);
+        }
         .mb-day-card-name {
           font-size: 10px;
           font-weight: var(--font-bold);
           color: var(--color-text-muted);
+        }
+        .mb-day-card-date {
+          font-size: 9px;
+          color: var(--color-text-muted);
+          font-family: var(--font-mono);
+          margin-left: auto;
         }
         .mb-day-card-dot {
           width: 6px;
@@ -3009,6 +3814,13 @@ function MarathonBuildTab({
           color: var(--color-text-muted);
           line-height: 1.3;
         }
+        .mb-day-steps {
+          font-size: 9px;
+          color: var(--color-easy);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+          margin-top: 2px;
+        }
         @media (max-width: 600px) {
           .mb-day-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .mb-day-card {
@@ -3018,7 +3830,7 @@ function MarathonBuildTab({
           .mb-day-card:nth-child(even) { border-right: none; }
           .mb-day-card:nth-child(-n+2) { border-top: none; }
           .mb-day-main { font-size: var(--text-sm); }
-          .mb-day-pace, .mb-day-meta { font-size: var(--text-xs); }
+          .mb-day-pace, .mb-day-meta, .mb-day-steps { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
         }
         @media print {
@@ -3031,7 +3843,8 @@ function MarathonBuildTab({
           .mb-day-card--rest { opacity: 1; }
           .mb-week-header { cursor: default; }
           .mb-week-chevron,
-          .mb-day-strip { display: none; }
+          .mb-day-strip,
+          .mb-notice-toggle { display: none; }
           .mb-week-dates { display: inline; }
           .mb-week .mb-day-grid,
           .mb-week:not(.is-open) .mb-day-grid {
@@ -3051,7 +3864,12 @@ function MarathonBuildTab({
           }
           .mb-day-main { font-size: var(--text-xs); }
           .mb-day-pace { font-size: 10px; }
-          .mb-day-meta { font-size: 9px; }
+          .mb-day-meta,
+          .mb-day-steps {
+            font-size: 9px;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
         }
       `}</style>
     </div>

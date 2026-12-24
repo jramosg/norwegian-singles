@@ -208,9 +208,14 @@ const allStructuredData = [
     </script>
 
     <script>
-      import { sendBeaconWithFallback, trackEvent } from '../lib/analytics';
+      import {
+        observeMonetizationImpressions,
+        sendBeaconWithFallback,
+        trackEvent,
+      } from '../lib/analytics';
 
       const handleMonetizationClick = (event: MouseEvent) => {
+        if (event.type === 'click' && event.button !== 0) return;
         if (event.type === 'auxclick' && event.button !== 1) return;
 
         const target = event.target;
@@ -251,6 +256,7 @@ const allStructuredData = [
 
       document.addEventListener('click', handleMonetizationClick);
       document.addEventListener('auxclick', handleMonetizationClick);
+      observeMonetizationImpressions();
     </script>
   </body>
 </html>
