@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
-import { formatTimeInput } from '../../lib/paces';
+import { convertPaceString, formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
 import {
@@ -39,6 +39,16 @@ interface Props {
 const METERS_PER_MILE = 1609.344;
 
 export const VDOT_CALCULATE_DEBOUNCE_MS = 600;
+
+export function convertVdotPaceInput(
+  paceInput: string,
+  mode: VdotInputMode,
+  fromUnit: Unit,
+  toUnit: Unit,
+): string {
+  if (mode !== 'pace' || fromUnit === toUnit) return paceInput;
+  return convertPaceString(paceInput, fromUnit, toUnit);
+}
 
 export function syncPostChartPlanLinks(
   root: Pick<Document, 'querySelectorAll'>,
@@ -251,14 +261,7 @@ export default function VdotCalculator({
     userEdited.current = true;
     hasInteracted.current = true;
     if (mode === 'pace') {
-      const currentPaceSeconds = parsePaceTime(paceInput);
-      if (currentPaceSeconds) {
-        const secondsPerKm =
-          unit === 'mile'
-            ? currentPaceSeconds / (METERS_PER_MILE / 1000)
-            : currentPaceSeconds;
-        setPaceInput(formatPace(secondsPerKm, nextUnit));
-      }
+      setPaceInput(convertVdotPaceInput(paceInput, mode, unit, nextUnit));
     }
     setUnit(nextUnit);
   };
