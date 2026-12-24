@@ -2,7 +2,5 @@
 allowBuilds:
   esbuild: true
 
-# Patch high-severity advisories (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr) in
-# transitive domutils (via astro -> svgo -> css-select).
 overrides:
-  domutils: '>=4.1.0'
+  'domutils@<=4.0.2': '>=4.1.0'
