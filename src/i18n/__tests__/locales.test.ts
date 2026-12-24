@@ -26,6 +26,7 @@ import {
 } from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
 import type { Locale } from '../../types';
+import { vdotCopy } from '../vdot-page';
 
 const nonEnglishLocales = locales.filter(
   (locale): locale is Exclude<Locale, 'en'> => locale !== 'en',
@@ -158,6 +159,26 @@ describe('weekly volume summary localization across all 7 locales', () => {
   );
 });
 
+describe('Sub-T mode toggle localization across all 7 locales', () => {
+  const subTKeys = [
+    'schedule.subTMode',
+    'schedule.subTModeAria',
+    'schedule.subTTime',
+    'schedule.subTDistance',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty Sub-T mode toggle translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of subTKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+      }
+    },
+  );
+});
+
 describe('pace range and treadmill localization across all 7 locales', () => {
   const paceModeKeys = [
     'plan.modeRoad',
@@ -253,6 +274,7 @@ describe('untranslated English fallback guard', () => {
     'plan.mpShort',
     'distance.5K',
     'distance.10K',
+    'schedule.subTMode',
   ]);
 
   // Language-specific cognates and abbreviations that legitimately match English.
@@ -290,6 +312,7 @@ describe('untranslated English fallback guard', () => {
       'race.type',
       'intervals.type',
       'intervals.structure',
+      'schedule.subTDistance',
     ]),
     it: new Set([
       'plan.summaryMinutes',
@@ -463,6 +486,39 @@ describe('static homepage language selection', () => {
       }),
     ).toHaveBeenCalledWith('/pt-BR/?utm_source=test#calculator');
   });
+});
+
+describe('navigation, footer, and VDOT chart localization', () => {
+  const navAndFooterSlugs = [
+    'vdot-calculator',
+    'nsm-training-method',
+    'norwegian-method-marathon-plan',
+    'sub-threshold-pace-calculator',
+  ] as const;
+
+  it.each(locales)(
+    'resolves localized nav/footer links and VDOT chart controls for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      expect(translations['nav.vdot']?.trim()).toBeTruthy();
+      expect(translations['nav.guides']?.trim()).toBeTruthy();
+      expect(translations['footer.toolsGuides']?.trim()).toBeTruthy();
+
+      const copy = vdotCopy[locale];
+      expect(copy.chartExpand.trim()).toBeTruthy();
+      expect(copy.chartCollapse.trim()).toBeTruthy();
+      expect(copy.chartShowingPreview.trim()).toBeTruthy();
+      expect(copy.chartShowingAll.trim()).toBeTruthy();
+      expect(copy.chartScrollHint.trim()).toBeTruthy();
+
+      for (const slug of navAndFooterSlugs) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim()).toBeTruthy();
+        expect(page!.h1.trim()).toBeTruthy();
+      }
+    },
+  );
 });
 
 const notFoundSource = readFileSync(

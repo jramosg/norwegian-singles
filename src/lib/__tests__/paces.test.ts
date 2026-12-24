@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  convertDistanceString,
+  convertPaceString,
   formatDistance,
   formatPace,
   formatPaceRange,
@@ -189,5 +191,52 @@ describe('pace ranges and treadmill speed helpers', () => {
     expect(formatPaceRange(ranges.rep10min, 'km')).toBe('4:26–4:32');
     expect(formatPaceRange(ranges.easy, 'km')).toBe('5:43–6:03');
     expect(formatPaceRange(ranges.marathonPace, 'km')).toBe('4:31–4:37');
+  });
+});
+
+describe('convertPaceString', () => {
+  it('converts mm:ss paces between km and mile using KM_PER_MILE', () => {
+    expect(convertPaceString('4:15', 'km', 'mile')).toBe('6:50');
+    expect(convertPaceString('6:50', 'mile', 'km')).toBe('4:15');
+    expect(convertPaceString('6:40', 'mile', 'km')).toBe('4:09');
+    expect(convertPaceString('4:00', 'km', 'mile')).toBe('6:26');
+  });
+
+  it('returns the original string unchanged when units match', () => {
+    expect(convertPaceString('4:15', 'km', 'km')).toBe('4:15');
+    expect(convertPaceString('6:50', 'mile', 'mile')).toBe('6:50');
+  });
+
+  it('leaves empty, partial, zero, or invalid strings unchanged', () => {
+    expect(convertPaceString('', 'km', 'mile')).toBe('');
+    expect(convertPaceString('   ', 'km', 'mile')).toBe('   ');
+    expect(convertPaceString('4:', 'km', 'mile')).toBe('4:');
+    expect(convertPaceString(':15', 'km', 'mile')).toBe(':15');
+    expect(convertPaceString('4', 'km', 'mile')).toBe('4');
+    expect(convertPaceString('0:00', 'km', 'mile')).toBe('0:00');
+    expect(convertPaceString('4:75', 'km', 'mile')).toBe('4:75');
+    expect(convertPaceString('1:04:15', 'km', 'mile')).toBe('1:04:15');
+    expect(convertPaceString('abc', 'mile', 'km')).toBe('abc');
+  });
+});
+
+describe('convertDistanceString', () => {
+  it('converts distances between km and mile to at most 2 decimals without trailing zeros', () => {
+    expect(convertDistanceString('4.5', 'mile', 'km')).toBe('7.24');
+    expect(convertDistanceString('7.24', 'km', 'mile')).toBe('4.5');
+    expect(convertDistanceString('7.06', 'km', 'mile')).toBe('4.39');
+    expect(convertDistanceString('1.60934', 'km', 'mile')).toBe('1');
+  });
+
+  it('returns the original string unchanged when units match', () => {
+    expect(convertDistanceString('4.5', 'mile', 'mile')).toBe('4.5');
+    expect(convertDistanceString('7.06', 'km', 'km')).toBe('7.06');
+  });
+
+  it('leaves empty, non-positive, or invalid inputs unchanged', () => {
+    expect(convertDistanceString('', 'km', 'mile')).toBe('');
+    expect(convertDistanceString('0', 'km', 'mile')).toBe('0');
+    expect(convertDistanceString('-4.5', 'mile', 'km')).toBe('-4.5');
+    expect(convertDistanceString('abc', 'mile', 'km')).toBe('abc');
   });
 });
