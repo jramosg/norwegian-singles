@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { vdotCopy } from '../../../i18n/vdot-page';
 import { VDOT_DISTANCES } from '../../../lib/vdot-report';
 import type { Locale } from '../../../types';
-import VdotCalculator, { syncPostChartPlanLinks } from '../VdotCalculator';
+import VdotCalculator, {
+  convertVdotPaceInput,
+  syncPostChartPlanLinks,
+} from '../VdotCalculator';
 
 const LOCALES = Object.keys(vdotCopy) as Locale[];
 
@@ -85,6 +88,15 @@ describe('VdotCalculator', () => {
       expect(expandedCount).toBe(1);
       expect(collapsedCount).toBe(VDOT_DISTANCES.length - 1);
     }
+  });
+
+  it('converts paceInput on km/mi toggle only in pace mode', () => {
+    expect(convertVdotPaceInput('4:15', 'pace', 'km', 'mile')).toBe('6:50');
+    expect(convertVdotPaceInput('6:50', 'pace', 'mile', 'km')).toBe('4:15');
+    expect(convertVdotPaceInput('4:', 'pace', 'km', 'mile')).toBe('4:');
+    expect(convertVdotPaceInput('', 'pace', 'km', 'mile')).toBe('');
+    expect(convertVdotPaceInput('4:15', 'time', 'km', 'mile')).toBe('4:15');
+    expect(convertVdotPaceInput('4:15', 'vdot', 'km', 'mile')).toBe('4:15');
   });
 
   it('synchronizes href, raceDistance, and unit onto post-chart plan links', () => {
