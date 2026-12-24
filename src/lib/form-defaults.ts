@@ -3,13 +3,22 @@
  * syncing pace unit updates onto a SavedPlan.
  */
 
-import type { RaceDistance, SavedPlan, Unit, UserInput } from '../types';
+import type {
+  FitnessInputMode,
+  RaceDistance,
+  SavedPlan,
+  Unit,
+  UserInput,
+} from '../types';
 
 export interface ResolvedFormValues {
+  inputMode?: FitnessInputMode;
   raceDistance: RaceDistance;
   raceTime: string;
   customDistanceRaw: string;
   customDistanceUnit: Unit;
+  thresholdPace?: string;
+  thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
   unit: Unit;
   marathonDate: string;
@@ -61,7 +70,21 @@ export function resolveInitialFormValues(
   const unit: Unit = initialValues?.unit === 'mile' ? 'mile' : 'km';
   const marathonDate = initialValues?.marathonDate ?? '';
 
+  const isThresholdMode =
+    initialValues?.inputMode === 'threshold' ||
+    (Boolean(initialValues?.thresholdPace) &&
+      !initialValues?.raceTime &&
+      !initialValues?.time5K &&
+      !initialValues?.time10K);
+
   return {
+    ...(isThresholdMode
+      ? {
+          inputMode: 'threshold' as const,
+          thresholdPace: initialValues?.thresholdPace ?? '',
+          thresholdPaceUnit: initialValues?.thresholdPaceUnit ?? unit,
+        }
+      : {}),
     raceDistance,
     raceTime,
     customDistanceRaw,
