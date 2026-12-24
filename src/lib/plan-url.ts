@@ -3,32 +3,92 @@
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
  */
 
-import { DISTANCE_METERS, type UserInput, type Unit } from '../types';
+import {
+  DISTANCE_METERS,
+  type LongRunDay,
+  type RunDays,
+  type SubTMode,
+  type Unit,
+  type UserInput,
+  type WeekStart,
+} from '../types';
+import { isBuildLength, parseIsoDate } from './marathon-build';
+import {
+  isDefaultDayOrder,
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+} from './training-plans';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
+const validRunDays = new Set<number>(VALID_RUN_DAYS);
+
+function parseDayOrderParam(raw: string | null): number[] | undefined {
+  if (!raw) return undefined;
+  const parts = raw.includes(',') ? raw.split(',') : raw.split('');
+  if (parts.length !== 7 || !parts.every((part) => /^[0-6]$/.test(part)))
+    return undefined;
+  const parsed = parts.map((p) => Number(p));
+  if (!isValidDayOrder(parsed) || isDefaultDayOrder(parsed)) return undefined;
+  return parsed;
+}
 
 /** Build a query string (without leading "?") from the user's plan input. */
 export function encodePlanInput(input: UserInput): string {
   const params = new URLSearchParams();
-  if (input.raceDistance) params.set('d', input.raceDistance);
-  if (input.raceTime) params.set('rt', input.raceTime);
-  if (input.customDistance) {
-    params.set('cd', String(input.customDistance));
-    params.set('cu', input.customDistanceUnit === 'mile' ? 'mile' : 'km');
-  } else if (input.customDistanceKm) {
-    params.set('cd', String(input.customDistanceKm));
+  const isThresholdMode =
+    input.inputMode === 'threshold' ||
+    (Boolean(input.thresholdPace) &&
+      !input.raceTime &&
+      !input.time5K &&
+      !input.time10K);
+
+  if (isThresholdMode) {
+    if (input.thresholdPace) params.set('tp', input.thresholdPace);
+    if (input.thresholdPaceUnit) params.set('tpu', input.thresholdPaceUnit);
+  } else {
+    if (input.raceDistance) params.set('d', input.raceDistance);
+    if (input.raceTime) params.set('rt', input.raceTime);
+    if (input.customDistance) {
+      params.set('cd', String(input.customDistance));
+      params.set('cu', input.customDistanceUnit === 'mile' ? 'mile' : 'km');
+    } else if (input.customDistanceKm) {
+      params.set('cd', String(input.customDistanceKm));
+    }
+    if (input.time5K) params.set('t5', input.time5K);
+    if (input.time10K) params.set('t10', input.time10K);
   }
-  if (input.time5K) params.set('t5', input.time5K);
-  if (input.time10K) params.set('t10', input.time10K);
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
-  if (input.marathonDate) params.set('m', input.marathonDate);
+  if (input.marathonDate) {
+    params.set('m', input.marathonDate);
+    if (isBuildLength(input.marathonWeeks))
+      params.set('mw', String(input.marathonWeeks));
+  }
+  if (input.runDays && validRunDays.has(input.runDays)) {
+    params.set('rd', String(input.runDays));
+  }
+  if (input.longRunDay === 'saturday') {
+    params.set('lr', 'sat');
+  }
+  if (input.weekStart === 'sunday') {
+    params.set('ws', 'sun');
+  }
+  if (
+    input.dayOrder &&
+    isValidDayOrder(input.dayOrder) &&
+    !isDefaultDayOrder(input.dayOrder)
+  ) {
+    params.set('o', input.dayOrder.join(''));
+  }
+  if (input.subTMode === 'distance') {
+    params.set('st', 'dist');
+  }
   return params.toString();
 }
 
 /**
- * Parse a UserInput from query params. Returns null when neither a 5K nor a
- * 10K time is present (the minimum needed to compute a plan).
+ * Parse a UserInput from query params. Returns null when neither a race time
+ * nor a threshold pace is present (the minimum needed to compute a plan).
  */
 export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const time5K = params.get('t5') ?? undefined;
@@ -43,13 +103,61 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const customDistance = Number.isFinite(customDistanceKm)
     ? customDistanceKm
     : undefined;
-  if (!raceTime && !time5K && !time10K) return null;
+  const thresholdPace = params.get('tp') ?? undefined;
+  const rawThresholdPaceUnit = params.get('tpu');
+  const thresholdPaceUnit: Unit | undefined =
+    rawThresholdPaceUnit === 'mile'
+      ? 'mile'
+      : rawThresholdPaceUnit === 'km'
+        ? 'km'
+        : undefined;
+  if (!raceTime && !time5K && !time10K && !thresholdPace) return null;
 
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
-  const marathonDate = params.get('m') ?? undefined;
+  const rawMarathonDate = params.get('m');
+  const marathonDate =
+    rawMarathonDate && parseIsoDate(rawMarathonDate)
+      ? rawMarathonDate
+      : undefined;
+
+  const weeks = Number(params.get('mw'));
+  const rawRunDays = Number(params.get('rd'));
+  const runDays: RunDays | undefined = validRunDays.has(rawRunDays)
+    ? (rawRunDays as RunDays)
+    : undefined;
+  const rawLongRun = params.get('lr');
+  const longRunDay: LongRunDay | undefined =
+    rawLongRun === 'sat' || rawLongRun === 'saturday'
+      ? 'saturday'
+      : rawLongRun === 'sun' || rawLongRun === 'sunday'
+        ? 'sunday'
+        : undefined;
+  const rawWeekStart = params.get('ws');
+  const weekStart: WeekStart | undefined =
+    rawWeekStart === 'sun' || rawWeekStart === 'sunday'
+      ? 'sunday'
+      : rawWeekStart === 'mon' || rawWeekStart === 'monday'
+        ? 'monday'
+        : undefined;
+  const dayOrder = parseDayOrderParam(params.get('o'));
+  const rawSubTMode = params.get('st');
+  const subTMode: SubTMode | undefined =
+    rawSubTMode === 'dist' || rawSubTMode === 'distance'
+      ? 'distance'
+      : rawSubTMode === 'time'
+        ? 'time'
+        : undefined;
 
   return {
+    ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
+    ...(thresholdPace
+      ? {
+          inputMode: 'threshold' as const,
+          thresholdPace,
+          ...(thresholdPaceUnit !== undefined ? { thresholdPaceUnit } : {}),
+        }
+      : {}),
     time5K,
     time10K,
     raceDistance,
@@ -61,5 +169,10 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
+    ...(runDays !== undefined ? { runDays } : {}),
+    ...(longRunDay !== undefined ? { longRunDay } : {}),
+    ...(weekStart !== undefined ? { weekStart } : {}),
+    ...(dayOrder !== undefined ? { dayOrder } : {}),
+    ...(subTMode !== undefined ? { subTMode } : {}),
   };
 }

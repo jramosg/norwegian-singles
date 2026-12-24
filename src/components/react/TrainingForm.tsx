@@ -3,36 +3,68 @@
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
-import { type FormEvent, useState, useId, useMemo, useRef } from 'react';
 import {
-  DISTANCE_METERS,
-  MIN_CUSTOM_DISTANCE_METERS,
+  type SubmitEvent,
+  useEffect,
+  useState,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
+import './TrainingForm.css';
+import LivePreview from './LivePreview';
+import {
+  type FitnessInputMode,
+  type SavedPlan,
+  type SubTMode,
   type UserInput,
   type Locale,
   type RaceDistance,
   type Unit,
-  type Distance,
 } from '../../types';
 import {
-  parseTime,
+  convertDistanceString,
+  convertPaceString,
   formatPace,
-  formatTime,
   formatTimeInput,
 } from '../../lib/paces';
+import { createPlan } from '../../lib/plan-generator';
 import {
-  calculateVDOT,
-  getTrainingPacesFromVDOT,
-  estimateRaceTime,
-} from '../../lib/vdot';
-import { createPlan, resolve5KSeconds } from '../../lib/plan-generator';
+  getLocalTodayISO,
+  PlanValidationError,
+} from '../../lib/race-validation';
+import {
+  focusFirstInvalidField,
+  mapErrorCodeToField,
+  maxCustomDistanceForUnit,
+  minCustomDistanceForUnit,
+  isValidWeeklyHours,
+  MIN_PLAN_HOURS,
+  MAX_PLAN_HOURS,
+  validateTrainingFormInput,
+  type TrainingFormField,
+  type TrainingFormFieldErrors,
+} from '../../lib/training-form-validation';
 import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
-import { getPlanByHours } from '../../lib/training-plans';
+import { getAvailableBuildWeeks } from '../../lib/marathon-build';
+import {
+  buildAdaptedWeeklyPlan,
+  getPlanByHours,
+} from '../../lib/training-plans';
+import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { resolveInitialFormValues } from '../../lib/form-defaults';
+import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
 interface Props {
+  title?: string;
   locale: Locale;
+  initialValues?: Partial<UserInput>;
+  onSubmitPlan?: (plan: SavedPlan) => void;
+  onCancel?: () => void;
+  compact?: boolean;
 }
 
 const RACE_OPTIONS = [
@@ -47,7 +79,6 @@ const RACE_OPTIONS = [
       de: 'Marathon',
       fr: 'Marathon',
     },
-    meters: DISTANCE_METERS['42K'],
   },
   {
     value: '21K',
@@ -60,7 +91,6 @@ const RACE_OPTIONS = [
       de: 'Halbmarathon',
       fr: 'Semi-marathon',
     },
-    meters: DISTANCE_METERS['21K'],
   },
   {
     value: '15K',
@@ -73,7 +103,6 @@ const RACE_OPTIONS = [
       de: '15K',
       fr: '15K',
     },
-    meters: DISTANCE_METERS['15K'],
   },
   {
     value: '10K',
@@ -86,7 +115,6 @@ const RACE_OPTIONS = [
       de: '10K',
       fr: '10K',
     },
-    meters: DISTANCE_METERS['10K'],
   },
   {
     value: '5K',
@@ -99,7 +127,6 @@ const RACE_OPTIONS = [
       de: '5K',
       fr: '5K',
     },
-    meters: DISTANCE_METERS['5K'],
   },
   {
     value: '2MI',
@@ -112,7 +139,6 @@ const RACE_OPTIONS = [
       de: '2 mi',
       fr: '2 mi',
     },
-    meters: DISTANCE_METERS['2MI'],
   },
   {
     value: '3200M',
@@ -125,7 +151,6 @@ const RACE_OPTIONS = [
       de: '3200 m',
       fr: '3200 m',
     },
-    meters: DISTANCE_METERS['3200M'],
   },
   {
     value: '3K',
@@ -138,7 +163,6 @@ const RACE_OPTIONS = [
       de: '3K',
       fr: '3K',
     },
-    meters: DISTANCE_METERS['3K'],
   },
   {
     value: '1MI',
@@ -151,7 +175,6 @@ const RACE_OPTIONS = [
       de: '1 mi',
       fr: '1 mi',
     },
-    meters: DISTANCE_METERS['1MI'],
   },
   {
     value: '1600M',
@@ -164,7 +187,6 @@ const RACE_OPTIONS = [
       de: '1600 m',
       fr: '1600 m',
     },
-    meters: DISTANCE_METERS['1600M'],
   },
   {
     value: '1500M',
@@ -177,7 +199,6 @@ const RACE_OPTIONS = [
       de: '1500 m',
       fr: '1500 m',
     },
-    meters: DISTANCE_METERS['1500M'],
   },
   {
     value: 'custom',
@@ -190,100 +211,158 @@ const RACE_OPTIONS = [
       de: 'Andere',
       fr: 'Autre',
     },
-    meters: 0,
   },
 ] as const satisfies ReadonlyArray<{
   value: RaceDistance;
   labels: Record<Locale, string>;
-  meters: number;
 }>;
 
-const minCustomDistance = (unit: Unit) =>
-  unit === 'mile' ? MIN_CUSTOM_DISTANCE_METERS / 1609.344 : 0.8;
+export interface ThresholdUnitConversionResult {
+  thresholdPace: string;
+  timeTrialDistanceRaw: string;
+  convertedFrom: { pace: string; unit: Unit } | null;
+}
 
-const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
+/**
+ * Convert threshold pace and optional 30-min time trial distance when switching Pace unit.
+ * When a valid positive time trial distance is present, derives thresholdPace from the
+ * converted distance so the time-trial summary equation stays synchronized.
+ */
+export function convertThresholdInputsOnUnitChange({
+  thresholdPace,
+  timeTrialDistanceRaw,
+  fromUnit,
+  toUnit,
+}: {
+  thresholdPace: string;
+  timeTrialDistanceRaw: string;
+  fromUnit: Unit;
+  toUnit: Unit;
+}): ThresholdUnitConversionResult {
+  if (fromUnit === toUnit) {
+    return {
+      thresholdPace,
+      timeTrialDistanceRaw,
+      convertedFrom: null,
+    };
+  }
 
-const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
-  '42K': {
-    en: 'Marathon',
-    it: 'Maratona',
-    'pt-BR': 'Maratona',
-    es: 'Maratón',
-    ko: '마라톤',
-    de: 'Marathon',
-    fr: 'Marathon',
-  },
-  '21K': {
-    en: 'Half Marathon',
-    it: 'Mezza maratona',
-    'pt-BR': 'Meia maratona',
-    es: 'Media Maratón',
-    ko: '하프 마라톤',
-    de: 'Halbmarathon',
-    fr: 'Semi-marathon',
-  },
-  '15K': {
-    en: '15K',
-    it: '15K',
-    'pt-BR': '15K',
-    es: '15K',
-    ko: '15K',
-    de: '15K',
-    fr: '15K',
-  },
-  '10K': {
-    en: '10K',
-    it: '10K',
-    'pt-BR': '10K',
-    es: '10K',
-    ko: '10K',
-    de: '10K',
-    fr: '10K',
-  },
-  '5K': {
-    en: '5K',
-    it: '5K',
-    'pt-BR': '5K',
-    es: '5K',
-    ko: '5K',
-    de: '5K',
-    fr: '5K',
-  },
-};
+  const trimmedDistance = timeTrialDistanceRaw.trim();
+  const parsedDistance = trimmedDistance ? Number(trimmedDistance) : Number.NaN;
+  const hasValidDistance =
+    Number.isFinite(parsedDistance) && parsedDistance > 0;
+  const nextTimeTrialDistanceRaw = hasValidDistance
+    ? convertDistanceString(timeTrialDistanceRaw, fromUnit, toUnit)
+    : timeTrialDistanceRaw;
 
-export default function TrainingForm({ locale }: Props) {
+  const parsedNextDistance = hasValidDistance
+    ? Number(nextTimeTrialDistanceRaw)
+    : Number.NaN;
+  const nextThresholdPace =
+    hasValidDistance &&
+    Number.isFinite(parsedNextDistance) &&
+    parsedNextDistance > 0
+      ? formatPace(1800 / parsedNextDistance, 'km')
+      : convertPaceString(thresholdPace, fromUnit, toUnit);
+
+  const previousPace = thresholdPace.trim();
+  const convertedFrom =
+    previousPace && nextThresholdPace !== thresholdPace
+      ? { pace: previousPace, unit: fromUnit }
+      : null;
+
+  return {
+    thresholdPace: nextThresholdPace,
+    timeTrialDistanceRaw: nextTimeTrialDistanceRaw,
+    convertedFrom,
+  };
+}
+
+export default function TrainingForm({
+  locale,
+  initialValues,
+  onSubmitPlan,
+  onCancel,
+  title,
+  compact = false,
+}: Props) {
   const t = useTranslations(locale);
-  const [raceDistance, setRaceDistance] = useState<RaceDistance>('5K');
-  const [raceTime, setRaceTime] = useState('');
-  const [customDistanceRaw, setCustomDistanceRaw] = useState('');
-  const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>('km');
-  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState('6');
-  const [unit, setUnit] = useState<'km' | 'mile'>('km');
-  const [marathonDate, setMarathonDate] = useState('');
-  const [error, setError] = useState('');
+  const initial = resolveInitialFormValues(initialValues);
+  const [inputMode, setInputMode] = useState<FitnessInputMode>(
+    initial.inputMode ?? 'race',
+  );
+  const [raceDistance, setRaceDistance] = useState<RaceDistance>(
+    initial.raceDistance,
+  );
+  const [raceTime, setRaceTime] = useState(initial.raceTime);
+  const [customDistanceRaw, setCustomDistanceRaw] = useState(
+    initial.customDistanceRaw,
+  );
+  const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>(
+    initial.customDistanceUnit,
+  );
+  const [thresholdPace, setThresholdPace] = useState(
+    initial.thresholdPace ?? '',
+  );
+  const [thresholdPaceUnit, setThresholdPaceUnit] = useState<Unit>(
+    initial.thresholdPaceUnit ?? initial.unit,
+  );
+  const [showTimeTrial, setShowTimeTrial] = useState(false);
+  const [timeTrialDistanceRaw, setTimeTrialDistanceRaw] = useState('');
+  const [conversionNote, setConversionNote] = useState('');
+  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
+  const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
+  const unit = compact ? initial.unit : localUnit;
+  const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
+  const [subTMode, setSubTMode] = useState<SubTMode>(
+    initialValues?.subTMode === 'distance' ? 'distance' : 'time',
+  );
+  const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [distanceOpen, setDistanceOpen] = useState(false);
-  const [vdotTab, setVdotTab] = useState<'training' | 'equivalent'>('training');
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setSubmitting(false);
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
   const startedRef = useRef(false);
+  const raceTimeRef = useRef<HTMLInputElement>(null);
+  const customDistanceRef = useRef<HTMLInputElement>(null);
+  const thresholdPaceRef = useRef<HTMLInputElement>(null);
+  const marathonDateRef = useRef<HTMLInputElement>(null);
+  const hoursRef = useRef<HTMLInputElement>(null);
+  const hoursErrorId = useId();
   const hoursId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
+  const raceTimeErrorId = useId();
   const customDistanceId = useId();
+  const customDistanceErrorId = useId();
+  const thresholdPaceId = useId();
+  const thresholdPaceErrorId = useId();
+  const thresholdUnitLabelId = useId();
+  const timeTrialPanelId = useId();
+  const timeTrialDistanceId = useId();
   const marathonDateId = useId();
+  const marathonDateErrorId = useId();
   const unitLabelId = useId();
+  // Earliest selectable marathon date: today in the user's local calendar.
+  const todayISO = getLocalTodayISO();
+  const marathonWeeks = marathonDate
+    ? marathonDate === initialValues?.marathonDate
+      ? (initialValues.marathonWeeks ?? 15)
+      : getAvailableBuildWeeks(marathonDate)
+    : undefined;
 
-  // Earliest selectable marathon date: today (no past dates).
-  const todayISO = new Date().toISOString().slice(0, 10);
-
-  const weeklyHours = parseFloat(weeklyHoursRaw) || 6;
+  const weeklyHours = Number(weeklyHoursRaw);
+  const validHours = isValidWeeklyHours(weeklyHours);
   const matchedPlan = getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
-  const customDistanceMin = minCustomDistance(customDistanceUnit);
+  const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
+  const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
 
-  const unitLabel = unit === 'km' ? 'min/km' : 'min/mi';
-  const selectedDistance = RACE_OPTIONS.find(
-    (option) => option.value === raceDistance,
-  );
   const seoPage = useMemo(
     () =>
       typeof document === 'undefined'
@@ -293,1119 +372,871 @@ export default function TrainingForm({ locale }: Props) {
   );
 
   const baseInput = useMemo<UserInput>(
-    () => ({
-      raceDistance,
-      raceTime: raceTime || undefined,
-      customDistance:
-        raceDistance === 'custom' && Number.isFinite(customDistance)
-          ? customDistance
-          : undefined,
-      customDistanceUnit:
-        raceDistance === 'custom' ? customDistanceUnit : undefined,
-      customDistanceKm:
-        raceDistance === 'custom' && Number.isFinite(customDistance)
-          ? customDistance * (customDistanceUnit === 'mile' ? 1.609344 : 1)
-          : undefined,
-      weeklyHours: matchedPlan.hours,
-      unit,
-      marathonDate: marathonDate || undefined,
-    }),
+    () =>
+      inputMode === 'threshold'
+        ? {
+            inputMode: 'threshold',
+            thresholdPace: thresholdPace || undefined,
+            thresholdPaceUnit,
+            weeklyHours: matchedPlan.hours,
+            unit,
+            marathonDate: marathonDate || undefined,
+            marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
+          }
+        : {
+            raceDistance,
+            raceTime: raceTime || undefined,
+            customDistance:
+              raceDistance === 'custom' && Number.isFinite(customDistance)
+                ? customDistance
+                : undefined,
+            customDistanceUnit:
+              raceDistance === 'custom' ? customDistanceUnit : undefined,
+            customDistanceKm:
+              raceDistance === 'custom' && Number.isFinite(customDistance)
+                ? customDistance *
+                  (customDistanceUnit === 'mile' ? 1.609344 : 1)
+                : undefined,
+            weeklyHours: matchedPlan.hours,
+            unit,
+            marathonDate: marathonDate || undefined,
+            marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
+          },
     [
       customDistance,
       customDistanceUnit,
+      inputMode,
       marathonDate,
+      marathonWeeks,
       matchedPlan.hours,
       raceDistance,
       raceTime,
+      subTMode,
+      thresholdPace,
+      thresholdPaceUnit,
       unit,
     ],
   );
-
-  // Live pace preview
-  const preview = useMemo(() => {
-    if (!raceTime) return null;
-    try {
-      const fiveK = resolve5KSeconds(baseInput);
-      if (!fiveK || fiveK <= 0) return null;
-      const plan = createPlan(baseInput);
-      const p = plan.paces;
-      return {
-        rep3: formatPace(p.rep3min, unit),
-        rep6: formatPace(p.rep6min, unit),
-        rep10: formatPace(p.rep10min, unit),
-        easy: formatPace(p.easy, unit),
-      };
-    } catch {
-      return null;
-    }
-  }, [baseInput, raceTime, unit]);
 
   const trackFormStart = () => {
     if (startedRef.current) return;
     startedRef.current = true;
     trackEvent('training_form_start', {
       locale,
-      raceDistance,
+      raceDistance: inputMode === 'threshold' ? 'threshold' : raceDistance,
       seoPage,
     });
   };
 
-  const raceTimePlaceholder =
-    raceDistance === '42K' || raceDistance === '21K' ? 'h:mm:ss' : 'mm:ss';
+  const raceTimePlaceholder = 'mm:ss / h:mm:ss';
 
-  const sessionPreview = useMemo(() => {
-    if (!preview) return [];
-
-    const dayNames = {
-      en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-      it: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'],
-      'pt-BR': [
-        'Segunda-feira',
-        'Terça-feira',
-        'Quarta-feira',
-        'Quinta-feira',
-        'Sexta-feira',
-        'Sábado',
-      ],
-      es: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
-      ko: ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일'],
-      de: [
-        'Montag',
-        'Dienstag',
-        'Mittwoch',
-        'Donnerstag',
-        'Freitag',
-        'Samstag',
-      ],
-      fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
-    }[locale];
-
-    return matchedPlan.days
-      .map((session, index) => ({ session, day: dayNames[index] }))
-      .filter(({ session }) => session.kind === 'subT')
-      .map(({ session, day }) => {
-        if (session.kind !== 'subT') return null;
-        const pace =
-          session.paceColumn === 'rep3min'
-            ? preview.rep3
-            : session.paceColumn === 'rep6min'
-              ? preview.rep6
-              : preview.rep10;
-        return {
-          day,
-          title: `${session.reps} x ${session.repDurationMin} min`,
-          detail: t('plan.totalMinutes').replace(
-            '{minutes}',
-            String(session.totalDurationMin),
-          ),
-          pace,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  }, [locale, matchedPlan.days, preview]);
-
-  const vdotPreview = useMemo(() => {
-    if (!raceTime) return null;
-    try {
-      const totalSeconds = parseTime(raceTime);
-      if (!totalSeconds || totalSeconds <= 0) return null;
-
-      let distMeters: number;
-      if (raceDistance === 'custom') {
-        if (!Number.isFinite(customDistance) || customDistance <= 0)
-          return null;
-        distMeters =
-          customDistance * (customDistanceUnit === 'mile' ? 1609.344 : 1000);
-      } else {
-        distMeters = DISTANCE_METERS[raceDistance];
+  const clearFieldError = (...fields: TrainingFormField[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const field of fields) {
+        if (next[field]) {
+          delete next[field];
+          changed = true;
+        }
       }
-      if (distMeters < MIN_CUSTOM_DISTANCE_METERS) return null;
+      return changed ? next : prev;
+    });
+  };
 
-      const vdot = calculateVDOT(distMeters, totalSeconds);
-      if (!vdot || vdot <= 0) return null;
+  const focusField = (field: TrainingFormField | null) => {
+    focusFirstInvalidField(field, {
+      raceTime: raceTimeRef.current,
+      customDistance: customDistanceRef.current,
+      thresholdPace: thresholdPaceRef.current,
+      weeklyHours: hoursRef.current,
+      marathonDate: marathonDateRef.current,
+    });
+  };
 
-      const paces = getTrainingPacesFromVDOT(vdot);
-      const raceEquivalents = EQUIV_DISTANCES.map((distance) => {
-        const secs = estimateRaceTime(vdot, distance);
-        const paceKm = secs / (DISTANCE_METERS[distance] / 1000);
-        return { label: EQUIV_LABELS[distance][locale], secs, paceKm };
-      });
+  const raceTimeError = fieldErrors.raceTime
+    ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
+        distance: raceDistance,
+        distanceLabel: RACE_OPTIONS.find(
+          (option) => option.value === raceDistance,
+        )?.labels[locale],
+      })
+    : '';
+  const customDistanceError = fieldErrors.customDistance
+    ? getTrainingFormErrorMessage(fieldErrors.customDistance, locale)
+    : '';
+  const thresholdPaceError = fieldErrors.thresholdPace
+    ? getTrainingFormErrorMessage(fieldErrors.thresholdPace, locale, {
+        unit: thresholdPaceUnit,
+      })
+    : '';
+  const hoursError = validHours
+    ? ''
+    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+  const marathonDateError = fieldErrors.marathonDate
+    ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
+    : '';
 
-      return { vdot, paces, raceEquivalents };
-    } catch {
-      return null;
+  const timeTrialDistance = parseFloat(timeTrialDistanceRaw);
+  const computedTimeTrialPace =
+    Number.isFinite(timeTrialDistance) && timeTrialDistance > 0
+      ? formatPace(1800 / timeTrialDistance, 'km')
+      : '';
+
+  const handleTimeTrialDistanceChange = (rawValue: string) => {
+    setConversionNote('');
+    setTimeTrialDistanceRaw(rawValue);
+    const parsedDistance = parseFloat(rawValue);
+    if (Number.isFinite(parsedDistance) && parsedDistance > 0) {
+      const paceStr = formatPace(1800 / parsedDistance, 'km');
+      setThresholdPace(paceStr);
+      clearFieldError('thresholdPace');
     }
-  }, [raceDistance, raceTime, customDistance, customDistanceUnit, locale]);
+  };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError('');
+  const submitForm = () => {
+    const { errors, firstInvalidField } = validateTrainingFormInput({
+      inputMode,
+      raceDistance,
+      raceTime,
+      customDistanceRaw,
+      customDistanceUnit,
+      thresholdPace,
+      thresholdPaceUnit,
+      weeklyHoursRaw,
+      marathonDate,
+    });
 
-    if (!raceTime) {
-      setError(
-        {
-          en: 'Enter a recent race time',
-          it: 'Inserisci un tempo di gara recente',
-          'pt-BR': 'Informe um tempo de prova recente',
-          es: 'Introduce una marca reciente',
-          ko: '최근 레이스 기록을 입력하세요',
-          de: 'Gib eine aktuelle Rennzeit ein',
-          fr: 'Saisis un temps de course récent',
-        }[locale],
-      );
+    if (firstInvalidField) {
+      setFieldErrors(errors);
+      focusField(firstInvalidField);
       return;
     }
-    if (!parseTime(raceTime)) {
-      setError(
-        {
-          en: 'Invalid time format',
-          it: 'Formato del tempo non valido',
-          'pt-BR': 'Formato de tempo inválido',
-          es: 'Formato inválido',
-          ko: '시간 형식이 올바르지 않습니다',
-          de: 'Ungültiges Zeitformat',
-          fr: 'Format de temps invalide',
-        }[locale],
-      );
-      return;
-    }
-    if (
-      raceDistance === 'custom' &&
-      (!Number.isFinite(customDistance) ||
-        customDistance < customDistanceMin ||
-        customDistance > (customDistanceUnit === 'mile' ? 300 : 500))
-    ) {
-      setError(
-        {
-          en: 'Enter a valid custom distance',
-          it: 'Inserisci una distanza personalizzata valida',
-          'pt-BR': 'Informe uma distância personalizada válida',
-          es: 'Introduce una distancia personalizada válida',
-          ko: '올바른 사용자 지정 거리를 입력하세요',
-          de: 'Gib eine gültige eigene Distanz ein',
-          fr: 'Saisis une distance personnalisée valide',
-        }[locale],
-      );
-      return;
-    }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const input: UserInput = baseInput;
       const plan = createPlan(input);
-      savePlan(plan);
+      if (!onSubmitPlan) savePlan(plan);
       trackEvent('training_plan_generate', {
         locale,
-        raceDistance,
+        raceDistance: inputMode === 'threshold' ? 'threshold' : raceDistance,
         weeklyHours: matchedPlan.hours,
         hasMarathonDate: Boolean(marathonDate),
         seoPage,
       });
+      if (onSubmitPlan) {
+        onSubmitPlan(plan);
+        setSubmitting(false);
+        return;
+      }
       // Encode the input in the URL so the plan is shareable / bookmarkable.
       window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      const code =
+        err instanceof PlanValidationError
+          ? err.code
+          : inputMode === 'threshold'
+            ? 'INVALID_THRESHOLD_PACE'
+            : 'INVALID_RACE_TIME';
+      const field = mapErrorCodeToField(code);
+      setFieldErrors({ [field]: code });
       setSubmitting(false);
+      focusField(field);
     }
+  };
+
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    submitForm();
   };
 
   const T = {
     en: {
-      title: 'Configure your plan',
+      inputModeLabel: 'Fitness input mode',
+      modeRace: 'Race result',
+      modeThreshold: 'Threshold pace',
       raceDistance: 'Race distance',
       raceTime: 'Recent race time',
       customDistance: 'Custom distance',
       customDistanceUnit: 'Custom distance unit',
+      thresholdPace: 'Threshold pace (LT2)',
+      thresholdPaceUnit: 'Pace unit',
+      convertedFrom: 'Converted from {pace}/{unit}',
+      thresholdHint:
+        'Enter your lactate threshold (LT2) pace from a GPS watch, lab test, or 30-minute time trial.',
+      timeTrialToggle: 'Calculate from 30-min time trial',
+      timeTrialLabel: 'Distance covered in 30 minutes',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
       unitLabel: 'Unit',
-      previewTitle: 'Pace preview',
-      keySessions: 'Your key sessions',
       submit: 'Generate plan',
-      rep3: '3-min reps',
-      rep6: '6-min reps',
-      rep10: '10-min reps',
-      easyLabel: 'Easy pace',
+      updatePlan: 'Update plan',
+      cancel: 'Cancel',
       marathonDateLabel: 'Marathon date (optional)',
       marathonDateHint: 'Generates a 15-week build plan.',
-      vdotTraining: 'Training',
-      vdotEquivalent: 'Equivalent',
-      vdotType: 'Type',
-      vdotEasy: 'Easy',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Threshold',
-      vdotInterval: 'Interval',
-      vdotRepetition: 'Repetition',
-      vdotRace: 'Race',
-      vdotTime: 'Time',
+      marathonLeadTime: (weeks: number) =>
+        `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
     },
     it: {
-      title: 'Configura il tuo piano',
+      inputModeLabel: 'Modalità di inserimento forma',
+      modeRace: 'Risultato di gara',
+      modeThreshold: 'Ritmo di soglia',
       raceDistance: 'Distanza di gara',
       raceTime: 'Tempo di gara recente',
       customDistance: 'Distanza personalizzata',
       customDistanceUnit: 'Unità della distanza personalizzata',
+      thresholdPace: 'Ritmo di soglia (LT2)',
+      thresholdPaceUnit: 'Unità del ritmo',
+      convertedFrom: 'Convertito da {pace}/{unit}',
+      thresholdHint:
+        'Inserisci il tuo ritmo di soglia anaerobica (LT2) da orologio GPS, test del lattato o test sui 30 minuti.',
+      timeTrialToggle: 'Calcola da un test di 30 min',
+      timeTrialLabel: 'Distanza coperta in 30 minuti',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
       unitLabel: 'Unità',
-      previewTitle: 'Anteprima dei ritmi',
-      keySessions: 'Le tue sedute principali',
       submit: 'Genera il piano',
-      rep3: 'Ripetute di 3 min',
-      rep6: 'Ripetute di 6 min',
-      rep10: 'Ripetute di 10 min',
-      easyLabel: 'Ritmo lento',
+      updatePlan: 'Aggiorna piano',
+      cancel: 'Annulla',
       marathonDateLabel: 'Data della maratona (facoltativa)',
       marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
-      vdotTraining: 'Allenamento',
-      vdotEquivalent: 'Equivalenze',
-      vdotType: 'Tipo',
-      vdotEasy: 'Lento',
-      vdotMarathon: 'Maratona',
-      vdotThreshold: 'Soglia',
-      vdotInterval: 'Intervallo',
-      vdotRepetition: 'Ripetizione',
-      vdotRace: 'Gara',
-      vdotTime: 'Tempo',
+      marathonLeadTime: (weeks: number) =>
+        `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
     },
     'pt-BR': {
-      title: 'Configure seu plano',
+      inputModeLabel: 'Modo de entrada de condicionamento',
+      modeRace: 'Resultado de prova',
+      modeThreshold: 'Ritmo de limiar',
       raceDistance: 'Distância da prova',
       raceTime: 'Tempo de prova recente',
       customDistance: 'Distância personalizada',
       customDistanceUnit: 'Unidade da distância personalizada',
+      thresholdPace: 'Ritmo de limiar (LT2)',
+      thresholdPaceUnit: 'Unidade do ritmo',
+      convertedFrom: 'Convertido de {pace}/{unit}',
+      thresholdHint:
+        'Informe seu ritmo de limiar de lactato (LT2) do relógio GPS, teste de lactato ou contrarrelógio de 30 minutos.',
+      timeTrialToggle: 'Calcular pelo teste de 30 min',
+      timeTrialLabel: 'Distância percorrida em 30 minutos',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
       unitLabel: 'Unidade',
-      previewTitle: 'Prévia dos ritmos',
-      keySessions: 'Seus treinos principais',
       submit: 'Gerar plano',
-      rep3: 'Repetições de 3 min',
-      rep6: 'Repetições de 6 min',
-      rep10: 'Repetições de 10 min',
-      easyLabel: 'Ritmo leve',
+      updatePlan: 'Atualizar plano',
+      cancel: 'Cancelar',
       marathonDateLabel: 'Data da maratona (opcional)',
       marathonDateHint: 'Gera uma preparação de 15 semanas.',
-      vdotTraining: 'Treino',
-      vdotEquivalent: 'Equivalências',
-      vdotType: 'Tipo',
-      vdotEasy: 'Leve',
-      vdotMarathon: 'Maratona',
-      vdotThreshold: 'Limiar',
-      vdotInterval: 'Intervalado',
-      vdotRepetition: 'Repetição',
-      vdotRace: 'Prova',
-      vdotTime: 'Tempo',
+      marathonLeadTime: (weeks: number) =>
+        `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
     },
     es: {
-      title: 'Configura tu plan',
+      inputModeLabel: 'Modo de entrada de estado de forma',
+      modeRace: 'Resultado de carrera',
+      modeThreshold: 'Ritmo de umbral',
       raceDistance: 'Distancia de carrera',
       raceTime: 'Marca reciente',
       customDistance: 'Distancia personalizada',
       customDistanceUnit: 'Unidad de distancia personalizada',
+      thresholdPace: 'Ritmo de umbral (LT2)',
+      thresholdPaceUnit: 'Unidad del ritmo',
+      convertedFrom: 'Convertido desde {pace}/{unit}',
+      thresholdHint:
+        'Introduce tu ritmo de umbral de lactato (LT2) desde tu reloj GPS, test de lactato o test de 30 minutos.',
+      timeTrialToggle: 'Calcular desde un test de 30 min',
+      timeTrialLabel: 'Distancia recorrida en 30 minutos',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
       unitLabel: 'Unidad',
-      previewTitle: 'Vista previa de ritmos',
-      keySessions: 'Tus sesiones clave',
       submit: 'Generar plan',
-      rep3: 'Intervalos 3 min',
-      rep6: 'Intervalos 6 min',
-      rep10: 'Intervalos 10 min',
-      easyLabel: 'Ritmo fácil',
+      updatePlan: 'Actualizar plan',
+      cancel: 'Cancelar',
       marathonDateLabel: 'Fecha del maratón (opcional)',
       marathonDateHint: 'Genera un plan de 15 semanas.',
-      vdotTraining: 'Entrenamiento',
-      vdotEquivalent: 'Equivalente',
-      vdotType: 'Tipo',
-      vdotEasy: 'Fácil',
-      vdotMarathon: 'Maratón',
-      vdotThreshold: 'Umbral',
-      vdotInterval: 'Intervalo',
-      vdotRepetition: 'Repetición',
-      vdotRace: 'Carrera',
-      vdotTime: 'Tiempo',
+      marathonLeadTime: (weeks: number) =>
+        `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
     },
     ko: {
-      title: '플랜 설정',
+      inputModeLabel: '체력 입력 방식',
+      modeRace: '레이스 기록',
+      modeThreshold: '역치 페이스',
       raceDistance: '레이스 거리',
       raceTime: '최근 레이스 기록',
       customDistance: '사용자 지정 거리',
       customDistanceUnit: '사용자 지정 거리 단위',
+      thresholdPace: '역치 페이스 (LT2)',
+      thresholdPaceUnit: '페이스 단위',
+      convertedFrom: '{pace}/{unit}에서 변환됨',
+      thresholdHint:
+        'GPS 워치, 젖산 테스트 또는 30분 타임트라이얼로 측정한 젖산 역치(LT2) 페이스를 입력하세요.',
+      timeTrialToggle: '30분 타임트라이얼로 계산',
+      timeTrialLabel: '30분 동안 달린 거리',
+      timeTrialHint: '30분 ÷ {distance} {unit} = {pace}/{unit}',
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
       unitLabel: '단위',
-      previewTitle: '페이스 미리보기',
-      keySessions: '핵심 세션',
       submit: '플랜 생성',
-      rep3: '3분 반복',
-      rep6: '6분 반복',
-      rep10: '10분 반복',
-      easyLabel: '이지 페이스',
+      updatePlan: '플랜 업데이트',
+      cancel: '취소',
       marathonDateLabel: '마라톤 날짜(선택)',
       marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
-      vdotTraining: '훈련',
-      vdotEquivalent: '등가',
-      vdotType: '유형',
-      vdotEasy: '이지',
-      vdotMarathon: '마라톤',
-      vdotThreshold: '역치',
-      vdotInterval: '인터벌',
-      vdotRepetition: '반복',
-      vdotRace: '레이스',
-      vdotTime: '시간',
+      marathonLeadTime: (weeks: number) =>
+        `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
     },
     de: {
-      title: 'Plan konfigurieren',
+      inputModeLabel: 'Eingabemodus für Leistungsstand',
+      modeRace: 'Wettkampfergebnis',
+      modeThreshold: 'Schwellenpace',
       raceDistance: 'Renndistanz',
       raceTime: 'Aktuelle Rennzeit',
       customDistance: 'Eigene Distanz',
       customDistanceUnit: 'Einheit der eigenen Distanz',
+      thresholdPace: 'Schwellenpace (LT2)',
+      thresholdPaceUnit: 'Pace-Einheit',
+      convertedFrom: 'Umgerechnet von {pace}/{unit}',
+      thresholdHint:
+        'Gib deine Laktatschwellen-Pace (LT2) aus GPS-Uhr, Laktattest oder einem 30-Minuten-Zeitfahren ein.',
+      timeTrialToggle: 'Aus 30-Min-Zeitfahren berechnen',
+      timeTrialLabel: 'In 30 Minuten gelaufene Distanz',
+      timeTrialHint: '30 Min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
       unitLabel: 'Einheit',
-      previewTitle: 'Pace-Vorschau',
-      keySessions: 'Deine Schlüsseleinheiten',
       submit: 'Plan generieren',
-      rep3: '3-min-Intervalle',
-      rep6: '6-min-Intervalle',
-      rep10: '10-min-Intervalle',
-      easyLabel: 'Lockeres Tempo',
+      updatePlan: 'Plan aktualisieren',
+      cancel: 'Abbrechen',
       marathonDateLabel: 'Marathon-Datum (optional)',
       marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
-      vdotTraining: 'Training',
-      vdotEquivalent: 'Äquivalent',
-      vdotType: 'Typ',
-      vdotEasy: 'Locker',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Schwelle',
-      vdotInterval: 'Intervall',
-      vdotRepetition: 'Wiederholung',
-      vdotRace: 'Rennen',
-      vdotTime: 'Zeit',
+      marathonLeadTime: (weeks: number) =>
+        `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
     },
     fr: {
-      title: 'Configure ton plan',
+      inputModeLabel: 'Mode de saisie de forme',
+      modeRace: 'Résultat de course',
+      modeThreshold: 'Allure au seuil',
       raceDistance: 'Distance de course',
       raceTime: 'Temps de course récent',
       customDistance: 'Distance personnalisée',
       customDistanceUnit: 'Unité de distance personnalisée',
+      thresholdPace: 'Allure au seuil (LT2)',
+      thresholdPaceUnit: "Unité d'allure",
+      convertedFrom: 'Converti depuis {pace}/{unit}',
+      thresholdHint:
+        'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
+      timeTrialToggle: 'Calculer depuis un test de 30 min',
+      timeTrialLabel: 'Distance parcourue en 30 minutes',
+      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
       unitLabel: 'Unité',
-      previewTitle: 'Aperçu des allures',
-      keySessions: 'Tes séances clés',
       submit: 'Générer le plan',
-      rep3: 'Répét. 3 min',
-      rep6: 'Répét. 6 min',
-      rep10: 'Répét. 10 min',
-      easyLabel: 'Allure facile',
+      updatePlan: 'Mettre à jour',
+      cancel: 'Annuler',
       marathonDateLabel: 'Date du marathon (optionnel)',
       marathonDateHint: 'Génère un plan de 15 semaines.',
-      vdotTraining: 'Entraînement',
-      vdotEquivalent: 'Équivalent',
-      vdotType: 'Type',
-      vdotEasy: 'Facile',
-      vdotMarathon: 'Marathon',
-      vdotThreshold: 'Seuil',
-      vdotInterval: 'Intervalle',
-      vdotRepetition: 'Répétition',
-      vdotRace: 'Course',
-      vdotTime: 'Temps',
+      marathonLeadTime: (weeks: number) =>
+        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
     },
   }[locale];
 
+  const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
+
   return (
-    <div className="tf">
-      <form onSubmit={handleSubmit} onFocusCapture={trackFormStart}>
-        {/* Race Result */}
-        <div className="tf-row">
-          <div className="form-group">
-            <label className="form-label" htmlFor={raceDistanceId}>
-              {T.raceDistance}
-            </label>
-            <div className="tf-distance-dropdown">
-              <button
-                id={raceDistanceId}
-                type="button"
-                className="form-select tf-distance-btn"
-                aria-haspopup="menu"
-                aria-expanded={distanceOpen}
-                onClick={() => setDistanceOpen((open) => !open)}
-              >
-                {selectedDistance?.labels[locale] ?? '5K'}
-              </button>
-              <ul
-                className="dropdown-menu"
-                role="menu"
-                aria-labelledby={raceDistanceId}
-                style={{ display: distanceOpen ? 'block' : 'none' }}
-              >
-                {RACE_OPTIONS.map((option) => (
-                  <li key={option.value}>
-                    <a
-                      className="dropdown-item"
-                      role="button"
-                      tabIndex={-1}
-                      data-unit={option.meters}
+    <div
+      className={compact ? 'tf tf--compact' : title ? 'tf tf-workbench' : 'tf'}
+    >
+      <form
+        className={title ? 'tf-form-card' : undefined}
+        onSubmit={handleSubmit}
+        onFocusCapture={trackFormStart}
+        noValidate
+      >
+        {title && <h2 className="tf-card-title">{title}</h2>}
+        <div
+          className="tf-mode-toggle"
+          role="group"
+          aria-label={T.inputModeLabel}
+        >
+          {(
+            [
+              { value: 'race', label: T.modeRace },
+              { value: 'threshold', label: T.modeThreshold },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              aria-pressed={inputMode === mode.value}
+              className={`tf-mode-btn${inputMode === mode.value ? ' is-active' : ''}`}
+              onClick={() => {
+                setInputMode(mode.value);
+                setConversionNote('');
+                clearFieldError('raceTime', 'customDistance', 'thresholdPace');
+              }}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+
+        {inputMode === 'race' ? (
+          <>
+            <div className="tf-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor={raceDistanceId}>
+                  {T.raceDistance}
+                </label>
+                <select
+                  id={raceDistanceId}
+                  className="form-select"
+                  value={raceDistance}
+                  onChange={(e) => {
+                    setRaceDistance(e.target.value as RaceDistance);
+                    clearFieldError('raceTime', 'customDistance');
+                  }}
+                >
+                  {RACE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.labels[locale]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor={raceTimeId}>
+                  {T.raceTime}
+                </label>
+                <input
+                  ref={raceTimeRef}
+                  id={raceTimeId}
+                  type="text"
+                  inputMode="numeric"
+                  className={`form-input${raceTimeError ? ' is-invalid' : ''}`}
+                  placeholder={raceTimePlaceholder}
+                  aria-invalid={raceTimeError ? 'true' : undefined}
+                  aria-describedby={raceTimeError ? raceTimeErrorId : undefined}
+                  value={raceTime}
+                  onChange={(e) => {
+                    clearFieldError('raceTime');
+                    setRaceTime(formatTimeInput(e.target.value, true));
+                  }}
+                />
+                {raceTimeError && (
+                  <p id={raceTimeErrorId} className="form-error" role="alert">
+                    {raceTimeError}
+                  </p>
+                )}
+              </div>
+            </div>
+            {raceDistance === 'custom' && (
+              <div className="form-group tf-custom-distance">
+                <label className="form-label" htmlFor={customDistanceId}>
+                  {T.customDistance}
+                </label>
+                <div className="tf-hours-input-wrap">
+                  <input
+                    ref={customDistanceRef}
+                    id={customDistanceId}
+                    type="number"
+                    inputMode="decimal"
+                    className={`form-input tf-hours-input${
+                      customDistanceError ? ' is-invalid' : ''
+                    }`}
+                    min={customDistanceMin}
+                    max={customDistanceMax}
+                    step={0.1}
+                    aria-invalid={customDistanceError ? 'true' : undefined}
+                    aria-describedby={
+                      customDistanceError ? customDistanceErrorId : undefined
+                    }
+                    value={customDistanceRaw}
+                    onChange={(e) => {
+                      clearFieldError('customDistance', 'raceTime');
+                      setCustomDistanceRaw(e.target.value);
+                    }}
+                    placeholder="15"
+                  />
+                  <span className="tf-hours-unit">
+                    {customDistanceUnit === 'mile' ? 'mi' : 'km'}
+                  </span>
+                </div>
+                {customDistanceError && (
+                  <p
+                    id={customDistanceErrorId}
+                    className="form-error"
+                    role="alert"
+                  >
+                    {customDistanceError}
+                  </p>
+                )}
+                <div
+                  className="unit-toggle tf-custom-unit"
+                  role="group"
+                  aria-label={T.customDistanceUnit}
+                >
+                  {(['km', 'mile'] as const).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      aria-pressed={customDistanceUnit === u}
+                      className={`unit-toggle-btn ${
+                        customDistanceUnit === u ? 'is-active' : ''
+                      }`}
                       onClick={() => {
-                        setRaceDistance(option.value);
-                        setDistanceOpen(false);
+                        clearFieldError('customDistance', 'raceTime');
+                        setCustomDistanceUnit(u);
                       }}
                     >
-                      {option.labels[locale]}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+                      {u === 'km' ? 'km' : 'mi'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!compact && <p className="form-hint">{T.hint}</p>}
+          </>
+        ) : (
+          <>
+            <div className="tf-row">
+              <div className="form-group">
+                <label className="form-label" htmlFor={thresholdPaceId}>
+                  {T.thresholdPace}
+                </label>
+                <div className="tf-hours-input-wrap">
+                  <input
+                    ref={thresholdPaceRef}
+                    id={thresholdPaceId}
+                    type="text"
+                    inputMode="numeric"
+                    className={`form-input tf-hours-input${
+                      thresholdPaceError ? ' is-invalid' : ''
+                    }`}
+                    placeholder={thresholdPaceUnit === 'mile' ? '6:50' : '4:15'}
+                    aria-invalid={thresholdPaceError ? 'true' : undefined}
+                    aria-describedby={
+                      thresholdPaceError ? thresholdPaceErrorId : undefined
+                    }
+                    value={thresholdPace}
+                    onChange={(e) => {
+                      setConversionNote('');
+                      clearFieldError('thresholdPace');
+                      setThresholdPace(formatTimeInput(e.target.value, false));
+                    }}
+                  />
+                  <span className="tf-hours-unit">/{thresholdUnitLabel}</span>
+                </div>
+                {thresholdPaceError && (
+                  <p
+                    id={thresholdPaceErrorId}
+                    className="form-error"
+                    role="alert"
+                  >
+                    {thresholdPaceError}
+                  </p>
+                )}
+                {!thresholdPaceError && conversionNote && (
+                  <p
+                    className="form-hint tf-conversion-note"
+                    aria-live="polite"
+                  >
+                    {conversionNote}
+                  </p>
+                )}
+              </div>
+              <div className="form-group">
+                <span className="form-label" id={thresholdUnitLabelId}>
+                  {T.thresholdPaceUnit}
+                </span>
+                <div
+                  className="unit-toggle"
+                  role="group"
+                  aria-labelledby={thresholdUnitLabelId}
+                >
+                  {(['km', 'mile'] as const).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      aria-pressed={thresholdPaceUnit === u}
+                      className={`unit-toggle-btn ${
+                        thresholdPaceUnit === u ? 'is-active' : ''
+                      }`}
+                      onClick={() => {
+                        if (thresholdPaceUnit !== u) {
+                          const converted = convertThresholdInputsOnUnitChange({
+                            thresholdPace,
+                            timeTrialDistanceRaw,
+                            fromUnit: thresholdPaceUnit,
+                            toUnit: u,
+                          });
+                          setThresholdPaceUnit(u);
+                          setThresholdPace(converted.thresholdPace);
+                          setTimeTrialDistanceRaw(
+                            converted.timeTrialDistanceRaw,
+                          );
+                          setConversionNote(
+                            converted.convertedFrom
+                              ? T.convertedFrom
+                                  .replace(
+                                    '{pace}',
+                                    converted.convertedFrom.pace,
+                                  )
+                                  .replace(
+                                    '{unit}',
+                                    converted.convertedFrom.unit === 'mile'
+                                      ? 'mi'
+                                      : 'km',
+                                  )
+                              : '',
+                          );
+                          clearFieldError('thresholdPace');
+                        }
+                      }}
+                    >
+                      {u === 'km' ? 'km' : 'mi'}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
+
+            <div className="tf-tt-wrap">
+              <button
+                type="button"
+                className="tf-tt-toggle"
+                aria-expanded={showTimeTrial}
+                aria-controls={timeTrialPanelId}
+                onClick={() => setShowTimeTrial((prev) => !prev)}
+              >
+                <span className="tf-tt-chevron" aria-hidden="true">
+                  {showTimeTrial ? '▾' : '▸'}
+                </span>
+                {T.timeTrialToggle}
+              </button>
+
+              {showTimeTrial && (
+                <div id={timeTrialPanelId} className="tf-tt-panel">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor={timeTrialDistanceId}>
+                      {T.timeTrialLabel}
+                    </label>
+                    <div className="tf-hours-input-wrap">
+                      <input
+                        id={timeTrialDistanceId}
+                        type="number"
+                        inputMode="decimal"
+                        className="form-input tf-hours-input"
+                        min={0.1}
+                        step={0.01}
+                        placeholder={
+                          thresholdPaceUnit === 'mile' ? '4.39' : '7.06'
+                        }
+                        value={timeTrialDistanceRaw}
+                        onChange={(e) =>
+                          handleTimeTrialDistanceChange(e.target.value)
+                        }
+                      />
+                      <span className="tf-hours-unit">
+                        {thresholdUnitLabel}
+                      </span>
+                    </div>
+                    {computedTimeTrialPace && (
+                      <p className="form-hint tf-tt-result" aria-live="polite">
+                        {T.timeTrialHint
+                          .replace('{distance}', timeTrialDistanceRaw.trim())
+                          .replaceAll('{unit}', thresholdUnitLabel)
+                          .replace('{pace}', computedTimeTrialPace)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            {!compact && <p className="form-hint">{T.thresholdHint}</p>}
+          </>
+        )}
+
+        <div className="tf-row">
+          {/* Weekly Hours */}
           <div className="form-group">
-            <label className="form-label" htmlFor={raceTimeId}>
-              {T.raceTime}
-            </label>
-            <input
-              id={raceTimeId}
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              placeholder={raceTimePlaceholder}
-              value={raceTime}
-              onChange={(e) =>
-                setRaceTime(
-                  formatTimeInput(
-                    e.target.value,
-                    raceDistance === '42K' || raceDistance === '21K',
-                  ),
-                )
-              }
-            />
-          </div>
-        </div>
-        {raceDistance === 'custom' && (
-          <div className="form-group tf-custom-distance">
-            <label className="form-label" htmlFor={customDistanceId}>
-              {T.customDistance}
+            <label className="form-label" htmlFor={hoursId}>
+              {T.hours}
             </label>
             <div className="tf-hours-input-wrap">
               <input
-                id={customDistanceId}
+                ref={hoursRef}
+                aria-invalid={hoursError ? 'true' : undefined}
+                aria-describedby={hoursError ? hoursErrorId : undefined}
+                id={hoursId}
                 type="number"
-                inputMode="decimal"
-                className="form-input tf-hours-input"
-                min={customDistanceMin}
-                max={customDistanceUnit === 'mile' ? 300 : 500}
-                step={0.1}
-                value={customDistanceRaw}
-                onChange={(e) => setCustomDistanceRaw(e.target.value)}
-                placeholder="15"
+                className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
+                min={MIN_PLAN_HOURS}
+                max={MAX_PLAN_HOURS}
+                step={0.5}
+                value={weeklyHoursRaw}
+                onChange={(e) => {
+                  clearFieldError('weeklyHours');
+                  setWeeklyHoursRaw(e.target.value);
+                }}
+                placeholder="6"
               />
-              <span className="tf-hours-unit">
-                {customDistanceUnit === 'mile' ? 'mi' : 'km'}
-              </span>
+              <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
             </div>
-            <div
-              className="tf-unit tf-custom-unit"
-              role="group"
-              aria-label={T.customDistanceUnit}
-            >
-              {(['km', 'mile'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  aria-pressed={customDistanceUnit === u}
-                  className={`tf-unit-btn ${
-                    customDistanceUnit === u ? 'is-active' : ''
-                  }`}
-                  onClick={() => setCustomDistanceUnit(u)}
-                >
-                  {u === 'km' ? 'km' : 'mi'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <p className="form-hint">{T.hint}</p>
-
-        {/* Weekly Hours */}
-        <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-          <label className="form-label" htmlFor={hoursId}>
-            {T.hours}
-          </label>
-          <div className="tf-hours-input-wrap">
-            <input
-              id={hoursId}
-              type="number"
-              className="form-input tf-hours-input"
-              min={4}
-              max={12}
-              step={0.5}
-              value={weeklyHoursRaw}
-              onChange={(e) => setWeeklyHoursRaw(e.target.value)}
-              placeholder="6"
-            />
-            <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
-          </div>
-          <p className="form-hint tf-hours-hint">
-            {T.hoursHint}{' '}
-            <strong>{formatWeeklyPlanLabel(matchedPlan.label, locale)}</strong>
-          </p>
-        </div>
-
-        {/* Marathon date */}
-        <div className="form-group" style={{ marginTop: 'var(--space-6)' }}>
-          <label className="form-label" htmlFor={marathonDateId}>
-            {T.marathonDateLabel}
-          </label>
-          <input
-            id={marathonDateId}
-            type="date"
-            className="form-input tf-date-input"
-            min={todayISO}
-            value={marathonDate}
-            onChange={(e) => setMarathonDate(e.target.value)}
-          />
-          <p className="form-hint tf-hours-hint">{T.marathonDateHint}</p>
-        </div>
-
-        {/* Unit */}
-        <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
-          <span className="form-label" id={unitLabelId}>
-            {T.unitLabel}
-          </span>
-          <div className="tf-unit" role="group" aria-labelledby={unitLabelId}>
-            {(['km', 'mile'] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                aria-pressed={unit === u}
-                className={`tf-unit-btn ${unit === u ? 'is-active' : ''}`}
-                onClick={() => setUnit(u)}
-              >
-                {u === 'km' ? 'km' : 'mi'}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* VDOT Preview */}
-        {vdotPreview && (
-          <div className="tf-vdot" aria-live="polite">
-            <div className="tf-vdot-header">
-              <div className="tf-vdot-badge">
-                <span className="tf-vdot-num">{vdotPreview.vdot}</span>
-                <span className="tf-vdot-badge-label">VDOT</span>
-              </div>
-              <div className="tf-vdot-tabs">
-                <button
-                  type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'training' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('training')}
-                >
-                  {T.vdotTraining}
-                </button>
-                <button
-                  type="button"
-                  className={`tf-vdot-tab ${vdotTab === 'equivalent' ? 'is-active' : ''}`}
-                  onClick={() => setVdotTab('equivalent')}
-                >
-                  {T.vdotEquivalent}
-                </button>
-              </div>
-            </div>
-
-            {vdotTab === 'training' && (
-              <table className="tf-vdot-table">
-                <thead>
-                  <tr>
-                    <th>{T.vdotType}</th>
-                    <th>{unitLabel}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="tf-vdot-zone-easy">
-                    <td>{T.vdotEasy}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.easy.min, unit)} ~{' '}
-                      {formatPace(vdotPreview.paces.easy.max, unit)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>{T.vdotMarathon}</td>
-                    <td className="tf-vdot-pace tf-vdot-pace-neutral">
-                      {formatPace(vdotPreview.paces.marathon, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-threshold">
-                    <td>{T.vdotThreshold}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.threshold, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-interval">
-                    <td>{T.vdotInterval}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.interval, unit)}
-                    </td>
-                  </tr>
-                  <tr className="tf-vdot-zone-interval">
-                    <td>{T.vdotRepetition}</td>
-                    <td className="tf-vdot-pace">
-                      {formatPace(vdotPreview.paces.repetition, unit)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-
-            {vdotTab === 'equivalent' && (
-              <table className="tf-vdot-table">
-                <thead>
-                  <tr>
-                    <th>{T.vdotRace}</th>
-                    <th>{T.vdotTime}</th>
-                    <th>{unitLabel}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vdotPreview.raceEquivalents.map(
-                    ({ label, secs, paceKm }) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td className="tf-vdot-mono">{formatTime(secs)}</td>
-                        <td className="tf-vdot-mono">
-                          {formatPace(paceKm, unit)}
-                        </td>
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
-
-        {/* Pace Preview */}
-        {preview && (
-          <div className="tf-preview" aria-live="polite">
-            <p className="tf-preview-title">{T.previewTitle}</p>
-            <div className="tf-preview-grid">
-              <PaceRow
-                label={T.rep3}
-                value={preview.rep3}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.rep6}
-                value={preview.rep6}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.rep10}
-                value={preview.rep10}
-                unit={unitLabel}
-                color="var(--color-threshold)"
-              />
-              <PaceRow
-                label={T.easyLabel}
-                value={preview.easy}
-                unit={unitLabel}
-                color="var(--color-easy)"
-              />
-            </div>
-            <div className="tf-session-preview">
-              <p className="tf-preview-title tf-session-title">
-                {T.keySessions}
+            {hoursError ? (
+              <p className="form-error" id={hoursErrorId} role="alert">
+                {hoursError}
               </p>
-              <div className="tf-session-grid">
-                {sessionPreview.map((session) => (
-                  <div className="tf-session-card" key={session.day}>
-                    <span className="tf-session-day">{session.day}</span>
-                    <strong>{session.title}</strong>
-                    <span>{session.detail}</span>
-                    <em>
-                      {session.pace} {unitLabel}
-                    </em>
-                  </div>
+            ) : (
+              <p className="form-hint tf-hours-hint">
+                {T.hoursHint}{' '}
+                <strong>
+                  {formatWeeklyPlanLabel(
+                    compact && initialValues?.runDays
+                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
+                      : matchedPlan.label,
+                    locale,
+                  )}
+                </strong>
+              </p>
+            )}
+          </div>
+
+          {/* Marathon date */}
+          <div className="form-group">
+            <label className="form-label" htmlFor={marathonDateId}>
+              {T.marathonDateLabel}
+            </label>
+            <input
+              ref={marathonDateRef}
+              id={marathonDateId}
+              type="date"
+              className={`form-input tf-date-input${
+                marathonDateError ? ' is-invalid' : ''
+              }`}
+              min={todayISO}
+              aria-invalid={marathonDateError ? 'true' : undefined}
+              aria-describedby={
+                marathonDateError ? marathonDateErrorId : undefined
+              }
+              value={marathonDate}
+              onChange={(e) => {
+                clearFieldError('marathonDate');
+                setMarathonDate(e.target.value);
+              }}
+            />
+            {marathonDateError && (
+              <p id={marathonDateErrorId} className="form-error" role="alert">
+                {marathonDateError}
+              </p>
+            )}
+            {!marathonDateError && (
+              <p className="form-hint tf-hours-hint">
+                {marathonWeeks && marathonWeeks < 15
+                  ? T.marathonLeadTime(marathonWeeks)
+                  : T.marathonDateHint}
+              </p>
+            )}{' '}
+          </div>
+        </div>
+        {!compact && (
+          <>
+            {/* Unit */}
+            <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
+              <span className="form-label" id={unitLabelId}>
+                {T.unitLabel}
+              </span>
+              <div
+                className="unit-toggle"
+                role="group"
+                aria-labelledby={unitLabelId}
+              >
+                {(['km', 'mile'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={unit === u}
+                    className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
+                    onClick={() => {
+                      if (u === unit) return;
+                      const isSample = computeLivePreview(
+                        validHours
+                          ? baseInput
+                          : {
+                              ...baseInput,
+                              weeklyHours: 6,
+                              raceTime: undefined,
+                              thresholdPace: undefined,
+                            },
+                      ).isSample;
+                      setUnit(u);
+                      if (!thresholdPace) setThresholdPaceUnit(u);
+                      trackEvent('live_preview_unit_toggle', {
+                        locale,
+                        unit: u,
+                        isSample,
+                        seoPage,
+                      });
+                    }}
+                  >
+                    {u === 'km' ? 'km' : 'mi'}
+                  </button>
                 ))}
               </div>
             </div>
-          </div>
+          </>
         )}
-
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          className="btn btn-primary btn-lg"
-          style={{ width: '100%', marginTop: 'var(--space-6)' }}
-          disabled={submitting}
-        >
-          {submitting ? '...' : T.submit}
-        </button>
+        <div className="tf-actions">
+          {onCancel && (
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={onCancel}
+            >
+              {T.cancel}
+            </button>
+          )}
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg"
+            disabled={submitting}
+          >
+            {submitting ? '...' : onSubmitPlan ? T.updatePlan : T.submit}
+          </button>
+        </div>
       </form>
 
-      <style>{`
-        @keyframes tf-preview-in {
-          from { opacity: 0; transform: translateY(-6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .tf-row {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: var(--space-4);
-        }
-        .tf-hours-input-wrap {
-          position: relative;
-          display: inline-flex;
-          align-items: center;
-          align-self: flex-start;
-        }
-        .tf-distance-dropdown {
-          position: relative;
-        }
-        .tf-distance-btn {
-          width: 100%;
-          text-align: left;
-          background-image: none;
-        }
-        .tf-distance-btn::after {
-          content: "";
-          position: absolute;
-          right: var(--space-4);
-          top: 50%;
-          width: 0.5rem;
-          height: 0.5rem;
-          border-right: 2px solid currentColor;
-          border-bottom: 2px solid currentColor;
-          transform: translateY(-65%) rotate(45deg);
-        }
-        .dropdown-menu {
-          position: absolute;
-          z-index: 30;
-          top: calc(100% + var(--space-2));
-          left: 0;
-          right: 0;
-          max-height: 18rem;
-          overflow: auto;
-          padding: var(--space-2);
-          margin: 0;
-          list-style: none;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          box-shadow: var(--shadow-xl);
-        }
-        .dropdown-item {
-          display: block;
-          padding: var(--space-2) var(--space-3);
-          color: var(--color-text-primary);
-          border-radius: var(--radius-sm);
-          cursor: pointer;
-        }
-        .dropdown-item:hover,
-        .dropdown-item:focus-visible {
-          background: var(--mist);
-          color: var(--color-text-primary);
-          outline: none;
-        }
-        .tf-hours-input {
-          width: 120px;
-          padding-right: var(--space-10);
-          font-family: var(--font-mono);
-          font-weight: var(--font-semibold);
-        }
-        .tf-hours-unit {
-          position: absolute;
-          right: var(--space-3);
-          font-size: var(--text-xs);
-          color: var(--color-text-muted);
-          pointer-events: none;
-        }
-        .tf-hours-hint {
-          margin-top: var(--space-2);
-          font-size: var(--text-sm);
-          color: var(--color-text-muted);
-        }
-        .tf-hours-hint strong {
-          color: var(--ink);
-          font-weight: var(--font-semibold);
-        }
-        .tf-date-input {
-          max-width: 200px;
-          font-family: var(--font-mono);
-        }
-        .tf-unit {
-          display: inline-flex;
-          align-self: flex-start;
-          gap: 2px;
-          padding: 3px;
-          background: var(--mist);
-          border-radius: var(--radius-full);
-        }
-        .tf-custom-unit {
-          margin-top: var(--space-3);
-        }
-        .tf-unit-btn {
-          min-width: 3.5rem;
-          padding: var(--space-2) var(--space-4);
-          font-size: var(--text-sm);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-secondary);
-          background: transparent;
-          border: 0;
-          border-radius: var(--radius-full);
-          cursor: pointer;
-          transition: background var(--transition-fast), color var(--transition-fast);
-        }
-        .tf-unit-btn.is-active {
-          background: var(--paper);
-          color: var(--ink);
-          box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-border);
-        }
-        .tf-preview {
-          margin-top: var(--space-6);
-          padding: var(--space-4);
-          background: var(--color-bg-glass);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-lg);
-          animation: tf-preview-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .tf-preview-title {
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-muted);
-          margin-bottom: var(--space-3);
-        }
-        .tf-preview-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: var(--space-3);
-        }
-        .tf-pace-row {
-          min-height: 5.25rem;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: var(--space-2);
-          padding: var(--space-3);
-          background: rgba(13, 34, 54, 0.05);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          transition:
-            border-color var(--transition-fast),
-            transform var(--transition-fast),
-            background var(--transition-fast);
-        }
-        .tf-pace-row:hover {
-          background: rgba(13, 34, 54, 0.072);
-          border-color: var(--color-border-accent);
-          transform: translateY(-2px);
-        }
-        .tf-pace-label {
-          font-size: var(--text-sm);
-          color: var(--color-text-secondary);
-        }
-        .tf-pace-value {
-          font-family: var(--font-mono);
-          font-size: var(--text-xl);
-          font-weight: var(--font-bold);
-          animation: tf-preview-in 0.22s ease both;
-        }
-        .tf-pace-unit {
-          font-size: var(--text-xs);
-          color: var(--color-text-muted);
-          margin-left: var(--space-1);
-        }
-        .tf-session-preview {
-          margin-top: var(--space-5);
-          padding-top: var(--space-4);
-          border-top: 1px solid var(--color-border);
-        }
-        .tf-session-title {
-          margin-bottom: var(--space-3);
-        }
-        .tf-session-grid {
-          display: grid;
-          gap: var(--space-2);
-        }
-        .tf-session-card {
-          display: grid;
-          grid-template-columns: 5.25rem 1fr auto;
-          gap: var(--space-2);
-          align-items: center;
-          padding: var(--space-3);
-          background: rgba(181, 101, 13, 0.08);
-          border: 1px solid rgba(181, 101, 13, 0.18);
-          border-radius: var(--radius-md);
-          font-size: var(--text-sm);
-        }
-        .tf-session-day {
-          color: var(--color-text-muted);
-          font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-        }
-        .tf-session-card strong {
-          color: var(--color-text-primary);
-        }
-        .tf-session-card span:not(.tf-session-day) {
-          display: none;
-          color: var(--color-text-muted);
-        }
-        .tf-session-card em {
-          color: var(--color-threshold);
-          font-family: var(--font-mono);
-          font-style: normal;
-          font-weight: var(--font-bold);
-          white-space: nowrap;
-        }
-        /* ── VDOT preview ─────────────────────────────────────── */
-        .tf-vdot {
-          margin-top: var(--space-6);
-          background: var(--color-bg-glass);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-lg);
-          overflow: hidden;
-          animation: tf-preview-in 0.28s cubic-bezier(0.22,1,0.36,1) both;
-        }
-        .tf-vdot-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: var(--space-3) var(--space-4);
-          border-bottom: 1px solid var(--color-border);
-          background: rgba(13, 34, 54, 0.022);
-        }
-        .tf-vdot-badge {
-          display: flex;
-          align-items: baseline;
-          gap: var(--space-2);
-        }
-        .tf-vdot-num {
-          font-family: var(--font-display);
-          font-size: var(--text-3xl);
-          font-weight: 500;
-          color: var(--ink);
-          line-height: 1;
-        }
-        .tf-vdot-badge-label {
-          font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-          color: var(--color-text-muted);
-        }
-        .tf-vdot-tabs {
-          display: flex;
-          background: var(--color-surface);
-          border: 1px solid var(--color-border);
-          border-radius: var(--radius-md);
-          overflow: hidden;
-        }
-        .tf-vdot-tab {
-          padding: var(--space-1) var(--space-4);
-          font-size: var(--text-xs);
-          font-weight: var(--font-bold);
-          color: var(--color-text-muted);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all var(--transition-fast);
-        }
-        .tf-vdot-tab.is-active {
-          background: var(--ink);
-          color: var(--color-on-accent);
-        }
-        .tf-vdot-table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: var(--text-sm);
-        }
-        .tf-vdot-table thead tr {
-          background: rgba(13, 34, 54, 0.028);
-        }
-        .tf-vdot-table th {
-          padding: var(--space-2) var(--space-4);
-          text-align: left;
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-muted);
-          border-bottom: 1px solid var(--color-border);
-        }
-        .tf-vdot-table td {
-          padding: var(--space-2) var(--space-4);
-          border-bottom: 1px solid rgba(13, 34, 54, 0.039);
-          color: var(--color-text-secondary);
-          font-weight: var(--font-semibold);
-          transition: background var(--transition-fast);
-        }
-        .tf-vdot-table tr:last-child td { border-bottom: none; }
-        .tf-vdot-table tr:hover td {
-          background: rgba(13, 34, 54, 0.033);
-        }
-        .tf-vdot-pace,
-        .tf-vdot-mono {
-          font-family: var(--font-mono);
-          font-weight: var(--font-bold);
-          color: var(--color-text-primary);
-        }
-        .tf-vdot-pace-neutral { color: var(--color-text-secondary) !important; }
-        /* Zone row backgrounds + pace colors */
-        .tf-vdot-zone-easy td { background: rgba(46, 107, 90, 0.045); }
-        .tf-vdot-zone-easy .tf-vdot-pace { color: var(--color-easy); }
-        .tf-vdot-zone-threshold td { background: rgba(181, 101, 13, 0.045); }
-        .tf-vdot-zone-threshold .tf-vdot-pace { color: var(--color-threshold); }
-        .tf-vdot-zone-interval td { background: rgba(200, 16, 46, 0.045); }
-        .tf-vdot-zone-interval .tf-vdot-pace { color: var(--color-accent-primary); }
-        @media (max-width: 560px) {
-          .tf-row,
-          .tf-preview-grid {
-            grid-template-columns: 1fr;
+      {!compact && (
+        <LivePreview
+          locale={locale}
+          input={baseInput}
+          validHours={validHours}
+          onSubTModeChange={setSubTMode}
+          seoPage={seoPage}
+          submitting={submitting}
+          onOpenFullPlan={submitForm}
+          distanceLabel={
+            raceDistance === 'custom'
+              ? customDistance +
+                ' ' +
+                (customDistanceUnit === 'mile' ? 'mi' : 'km')
+              : (RACE_OPTIONS.find((option) => option.value === raceDistance)
+                  ?.labels[locale] ?? '')
           }
-          .tf-session-card {
-            grid-template-columns: 1fr;
-            align-items: start;
-          }
-          .tf-session-card span:not(.tf-session-day) {
-            display: block;
-          }
-        }
-      `}</style>
-    </div>
-  );
-}
-
-function PaceRow({
-  label,
-  value,
-  unit,
-  color,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  color: string;
-}) {
-  return (
-    <div className="tf-pace-row">
-      <span className="tf-pace-label">{label}</span>
-      <span>
-        <span className="tf-pace-value" style={{ color }} key={value}>
-          {value}
-        </span>
-        <span className="tf-pace-unit">{unit}</span>
-      </span>
+        />
+      )}
     </div>
   );
 }

@@ -13,7 +13,12 @@ const { locale, placement } = Astro.props;
 const t = useTranslations(locale);
 ---
 
-<aside class="support-card" aria-label={t('support.floatingAria')}>
+<aside
+  class="support-card surface-dark"
+  aria-label={t('support.floatingAria')}
+  data-monetization-block="support-card"
+  data-placement={placement}
+>
   <div class="support-cup" aria-hidden="true">
     <svg viewBox="0 0 48 48">
       <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z"></path>

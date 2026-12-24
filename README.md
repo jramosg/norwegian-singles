@@ -61,6 +61,7 @@ MCP server, or agent skill.
 | `pnpm dev` | Starts local dev server at `localhost:4321` |
 | `pnpm build` | Build your production site to `./dist/` |
 | `pnpm preview` | Preview your build locally |
+| `docker build .` | Build the production Docker image and validate nginx configuration (`nginx -t`) |
 
 ## 💶 Monetization
 
@@ -70,12 +71,20 @@ tracking ID. Open each generated short link and verify its product and
 `tag=jramosg-20` before replacing a URL. All seven current links were verified
 on Amazon.es on 2026-10-15.
 
-Affiliate and support clicks are recorded without cookies by Nginx. Inspect
+Affiliate, support and TrueLabs clicks are recorded without cookies by Nginx. Inspect
 them on the server with:
 
 ```shell
 docker logs norwegian-singles 2>&1 | grep '^monetization '
 ```
+
+Count outbound clicks by TrueLabs app and placement (home or plan) with
+
+```shell
+docker logs norwegian-singles 2>&1 | awk '/^monetization .* type=truelabs placement=(home|plan) / {print $4, $5}' | sort | uniq -c
+```
+
+These counts measure clicks only. They do not indicate beta signups.
 
 Amazon Associates remains the source of truth for ordered items, dispatched
 items, conversion rate, and commission income.

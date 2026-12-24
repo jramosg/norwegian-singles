@@ -13,7 +13,8 @@ import { productImage } from '../lib/product-images';
 
 interface Props {
   locale: Locale;
-  placement?: 'landing' | 'plan';
+  placement?:
+    'landing' | 'plan' | 'vdot-results' | 'vdot-bottom-recs' | 'race-page';
 }
 
 const { locale, placement = 'landing' } = Astro.props;
@@ -466,6 +467,8 @@ const copy = {
     { 'recs-section--plan': placement === 'plan' },
   ]}
   aria-labelledby={`recs-title-${placement}`}
+  data-monetization-block="recommendations"
+  data-placement={placement}
 >
   <div class="container recs-container">
     <div class="recs-head">
@@ -563,7 +566,11 @@ const copy = {
       {copy.disclosure}
     </p>
 
-    <div class="recs-support">
+    <div
+      class="recs-support"
+      data-monetization-block="recommendations-support"
+      data-placement={`books-${placement}`}
+    >
       <span>{copy.supportPrompt}</span>
       <a
         href="https://buymeacoffee.com/jramosg"
@@ -654,11 +661,6 @@ const copy = {
     border-color: rgba(200, 16, 46, 0.45);
     box-shadow: var(--shadow-lg);
     transform: translateY(-3px);
-  }
-
-  .rec-card:focus-visible {
-    outline: 3px solid rgba(200, 16, 46, 0.32);
-    outline-offset: 3px;
   }
 
   .rec-cover-wrap {

@@ -72,5 +72,163 @@ describe('plan-url', () => {
       weeklyHours: 6,
       unit: 'km',
     });
+    expect(decoded?.runDays).toBeUndefined();
+    expect(decoded?.longRunDay).toBeUndefined();
+    expect(decoded?.weekStart).toBeUndefined();
+    expect(decoded?.dayOrder).toBeUndefined();
   });
+
+  it('round-trips schedule customization parameters (runDays, longRunDay, weekStart, dayOrder)', () => {
+    const input: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      runDays: 5,
+      longRunDay: 'saturday',
+      weekStart: 'sunday',
+      dayOrder: [0, 1, 3, 2, 4, 5, 6],
+    };
+
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('rd=5');
+    expect(encoded).toContain('lr=sat');
+    expect(encoded).toContain('ws=sun');
+    expect(encoded).toContain('o=0132456');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('omits default schedule params and ignores invalid schedule params gracefully', () => {
+    const defaultEncoded = encodePlanInput({
+      time5K: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      longRunDay: 'sunday',
+      weekStart: 'monday',
+      dayOrder: [0, 1, 2, 3, 4, 5, 6],
+    });
+    expect(defaultEncoded).not.toContain('lr=');
+    expect(defaultEncoded).not.toContain('ws=');
+    expect(defaultEncoded).not.toContain('o=');
+
+    const decodedInvalid = decodePlanInput(
+      new URLSearchParams('t5=20%3A00&h=6&u=km&rd=9&lr=fri&ws=tue&o=0123455'),
+    );
+    expect(decodedInvalid?.runDays).toBeUndefined();
+    expect(decodedInvalid?.longRunDay).toBeUndefined();
+    expect(decodedInvalid?.weekStart).toBeUndefined();
+    expect(decodedInvalid?.dayOrder).toBeUndefined();
+  });
+
+  it('supports comma-separated dayOrder query parameter', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('t5=20%3A00&h=6&u=km&o=1,0,2,3,4,5,6'),
+    );
+    expect(decoded?.dayOrder).toEqual([1, 0, 2, 3, 4, 5, 6]);
+  });
+
+  it('drops malformed or impossible ?m= marathon dates', () => {
+    for (const badDate of [
+      'foo',
+      '2026-02-30',
+      '2026-13-01',
+      '2026-10-18T00:00:00Z',
+      '2026-1-5',
+    ]) {
+      const decoded = decodePlanInput(
+        new URLSearchParams(`d=5K&rt=20%3A00&h=6&u=km&m=${badDate}`),
+      );
+      expect(decoded).not.toBeNull();
+      expect(decoded?.marathonDate).toBeUndefined();
+    }
+  });
+
+  it('keeps valid ?m= marathon dates including leap days', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&m=2028-02-29'),
+    );
+    expect(decoded?.marathonDate).toBe('2028-02-29');
+  });
+
+  it('round-trips subTMode distance via st=dist and omits default time mode', () => {
+    const distInput: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      subTMode: 'distance',
+    };
+    const encoded = encodePlanInput(distInput);
+    expect(encoded).toContain('st=dist');
+    expect(decodePlanInput(new URLSearchParams(encoded))).toEqual(distInput);
+
+    const timeEncoded = encodePlanInput({ ...distInput, subTMode: 'time' });
+    expect(timeEncoded).not.toContain('st=');
+
+    const invalidDecoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&st=unknown'),
+    );
+    expect(invalidDecoded?.subTMode).toBeUndefined();
+  });
+
+  it('round-trips threshold pace inputs (tp and tpu) without race params', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6.5,
+      unit: 'km',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('tp=4%3A15');
+    expect(encoded).toContain('tpu=km');
+    expect(encoded).not.toContain('rt=');
+    expect(encoded).not.toContain('d=');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('decodes threshold pace URLs with mile unit and when optional tpu is omitted', () => {
+    const miInput: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+      weeklyHours: 7,
+      unit: 'mile',
+    };
+    expect(
+      decodePlanInput(new URLSearchParams(encodePlanInput(miInput))),
+    ).toEqual(miInput);
+
+    const noTpu = decodePlanInput(new URLSearchParams('tp=4%3A15&h=6&u=km'));
+    expect(noTpu).toMatchObject({
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+    expect(noTpu?.thresholdPaceUnit).toBeUndefined();
+  });
+});
+it('preserves the original build length across shared links, ignoring invalid lengths', () => {
+  const params = new URLSearchParams(
+    encodePlanInput({
+      time5K: '20:00',
+      unit: 'km',
+      weeklyHours: 6,
+      marathonDate: '2027-04-03',
+      marathonWeeks: 6,
+    }),
+  );
+  expect(decodePlanInput(params)?.marathonWeeks).toBe(6);
+  for (const invalid of ['-1', '1.5', '16', 'NaN']) {
+    params.set('mw', invalid);
+    expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+  }
+  params.delete('m');
+  params.set('mw', '3');
+  expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
 });
