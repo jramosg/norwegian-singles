@@ -3,7 +3,7 @@ import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
-import type { Locale, UserInput } from '../../types';
+import type { Locale, SubTMode, UserInput } from '../../types';
 import './LivePreview.css';
 
 export const LIVE_PREVIEW_COMPUTE_DEBOUNCE_MS = 600;
@@ -71,6 +71,7 @@ export default function LivePreview({
   input,
   distanceLabel,
   validHours,
+  onSubTModeChange,
   seoPage,
   submitting = false,
   onOpenFullPlan,
@@ -79,17 +80,38 @@ export default function LivePreview({
   input: UserInput;
   distanceLabel: string;
   validHours: boolean;
+  onSubTModeChange?: (mode: SubTMode) => void;
   seoPage?: string;
   submitting?: boolean;
   onOpenFullPlan?: () => void;
 }) {
   const t = useTranslations(locale);
+  const [localSubTMode, setLocalSubTMode] = useState<SubTMode>(
+    input.subTMode === 'distance' ? 'distance' : 'time',
+  );
+  const activeSubTMode: SubTMode = onSubTModeChange
+    ? input.subTMode === 'distance'
+      ? 'distance'
+      : 'time'
+    : localSubTMode;
+  const handleSubTModeChange = (mode: SubTMode) => {
+    if (onSubTModeChange) onSubTModeChange(mode);
+    else setLocalSubTMode(mode);
+  };
   const livePreview = useMemo(
     () =>
       computeLivePreview(
-        validHours ? input : { ...input, weeklyHours: 6, raceTime: undefined },
+        validHours
+          ? { ...input, subTMode: activeSubTMode }
+          : {
+              ...input,
+              weeklyHours: 6,
+              raceTime: undefined,
+              subTMode: activeSubTMode,
+              thresholdPace: undefined,
+            },
       ),
-    [input, validHours],
+    [activeSubTMode, input, validHours],
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
@@ -117,14 +139,20 @@ export default function LivePreview({
       return;
     }
 
-    const computeKey = `${livePreview.effectiveRaceDistance}|${livePreview.effectiveRaceTime}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`;
+    const computeKey =
+      livePreview.inputMode === 'threshold'
+        ? `threshold|${livePreview.effectiveThresholdPace ?? ''}|${livePreview.effectiveThresholdPaceUnit ?? livePreview.unit}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`
+        : `${livePreview.effectiveRaceDistance}|${livePreview.effectiveRaceTime}|${livePreview.weeklyPlan.hours}|${livePreview.unit}`;
     if (lastComputedKeyRef.current === computeKey) return;
 
     const timer = setTimeout(() => {
       lastComputedKeyRef.current = computeKey;
       trackEvent('live_preview_compute', {
         locale,
-        raceDistance: livePreview.effectiveRaceDistance,
+        raceDistance:
+          livePreview.inputMode === 'threshold'
+            ? 'threshold'
+            : livePreview.effectiveRaceDistance,
         weeklyHours: livePreview.weeklyPlan.hours,
         unit: livePreview.unit,
         seoPage: resolvedSeoPage,
@@ -135,6 +163,9 @@ export default function LivePreview({
   }, [
     livePreview.effectiveRaceDistance,
     livePreview.effectiveRaceTime,
+    livePreview.effectiveThresholdPace,
+    livePreview.effectiveThresholdPaceUnit,
+    livePreview.inputMode,
     livePreview.isSample,
     livePreview.unit,
     livePreview.weeklyPlan.hours,
@@ -331,9 +362,18 @@ export default function LivePreview({
     locale,
   );
 
+  const thresholdPaceUnitSuffix =
+    livePreview.effectiveThresholdPaceUnit === 'mile' ? '/mi' : '/km';
+  const inputSummary =
+    !livePreview.isSample &&
+    livePreview.inputMode === 'threshold' &&
+    livePreview.effectiveThresholdPace
+      ? `${livePreview.effectiveThresholdPace}${thresholdPaceUnitSuffix} LT2`
+      : `${livePreview.effectiveRaceTime} ${effectiveDistanceLabel}`;
+
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${livePreview.effectiveRaceTime} ${effectiveDistanceLabel} · ${formattedPlanLabel}`;
+  } · ${inputSummary} · ${formattedPlanLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 
@@ -387,6 +427,35 @@ export default function LivePreview({
           <h3 className="tf-output-title">
             {outputTab === 'nsa' ? T.tabNsa : T.tabVdot}
           </h3>
+          {outputTab === 'nsa' && (
+            <div
+              className="tf-vdot-subtabs"
+              role="group"
+              aria-label={t('schedule.subTModeAria')}
+            >
+              {(
+                [
+                  { value: 'time' as const, label: t('schedule.subTTime') },
+                  {
+                    value: 'distance' as const,
+                    label: t('schedule.subTDistance'),
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={activeSubTMode === opt.value}
+                  className={`tf-vdot-subtab ${
+                    activeSubTMode === opt.value ? 'is-active' : ''
+                  }`}
+                  onClick={() => handleSubTModeChange(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
           {outputTab === 'vdot' && livePreview.vdot && (
             <div className="tf-vdot-meta">
               <span className="tf-vdot-pill">
@@ -451,7 +520,9 @@ export default function LivePreview({
                   {row.kind === 'subT' ? (
                     <>
                       <strong>
-                        {row.reps} × {row.repDurationMin} min
+                        {row.repDistanceLabel
+                          ? `${row.reps} × ${row.repDistanceLabel}`
+                          : `${row.reps} × ${row.repDurationMin} min`}
                       </strong>
                       {detailText && (
                         <span className="tf-session-detail">
