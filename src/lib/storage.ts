@@ -62,6 +62,12 @@ export function isValidUserInput(value: unknown): value is UserInput {
     value.longRunDay !== 'sunday'
   )
     return false;
+  if (
+    value.subTMode !== undefined &&
+    value.subTMode !== 'time' &&
+    value.subTMode !== 'distance'
+  )
+    return false;
 
   if (
     value.raceDistance !== undefined &&

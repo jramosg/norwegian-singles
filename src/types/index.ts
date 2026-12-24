@@ -21,6 +21,7 @@ export type DisplayMode = 'road' | 'treadmill';
 export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
+export type SubTMode = 'time' | 'distance';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -79,6 +80,8 @@ export interface UserInput {
   weekStart?: WeekStart;
   /** Custom 7-day permutation (indices 0..6 for Mon..Sun), optional */
   dayOrder?: number[];
+  /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
+  subTMode?: SubTMode;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */

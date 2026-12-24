@@ -40,6 +40,10 @@
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
+.tf-conversion-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
 .tf-hours-hint strong {
   color: var(--ink);
   font-weight: var(--font-semibold);
@@ -143,7 +147,8 @@
 .tf-workbench form > .form-hint {
   margin: var(--space-2) 0 0;
 }
-.tf-workbench .tf-hours-hint {
+.tf-workbench .tf-hours-hint,
+.tf-workbench .tf-conversion-note {
   margin: 0;
 }
 .tf-mode-toggle {
