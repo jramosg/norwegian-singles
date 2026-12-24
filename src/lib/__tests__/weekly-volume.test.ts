@@ -8,12 +8,14 @@ import {
 import { createPlan } from '../plan-generator';
 import { KM_PER_MILE } from '../paces';
 import {
+  applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   getSessionMinutes,
   getSubTVolumeRatio,
   getSubTWorkMinutes,
   PLAN_HOURS,
   WEEKLY_PLANS,
+  type SubTSession,
   type WeeklyPlan,
 } from '../training-plans';
 
@@ -172,5 +174,32 @@ describe('computeWeeklyVolume', () => {
       expect(summary.subTPercent).toBeCloseTo(expectedRatioPct, 10);
       expect(summary.totalMinutes).toBeLessThan(360);
     }
+  });
+
+  it('computes Sub-T minutes and distance from reps * repDistanceM in distance mode', () => {
+    const distPlan = applySubTModeToWeeklyPlan(
+      WEEKLY_PLANS[6],
+      paces20min5k,
+      'distance',
+    );
+    const summary = computeWeeklyVolume(distPlan, paces20min5k);
+    const subTDays = distPlan.days.filter(
+      (d): d is SubTSession => d.kind === 'subT',
+    );
+    expect(subTDays).toHaveLength(3);
+    expect(subTDays.every((s) => (s.repDistanceM ?? 0) > 0)).toBe(true);
+
+    const expectedSubTMin = subTDays.reduce(
+      (sum, s) =>
+        sum +
+        (((s.reps * (s.repDistanceM ?? 0)) / 1000) *
+          paces20min5k[s.paceColumn]) /
+          60,
+      0,
+    );
+    expect(summary.subTMinutes).toBe(Math.round(expectedSubTMin));
+    expect(summary.subTPercent).toBeGreaterThanOrEqual(20);
+    expect(summary.subTPercent).toBeLessThanOrEqual(25);
+    expect(summary.distanceMi).toBeCloseTo(summary.distanceKm / KM_PER_MILE, 6);
   });
 });
