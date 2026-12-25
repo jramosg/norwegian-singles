@@ -1,5 +1,5 @@
 /**
- * TrainingForm — React island
+ * TrainingForm: React island
  * Collects a race result, weekly hours, and unit, then saves plan and redirects.
  */
 
@@ -735,7 +735,7 @@ export default function TrainingForm({
       thresholdPaceUnit: "Unité d'allure",
       convertedFrom: 'Converti depuis {pace}/{unit}',
       thresholdHint:
-        'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
+        "Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d'un test lactique ou d'un contre-la-montre de 30 minutes.",
       timeTrialToggle: 'Calculer depuis un test de 30 min',
       timeTrialLabel: 'Distance parcourue en 30 minutes',
       timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
@@ -749,7 +749,7 @@ export default function TrainingForm({
       marathonDateLabel: 'Date du marathon (optionnel)',
       marathonDateHint: 'Génère un plan de 15 semaines.',
       marathonLeadTime: (weeks: number) =>
-        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
+        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu'à la course.`,
     },
   }[locale];
 

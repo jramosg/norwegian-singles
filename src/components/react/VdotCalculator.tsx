@@ -792,7 +792,7 @@ export default function VdotCalculator({
                   type="button"
                   className="vc-equiv-row"
                   aria-expanded={isExpanded}
-                  aria-label={`${copy.distances[e.distance]} — ${isExpanded ? copy.hideSplits : copy.showSplits}`}
+                  aria-label={`${copy.distances[e.distance]}, ${isExpanded ? copy.hideSplits : copy.showSplits}`}
                   onClick={() =>
                     setExpandedDistance(isExpanded ? null : e.distance)
                   }

@@ -247,7 +247,7 @@ export default function LivePreview({
       vdotInterval: 'Intervallo (I)',
       vdotRepetition: 'Ripetizione (R)',
       vdotOutOfRange:
-        'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
+        "Questo risultato è fuori dall'intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.",
     },
     'pt-BR': {
       sampleBadge: 'Exemplo',
