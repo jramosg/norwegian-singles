@@ -1167,10 +1167,6 @@ const sessionShapes = [
       </div>
     </section>
 
-    {!seoHeading && <div class="container">
-      <TrueLabsCard locale={locale} placement="home" client:idle />
-    </div>}
-
     <section class="sessions" aria-labelledby="sessions-title">
       <div class="container">
         <div class="section-head">
@@ -1232,6 +1228,9 @@ const sessionShapes = [
         placement={isSeoLanding ? 'seo-article' : 'homepage'}
       />
       <SupportCard locale={locale} placement="landing" />
+      {!seoHeading && (
+        <TrueLabsCard locale={locale} placement="home" client:idle />
+      )}
     </div>
 
     <Recommendations locale={locale} />

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { gear, type GearItem } from '../../lib/affiliate';
+import { isTrueLabsPreview } from '../../lib/plan-session';
 import {
   dismissTrueLabs,
   observeLinks,
@@ -15,8 +17,21 @@ type TrueLabsCopy = {
   more: string;
   alpha: string;
   close: string;
+  gearTitle: string;
+  disclosure: string;
   langNote?: string;
 };
+
+const garminGearKeys = [
+  'polar-h10',
+  'garmin-hrm',
+  'garmin-fr265',
+  'garmin-fr165',
+] as const;
+
+const garminGear: GearItem[] = garminGearKeys
+  .map((key) => gear.find((item) => item.key === key))
+  .filter((item): item is GearItem => item !== undefined);
 
 const copy: Record<Locale, TrueLabsCopy> = {
   en: {
@@ -29,6 +44,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'Live DFA α1 helps estimate your first lactate threshold (LT1). Use it as a guide to stay below LT1 on easy runs between NSM sessions. Review FIT files online.',
     close: 'Dismiss TrueLabs recommendations',
+    gearTitle: 'Gear for Garmin + DFA α1',
+    disclosure:
+      'Paid links · As an Amazon Associate I earn from qualifying purchases.',
   },
   es: {
     title:
@@ -40,6 +58,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'El DFA α1 en directo ayuda a estimar tu primer umbral de lactato (LT1). En los rodajes suaves del NSM, te orienta para mantenerte por debajo del LT1 y llegar con menos fatiga a la siguiente sesión. Analiza tus archivos FIT en la web.',
     close: 'Cerrar las recomendaciones de TrueLabs',
+    gearTitle: 'Material para Garmin + DFA α1',
+    disclosure:
+      'Enlaces remunerados · Como afiliado de Amazon, obtengo ingresos por compras que cumplen los requisitos.',
   },
   it: {
     title:
@@ -51,6 +72,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'Il DFA α1 in tempo reale aiuta a stimare la prima soglia del lattato (LT1). Usala come riferimento per restare sotto soglia nelle corse facili del metodo NSM. Analizza i file FIT sul web.',
     close: 'Chiudi i suggerimenti di TrueLabs',
+    gearTitle: 'Attrezzatura per Garmin + DFA α1',
+    disclosure:
+      'Link pubblicitari · In qualità di Affiliato Amazon ricevo un guadagno dagli acquisti idonei.',
     langNote: 'In inglese',
   },
   'pt-BR': {
@@ -63,6 +87,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'O DFA α1 ao vivo ajuda a estimar o primeiro limiar de lactato (LT1). Use essa referência para correr abaixo dele nos dias leves do NSM. Analise arquivos FIT na web.',
     close: 'Fechar recomendações da TrueLabs',
+    gearTitle: 'Equipamento para Garmin + DFA α1',
+    disclosure:
+      'Links de afiliado · Como associado da Amazon, recebo por compras qualificadas.',
     langNote: 'Em inglês',
   },
   fr: {
@@ -75,6 +102,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'Le DFA α1 en direct aide à estimer le premier seuil lactique (LT1). Ce repère vous aide à rester sous ce seuil lors des footings faciles du NSM. Analysez vos fichiers FIT en ligne.',
     close: 'Masquer les recommandations de TrueLabs',
+    gearTitle: 'Matériel pour Garmin + DFA α1',
+    disclosure:
+      'Liens rémunérés · En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.',
     langNote: 'En anglais',
   },
   de: {
@@ -87,6 +117,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       'Der Live-Wert von DFA α1 hilft dir, deine erste Laktatschwelle (LT1) abzuschätzen. Orientiere dich daran, um bei lockeren NSM-Läufen darunter zu bleiben. Analysiere FIT-Dateien online.',
     close: 'TrueLabs-Empfehlungen ausblenden',
+    gearTitle: 'Ausrüstung für Garmin + DFA α1',
+    disclosure:
+      'Bezahlte Links · Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.',
     langNote: 'Auf Englisch',
   },
   ko: {
@@ -98,6 +131,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
     alpha:
       '실시간 DFA α1으로 첫 번째 젖산 역치(LT1)를 추정해 보세요. NSM의 가벼운 달리기 날에는 이 역치 아래로 강도를 유지하는 데 참고하세요. 웹에서 FIT 파일도 분석할 수 있습니다.',
     close: 'TrueLabs 추천 닫기',
+    gearTitle: 'Garmin + DFA α1용 장비',
+    disclosure:
+      '유료 링크 · Amazon Associates 활동을 통해 적격 구매에서 수수료를 받을 수 있습니다.',
     langNote: '영어',
   },
 };
@@ -112,16 +148,20 @@ export default function TrueLabsCard({
   preview?: boolean;
 }) {
   const [visible, setVisible] = useState(true);
+  const [clientPreview, setClientPreview] = useState(false);
+  const isPreview = preview || clientPreview;
 
   useEffect(() => {
     const sync = () => {
+      const activePreview = preview || isTrueLabsPreview();
+      setClientPreview(activePreview);
       const show = shouldShowTrueLabs();
       if (show) {
         delete document.documentElement.dataset.truelabsDismissed;
       } else {
         document.documentElement.dataset.truelabsDismissed = '1';
       }
-      setVisible(preview || show);
+      setVisible(activePreview || show);
     };
     sync();
     // Back navigation can restore the homepage from the browser cache.
@@ -135,13 +175,13 @@ export default function TrueLabsCard({
 
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (visible && !preview && card.current && shouldShowTrueLabs())
+    if (visible && !isPreview && card.current && shouldShowTrueLabs())
       return observeLinks(card.current, locale);
-  }, [visible, preview, locale]);
+  }, [visible, isPreview, locale]);
 
   function onDismiss() {
     setVisible(false);
-    if (!preview) {
+    if (!isPreview) {
       dismissTrueLabs();
       document.documentElement.dataset.truelabsDismissed = '1';
     }
@@ -160,7 +200,7 @@ export default function TrueLabsCard({
     <aside
       ref={card}
       hidden={!visible}
-      data-preview={preview ? '1' : undefined}
+      data-preview={isPreview ? '1' : undefined}
       className={`true-labs true-labs--${placement}`}
       aria-labelledby="true-labs-title"
     >
@@ -205,6 +245,25 @@ export default function TrueLabsCard({
           <strong>TrueAlpha1</strong> · {t.alpha}
         </p>
       </details>
+      <div className="true-labs-gear">
+        <p className="true-labs-gear-title">{t.gearTitle}</p>
+        <div className="true-labs-gear-links">
+          {garminGear.map((item) => (
+            <a
+              key={item.key}
+              href={item.link}
+              target="_blank"
+              rel="sponsored nofollow noopener noreferrer"
+              data-monetization="affiliate"
+              data-placement={`truelabs-${placement}`}
+              data-item={item.key}
+            >
+              {item.title} ↗
+            </a>
+          ))}
+        </div>
+        <small className="true-labs-disclosure">{t.disclosure}</small>
+      </div>
     </aside>
   );
 }
