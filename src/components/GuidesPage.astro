@@ -1,5 +1,8 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
+import Recommendations from './Recommendations.astro';
+import RetestSignup from './RetestSignup.astro';
+import SupportCard from './SupportCard.astro';
 import {
   createGuidesHubStructuredData,
   getGuidesHubSections,
@@ -219,18 +222,46 @@ const structuredData = createGuidesHubStructuredData(locale);
             <p>{copy.ctaText}</p>
           </div>
           <div class="gh-cta-actions">
-            <a class="btn btn-primary" href={`/${locale}/`}>
+            <a
+              class="btn btn-primary"
+              href={`/${locale}/`}
+              data-guides-cta="planner"
+            >
               {copy.ctaPrimaryLabel}
             </a>
-            <a class="btn btn-secondary" href={vdotHref}>
+            <a class="btn btn-secondary" href={vdotHref} data-guides-cta="vdot">
               {copy.ctaSecondaryLabel}
             </a>
           </div>
         </div>
       </div>
     </section>
+
+    <div class="container gh-support">
+      <SupportCard locale={locale} placement="guides-support" />
+      <RetestSignup locale={locale} placement="guides-retest" />
+    </div>
   </div>
+
+  <Recommendations locale={locale} placement="guides-recs" />
 </AppLayout>
+
+<script>
+  import { trackEvent } from '../lib/analytics';
+
+  document
+    .querySelectorAll<HTMLAnchorElement>('[data-guides-cta]')
+    .forEach((link) => {
+      link.addEventListener('click', () => {
+        const target = link.dataset.guidesCta;
+        if (!target) return;
+        trackEvent('guides_cta_click', {
+          target,
+          placement: 'guides-cta',
+        });
+      });
+    });
+</script>
 
 <style>
   .gh-page {
@@ -599,7 +630,14 @@ const structuredData = createGuidesHubStructuredData(locale);
 
   /* ---------- Bottom Action Band ---------- */
   .gh-cta-section {
-    padding-bottom: var(--space-4);
+    padding-bottom: 0;
+  }
+
+  .gh-support {
+    display: grid;
+    gap: var(--space-6);
+    margin-top: var(--space-6);
+    padding-bottom: var(--space-12);
   }
 
   .gh-cta {

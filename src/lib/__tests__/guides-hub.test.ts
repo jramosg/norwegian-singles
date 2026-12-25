@@ -192,4 +192,27 @@ describe('Guides Hub', () => {
       /<li>[\s\S]*?<a[\s\S]*?class="gh-race-pill"[\s\S]*?\{page\.displayTime\}[\s\S]*?<span class="sr-only">[\s\S]*?<\/span>[\s\S]*?<\/a>[\s\S]*?<\/li>/,
     );
   });
+
+  it('renders SupportCard, RetestSignup, Recommendations, and guides_cta_click tracking in GuidesPage.astro', () => {
+    const componentPath = resolve(
+      process.cwd(),
+      'src/components/GuidesPage.astro',
+    );
+    const source = readFileSync(componentPath, 'utf8');
+
+    expect(source).toMatch(
+      /<SupportCard[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides-support"[\s\S]*?\/>/,
+    );
+    expect(source).toMatch(
+      /<RetestSignup[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides-retest"[\s\S]*?\/>/,
+    );
+    expect(source).toMatch(
+      /<Recommendations[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides-recs"[\s\S]*?\/>/,
+    );
+    expect(source).toContain('data-guides-cta="planner"');
+    expect(source).toContain('data-guides-cta="vdot"');
+    expect(source).toContain("trackEvent('guides_cta_click'");
+    expect(source).toContain("placement: 'guides-cta'");
+    expect(source).not.toContain('data-monetization');
+  });
 });
