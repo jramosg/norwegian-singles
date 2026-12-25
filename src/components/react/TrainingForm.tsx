@@ -104,7 +104,6 @@ interface TrainingFormCopy {
   hint: string;
   hours: string;
   hoursHint: string;
-  unitLabel: string;
   submit: string;
   updatePlan: string;
   cancel: string;
@@ -133,7 +132,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
     hours: 'Weekly training hours',
     hoursHint: 'Nearest plan:',
-    unitLabel: 'Unit',
     submit: 'Generate plan',
     updatePlan: 'Update plan',
     cancel: 'Cancel',
@@ -161,7 +159,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
     hours: 'Ore di allenamento settimanali',
     hoursHint: 'Piano più vicino:',
-    unitLabel: 'Unità',
     submit: 'Genera il piano',
     updatePlan: 'Aggiorna piano',
     cancel: 'Annulla',
@@ -189,7 +186,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
     hours: 'Horas de treino por semana',
     hoursHint: 'Plano mais próximo:',
-    unitLabel: 'Unidade',
     submit: 'Gerar plano',
     updatePlan: 'Atualizar plano',
     cancel: 'Cancelar',
@@ -217,7 +213,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
     hours: 'Horas de entrenamiento / semana',
     hoursHint: 'Plan más cercano:',
-    unitLabel: 'Unidad',
     submit: 'Generar plan',
     updatePlan: 'Actualizar plan',
     cancel: 'Cancelar',
@@ -245,7 +240,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
     hours: '주간 훈련 시간',
     hoursHint: '가장 가까운 플랜:',
-    unitLabel: '단위',
     submit: '플랜 생성',
     updatePlan: '플랜 업데이트',
     cancel: '취소',
@@ -273,7 +267,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
     hours: 'Wöchentliche Trainingsstunden',
     hoursHint: 'Nächster Plan:',
-    unitLabel: 'Einheit',
     submit: 'Plan generieren',
     updatePlan: 'Plan aktualisieren',
     cancel: 'Abbrechen',
@@ -301,7 +294,6 @@ const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
     hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
     hours: "Heures d'entraînement / semaine",
     hoursHint: 'Plan le plus proche :',
-    unitLabel: 'Unité',
     submit: 'Générer le plan',
     updatePlan: 'Mettre à jour',
     cancel: 'Annuler',
@@ -442,7 +434,6 @@ export default function TrainingForm({
   const timeTrialDistanceId = useId();
   const marathonDateId = useId();
   const marathonDateErrorId = useId();
-  const unitLabelId = useId();
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
   const marathonWeeks = marathonDate
@@ -650,6 +641,28 @@ export default function TrainingForm({
   const T = TRAINING_FORM_COPY[locale];
 
   const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
+
+  const handleDisplayUnitChange = (nextUnit: Unit) => {
+    if (nextUnit === unit) return;
+    const isSample = computeLivePreview(
+      validHours
+        ? baseInput
+        : {
+            ...baseInput,
+            weeklyHours: 6,
+            raceTime: undefined,
+            thresholdPace: undefined,
+          },
+    ).isSample;
+    setUnit(nextUnit);
+    if (!thresholdPace) setThresholdPaceUnit(nextUnit);
+    trackEvent('live_preview_unit_toggle', {
+      locale,
+      unit: nextUnit,
+      isSample,
+      seoPage,
+    });
+  };
 
   return (
     <div
@@ -1047,53 +1060,6 @@ export default function TrainingForm({
             )}{' '}
           </div>
         </div>
-        {!compact && (
-          <>
-            {/* Unit */}
-            <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
-              <span className="form-label" id={unitLabelId}>
-                {T.unitLabel}
-              </span>
-              <div
-                className="unit-toggle"
-                role="group"
-                aria-labelledby={unitLabelId}
-              >
-                {(['km', 'mile'] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    aria-pressed={unit === u}
-                    className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                    onClick={() => {
-                      if (u === unit) return;
-                      const isSample = computeLivePreview(
-                        validHours
-                          ? baseInput
-                          : {
-                              ...baseInput,
-                              weeklyHours: 6,
-                              raceTime: undefined,
-                              thresholdPace: undefined,
-                            },
-                      ).isSample;
-                      setUnit(u);
-                      if (!thresholdPace) setThresholdPaceUnit(u);
-                      trackEvent('live_preview_unit_toggle', {
-                        locale,
-                        unit: u,
-                        isSample,
-                        seoPage,
-                      });
-                    }}
-                  >
-                    {u === 'km' ? 'km' : 'mi'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
         <div className="tf-actions">
           {onCancel && (
             <button
@@ -1120,6 +1086,7 @@ export default function TrainingForm({
           input={baseInput}
           validHours={validHours}
           onSubTModeChange={setSubTMode}
+          onUnitChange={handleDisplayUnitChange}
           seoPage={seoPage}
           submitting={submitting}
           onOpenFullPlan={submitForm}

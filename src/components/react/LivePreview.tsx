@@ -8,7 +8,7 @@ import {
   getShortDayLabels,
   useTranslations,
 } from '../../i18n/ui';
-import type { Locale, SubTMode, UserInput } from '../../types';
+import type { Locale, SubTMode, Unit, UserInput } from '../../types';
 import './LivePreview.css';
 
 export const LIVE_PREVIEW_COMPUTE_DEBOUNCE_MS = 600;
@@ -20,6 +20,7 @@ interface LivePreviewCopy {
   tabNsa: string;
   tabVdot: string;
   outputTabsLabel: string;
+  displayUnit: string;
   easySession: string;
   doubleEasySession: string;
   ctaButton: string;
@@ -42,6 +43,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Key sessions',
     tabVdot: 'VDOT Zones',
     outputTabsLabel: 'Live pace view',
+    displayUnit: 'Workout display unit',
     easySession: '{minutes} min easy',
     doubleEasySession: '{morning} + {afternoon} min easy',
     ctaButton: 'Open full 7-day plan & exports',
@@ -63,6 +65,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Sessioni chiave',
     tabVdot: 'Zone VDOT',
     outputTabsLabel: 'Vista ritmi live',
+    displayUnit: 'Unità di visualizzazione allenamento',
     easySession: '{minutes} min corsa lenta',
     doubleEasySession: '{morning} + {afternoon} min lenta',
     ctaButton: 'Apri il piano 7 giorni ed esportazioni',
@@ -84,6 +87,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Treinos principais',
     tabVdot: 'Zonas VDOT',
     outputTabsLabel: 'Visualização de ritmos',
+    displayUnit: 'Unidade de exibição do treino',
     easySession: '{minutes} min leve',
     doubleEasySession: '{morning} + {afternoon} min leve',
     ctaButton: 'Abrir plano de 7 dias e exportações',
@@ -106,6 +110,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Sesiones clave',
     tabVdot: 'Zonas VDOT',
     outputTabsLabel: 'Vista de ritmos en vivo',
+    displayUnit: 'Unidad de visualización del entrenamiento',
     easySession: '{minutes} min fácil',
     doubleEasySession: '{morning} + {afternoon} min fácil',
     ctaButton: 'Abrir plan de 7 días y descargas',
@@ -127,6 +132,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: '주요 훈련',
     tabVdot: 'VDOT 구역',
     outputTabsLabel: '실시간 페이스 보기',
+    displayUnit: '운동 표시 단위',
     easySession: '{minutes}분 이지',
     doubleEasySession: '{morning} + {afternoon}분 이지',
     ctaButton: '전체 7일 플랜 및 내보내기 열기',
@@ -148,6 +154,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Kerneinheiten',
     tabVdot: 'VDOT-Zonen',
     outputTabsLabel: 'Live-Pace-Ansicht',
+    displayUnit: 'Anzeigeeinheit für Training',
     easySession: '{minutes} min locker',
     doubleEasySession: '{morning} + {afternoon} min locker',
     ctaButton: 'Kompletten 7-Tage-Plan & Exporte öffnen',
@@ -169,6 +176,7 @@ const LIVE_PREVIEW_COPY: Record<Locale, LivePreviewCopy> = {
     tabNsa: 'Séances clés',
     tabVdot: 'Zones VDOT',
     outputTabsLabel: "Vue d'allures en direct",
+    displayUnit: "Unité d'affichage de l'entraînement",
     easySession: '{minutes} min facile',
     doubleEasySession: '{morning} + {afternoon} min facile',
     ctaButton: 'Ouvrir le plan 7 jours et exports',
@@ -192,6 +200,7 @@ export default function LivePreview({
   distanceLabel,
   validHours,
   onSubTModeChange,
+  onUnitChange,
   seoPage,
   submitting = false,
   onOpenFullPlan,
@@ -201,6 +210,7 @@ export default function LivePreview({
   distanceLabel: string;
   validHours: boolean;
   onSubTModeChange?: (mode: SubTMode) => void;
+  onUnitChange?: (unit: Unit) => void;
   seoPage?: string;
   submitting?: boolean;
   onOpenFullPlan?: () => void;
@@ -235,6 +245,7 @@ export default function LivePreview({
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
+  const displayUnitLabelId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const lastComputedKeyRef = useRef<string | null>(null);
   const [outputTab, setOutputTab] = useState<'nsa' | 'vdot'>('nsa');
@@ -395,71 +406,103 @@ export default function LivePreview({
           </div>
         </div>
         <div className="tf-output-head">
-          <h3 className="tf-output-title">
-            {outputTab === 'nsa' ? T.tabNsa : T.tabVdot}
-          </h3>
-          {outputTab === 'nsa' && (
-            <div
-              className="tf-vdot-subtabs"
-              role="group"
-              aria-label={t('schedule.subTModeAria')}
-            >
-              {(
-                [
-                  { value: 'time' as const, label: t('schedule.subTTime') },
-                  {
-                    value: 'distance' as const,
-                    label: t('schedule.subTDistance'),
-                  },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={activeSubTMode === opt.value}
-                  className={`tf-vdot-subtab ${
-                    activeSubTMode === opt.value ? 'is-active' : ''
-                  }`}
-                  onClick={() => handleSubTModeChange(opt.value)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {outputTab === 'vdot' && livePreview.vdot && (
-            <div className="tf-vdot-meta">
-              <span className="tf-vdot-pill">
-                VDOT <strong>{livePreview.vdot.vdot}</strong>
-              </span>
+          <div className="tf-output-title-row">
+            <h3 className="tf-output-title">
+              {outputTab === 'nsa' ? T.tabNsa : T.tabVdot}
+            </h3>
+            {outputTab === 'nsa' && (
               <div
                 className="tf-vdot-subtabs"
                 role="group"
-                aria-label={T.tabVdot}
+                aria-label={t('schedule.subTModeAria')}
               >
-                <button
-                  type="button"
-                  aria-pressed={vdotSubTab === 'training'}
-                  className={`tf-vdot-subtab ${
-                    vdotSubTab === 'training' ? 'is-active' : ''
-                  }`}
-                  onClick={() => handleVdotSubTabChange('training')}
-                >
-                  {T.vdotTraining}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={vdotSubTab === 'equivalent'}
-                  className={`tf-vdot-subtab ${
-                    vdotSubTab === 'equivalent' ? 'is-active' : ''
-                  }`}
-                  onClick={() => handleVdotSubTabChange('equivalent')}
-                >
-                  {T.vdotEquivalent}
-                </button>
+                {(
+                  [
+                    { value: 'time' as const, label: t('schedule.subTTime') },
+                    {
+                      value: 'distance' as const,
+                      label: t('schedule.subTDistance'),
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={activeSubTMode === opt.value}
+                    className={`tf-vdot-subtab ${
+                      activeSubTMode === opt.value ? 'is-active' : ''
+                    }`}
+                    onClick={() => handleSubTModeChange(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
+            )}
+            {outputTab === 'vdot' && livePreview.vdot && (
+              <div className="tf-vdot-meta">
+                <span className="tf-vdot-pill">
+                  VDOT <strong>{livePreview.vdot.vdot}</strong>
+                </span>
+                <div
+                  className="tf-vdot-subtabs"
+                  role="group"
+                  aria-label={T.tabVdot}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={vdotSubTab === 'training'}
+                    className={`tf-vdot-subtab ${
+                      vdotSubTab === 'training' ? 'is-active' : ''
+                    }`}
+                    onClick={() => handleVdotSubTabChange('training')}
+                  >
+                    {T.vdotTraining}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={vdotSubTab === 'equivalent'}
+                    className={`tf-vdot-subtab ${
+                      vdotSubTab === 'equivalent' ? 'is-active' : ''
+                    }`}
+                    onClick={() => handleVdotSubTabChange('equivalent')}
+                  >
+                    {T.vdotEquivalent}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="tf-output-display-unit">
+            <span
+              className="tf-output-display-unit-label"
+              id={displayUnitLabelId}
+            >
+              {T.displayUnit}
+            </span>
+            <div
+              className="unit-toggle tf-output-unit-toggle"
+              role="group"
+              aria-labelledby={displayUnitLabelId}
+            >
+              {(['km', 'mile'] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  aria-pressed={livePreview.unit === u}
+                  className={`unit-toggle-btn ${
+                    livePreview.unit === u ? 'is-active' : ''
+                  }`}
+                  onClick={() => {
+                    if (u === livePreview.unit) return;
+                    onUnitChange?.(u);
+                  }}
+                >
+                  {u === 'km' ? 'km' : 'mi'}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
         </div>
 
         <div
