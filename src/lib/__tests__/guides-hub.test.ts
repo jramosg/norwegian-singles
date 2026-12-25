@@ -164,15 +164,12 @@ describe('Guides Hub', () => {
     }
   });
 
-  it('has all 7 localized route files passing the matching locale prop', () => {
-    const pagesDir = resolve(process.cwd(), 'src/pages');
-
-    for (const locale of locales) {
-      const routePath = resolve(pagesDir, locale, 'guides.astro');
-      expect(existsSync(routePath), routePath).toBe(true);
-      const source = readFileSync(routePath, 'utf8');
-      expect(source).toContain(`<GuidesPage locale="${locale}" />`);
-    }
+  it('has a dynamic [locale]/guides.astro route reading locales and passing locale to GuidesPage', () => {
+    const routePath = resolve(process.cwd(), 'src/pages/[locale]/guides.astro');
+    expect(existsSync(routePath), routePath).toBe(true);
+    const source = readFileSync(routePath, 'utf8');
+    expect(source).toContain('locales');
+    expect(source).toContain('<GuidesPage locale={locale} />');
   });
 
   it('renders race pills in GuidesPage.astro as labeled lists with sr-only distance context', () => {

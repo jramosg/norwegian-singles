@@ -3,9 +3,13 @@ import AppLayout from '../../layouts/AppLayout.astro';
 import PlanViewer from '../../components/react/PlanViewer';
 import MethodologySection from '../../components/MethodologySection.astro';
 import PlanRevenue from '../../components/PlanRevenue.astro';
-import { useTranslations } from '../../i18n/ui';
+import { locales, useTranslations } from '../../i18n/ui';
 
-const locale = 'de';
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+
+const { locale } = Astro.params;
 const t = useTranslations(locale);
 ---
 

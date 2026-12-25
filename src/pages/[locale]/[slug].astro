@@ -1,0 +1,55 @@
+---
+import LandingPage from '../../components/LandingPage.astro';
+import RaceInputPage from '../../components/RaceInputPage.astro';
+import VdotPage from '../../components/VdotPage.astro';
+import { locales } from '../../i18n/ui';
+import {
+  createSeoStructuredData,
+  getSeoPages,
+  isVdotPage,
+} from '../../lib/seo-pages';
+import {
+  createRaceSeoStructuredData,
+  getRacePages,
+} from '../../lib/race-seo-pages';
+
+export function getStaticPaths() {
+  return locales.flatMap((locale) => {
+    const seoPages = getSeoPages(locale).map((page) => ({
+      params: { locale, slug: page.slug },
+      props: { page, racePage: null },
+    }));
+    const racePages = getRacePages(locale).map((page) => ({
+      params: { locale, slug: page.slug },
+      props: { page: null, racePage: page },
+    }));
+    return [...seoPages, ...racePages];
+  });
+}
+
+const { locale } = Astro.params;
+const { page, racePage } = Astro.props;
+const activePage = page || racePage!;
+const structuredData = racePage
+  ? createRaceSeoStructuredData(locale, racePage)
+  : createSeoStructuredData(locale, page!);
+---
+
+{page && isVdotPage(locale, page.slug) ? (
+  <VdotPage locale={locale} page={page} structuredData={structuredData} />
+) : racePage ? (
+  <RaceInputPage
+    locale={locale}
+    page={racePage}
+    structuredData={structuredData}
+  />
+) : (
+  <LandingPage
+    locale={locale}
+    title={activePage.title}
+    description={activePage.description}
+    seoHeading={activePage.h1}
+    seoIntro={activePage.intro}
+    structuredData={structuredData}
+  />
+)}
