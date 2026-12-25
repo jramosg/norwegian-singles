@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.astro';
 import Recommendations from './Recommendations.astro';
 import SupportCard from './SupportCard.astro';
 import RetestSignup from './RetestSignup.astro';
+import GearStrip from './GearStrip.astro';
 import VdotCalculator from './react/VdotCalculator';
 import { useTranslations } from '../i18n/ui';
 import { vdotCopy } from '../i18n/vdot-page';
@@ -92,6 +93,7 @@ const pageData = [
           placement="vdot-results-retest"
           planUrlSelector="[data-vdot-plan-link]"
         />
+        <GearStrip locale={locale} placement="vdot-results-gear" />
       </div>
     </div>
   </section>
@@ -263,7 +265,11 @@ const pageData = [
     </div>
   </section>
 
-  <Recommendations locale={locale} placement="vdot-bottom-recs" />
+  <Recommendations
+    locale={locale}
+    placement="vdot-bottom-recs"
+    topic="watches"
+  />
 
   <nav class="vp-related" aria-label={page.h1}>
     <div class="container">
