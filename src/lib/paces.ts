@@ -249,6 +249,181 @@ export function formatTime(totalSeconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+export const HR_MIN_BPM = 100;
+export const HR_MAX_BPM = 230;
+
+export type EffortZoneKey =
+  'easy' | 'rep10min' | 'rep6min' | 'rep3min' | 'marathonPace';
+
+export interface HeartRateCalibration {
+  maxHr?: number;
+  lthr?: number;
+}
+
+export interface EffortPercentRange {
+  min?: number;
+  max: number;
+}
+
+export interface EffortBpmRange {
+  min?: number;
+  max: number;
+  basis: 'maxHr' | 'lthr';
+}
+
+export interface EffortZoneGuidance {
+  zone: EffortZoneKey;
+  maxHrPct: EffortPercentRange;
+  lthrPct: EffortPercentRange;
+  rpe: string;
+  bpm?: EffortBpmRange;
+}
+
+interface ZoneDefinition {
+  maxHrPct: EffortPercentRange;
+  lthrPct: EffortPercentRange;
+  rpe: string;
+}
+
+const EFFORT_ZONES: Record<EffortZoneKey, ZoneDefinition> = {
+  easy: {
+    maxHrPct: { max: 70 },
+    lthrPct: { max: 80 },
+    rpe: '2–3',
+  },
+  rep10min: {
+    maxHrPct: { min: 82, max: 87 },
+    lthrPct: { min: 91, max: 95 },
+    rpe: '6',
+  },
+  rep6min: {
+    maxHrPct: { min: 85, max: 89 },
+    lthrPct: { min: 93, max: 97 },
+    rpe: '6.5',
+  },
+  rep3min: {
+    maxHrPct: { min: 87, max: 91 },
+    lthrPct: { min: 95, max: 99 },
+    rpe: '7',
+  },
+  marathonPace: {
+    maxHrPct: { min: 80, max: 85 },
+    lthrPct: { min: 88, max: 93 },
+    rpe: '5–6',
+  },
+};
+
+/**
+ * Parse and validate a heart rate value in BPM (100–230).
+ * Returns a rounded integer when valid, or undefined otherwise.
+ */
+export function parseHrBpm(
+  value: string | number | null | undefined,
+): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const num = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isFinite(num)) return undefined;
+  const rounded = Math.round(num);
+  if (rounded < HR_MIN_BPM || rounded > HR_MAX_BPM) return undefined;
+  return rounded;
+}
+
+/**
+ * Compute heart rate percentage ranges, RPE cues, and optional calibrated BPM
+ * targets for a Norwegian Singles effort zone.
+ */
+export function getEffortZoneGuidance(
+  zone: EffortZoneKey,
+  calibration?: HeartRateCalibration,
+): EffortZoneGuidance {
+  const def = EFFORT_ZONES[zone];
+  const validMaxHr = parseHrBpm(calibration?.maxHr);
+  const validLthr = parseHrBpm(calibration?.lthr);
+
+  let bpm: EffortBpmRange | undefined;
+  if (validMaxHr !== undefined) {
+    bpm = {
+      min:
+        def.maxHrPct.min !== undefined
+          ? Math.round((validMaxHr * def.maxHrPct.min) / 100)
+          : undefined,
+      max: Math.round((validMaxHr * def.maxHrPct.max) / 100),
+      basis: 'maxHr',
+    };
+  } else if (validLthr !== undefined) {
+    bpm = {
+      min:
+        def.lthrPct.min !== undefined
+          ? Math.round((validLthr * def.lthrPct.min) / 100)
+          : undefined,
+      max: Math.round((validLthr * def.lthrPct.max) / 100),
+      basis: 'lthr',
+    };
+  }
+
+  return {
+    zone,
+    maxHrPct: def.maxHrPct,
+    lthrPct: def.lthrPct,
+    rpe: def.rpe,
+    bpm,
+  };
+}
+
+/**
+ * Format a compact single-line effort cue string, e.g.:
+ * - Uncalibrated easy: "<=70% HRmax · RPE 2–3"
+ * - Calibrated easy (190 maxHr): "<=133 bpm · <=70% HRmax · RPE 2–3"
+ * - Calibrated 10-min rep (190 maxHr): "156–165 bpm · 82–87% HRmax · RPE 6"
+ */
+export function formatEffortCue(
+  guidance: EffortZoneGuidance,
+  labels: {
+    hrMax?: string;
+    lthr?: string;
+    bpm?: string;
+    rpe?: string;
+  } = {},
+): string {
+  const hrMaxLabel = labels.hrMax ?? 'HRmax';
+  const lthrLabel = labels.lthr ?? 'LTHR';
+  const bpmLabel = labels.bpm ?? 'bpm';
+  const rpeLabel = labels.rpe ?? 'RPE';
+
+  const parts: string[] = [];
+
+  if (guidance.bpm) {
+    const bpmText =
+      guidance.bpm.min !== undefined
+        ? `${guidance.bpm.min}–${guidance.bpm.max} ${bpmLabel}`
+        : `<=${guidance.bpm.max} ${bpmLabel}`;
+    parts.push(bpmText);
+
+    if (guidance.bpm.basis === 'lthr') {
+      const pctText =
+        guidance.lthrPct.min !== undefined
+          ? `${guidance.lthrPct.min}–${guidance.lthrPct.max}% ${lthrLabel}`
+          : `<=${guidance.lthrPct.max}% ${lthrLabel}`;
+      parts.push(pctText);
+    } else {
+      const pctText =
+        guidance.maxHrPct.min !== undefined
+          ? `${guidance.maxHrPct.min}–${guidance.maxHrPct.max}% ${hrMaxLabel}`
+          : `<=${guidance.maxHrPct.max}% ${hrMaxLabel}`;
+      parts.push(pctText);
+    }
+  } else {
+    const pctText =
+      guidance.maxHrPct.min !== undefined
+        ? `${guidance.maxHrPct.min}–${guidance.maxHrPct.max}% ${hrMaxLabel}`
+        : `<=${guidance.maxHrPct.max}% ${hrMaxLabel}`;
+    parts.push(pctText);
+  }
+
+  parts.push(`${rpeLabel} ${guidance.rpe}`);
+  return parts.join(' · ');
+}
+
 /**
  * Convert a mm:ss pace string between km and mile units using KM_PER_MILE.
  * Returns the original string unchanged when units match or the input is empty/unparseable.
