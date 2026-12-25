@@ -9,7 +9,13 @@ import {
   formatVolumePercent,
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
-import PlanViewer, { WeeklySummaryBar } from '../PlanViewer';
+import { encodePlanInput } from '../../../lib/plan-url';
+import PlanViewer, {
+  PlanShareStatus,
+  WeeklySummaryBar,
+  buildCanonicalPlanUrl,
+  buildPostPrintShareStatus,
+} from '../PlanViewer';
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
 
@@ -106,4 +112,85 @@ describe('PlanViewer summary bar', () => {
     );
     expect(html).not.toContain('pv-summary-bar-easy');
   });
+});
+
+describe('PlanViewer print attribution footer and post-print support status', () => {
+  it.each(ALL_LOCALES)(
+    'renders localized print-only attribution footer with canonical plan URL and support link for %s',
+    (locale) => {
+      const html = renderToStaticMarkup(
+        createElement(PlanViewer, { locale, initialPlan: samplePlan }),
+      );
+      const t = useTranslations(locale);
+      const expectedQuery = encodePlanInput({
+        ...samplePlan.input,
+        unit: samplePlan.input.unit,
+      });
+      const expectedUrl = `norwegian-singles.app/${locale}/plan/?${expectedQuery}`;
+
+      expect(html).toContain('<footer class="pv-print-footer">');
+      expect(html).toContain('<strong>norwegian-singles.app</strong>');
+      expect(html).toContain(t('print.footerTagline'));
+      expect(html).toContain(t('print.supportLabel'));
+      expect(html).toContain('<strong>buymeacoffee.com/jramosg</strong>');
+      expect(html).toContain(t('print.retestLabel'));
+      expect(html).toContain(
+        `<span class="pv-print-footer-url">${expectedUrl.replaceAll('&', '&amp;')}</span>`,
+      );
+
+      // Hidden on screen, revealed in print with page-break protection and URL wrapping.
+      expect(html).toMatch(/\.pv-print-footer\s*\{\s*display:\s*none;\s*\}/);
+      expect(html).toMatch(
+        /@media print\s*\{[\s\S]*?\.pv-share-status-wrap[\s\S]*?display:\s*none;[\s\S]*?\.pv-print-footer\s*\{[^}]*display:\s*block;[^}]*break-inside:\s*avoid;[^}]*page-break-inside:\s*avoid;/,
+      );
+      expect(html).toMatch(
+        /\.pv-print-footer-url\s*\{[^}]*overflow-wrap:\s*anywhere;/,
+      );
+    },
+  );
+
+  it('builds a canonical plan URL from encodePlanInput without dev origins or transient hashes', () => {
+    const complexPlan = createPlan({
+      raceDistance: 'custom',
+      customDistance: 15,
+      customDistanceUnit: 'km',
+      raceTime: '1:02:30',
+      weeklyHours: 7.5,
+      unit: 'mile',
+      marathonDate: '2026-10-18',
+      marathonWeeks: 15,
+    });
+    const url = buildCanonicalPlanUrl('de', complexPlan.input, 'mile');
+
+    expect(url).toMatch(/^norwegian-singles\.app\/de\/plan\/\?/);
+    expect(url).toContain('d=custom');
+    expect(url).toContain('cd=15');
+    expect(url).toContain('m=2026-10-18');
+    expect(url).toContain('mw=15');
+    expect(url).toContain('u=mile');
+    expect(url).not.toContain('localhost');
+    expect(url).not.toContain('#truelabs');
+  });
+
+  it.each(ALL_LOCALES)(
+    'renders post-print gratitude and Buy Me a Coffee link with monetization attributes for %s',
+    (locale) => {
+      const t = useTranslations(locale);
+      const status = buildPostPrintShareStatus(locale);
+      const html = renderToStaticMarkup(
+        createElement(PlanShareStatus, { status }),
+      );
+
+      expect(status.tone).toBe('success');
+      expect(status.message).toBe(t('print.statusThanks'));
+      expect(html).toContain('class="pv-share-status-wrap"');
+      expect(html).toContain('role="status"');
+      expect(html).toContain(t('print.statusThanks'));
+      expect(html).toContain('href="https://buymeacoffee.com/jramosg"');
+      expect(html).toContain('data-monetization="support"');
+      expect(html).toContain('data-placement="plan-print"');
+      expect(html).toContain('data-item="buy-me-a-coffee"');
+      expect(html).toContain(`>${t('support.floatingButton')}</a>`);
+    },
+  );
 });

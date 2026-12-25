@@ -204,6 +204,33 @@ it('provides localized marathon.print labels for all seven locales', () => {
   }
 });
 
+describe('print attribution and post-print status localization across all 7 locales', () => {
+  const printKeys = [
+    'print.footerTagline',
+    'print.retestLabel',
+    'print.supportLabel',
+    'print.statusThanks',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty localized print attribution and status strings for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of printKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+        if (locale !== 'en') {
+          expect(translations[key], `${locale}:${key}`).not.toBe(english[key]);
+        }
+      }
+    },
+  );
+});
+
 describe('untranslated English fallback guard', () => {
   const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
 

@@ -16,6 +16,8 @@ import type {
   WeekStart,
   DisplayMode,
   PaceRange,
+  Unit,
+  UserInput,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -195,9 +197,73 @@ const SHORT_DAY_KEYS: TranslationKey[] = [
   'day.sat',
   'day.sun',
 ];
-interface ShareStatus {
+export interface ShareStatusLink {
+  href: string;
+  label: string;
+  monetization: string;
+  placement: string;
+  item: string;
+}
+
+export interface ShareStatus {
   message: string;
   tone: 'success' | 'error';
+  link?: ShareStatusLink;
+}
+
+const CANONICAL_HOST = 'norwegian-singles.app';
+const SUPPORT_URL = 'https://buymeacoffee.com/jramosg';
+const SUPPORT_DISPLAY_URL = 'buymeacoffee.com/jramosg';
+
+export function buildCanonicalPlanUrl(
+  locale: Locale,
+  input: UserInput,
+  unit: Unit,
+): string {
+  const query = encodePlanInput({ ...input, unit });
+  return query
+    ? `${CANONICAL_HOST}/${locale}/plan/?${query}`
+    : `${CANONICAL_HOST}/${locale}/plan/`;
+}
+
+export function buildPostPrintShareStatus(locale: Locale): ShareStatus {
+  const t = useTranslations(locale);
+  return {
+    message: t('print.statusThanks'),
+    tone: 'success',
+    link: {
+      href: SUPPORT_URL,
+      label: t('support.floatingButton'),
+      monetization: 'support',
+      placement: 'plan-print',
+      item: 'buy-me-a-coffee',
+    },
+  };
+}
+
+export function PlanShareStatus({ status }: { status: ShareStatus | null }) {
+  return (
+    <div className="pv-share-status-wrap" role="status" aria-live="polite">
+      {status && (
+        <p className={`pv-share-status pv-share-status--${status.tone}`}>
+          <span>{status.message}</span>
+          {status.link && (
+            <a
+              className="pv-share-status-link"
+              href={status.link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization={status.link.monetization}
+              data-placement={status.link.placement}
+              data-item={status.link.item}
+            >
+              {status.link.label}
+            </a>
+          )}
+        </p>
+      )}
+    </div>
+  );
 }
 
 const PLAN_VIEWER_TEXT: Record<
@@ -599,15 +665,16 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const showShareStatus = (
     message: string,
     tone: ShareStatus['tone'],
+    options?: { link?: ShareStatusLink; durationMs?: number },
   ): void => {
     if (statusTimerRef.current !== null) {
       window.clearTimeout(statusTimerRef.current);
     }
-    setShareStatus({ message, tone });
+    setShareStatus({ message, tone, link: options?.link });
     statusTimerRef.current = window.setTimeout(() => {
       setShareStatus(null);
       statusTimerRef.current = null;
-    }, 3500);
+    }, options?.durationMs ?? 3500);
   };
 
   useEffect(() => {
@@ -918,6 +985,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weeklyHours: plan?.input.weeklyHours,
     });
     window.print();
+    const postPrintStatus = buildPostPrintShareStatus(locale);
+    showShareStatus(postPrintStatus.message, postPrintStatus.tone, {
+      link: postPrintStatus.link,
+      durationMs: 8000,
+    });
   };
 
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
@@ -1405,13 +1477,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       </div>
 
       {/* Share status feedback */}
-      <div className="pv-share-status-wrap" role="status" aria-live="polite">
-        {shareStatus && (
-          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
-            {shareStatus.message}
-          </p>
-        )}
-      </div>
+      <PlanShareStatus status={shareStatus} />
       {/* Inline Plan Editor */}
       {editing && (
         <section
@@ -2043,6 +2109,20 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         </div>
       )}
 
+      {/* Print-only attribution footer */}
+      <footer className="pv-print-footer">
+        <p className="pv-print-footer-row">
+          <strong>{CANONICAL_HOST}</strong> · {t('print.footerTagline')} ·{' '}
+          {t('print.supportLabel')}: <strong>{SUPPORT_DISPLAY_URL}</strong>
+        </p>
+        <p className="pv-print-footer-row">
+          {t('print.retestLabel')}:{' '}
+          <span className="pv-print-footer-url">
+            {buildCanonicalPlanUrl(locale, input, unit)}
+          </span>
+        </p>
+      </footer>
+
       <style>{`
         .pv { max-width: 780px; margin: 0 auto; }
         .pv-recovery-banner {
@@ -2132,7 +2212,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-share-status-wrap { margin-bottom: 0; }
         .pv-share-status {
           display: inline-flex;
+          flex-wrap: wrap;
           align-items: center;
+          gap: var(--space-2);
           margin: calc(-1 * var(--space-3)) 0 var(--space-4);
           padding: var(--space-2) var(--space-3);
           font-size: var(--text-xs);
@@ -2142,6 +2224,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           border-radius: var(--radius-md);
           box-shadow: var(--shadow-sm);
         }
+        .pv-share-status-link {
+          color: inherit;
+          font-weight: var(--font-bold);
+          text-decoration: underline;
+          text-underline-offset: 2px;
+          white-space: nowrap;
+        }
+        .pv-print-footer { display: none; }
         .pv-share-status--success {
           color: var(--color-easy);
           border-color: rgba(46, 107, 90, 0.35);
@@ -2650,8 +2740,27 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           .pv { max-width: none; margin: 0; }
           .pv-header { margin-bottom: var(--space-4); }
           .pv-header-actions,
+          .pv-share-status-wrap,
           .pv-tabs,
           .pv-schedule-toolbar, .pv-drag-handle, .pv-day-action, .pv-next { display: none; }
+          .pv-print-footer {
+            display: block;
+            margin-top: var(--space-6);
+            padding-top: var(--space-3);
+            border-top: 1px solid var(--color-border);
+            font-size: 11px;
+            line-height: 1.45;
+            color: #374151;
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .pv-print-footer-row { margin: 0; }
+          .pv-print-footer-row + .pv-print-footer-row { margin-top: 2px; }
+          .pv-print-footer-url {
+            font-family: var(--font-mono);
+            overflow-wrap: anywhere;
+            word-break: break-word;
+          }
           .pv-day {
             grid-template-columns: 110px 1fr;
             gap: var(--space-4);
