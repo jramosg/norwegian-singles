@@ -3201,7 +3201,7 @@ function MarathonBuildTab({
                     {copy.weekHoursPill(weekHours)}
                   </span>
                   <span className="mb-week-dates">
-                    {fmt(weekStartDate)} – {fmt(weekEnd)}
+                    {fmt(weekStartDate)} - {fmt(weekEnd)}
                   </span>
                   <span className="mb-week-chevron">{isOpen ? '▲' : '▼'}</span>
                 </div>

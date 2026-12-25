@@ -523,7 +523,7 @@ export const ui = {
     'form.time10K': 'Tempo attuale sui 10 km',
     'form.timePlaceholder': 'mm:ss',
     'form.timeHint':
-      'Inserisci almeno un tempo sui 5 o 10 km. Stimeremo automaticamente l’altro.',
+      "Inserisci almeno un tempo sui 5 o 10 km. Stimeremo automaticamente l'altro.",
     'form.trainingDays': 'Giorni di allenamento',
     'form.trainingDaysHint':
       'Consigliamo 5–6 giorni per ottenere i migliori risultati',
@@ -640,7 +640,7 @@ export const ui = {
     'method.principle1.title': 'Il margine sotto soglia',
     'method.principle1.desc':
       'Corri le sedute principali sotto soglia. Mantienile intorno al 20–25% del volume settimanale.',
-    'method.principle2.title': 'Mai fino all’esaurimento',
+    'method.principle2.title': "Mai fino all'esaurimento",
     'method.principle2.desc':
       'Usa ritmi che puoi ripetere settimana dopo settimana. Finisci con un margine di energie.',
     'method.principle3.title': 'Recuperi brevi',
@@ -666,7 +666,7 @@ export const ui = {
     'footer.dev': 'Sviluppato da',
     'footer.support': 'Sostieni il progetto',
     'footer.supportTagline':
-      'Aiuta a finanziare nuove funzioni, come l’invio all’orologio e la stampa del calendario.',
+      "Aiuta a finanziare nuove funzioni, come l'invio all'orologio e la stampa del calendario.",
     'support.floatingMessage':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
     'support.floatingButton': 'Offrimi un caffè',
@@ -679,9 +679,9 @@ export const ui = {
       'Calcolatore Norwegian Singles gratuito: ritmi sotto soglia da un risultato sui 5 o 10 km, piani da 4,5 a 9 ore settimanali e preparazione alla maratona di 15 settimane.',
 
     // SEO Content Section
-    'seo.content.h2': 'Cos’è il Norwegian Singles Method?',
+    'seo.content.h2': "Cos'è il Norwegian Singles Method?",
     'seo.content.intro':
-      'Il <strong>Norwegian Singles Approach (NSA)</strong>, noto anche come <strong>Norwegian Singles Method (NSM)</strong>, applica i principi norvegesi dell’allenamento sotto soglia a <strong>una sola seduta al giorno</strong>, rendendoli accessibili ai corridori amatoriali.',
+      "Il <strong>Norwegian Singles Approach (NSA)</strong>, noto anche come <strong>Norwegian Singles Method (NSM)</strong>, applica i principi norvegesi dell'allenamento sotto soglia a <strong>una sola seduta al giorno</strong>, rendendoli accessibili ai corridori amatoriali.",
     'seo.content.doubleThreshold.title':
       'Dalla doppia soglia al Norwegian Singles',
     'seo.content.doubleThreshold.text':
@@ -703,7 +703,7 @@ export const ui = {
     'seo.content.marathon.title':
       'Preparazione alla maratona: programma di 15 settimane',
     'seo.content.marathon.text':
-      'Per chi prepara una maratona, questa app genera un <strong>programma di 15 settimane</strong> con lunghi progressivi, gare di preparazione e <strong>sedute specifiche al ritmo maratona</strong> nelle ultime settimane. Inserisci la data della maratona per creare l’intero percorso fino alla gara.',
+      "Per chi prepara una maratona, questa app genera un <strong>programma di 15 settimane</strong> con lunghi progressivi, gare di preparazione e <strong>sedute specifiche al ritmo maratona</strong> nelle ultime settimane. Inserisci la data della maratona per creare l'intero percorso fino alla gara.",
     'seo.content.whoIsItFor.title': 'A chi è rivolto?',
     'seo.content.whoIsItFor.text':
       'Il NSM si adatta a molti livelli, dai 5 km in 30 minuti agli atleti sotto i 15 minuti. Le tabelle coprono tempi sui 5 km da 15:00 a 30:00. Puoi usare la stessa struttura per i tuoi primi 10 km o per un personale in maratona.',

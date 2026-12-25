@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import LivePreview from '../LivePreview';
 import TrainingForm from '../TrainingForm';
 import { locales, useTranslations } from '../../../i18n/ui';
@@ -53,6 +53,7 @@ describe('LivePreview footer CTA and support cue', () => {
           distanceLabel: '5K',
           validHours: true,
           seoPage: `/${locale}/`,
+          onUnitChange: vi.fn(),
         }),
       );
 
@@ -87,6 +88,7 @@ describe('LivePreview footer CTA and support cue', () => {
           distanceLabel: '5K',
           validHours: true,
           seoPage: `/${locale}/`,
+          onUnitChange: vi.fn(),
         }),
       );
 
