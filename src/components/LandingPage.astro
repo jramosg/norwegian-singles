@@ -6,7 +6,6 @@ import MethodologySection from './MethodologySection.astro';
 import Recommendations from './Recommendations.astro';
 import ThresholdChart from './ThresholdChart.astro';
 import RetestSignup from './RetestSignup.astro';
-import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
 import { useTranslations } from '../i18n/ui';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
@@ -1231,7 +1230,6 @@ const sessionShapes = [
         locale={locale}
         placement={isSeoLanding ? 'seo-article' : 'homepage'}
       />
-      <SupportCard locale={locale} placement="landing" />
     </div>
 
     <Recommendations locale={locale} />

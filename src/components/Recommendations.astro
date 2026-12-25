@@ -6,7 +6,12 @@
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import {
+  amazonDisclosure,
+  books,
+  gear,
+  hasAmazonStorefront,
+} from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -18,6 +23,7 @@ interface Props {
 }
 
 const { locale, placement = 'landing' } = Astro.props;
+const showAmazon = hasAmazonStorefront(locale);
 const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
 const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
 
@@ -29,10 +35,6 @@ const copy = {
     cta: 'Check price on Amazon',
     kindle: 'Kindle edition',
     paid: 'Paid link',
-    disclosure:
-      'As an Amazon Associate I earn from qualifying purchases. You pay the same price.',
-    supportPrompt: 'Prefer to support the free calculator directly?',
-    supportCta: 'Support the project',
     gear: {
       'polar-h10': {
         badge: 'Most accurate',
@@ -91,10 +93,6 @@ const copy = {
     cta: 'Vedi il prezzo su Amazon',
     kindle: 'Edizione Kindle',
     paid: 'Link pubblicitario',
-    disclosure:
-      'In qualità di Affiliato Amazon ricevo un guadagno dagli acquisti idonei. Per te il prezzo non cambia.',
-    supportPrompt: 'Preferisci sostenere direttamente il calcolatore gratuito?',
-    supportCta: 'Sostieni il progetto',
     gear: {
       'polar-h10': {
         badge: 'Il più preciso',
@@ -152,10 +150,6 @@ const copy = {
     cta: 'Ver preço na Amazon',
     kindle: 'Edição Kindle',
     paid: 'Link de afiliado',
-    disclosure:
-      'Como associado da Amazon, recebo por compras qualificadas. Você paga o mesmo preço.',
-    supportPrompt: 'Prefere apoiar diretamente a calculadora gratuita?',
-    supportCta: 'Apoie o projeto',
     gear: {
       'polar-h10': {
         badge: 'O mais preciso',
@@ -213,10 +207,6 @@ const copy = {
     cta: 'Consultar precio en Amazon',
     kindle: 'Edición Kindle',
     paid: 'Enlace remunerado',
-    disclosure:
-      'Como afiliado de Amazon, obtengo ingresos por compras que cumplen los requisitos. Tú pagas el mismo precio.',
-    supportPrompt: '¿Prefieres apoyar directamente la calculadora gratuita?',
-    supportCta: 'Apoyar el proyecto',
     gear: {
       'polar-h10': {
         badge: 'El más preciso',
@@ -274,10 +264,6 @@ const copy = {
     cta: 'Amazon에서 가격 확인',
     kindle: '킨들 에디션',
     paid: '유료 링크',
-    disclosure:
-      'Amazon Associates 활동을 통해 적격 구매에서 수수료를 받을 수 있으며 구매 가격은 동일합니다.',
-    supportPrompt: '무료 계산기를 직접 후원하고 싶으신가요?',
-    supportCta: '프로젝트 후원',
     gear: {
       'polar-h10': {
         badge: '가장 정확함',
@@ -333,10 +319,6 @@ const copy = {
     cta: 'Preis bei Amazon prüfen',
     kindle: 'Kindle-Ausgabe',
     paid: 'Bezahlter Link',
-    disclosure:
-      'Als Amazon-Partner verdiene ich an qualifizierten Verkäufen. Du zahlst denselben Preis.',
-    supportPrompt: 'Möchtest du den kostenlosen Rechner direkt unterstützen?',
-    supportCta: 'Projekt unterstützen',
     gear: {
       'polar-h10': {
         badge: 'Am genauesten',
@@ -395,10 +377,6 @@ const copy = {
     cta: 'Voir le prix sur Amazon',
     kindle: 'Édition Kindle',
     paid: 'Lien rémunéré',
-    disclosure:
-      'En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises. Le prix reste identique pour toi.',
-    supportPrompt: 'Tu préfères soutenir directement le calculateur gratuit ?',
-    supportCta: 'Soutenir le projet',
     gear: {
       'polar-h10': {
         badge: 'Le plus précis',
@@ -452,7 +430,7 @@ const copy = {
 }[locale];
 ---
 
-<section
+{showAmazon && <section
   class:list={[
     'recs-section',
     'section',
@@ -555,28 +533,10 @@ const copy = {
 
     <p class="recs-affiliate">
       <Icon name="book-open" size={13} />
-      {copy.disclosure}
+      {amazonDisclosure[locale]}
     </p>
-
-    <div
-      class="recs-support"
-      data-monetization-block="recommendations-support"
-      data-placement={`books-${placement}`}
-    >
-      <span>{copy.supportPrompt}</span>
-      <a
-        href="https://buymeacoffee.com/jramosg"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-monetization="support"
-        data-placement={`books-${placement}`}
-        data-item="buy-me-a-coffee"
-      >
-        {copy.supportCta}
-      </a>
-    </div>
   </div>
-</section>
+</section>}
 
 <style>
   .recs-section {
@@ -793,26 +753,6 @@ const copy = {
   .recs-affiliate :global(svg) {
     flex-shrink: 0;
     margin-top: 0.15rem;
-  }
-
-  .recs-support {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2) var(--space-4);
-    margin-top: var(--space-6);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .recs-support a {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-weight: var(--font-bold);
   }
 
   @media (max-width: 460px) {
