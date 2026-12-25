@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   convertDistanceString,
   convertPaceString,
+  formatDistance,
   formatPace,
   formatPaceRange,
   formatSpeed,
@@ -15,6 +16,29 @@ import {
   paceToSpeed,
   parseTime,
 } from '../paces';
+
+describe('formatDistance', () => {
+  it('formats distances in km and m when unit is km', () => {
+    expect(formatDistance(400, 'km')).toBe('400 m');
+    expect(formatDistance(1000, 'km')).toBe('1 km');
+    expect(formatDistance(1600, 'km')).toBe('1.6 km');
+    expect(formatDistance(3200, 'km')).toBe('3.2 km');
+    expect(formatDistance(5000, 'km')).toBe('5 km');
+    expect(formatDistance(10000, 'km')).toBe('10 km');
+  });
+
+  it('converts and formats distances in miles when unit is mile', () => {
+    expect(formatDistance(400, 'mile')).toBe('0.25 mi');
+    expect(formatDistance(1000, 'mile')).toBe('0.62 mi');
+    expect(formatDistance(1600, 'mile')).toBe('1 mi');
+    expect(formatDistance(2000, 'mile')).toBe('1.2 mi');
+    expect(formatDistance(3000, 'mile')).toBe('1.9 mi');
+    expect(formatDistance(3200, 'mile')).toBe('2 mi');
+    expect(formatDistance(5000, 'mile')).toBe('3.1 mi');
+    expect(formatDistance(8000, 'mile')).toBe('5 mi');
+    expect(formatDistance(10000, 'mile')).toBe('6.2 mi');
+  });
+});
 
 describe('formatPace', () => {
   it('formats seconds per km as mm:ss', () => {

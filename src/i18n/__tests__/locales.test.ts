@@ -12,32 +12,84 @@ import {
   t,
   ui,
 } from '../ui';
+import { appUi, appUiEn } from '../app-ui';
+import {
+  MARATHON_BUILD_KEYS,
+  localizeMarathonBuildText,
+  marathonBuildCopy,
+} from '../marathon-build';
+import { MARATHON_BUILD } from '../../lib/marathon-build';
 import {
   getAlternateSeoPath,
   getSeoPageByEnglishSlug,
   getSeoPages,
 } from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
+import type { Locale } from '../../types';
 import { vdotCopy } from '../vdot-page';
 
+const nonEnglishLocales = locales.filter(
+  (locale): locale is Exclude<Locale, 'en'> => locale !== 'en',
+);
 const addedLocales = ['it', 'pt-BR'] as const;
 
 function placeholders(text: string): string[] {
   return [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 }
 
-describe.each(addedLocales)('%s language coverage', (locale) => {
-  it('provides every UI key and preserves interpolation placeholders', () => {
-    const translations = getTranslations(locale) as Record<string, string>;
-    expect(Object.keys(translations).sort()).toEqual(Object.keys(ui.en).sort());
-    for (const [key, english] of Object.entries(ui.en)) {
-      expect(translations[key].trim(), key).not.toBe('');
-      expect(placeholders(translations[key]), key).toEqual(
-        placeholders(english),
+describe.each(nonEnglishLocales)(
+  '%s UI and marathon build coverage',
+  (locale) => {
+    it('provides every UI key with non-empty strings and preserves interpolation placeholders', () => {
+      const translations = getTranslations(locale);
+      expect(Object.keys(translations).sort()).toEqual(
+        Object.keys(ui.en).sort(),
       );
-    }
-  });
+      for (const [key, english] of Object.entries(ui.en)) {
+        const localized = translations[key as keyof typeof ui.en];
+        expect(localized.trim(), key).not.toBe('');
+        expect(placeholders(localized), key).toEqual(placeholders(english));
+      }
+    });
 
+    it('provides every appUi key with non-empty strings and matching placeholders', () => {
+      const localizedAppUi = appUi[locale];
+      expect(Object.keys(localizedAppUi).sort()).toEqual(
+        Object.keys(appUiEn).sort(),
+      );
+      for (const [key, english] of Object.entries(appUiEn)) {
+        const localized = localizedAppUi[key as keyof typeof appUiEn];
+        expect(localized.trim(), key).not.toBe('');
+        expect(placeholders(localized), key).toEqual(placeholders(english));
+      }
+    });
+
+    it('provides complete, non-empty marathon build translations for every week label, race, and pace note', () => {
+      const copy = marathonBuildCopy[locale];
+      expect(Object.keys(copy).sort()).toEqual([...MARATHON_BUILD_KEYS].sort());
+      for (const key of MARATHON_BUILD_KEYS) {
+        expect(copy[key].trim(), key).not.toBe('');
+        expect(localizeMarathonBuildText(key, locale)).toBe(copy[key]);
+      }
+
+      const planTexts = new Set<string>();
+      for (const week of MARATHON_BUILD) {
+        planTexts.add(week.label);
+        for (const day of week.days) {
+          if (day.kind === 'race') planTexts.add(day.raceName);
+          if (day.kind === 'marathon_specific' && day.paceNote) {
+            planTexts.add(day.paceNote);
+          }
+        }
+      }
+      for (const text of planTexts) {
+        expect(copy[text as keyof typeof copy]?.trim(), text).toBeTruthy();
+      }
+    });
+  },
+);
+
+describe.each(addedLocales)('%s SEO page coverage', (locale) => {
   it('maps every guide and race page to and from all supported languages', () => {
     const localizedPages = [...getSeoPages(locale), ...getRacePages(locale)];
     expect(localizedPages).toHaveLength(
@@ -219,6 +271,7 @@ describe('untranslated English fallback guard', () => {
     'unit.mile',
     'plan.unitKmh',
     'plan.unitMph',
+    'plan.mpShort',
     'distance.5K',
     'distance.10K',
     'schedule.subTMode',

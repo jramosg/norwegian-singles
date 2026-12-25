@@ -13,6 +13,29 @@ export const SUB_T_PACE_BAND_SEC_PER_KM = 3;
 export const EASY_PACE_BAND_SEC_PER_KM = 20;
 
 /**
+ * Format a distance in metres using the runner's preferred unit ('km' or 'mile').
+ * In km mode, distances under 1000 m render in metres and >= 1000 m in km.
+ * In mile mode, distances convert via KM_PER_MILE and render cleanly in mi.
+ */
+export function formatDistance(
+  distanceM: number,
+  unit: 'km' | 'mile' = 'km',
+): string {
+  if (unit === 'mile') {
+    const miles = distanceM / (KM_PER_MILE * 1000);
+    const rounded =
+      miles >= 0.95
+        ? Math.round(miles * 10) / 10
+        : Math.round(miles * 100) / 100;
+    return `${rounded} mi`;
+  }
+
+  if (distanceM < 1000) return `${distanceM} m`;
+  const km = Math.round((distanceM / 1000) * 100) / 100;
+  return `${km} km`;
+}
+
+/**
  * Format seconds-per-km as a mm:ss string.
  * Pass unit='mile' to convert to min/mile before formatting.
  */
