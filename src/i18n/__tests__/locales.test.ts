@@ -204,6 +204,23 @@ it('provides localized marathon.print labels for all seven locales', () => {
   }
 });
 
+describe('progress and training log localization across all 7 locales', () => {
+  const progressKeys = Object.keys(ui.en).filter((k) =>
+    k.startsWith('progress.'),
+  );
+
+  it.each(locales)('localizes all progress.* keys for %s', (locale) => {
+    const translations = getTranslations(locale) as Record<string, string>;
+    for (const key of progressKeys) {
+      const value = translations[key];
+      expect(value?.trim(), `${locale}:${key}`).toBeTruthy();
+      expect(placeholders(value), `${locale}:${key}`).toEqual(
+        placeholders((ui.en as Record<string, string>)[key]),
+      );
+    }
+  });
+});
+
 describe('untranslated English fallback guard', () => {
   const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
 
@@ -215,6 +232,7 @@ describe('untranslated English fallback guard', () => {
     'export.downloadZwoZip',
     'plan.summarySubTShare',
     'form.timePlaceholder',
+    'progress.retestTimePlaceholder',
     'unit.km',
     'unit.mile',
     'plan.unitKmh',
@@ -259,6 +277,7 @@ describe('untranslated English fallback guard', () => {
       'race.type',
       'intervals.type',
       'intervals.structure',
+      'progress.colDate',
       'schedule.subTDistance',
     ]),
     it: new Set([

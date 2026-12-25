@@ -10,6 +10,7 @@ import type {
   SavedPlan,
   Locale,
   TrainingPaces,
+  WorkoutLog,
   RunDays,
   LongRunDay,
   SubTMode,
@@ -28,6 +29,7 @@ import {
   localizeMarathonBuildText,
 } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
+import ProgressTab from './ProgressTab';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import {
   isTrueLabsPreview,
@@ -38,6 +40,14 @@ import {
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import {
+  getIsoWeekKey,
+  getMarathonWeekAdherence,
+  getWeekAdherence,
+  inputsMatch,
+  toggleMarathonWorkout,
+  toggleWeekWorkout,
+} from '../../lib/training-log';
 import { applyUnitToPlan } from '../../lib/form-defaults';
 import TrainingForm from './TrainingForm';
 import {
@@ -568,12 +578,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [unit, setUnit] = useState<'km' | 'mile'>(
     initialPlan?.input.unit ?? 'km',
   );
-  const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
-    'week',
-  );
+  const [tab, setTab] = useState<
+    'week' | 'paces' | 'taper' | 'progress' | 'marathon'
+  >('week');
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
@@ -586,7 +597,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const tabIdPrefix = useId();
   const tabRefs = useRef<
     Partial<
-      Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
+      Record<
+        'week' | 'paces' | 'taper' | 'progress' | 'marathon',
+        HTMLButtonElement | null
+      >
     >
   >({});
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
@@ -632,10 +646,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
-    // back to the locally cached plan.
+    // back to the locally cached plan. Preserve local history when the URL
+    // matches the saved plan.
     const params = new URLSearchParams(window.location.search);
     const hasPlanParams = PLAN_QUERY_KEYS.some((key) => params.has(key));
     const fromUrl = decodePlanInput(params);
+    const loaded = loadPlanWithStatus();
+    const existing = loaded.plan;
 
     let saved: SavedPlan | null = null;
     let urlSucceeded = false;
@@ -643,20 +660,48 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     let droppedInvalidMarathonParam = false;
 
     if (fromUrl) {
-      try {
-        saved = createPlan(fromUrl);
-        if (!isTrueLabsPreview()) savePlan(saved);
+      if (existing && inputsMatch(fromUrl, existing.input)) {
+        saved = {
+          ...existing,
+          input: {
+            ...existing.input,
+            unit: fromUrl.unit,
+            runDays: fromUrl.runDays,
+            longRunDay: fromUrl.longRunDay,
+            weekStart: fromUrl.weekStart,
+            dayOrder: fromUrl.dayOrder,
+          },
+        };
+        const scheduleChanged =
+          fromUrl.unit !== existing.input.unit ||
+          fromUrl.runDays !== existing.input.runDays ||
+          fromUrl.longRunDay !== existing.input.longRunDay ||
+          fromUrl.weekStart !== existing.input.weekStart ||
+          JSON.stringify(fromUrl.dayOrder) !==
+            JSON.stringify(existing.input.dayOrder);
+        if (!isTrueLabsPreview() && scheduleChanged) {
+          setStorageWarning(!savePlan(saved));
+        }
         urlSucceeded = true;
         droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
-      } catch {
-        saved = null;
-        urlFailed = true;
+      } else {
+        try {
+          saved = createPlan(fromUrl);
+          if (!isTrueLabsPreview()) {
+            setStorageWarning(!savePlan(saved));
+          }
+          urlSucceeded = true;
+          droppedInvalidMarathonParam =
+            params.has('m') && !fromUrl.marathonDate;
+        } catch {
+          saved = null;
+          urlFailed = true;
+        }
       }
     }
 
     let storageReason: 'corrupt-storage' | null = null;
     if (!saved) {
-      const loaded = loadPlanWithStatus();
       saved = loaded.plan;
       storageReason = loaded.reason;
     }
@@ -685,6 +730,40 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     }
     setLoading(false);
   }, []);
+
+  const persistPlan = (nextPlan: SavedPlan, syncUrl = false) => {
+    setPlan(nextPlan);
+    if (!isTrueLabsPreview()) {
+      setStorageWarning(!savePlan(nextPlan));
+    }
+    if (syncUrl) {
+      syncPlanLinks(nextPlan, true);
+    }
+  };
+
+  const handleToggleWeekWorkout = (weekKey: string, dayIndex: number) => {
+    if (!plan) return;
+    const nextLog = toggleWeekWorkout(plan.workoutLog, weekKey, dayIndex);
+    persistPlan({ ...plan, workoutLog: nextLog });
+  };
+
+  const handleToggleMarathonWorkout = (
+    weekNumber: number,
+    dayIndex: number,
+  ) => {
+    if (!plan) return;
+    const nextLog = toggleMarathonWorkout(
+      plan.workoutLog,
+      weekNumber,
+      dayIndex,
+    );
+    persistPlan({ ...plan, workoutLog: nextLog });
+  };
+
+  const handlePlanUpdated = (nextPlan: SavedPlan) => {
+    setUnit(nextPlan.input.unit);
+    persistPlan(nextPlan, true);
+  };
 
   const syncPlanInput = (nextInput: SavedPlan['input']) => {
     if (!plan) return;
@@ -758,8 +837,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
     const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
-    const updatedPlan = {
+    const updatedPlan: SavedPlan = {
       ...edited,
+      createdAt: plan.createdAt,
+      workoutLog: plan.workoutLog,
+      retestHistory: plan.retestHistory,
       input: {
         ...edited.input,
         runDays,
@@ -1195,11 +1277,19 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const hasMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
+  const currentIsoWeek = getIsoWeekKey();
+  const currentWeekCompleted = plan.workoutLog?.weeks?.[currentIsoWeek] ?? [];
+  const currentWeekStats = getWeekAdherence(weekly, currentWeekCompleted);
+  const currentWeekSummaryText = t('progress.weekSummary')
+    .replace('{completed}', String(currentWeekStats.completedCount))
+    .replace('{total}', String(currentWeekStats.totalWorkouts))
+    .replace('{minutes}', String(currentWeekStats.completedMinutes));
 
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
     { id: 'paces' as const, label: text.paces },
     { id: 'taper' as const, label: t('taper.tab') },
+    { id: 'progress' as const, label: t('progress.tab') },
     ...(hasMarathon
       ? [
           {
@@ -1696,10 +1786,40 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </div>
         )}
 
+        {/* Compact current-week adherence summary strip */}
+        <div className="pv-week-summary">
+          <div className="pv-week-summary-top">
+            <span className="pv-week-summary-label">
+              {t('progress.thisWeek')}
+            </span>
+            <span className="pv-week-summary-stats">
+              {currentWeekSummaryText}
+            </span>
+          </div>
+          <div
+            className="pv-week-bar-track"
+            role="img"
+            aria-label={t('progress.adherenceBarAria')
+              .replace('{week}', t('progress.thisWeek'))
+              .replace('{completed}', String(currentWeekStats.completedCount))
+              .replace('{total}', String(currentWeekStats.totalWorkouts))}
+          >
+            <div
+              className="pv-week-bar-fill"
+              aria-hidden="true"
+              style={{ width: `${currentWeekStats.percent}%` }}
+            />
+          </div>
+        </div>
+
         {displayDayIndices.map((weekdayIdx) => {
           const day = DAYS_OF_WEEK[weekdayIdx];
           const session = weekly.days[weekdayIdx];
           const pace = paceForSession(session);
+          const isRest = session.kind === 'rest';
+          const isCompleted =
+            !isRest && currentWeekCompleted.includes(weekdayIdx);
+          const label = dayLabel(day);
           const stepBreakdown: SessionStepBreakdown | null =
             session.kind === 'subT'
               ? getSessionStepBreakdown(
@@ -1758,16 +1878,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 setDragSourceDay(null);
                 setDragOverDay(null);
               }}
-              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+              className={`pv-day pv-day--${session.kind} ${isCompleted ? 'pv-day--done' : ''} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
             >
               <div className="pv-day-lead">
                 <span
                   className="pv-drag-handle"
                   aria-hidden="true"
-                  title={t('schedule.reorderAria').replace(
-                    '{day}',
-                    dayLabel(day),
-                  )}
+                  title={t('schedule.reorderAria').replace('{day}', label)}
                 >
                   <svg
                     width="14"
@@ -1783,7 +1900,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                     <circle cx="10.5" cy="12.5" r="1.2" />
                   </svg>
                 </span>
-                <div className="pv-day-name">{dayLabel(day)}</div>
+                <div className="pv-day-name">{label}</div>
               </div>
               <div className="pv-day-content">
                 <span
@@ -1850,11 +1967,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                               '{from}',
                               dayLabel(DAYS_OF_WEEK[swapSourceDay]),
                             )
-                            .replace('{to}', dayLabel(day))
-                        : t('schedule.selectSwapAria').replace(
-                            '{day}',
-                            dayLabel(day),
-                          )
+                            .replace('{to}', label)
+                        : t('schedule.selectSwapAria').replace('{day}', label)
                   }
                   className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
                   onClick={() => {
@@ -1873,6 +1987,22 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       ? t('schedule.swapHere')
                       : t('schedule.swap')}
                 </button>
+                {!isRest && (
+                  <label className="pv-day-check-wrap">
+                    <input
+                      type="checkbox"
+                      className="pv-day-check"
+                      checked={isCompleted}
+                      onChange={() =>
+                        handleToggleWeekWorkout(currentIsoWeek, weekdayIdx)
+                      }
+                      aria-label={t('progress.markComplete').replace(
+                        '{day}',
+                        label,
+                      )}
+                    />
+                  </label>
+                )}
               </div>
             </div>
           );
@@ -2020,6 +2150,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         />
       </div>
 
+      {/* Tab: Progress */}
+      <div {...panelProps(tabIdPrefix, 'progress', tab)}>
+        {tab === 'progress' && (
+          <ProgressTab
+            plan={plan}
+            weekly={weekly}
+            unit={unit}
+            unitLabel={unitLabel}
+            locale={locale}
+            storageWarning={storageWarning}
+            onPlanUpdated={handlePlanUpdated}
+          />
+        )}
+      </div>
+
       {/* Tab: Marathon Build */}
       {hasMarathon && input.marathonDate && (
         <div {...panelProps(tabIdPrefix, 'marathon', tab)}>
@@ -2038,6 +2183,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unitLabel={unitLabel}
               displayMode={displayMode}
               locale={locale}
+              workoutLog={plan.workoutLog}
+              onToggleWorkout={handleToggleMarathonWorkout}
             />
           )}
         </div>
@@ -2187,6 +2334,45 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
         .pv-week { display: grid; gap: var(--space-3); }
+        .pv-week-summary {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          padding: var(--space-3) var(--space-4);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+        }
+        .pv-week-summary-top {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: var(--space-2);
+          font-size: var(--text-xs);
+        }
+        .pv-week-summary-label {
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
+        .pv-week-summary-stats {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+          color: var(--color-text-secondary);
+        }
+        .pv-week-bar-track {
+          width: 100%;
+          height: 6px;
+          background: var(--mist);
+          border-radius: var(--radius-full);
+          overflow: hidden;
+        }
+        .pv-week-bar-fill {
+          height: 100%;
+          background: var(--spruce);
+          border-radius: var(--radius-full);
+          transition: width var(--transition-base);
+        }
         .pv-summary {
           padding: var(--space-5);
           background: var(--color-surface);
@@ -2385,7 +2571,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           border: 1px solid var(--color-border);
           border-radius: var(--radius-lg);
           align-items: start;
-          transition: border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+          transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+        }
+        .pv-day--done {
+          border-color: rgba(46, 107, 90, 0.35);
+          background: rgba(46, 107, 90, 0.04);
         }
         .pv-day.is-swap-source {
           border-color: var(--ink);
@@ -2398,6 +2588,18 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           border-color: var(--color-accent-primary);
           border-style: dashed;
           background: rgba(200, 16, 46, 0.03);
+        }
+        .pv-day-check-wrap {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+        }
+        .pv-day-check {
+          width: 18px;
+          height: 18px;
+          accent-color: var(--spruce);
+          cursor: pointer;
         }
         .pv-day-lead {
           display: flex;
@@ -2469,7 +2671,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-variant-numeric: tabular-nums;
           line-height: 1.35;
         }
-        .pv-day-action { display: flex; align-items: flex-start; }
+        .pv-day-action { display: flex; align-items: center; align-self: flex-start; gap: var(--space-2); }
         .pv-swap-btn {
           padding: var(--space-1) var(--space-3);
           font-size: var(--text-xs);
@@ -2651,6 +2853,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           .pv-header { margin-bottom: var(--space-4); }
           .pv-header-actions,
           .pv-tabs,
+          .pv-week-summary,
           .pv-schedule-toolbar, .pv-drag-handle, .pv-day-action, .pv-next { display: none; }
           .pv-day {
             grid-template-columns: 110px 1fr;
@@ -3000,6 +3203,8 @@ function MarathonBuildTab({
   unitLabel,
   displayMode,
   locale,
+  workoutLog,
+  onToggleWorkout,
 }: {
   marathonDate: string;
   availableWeeks?: number;
@@ -3013,6 +3218,8 @@ function MarathonBuildTab({
   unitLabel: string;
   displayMode: DisplayMode;
   locale: Locale;
+  workoutLog?: WorkoutLog;
+  onToggleWorkout: (weekNumber: number, dayIndex: number) => void;
 }) {
   const t = useTranslations(locale);
   const copy = getMarathonBuildCopy(locale);
@@ -3250,6 +3457,9 @@ function MarathonBuildTab({
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
           const isOpen = expandedWeek === week.weekNumber;
+          const completedDays =
+            workoutLog?.marathonWeeks?.[String(week.weekNumber)] ?? [];
+          const weekStats = getMarathonWeekAdherence(week, completedDays);
 
           return (
             <div
@@ -3271,6 +3481,11 @@ function MarathonBuildTab({
                   </span>
                 </div>
                 <div className="mb-week-right">
+                  {weekStats.completedCount > 0 && (
+                    <span className="mb-week-progress">
+                      {weekStats.completedCount}/{weekStats.totalWorkouts}
+                    </span>
+                  )}
                   <span className="mb-week-hours">
                     {copy.weekHoursPill(weekHours)}
                   </span>
@@ -3287,16 +3502,22 @@ function MarathonBuildTab({
                   const day = week.days[i];
                   const cellDate = new Date(weekStartDate);
                   cellDate.setDate(weekStartDate.getDate() + i);
+                  const isDone =
+                    day.kind !== 'rest' && completedDays.includes(i);
                   return (
                     <div
                       key={i}
-                      className="mb-strip-cell"
+                      className={`mb-strip-cell ${isDone ? 'mb-strip-cell--done' : ''}`}
                       title={`${dayNames[i]}, ${fmt(cellDate)}`}
                     >
                       <span className="mb-strip-abbr">{shortDayNames[i]}</span>
                       <span
                         className="mb-strip-dot"
-                        style={{ background: mbSessionColor(day) }}
+                        style={{
+                          background: isDone
+                            ? 'var(--spruce)'
+                            : mbSessionColor(day),
+                        }}
                       />
                       <span className="mb-strip-label">
                         {mbSessionLabel(day, unit, locale)}
@@ -3312,10 +3533,12 @@ function MarathonBuildTab({
                   const day = week.days[i];
                   const cellDate = new Date(weekStartDate);
                   cellDate.setDate(weekStartDate.getDate() + i);
+                  const isRest = day.kind === 'rest';
+                  const isDone = !isRest && completedDays.includes(i);
                   return (
                     <div
                       key={i}
-                      className={`mb-day-card mb-day-card--${day.kind}`}
+                      className={`mb-day-card mb-day-card--${day.kind} ${isDone ? 'mb-day-card--done' : ''}`}
                     >
                       <div className="mb-day-card-header">
                         <span className="mb-day-card-name">
@@ -3328,6 +3551,17 @@ function MarathonBuildTab({
                           className="mb-day-card-dot"
                           style={{ background: mbSessionColor(day) }}
                         />
+                        {!isRest && (
+                          <input
+                            type="checkbox"
+                            className="mb-day-check"
+                            checked={isDone}
+                            onChange={() => onToggleWorkout(week.weekNumber, i)}
+                            aria-label={t('progress.markMarathonComplete')
+                              .replace('{week}', String(week.weekNumber))
+                              .replace('{day}', dayNames[i])}
+                          />
+                        )}
                       </div>
                       <div className="mb-day-card-body">
                         {mbSessionDetail(
@@ -3506,6 +3740,15 @@ function MarathonBuildTab({
           gap: var(--space-3);
           flex-shrink: 0;
         }
+        .mb-week-progress {
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--spruce);
+          background: rgba(46, 107, 90, 0.1);
+          padding: 2px 6px;
+          border-radius: var(--radius-full);
+        }
         .mb-week-hours {
           display: inline-flex;
           align-items: center;
@@ -3575,11 +3818,21 @@ function MarathonBuildTab({
         }
         .mb-day-card:last-child { border-right: none; }
         .mb-day-card--rest { opacity: 0.4; }
+        .mb-day-card--done {
+          background: rgba(46, 107, 90, 0.05);
+        }
         .mb-day-card-header {
           display: flex;
           align-items: center;
           gap: var(--space-1);
           margin-bottom: var(--space-2);
+        }
+        .mb-day-check {
+          width: 14px;
+          height: 14px;
+          flex-shrink: 0;
+          accent-color: var(--spruce);
+          cursor: pointer;
         }
         .mb-warning {
           margin-bottom: var(--space-4);
