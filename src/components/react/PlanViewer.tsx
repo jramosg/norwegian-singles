@@ -1462,7 +1462,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       </div>
 
       <CalendarExport
-        key={tab + (input.marathonDate ?? '')}
         locale={locale}
         weekly={weekly}
         paces={paces}

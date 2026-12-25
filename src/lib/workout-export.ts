@@ -122,10 +122,18 @@ export function formatIsoDate(date: Date): string {
 
 /** Return the upcoming Monday (or today if today is Monday) as YYYY-MM-DD. */
 export function getUpcomingMonday(from: Date = new Date()): string {
+  return getUpcomingWeekStart('monday', from);
+}
+
+/** Return the upcoming preferred week-start day (Monday or Sunday) as YYYY-MM-DD. */
+export function getUpcomingWeekStart(
+  weekStart: 'monday' | 'sunday' = 'monday',
+  from: Date = new Date(),
+): string {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  const day = d.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-  const daysUntilMonday = day === 1 ? 0 : day === 0 ? 1 : 8 - day;
-  d.setDate(d.getDate() + daysUntilMonday);
+  const targetDay = weekStart === 'sunday' ? 0 : 1;
+  const daysUntil = (targetDay - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + daysUntil);
   return formatIsoDate(d);
 }
 
@@ -141,22 +149,26 @@ export function addDays(isoDate: string, days: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+/** Return true if the string is a valid calendar date in YYYY-MM-DD format. */
+export function isValidIsoDate(isoDate: string | undefined): isoDate is string {
+  if (!isoDate) return false;
+  const match = ISO_DATE_RE.exec(isoDate);
+  if (!match) return false;
+  const [, y, m, d] = match;
+  const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  return (
+    utc.getUTCFullYear() === Number(y) &&
+    utc.getUTCMonth() + 1 === Number(m) &&
+    utc.getUTCDate() === Number(d)
+  );
+}
+
 /** Validate a YYYY-MM-DD string and fall back if invalid. */
 export function normalizeIsoDate(
   isoDate: string | undefined,
   fallback: string,
 ): string {
-  if (!isoDate || !ISO_DATE_RE.test(isoDate)) return fallback;
-  const [, y, m, d] = ISO_DATE_RE.exec(isoDate)!;
-  const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-  if (
-    utc.getUTCFullYear() !== Number(y) ||
-    utc.getUTCMonth() + 1 !== Number(m) ||
-    utc.getUTCDate() !== Number(d)
-  ) {
-    return fallback;
-  }
-  return isoDate;
+  return isValidIsoDate(isoDate) ? isoDate : fallback;
 }
 
 // ---------------------------------------------------------------------------
