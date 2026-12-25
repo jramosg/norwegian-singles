@@ -112,8 +112,9 @@ export default function LivePreview({
               subTMode: activeSubTMode,
               thresholdPace: undefined,
             },
+        locale,
       ),
-    [activeSubTMode, input, validHours],
+    [activeSubTMode, input, locale, validHours],
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
@@ -383,7 +384,7 @@ export default function LivePreview({
 
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${inputSummary} · ${formattedPlanLabel}`;
+  } · ${inputSummary} · ${formattedPlanLabel} · ${livePreview.estimatedDistanceLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 

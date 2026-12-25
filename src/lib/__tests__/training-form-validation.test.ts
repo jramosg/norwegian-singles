@@ -27,6 +27,7 @@ const ALL_ERROR_CODES: PlanValidationErrorCode[] = [
   'INVALID_THRESHOLD_PACE',
   'THRESHOLD_PACE_OUT_OF_RANGE',
   'INVALID_WEEKLY_HOURS',
+  'INVALID_WEEKLY_DISTANCE',
   'PAST_MARATHON_DATE',
 ];
 
@@ -81,7 +82,7 @@ describe('validateTrainingFormInput', () => {
     customDistanceUnit: 'km',
     marathonDate: '',
   } as const;
-  it.each(['', '0', '-1', '4', '10', '5x', 'Infinity'])(
+  it.each(['', '0', '-1', '3', '12.5', '13', '5x', 'Infinity'])(
     'rejects invalid weekly hours %s',
     (weeklyHoursRaw) => {
       const result = validateTrainingFormInput({ ...tenK, weeklyHoursRaw });
@@ -89,7 +90,7 @@ describe('validateTrainingFormInput', () => {
       expect(result.firstInvalidField).toBe('weeklyHours');
     },
   );
-  it.each(['4.5', '6', '9'])(
+  it.each(['3.5', '4.5', '6', '9', '10', '11', '12'])(
     'preserves hour-long 10K times with valid hours %s',
     (weeklyHoursRaw) => {
       expect(tenK.raceTime).toBe('1:05:00');
@@ -100,6 +101,34 @@ describe('validateTrainingFormInput', () => {
       ).toEqual({});
     },
   );
+
+  it('validates weekly distance bounds in distance volume mode', () => {
+    const bounds = { min: 39, max: 135 };
+    for (const invalid of ['', '0', '-10', '38', '136', 'abc', 'Infinity']) {
+      const res = validateTrainingFormInput({
+        ...tenK,
+        weeklyHoursRaw: '6',
+        volumeMode: 'distance',
+        weeklyDistanceRaw: invalid,
+        weeklyDistanceBounds: bounds,
+      });
+      expect(res.errors).toEqual({ weeklyHours: 'INVALID_WEEKLY_DISTANCE' });
+      expect(res.firstInvalidField).toBe('weeklyHours');
+    }
+
+    for (const valid of ['39', '65', '135']) {
+      const res = validateTrainingFormInput({
+        ...tenK,
+        weeklyHoursRaw: '6',
+        volumeMode: 'distance',
+        weeklyDistanceRaw: valid,
+        weeklyDistanceBounds: bounds,
+      });
+      expect(res.errors).toEqual({});
+      expect(res.firstInvalidField).toBeNull();
+    }
+    expect(mapErrorCodeToField('INVALID_WEEKLY_DISTANCE')).toBe('weeklyHours');
+  });
 
   it('returns MISSING_RACE_TIME when race time is empty', () => {
     const res = validateTrainingFormInput({

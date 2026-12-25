@@ -21,6 +21,7 @@ export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type VolumeMode = 'hours' | 'distance';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -60,8 +61,12 @@ export interface UserInput {
   time5K?: string;
   /** 10K race time as "mm:ss" or "h:mm:ss" (will estimate 5K) */
   time10K?: string;
-  /** Weekly training hours (4.5 to 8) */
+  /** Weekly training hours (3.5 to 12) */
   weeklyHours: number;
+  /** Weekly volume input mode ('hours' by default when omitted). */
+  volumeMode?: VolumeMode;
+  /** Weekly target distance in the active unit when volumeMode is 'distance'. */
+  weeklyDistance?: number;
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;

@@ -59,6 +59,7 @@ describe('LivePreview footer CTA and support cue', () => {
       expect(html).toContain('data-monetization="support"');
       expect(html).toContain('data-item="buy-me-a-coffee"');
       expect(html).toContain(t('support.floatingButton'));
+      expect(html).toMatch(/~[\d.,]+ km/);
     },
   );
 

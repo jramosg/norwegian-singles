@@ -232,3 +232,49 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
 });
+
+it('round-trips volumeMode and weeklyDistance while preserving canonical h and legacy ?h= links', () => {
+  const input: UserInput = {
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    volumeMode: 'distance',
+    weeklyDistance: 65,
+    unit: 'km',
+  };
+
+  const encoded = encodePlanInput(input);
+  expect(encoded).toContain('h=6');
+  expect(encoded).toContain('vm=dist');
+  expect(encoded).toContain('wd=65');
+
+  const decoded = decodePlanInput(new URLSearchParams(encoded));
+  expect(decoded).toEqual(input);
+
+  // Hours mode omits vm and wd so URLs stay clean
+  const hoursEncoded = encodePlanInput({
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 11,
+    volumeMode: 'hours',
+    unit: 'km',
+  });
+  expect(hoursEncoded).toContain('h=11');
+  expect(hoursEncoded).not.toContain('vm=');
+  expect(hoursEncoded).not.toContain('wd=');
+
+  // Legacy ?h= links decode cleanly without volumeMode or weeklyDistance
+  const legacy = decodePlanInput(
+    new URLSearchParams('d=5K&rt=20%3A00&h=3.5&u=km'),
+  );
+  expect(legacy?.weeklyHours).toBe(3.5);
+  expect(legacy?.volumeMode).toBeUndefined();
+  expect(legacy?.weeklyDistance).toBeUndefined();
+
+  // Invalid vm/wd values are ignored gracefully
+  const invalid = decodePlanInput(
+    new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&vm=bogus&wd=-5'),
+  );
+  expect(invalid?.volumeMode).toBeUndefined();
+  expect(invalid?.weeklyDistance).toBeUndefined();
+});

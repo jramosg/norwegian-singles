@@ -9,6 +9,7 @@ import {
   MIN_CUSTOM_DISTANCE_METERS,
   type Distance,
   type FitnessInputMode,
+  type Locale,
   type SubTMode,
   type Unit,
   type UserInput,
@@ -39,6 +40,11 @@ import {
   getTrainingPacesFromVDOT,
 } from './vdot';
 import { VDOT_TABLE_MAX, VDOT_TABLE_MIN } from './vdot-report';
+import {
+  computeWeeklyVolume,
+  formatEstimatedDistance,
+  type WeeklyVolumeSummary,
+} from './weekly-volume';
 
 export const DEFAULT_SAMPLE_RACE_TIME = '20:00';
 export const DEFAULT_SAMPLE_RACE_DISTANCE = '5K' as const;
@@ -92,6 +98,8 @@ export interface LiveCalculatorPreview {
   effectiveThresholdPace?: string;
   effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
+  weeklyVolume: WeeklyVolumeSummary;
+  estimatedDistanceLabel: string;
   subTMode: SubTMode;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
@@ -166,7 +174,10 @@ function isValidLiveInput(input: UserInput): boolean {
  * Falls back to the default 20:00 5K sample (using the user's selected weekly hours
  * and km/mi unit) until the user enters a valid race time or threshold pace.
  */
-export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
+export function computeLivePreview(
+  input: UserInput,
+  locale: Locale = 'en',
+): LiveCalculatorPreview {
   const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
   const subTMode: SubTMode =
     input.subTMode === 'distance' ? 'distance' : 'time';
@@ -191,6 +202,12 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
   const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
+  const weeklyVolume = computeWeeklyVolume(weeklyPlan, paces);
+  const estimatedDistanceLabel = formatEstimatedDistance(
+    weeklyVolume,
+    unit,
+    locale,
+  );
   const ranges = getTrainingPaceRanges(paces);
   const speedUnit = speedUnitLabel(unit);
 
@@ -319,6 +336,8 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
+    weeklyVolume,
+    estimatedDistanceLabel,
     subTMode,
     unit,
     paceSuffix,

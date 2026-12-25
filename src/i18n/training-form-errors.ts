@@ -128,6 +128,7 @@ interface LocalizedErrorTemplates {
   INVALID_THRESHOLD_PACE: string;
   THRESHOLD_PACE_OUT_OF_RANGE: string;
   INVALID_WEEKLY_HOURS: string;
+  INVALID_WEEKLY_DISTANCE: string;
   PAST_MARATHON_DATE: string;
 }
 
@@ -148,7 +149,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: 'Invalid pace format. Use mm:ss.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Enter a realistic threshold pace (for example, {fast} or {slow}).',
-    INVALID_WEEKLY_HOURS: 'Enter between 4.5 and 9 hours per week.',
+    INVALID_WEEKLY_HOURS: 'Enter between 3.5 and 12 hours per week.',
+    INVALID_WEEKLY_DISTANCE: 'Enter between {min} and {max} {unit} per week.',
     PAST_MARATHON_DATE: 'Choose today or a future marathon date.',
   },
   it: {
@@ -163,7 +165,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: 'Formato del ritmo non valido. Usa mm:ss.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Inserisci un ritmo di soglia realistico (ad esempio, {fast} o {slow}).',
-    INVALID_WEEKLY_HOURS: 'Inserisci tra 4,5 e 9 ore a settimana.',
+    INVALID_WEEKLY_HOURS: 'Inserisci tra 3,5 e 12 ore a settimana.',
+    INVALID_WEEKLY_DISTANCE: 'Inserisci tra {min} e {max} {unit} a settimana.',
     PAST_MARATHON_DATE:
       'Scegli la data di oggi o una data futura per la maratona.',
   },
@@ -179,7 +182,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: 'Formato de ritmo inválido. Use mm:ss.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Informe um ritmo de limiar realista (por exemplo, {fast} ou {slow}).',
-    INVALID_WEEKLY_HOURS: 'Informe entre 4,5 e 9 horas por semana.',
+    INVALID_WEEKLY_HOURS: 'Informe entre 3,5 e 12 horas por semana.',
+    INVALID_WEEKLY_DISTANCE: 'Informe entre {min} e {max} {unit} por semana.',
     PAST_MARATHON_DATE:
       'Escolha a data de hoje ou uma data futura para a maratona.',
   },
@@ -194,7 +198,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: 'Formato de ritmo no válido. Usa mm:ss.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Introduce un ritmo de umbral realista (por ejemplo, {fast} o {slow}).',
-    INVALID_WEEKLY_HOURS: 'Introduce entre 4,5 y 9 horas semanales.',
+    INVALID_WEEKLY_HOURS: 'Introduce entre 3,5 y 12 horas semanales.',
+    INVALID_WEEKLY_DISTANCE: 'Introduce entre {min} y {max} {unit} semanales.',
     PAST_MARATHON_DATE: 'Elige hoy o una fecha futura para el maratón.',
   },
   ko: {
@@ -210,7 +215,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
       '페이스 형식이 올바르지 않습니다. mm:ss 형식을 사용하세요.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       '현실적인 역치 페이스를 입력하세요(예: {fast} 또는 {slow}).',
-    INVALID_WEEKLY_HOURS: '주당 4.5시간에서 9시간 사이로 입력하세요.',
+    INVALID_WEEKLY_HOURS: '주당 3.5시간에서 12시간 사이로 입력하세요.',
+    INVALID_WEEKLY_DISTANCE: '주당 {min}~{max} {unit} 사이로 입력하세요.',
     PAST_MARATHON_DATE: '오늘 또는 이후의 마라톤 날짜를 선택하세요.',
   },
   de: {
@@ -225,7 +231,9 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: 'Ungültiges Pace-Format. Verwende mm:ss.',
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Gib eine realistische Schwellenpace ein (z. B. {fast} oder {slow}).',
-    INVALID_WEEKLY_HOURS: 'Gib zwischen 4,5 und 9 Stunden pro Woche ein.',
+    INVALID_WEEKLY_HOURS: 'Gib zwischen 3,5 und 12 Stunden pro Woche ein.',
+    INVALID_WEEKLY_DISTANCE:
+      'Gib zwischen {min} und {max} {unit} pro Woche ein.',
     PAST_MARATHON_DATE: 'Wähle heute oder ein zukünftiges Marathon-Datum.',
   },
   fr: {
@@ -240,7 +248,8 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
     INVALID_THRESHOLD_PACE: "Format d'allure invalide. Utilise mm:ss.",
     THRESHOLD_PACE_OUT_OF_RANGE:
       'Saisis une allure au seuil réaliste (par exemple, {fast} ou {slow}).',
-    INVALID_WEEKLY_HOURS: 'Saisis entre 4,5 et 9 heures par semaine.',
+    INVALID_WEEKLY_HOURS: 'Saisis entre 3,5 et 12 heures par semaine.',
+    INVALID_WEEKLY_DISTANCE: 'Saisis entre {min} et {max} {unit} par semaine.',
     PAST_MARATHON_DATE: "Choisis aujourd'hui ou une date de marathon future.",
   },
 };
@@ -248,9 +257,27 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
 export function getTrainingFormErrorMessage(
   code: PlanValidationErrorCode,
   locale: Locale,
-  options?: { distance?: RaceDistance; distanceLabel?: string; unit?: Unit },
+  options?: {
+    distance?: RaceDistance;
+    distanceLabel?: string;
+    unit?: Unit;
+    minDistance?: number;
+    maxDistance?: number;
+  },
 ): string {
   const messages = ERROR_MESSAGES[locale];
+
+  if (code === 'INVALID_WEEKLY_DISTANCE') {
+    const unitLabel = options?.unit === 'mile' ? 'mi' : 'km';
+    const formatter = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+    });
+    const min = formatter.format(options?.minDistance ?? 1);
+    const max = formatter.format(options?.maxDistance ?? 200);
+    return messages.INVALID_WEEKLY_DISTANCE.replace('{min}', min)
+      .replace('{max}', max)
+      .replace('{unit}', unitLabel);
+  }
 
   if (code === 'RACE_PACE_OUT_OF_RANGE') {
     const distance = options?.distance;

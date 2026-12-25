@@ -474,6 +474,7 @@ describe('Date helpers', () => {
 
 describe('buildMarathonPlan volume scaling', () => {
   const longRunCaps: Record<number, number> = {
+    3.5: 70,
     4.5: 95,
     5.5: 105,
     6: 115,
@@ -482,6 +483,9 @@ describe('buildMarathonPlan volume scaling', () => {
     7.5: 135,
     8: 140,
     9: 140,
+    10: 145,
+    11: 150,
+    12: 150,
   };
 
   it('preserves the original 15-week book schedule verbatim at 8 h/week', () => {
