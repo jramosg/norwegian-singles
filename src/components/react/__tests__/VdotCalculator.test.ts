@@ -46,7 +46,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(enHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} - ${vdotCopy.en.raceSplitsLabel}">`,
     );
 
     const esHtml = renderToStaticMarkup(
@@ -59,7 +59,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(esHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} - ${vdotCopy.es.raceSplitsLabel}">`,
     );
   });
 
@@ -187,5 +187,89 @@ describe('VdotCalculator', () => {
     );
     expect(link.dataset.raceDistance).toBe('10K');
     expect(link.dataset.unit).toBe('mile');
+  });
+
+  it('wires ARIA tablist, roving tabIndex, reciprocal IDs, and hidden panels for both switchers', () => {
+    const html = renderToStaticMarkup(
+      createElement(VdotCalculator, {
+        locale: 'en',
+        copy: vdotCopy.en,
+      }),
+    );
+
+    const parseTags = (tagName: string, role: string) =>
+      [...html.matchAll(new RegExp(`<${tagName}\\b[^>]*>`, 'g'))]
+        .map((match) => match[0])
+        .filter((tag) => tag.includes(`role="${role}"`))
+        .map((tag) => {
+          const attr = (name: string) =>
+            tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? null;
+          return {
+            tag,
+            id: attr('id'),
+            ariaSelected: attr('aria-selected'),
+            ariaControls: attr('aria-controls'),
+            ariaLabelledby: attr('aria-labelledby'),
+            tabIndex: attr('tabindex'),
+            hidden: /\bhidden(?:=""|\b)/.test(tag),
+          };
+        });
+
+    const tabs = parseTags('button', 'tab');
+    const panels = parseTags('div', 'tabpanel');
+
+    expect(tabs).toHaveLength(5);
+    expect(panels).toHaveLength(5);
+
+    const modeTabs = tabs.filter((t) => t.id?.includes('-mode-tab-'));
+    const modePanels = panels.filter((p) => p.id?.includes('-mode-panel-'));
+    expect(modeTabs.map((t) => t.id?.split('-mode-tab-')[1])).toEqual([
+      'time',
+      'pace',
+      'vdot',
+    ]);
+    expect(modePanels.map((p) => p.id?.split('-mode-panel-')[1])).toEqual([
+      'time',
+      'pace',
+      'vdot',
+    ]);
+
+    expect(modeTabs.filter((t) => t.tabIndex === '0')).toHaveLength(1);
+    modeTabs.forEach((tab, i) => {
+      const panel = modePanels[i];
+      const isActive = i === 0;
+      expect(tab.ariaSelected).toBe(isActive ? 'true' : 'false');
+      expect(tab.tabIndex).toBe(isActive ? '0' : '-1');
+      expect(tab.ariaControls).toBe(panel.id);
+      expect(panel.ariaLabelledby).toBe(tab.id);
+      expect(panel.tabIndex).toBe('0');
+      expect(panel.hidden).toBe(!isActive);
+    });
+
+    const pacesTabs = tabs.filter((t) => t.id?.includes('-paces-tab-'));
+    const pacesPanels = panels.filter((p) => p.id?.includes('-paces-panel-'));
+    expect(pacesTabs.map((t) => t.id?.split('-paces-tab-')[1])).toEqual([
+      'paces',
+      'splits',
+    ]);
+    expect(pacesPanels.map((p) => p.id?.split('-paces-panel-')[1])).toEqual([
+      'paces',
+      'splits',
+    ]);
+
+    expect(pacesTabs.filter((t) => t.tabIndex === '0')).toHaveLength(1);
+    pacesTabs.forEach((tab, i) => {
+      const panel = pacesPanels[i];
+      const isActive = i === 0;
+      expect(tab.ariaSelected).toBe(isActive ? 'true' : 'false');
+      expect(tab.tabIndex).toBe(isActive ? '0' : '-1');
+      expect(tab.ariaControls).toBe(panel.id);
+      expect(panel.ariaLabelledby).toBe(tab.id);
+      expect(panel.tabIndex).toBe('0');
+      expect(panel.hidden).toBe(!isActive);
+    });
+
+    // Shared distance select ID is only mounted inside the active mode panel.
+    expect(html.match(/id="[^"]*-distance"/g)).toHaveLength(1);
   });
 });

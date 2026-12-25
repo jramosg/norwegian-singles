@@ -28,6 +28,7 @@ import {
   type RaceDistance,
   type Unit,
 } from '../../types';
+import { panelProps, tabIndexForKey, tabProps } from './tabs';
 
 interface Props {
   locale: Locale;
@@ -37,6 +38,8 @@ interface Props {
 }
 
 const METERS_PER_MILE = 1609.344;
+const MODE_TABS: readonly VdotInputMode[] = ['time', 'pace', 'vdot'];
+const PACES_TABS = ['paces', 'splits'] as const;
 
 export const VDOT_CALCULATE_DEBOUNCE_MS = 600;
 
@@ -90,6 +93,8 @@ export default function VdotCalculator({
   const userEdited = useRef(false);
   const hasInteracted = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pacesTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Hydrate calculator state from URL query params on mount (SSR-safe).
   useEffect(() => {
@@ -449,167 +454,188 @@ export default function VdotCalculator({
           role="tablist"
           aria-label={copy.modes.label}
         >
-          {(['time', 'pace', 'vdot'] as const).map((m) => (
+          {MODE_TABS.map((m, i) => (
             <button
               key={m}
               type="button"
-              role="tab"
-              aria-selected={mode === m}
+              ref={(el) => {
+                modeTabRefs.current[i] = el;
+              }}
+              {...tabProps(`${id}-mode`, m, mode)}
               className={`vc-segmented-btn ${mode === m ? 'is-active' : ''}`}
               onClick={() => handleModeChange(m)}
+              onKeyDown={(event) => {
+                const next = tabIndexForKey(event.key, i, MODE_TABS.length);
+                if (next === null) return;
+                event.preventDefault();
+                handleModeChange(MODE_TABS[next]);
+                modeTabRefs.current[next]?.focus();
+              }}
             >
               {copy.modes[m]}
             </button>
           ))}
         </div>
 
-        {mode === 'vdot' ? (
-          <div className="vc-fields vc-fields-single">
-            <div className="form-group">
-              <label className="form-label" htmlFor={`${id}-vdot`}>
-                {copy.vdotInput}
-              </label>
-              <input
-                id={`${id}-vdot`}
-                className="form-input vc-time"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder={copy.vdotPlaceholder}
-                value={vdotInput}
-                aria-invalid={showError}
-                aria-describedby={`${id}-hint`}
-                onChange={(e) => {
-                  userEdited.current = true;
-                  hasInteracted.current = true;
-                  setVdotInput(e.target.value.replace(/[^\d.,]/g, ''));
-                }}
-              />
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="vc-fields">
-              <div className="form-group">
-                <div className="vc-label-row">
-                  <label className="form-label" htmlFor={`${id}-distance`}>
-                    {copy.distance}
-                  </label>
-                  <span className="vc-label-note">{copy.customSupported}</span>
-                </div>
-                <select
-                  id={`${id}-distance`}
-                  className="form-select"
-                  value={distance}
-                  onChange={(e) =>
-                    handleDistanceChange(e.target.value as RaceDistance)
-                  }
-                >
-                  {VDOT_DISTANCES.map((d) => (
-                    <option key={d} value={d}>
-                      {copy.distances[d]}
-                    </option>
-                  ))}
-                  <option value="custom">{copy.distances.custom}</option>
-                </select>
-              </div>
-
-              {mode === 'time' ? (
-                <div className="form-group">
-                  <label className="form-label" htmlFor={`${id}-time`}>
-                    {copy.time}
-                  </label>
-                  <input
-                    id={`${id}-time`}
-                    className="form-input vc-time"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder={copy.timePlaceholder}
-                    value={time}
-                    aria-invalid={showError && !invalidCustom}
-                    aria-describedby={`${id}-hint`}
-                    onChange={(e) => {
-                      userEdited.current = true;
-                      hasInteracted.current = true;
-                      setTime(formatTimeInput(e.target.value, true));
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="form-group">
-                  <label className="form-label" htmlFor={`${id}-pace`}>
-                    {copy.pace} ({unitLabel})
-                  </label>
-                  <input
-                    id={`${id}-pace`}
-                    className="form-input vc-time"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder={copy.pacePlaceholder}
-                    value={paceInput}
-                    aria-invalid={showError && !invalidCustom}
-                    aria-describedby={`${id}-hint`}
-                    onChange={(e) => {
-                      userEdited.current = true;
-                      hasInteracted.current = true;
-                      setPaceInput(formatTimeInput(e.target.value, false));
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {distance === 'custom' && (
-              <div className="vc-custom-row">
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor={`${id}-custom-distance`}
-                  >
-                    {copy.customDistance}
-                  </label>
-                  <div className="vc-custom-control">
+        {MODE_TABS.map((m) => (
+          <div key={m} {...panelProps(`${id}-mode`, m, mode)}>
+            {mode === m &&
+              (m === 'vdot' ? (
+                <div className="vc-fields vc-fields-single">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor={`${id}-vdot`}>
+                      {copy.vdotInput}
+                    </label>
                     <input
-                      id={`${id}-custom-distance`}
-                      className="form-input vc-custom-input"
+                      id={`${id}-vdot`}
+                      className="form-input vc-time"
                       inputMode="decimal"
                       autoComplete="off"
-                      placeholder={copy.customDistancePlaceholder}
-                      value={customDistance}
-                      aria-invalid={invalidCustom}
+                      placeholder={copy.vdotPlaceholder}
+                      value={vdotInput}
+                      aria-invalid={showError}
                       aria-describedby={`${id}-hint`}
                       onChange={(e) => {
                         userEdited.current = true;
-                        setCustomDistance(
-                          e.target.value.replace(/[^\d.,]/g, ''),
-                        );
+                        hasInteracted.current = true;
+                        setVdotInput(e.target.value.replace(/[^\d.,]/g, ''));
                       }}
                     />
-                    <div
-                      className="vc-segmented vc-segmented-compact"
-                      role="group"
-                      aria-label={copy.customDistance}
-                    >
-                      {(['km', 'mile'] as const).map((u) => (
-                        <button
-                          key={u}
-                          type="button"
-                          className={`vc-segmented-btn ${customUnit === u ? 'is-active' : ''}`}
-                          aria-pressed={customUnit === u}
-                          onClick={() => {
-                            userEdited.current = true;
-                            setCustomUnit(u);
-                          }}
-                        >
-                          {u === 'km' ? 'km' : 'mi'}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
+              ) : (
+                <>
+                  <div className="vc-fields">
+                    <div className="form-group">
+                      <div className="vc-label-row">
+                        <label
+                          className="form-label"
+                          htmlFor={`${id}-distance`}
+                        >
+                          {copy.distance}
+                        </label>
+                        <span className="vc-label-note">
+                          {copy.customSupported}
+                        </span>
+                      </div>
+                      <select
+                        id={`${id}-distance`}
+                        className="form-select"
+                        value={distance}
+                        onChange={(e) =>
+                          handleDistanceChange(e.target.value as RaceDistance)
+                        }
+                      >
+                        {VDOT_DISTANCES.map((d) => (
+                          <option key={d} value={d}>
+                            {copy.distances[d]}
+                          </option>
+                        ))}
+                        <option value="custom">{copy.distances.custom}</option>
+                      </select>
+                    </div>
+
+                    {m === 'time' ? (
+                      <div className="form-group">
+                        <label className="form-label" htmlFor={`${id}-time`}>
+                          {copy.time}
+                        </label>
+                        <input
+                          id={`${id}-time`}
+                          className="form-input vc-time"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder={copy.timePlaceholder}
+                          value={time}
+                          aria-invalid={showError && !invalidCustom}
+                          aria-describedby={`${id}-hint`}
+                          onChange={(e) => {
+                            userEdited.current = true;
+                            hasInteracted.current = true;
+                            setTime(formatTimeInput(e.target.value, true));
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="form-group">
+                        <label className="form-label" htmlFor={`${id}-pace`}>
+                          {copy.pace} ({unitLabel})
+                        </label>
+                        <input
+                          id={`${id}-pace`}
+                          className="form-input vc-time"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder={copy.pacePlaceholder}
+                          value={paceInput}
+                          aria-invalid={showError && !invalidCustom}
+                          aria-describedby={`${id}-hint`}
+                          onChange={(e) => {
+                            userEdited.current = true;
+                            hasInteracted.current = true;
+                            setPaceInput(
+                              formatTimeInput(e.target.value, false),
+                            );
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {distance === 'custom' && (
+                    <div className="vc-custom-row">
+                      <div className="form-group">
+                        <label
+                          className="form-label"
+                          htmlFor={`${id}-custom-distance`}
+                        >
+                          {copy.customDistance}
+                        </label>
+                        <div className="vc-custom-control">
+                          <input
+                            id={`${id}-custom-distance`}
+                            className="form-input vc-custom-input"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder={copy.customDistancePlaceholder}
+                            value={customDistance}
+                            aria-invalid={invalidCustom}
+                            aria-describedby={`${id}-hint`}
+                            onChange={(e) => {
+                              userEdited.current = true;
+                              setCustomDistance(
+                                e.target.value.replace(/[^\d.,]/g, ''),
+                              );
+                            }}
+                          />
+                          <div
+                            className="vc-segmented vc-segmented-compact"
+                            role="group"
+                            aria-label={copy.customDistance}
+                          >
+                            {(['km', 'mile'] as const).map((u) => (
+                              <button
+                                key={u}
+                                type="button"
+                                className={`vc-segmented-btn ${customUnit === u ? 'is-active' : ''}`}
+                                aria-pressed={customUnit === u}
+                                onClick={() => {
+                                  userEdited.current = true;
+                                  setCustomUnit(u);
+                                }}
+                              >
+                                {u === 'km' ? 'km' : 'mi'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ))}
+          </div>
+        ))}
 
         <p
           id={`${id}-hint`}
@@ -685,28 +711,31 @@ export default function VdotCalculator({
             role="tablist"
             aria-label={copy.pacesViewLabel}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'paces'}
-              className={`vc-segmented-btn ${pacesTab === 'paces' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('paces')}
-            >
-              {copy.pacesTab}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'splits'}
-              className={`vc-segmented-btn ${pacesTab === 'splits' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('splits')}
-            >
-              {copy.trackSplitsTab}
-            </button>
+            {PACES_TABS.map((tabKey, i) => (
+              <button
+                key={tabKey}
+                type="button"
+                ref={(el) => {
+                  pacesTabRefs.current[i] = el;
+                }}
+                {...tabProps(`${id}-paces`, tabKey, pacesTab)}
+                className={`vc-segmented-btn ${pacesTab === tabKey ? 'is-active' : ''}`}
+                onClick={() => setPacesTab(tabKey)}
+                onKeyDown={(event) => {
+                  const next = tabIndexForKey(event.key, i, PACES_TABS.length);
+                  if (next === null) return;
+                  event.preventDefault();
+                  setPacesTab(PACES_TABS[next]);
+                  pacesTabRefs.current[next]?.focus();
+                }}
+              >
+                {tabKey === 'paces' ? copy.pacesTab : copy.trackSplitsTab}
+              </button>
+            ))}
           </div>
         </div>
 
-        {pacesTab === 'paces' ? (
+        <div {...panelProps(`${id}-paces`, 'paces', pacesTab)}>
           <table className="vc-table">
             <thead>
               <tr>
@@ -732,7 +761,9 @@ export default function VdotCalculator({
               ))}
             </tbody>
           </table>
-        ) : (
+        </div>
+
+        <div {...panelProps(`${id}-paces`, 'splits', pacesTab)}>
           <div
             className="vc-table-scroll"
             role="region"
@@ -771,7 +802,7 @@ export default function VdotCalculator({
               </tbody>
             </table>
           </div>
-        )}
+        </div>
       </section>
 
       <section className="vc-block" aria-labelledby={`${id}-equiv`}>
@@ -835,7 +866,7 @@ export default function VdotCalculator({
                     className="vc-race-splits"
                     role="region"
                     tabIndex={0}
-                    aria-label={`${copy.distances[e.distance]} — ${copy.raceSplitsLabel}`}
+                    aria-label={`${copy.distances[e.distance]} - ${copy.raceSplitsLabel}`}
                   >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
