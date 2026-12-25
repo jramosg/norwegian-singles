@@ -208,6 +208,12 @@ const allStructuredData = [
     </script>
 
     <script>
+      import { localizeAmazonLinks } from '../lib/amazon-store';
+
+      localizeAmazonLinks();
+    </script>
+
+    <script>
       import {
         observeMonetizationImpressions,
         sendBeaconWithFallback,
@@ -230,10 +236,12 @@ const allStructuredData = [
 
         const placement = link.dataset.placement || 'unknown';
         const item = link.dataset.item || 'unknown';
+        const store = link.dataset.store;
         const payload = {
           locale: document.documentElement.dataset.locale,
           placement,
           item,
+          ...(store ? { store } : {}),
           path: window.location.pathname,
         };
 
@@ -246,6 +254,9 @@ const allStructuredData = [
           locale: payload.locale || 'unknown',
           path: payload.path,
         });
+        if (store) {
+          params.set('store', store);
+        }
         sendBeaconWithFallback(`/events/outbound?${params.toString()}`);
       };
 
