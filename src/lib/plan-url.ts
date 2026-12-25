@@ -83,7 +83,35 @@ export function encodePlanInput(input: UserInput): string {
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
   }
+  if (typeof input.temp === 'number' && Number.isFinite(input.temp)) {
+    params.set('temp', String(input.temp));
+  }
+  if (typeof input.dew === 'number' && Number.isFinite(input.dew)) {
+    params.set('dew', String(input.dew));
+  } else if (typeof input.hum === 'number' && Number.isFinite(input.hum)) {
+    params.set('hum', String(input.hum));
+  }
+  if (
+    typeof input.alt === 'number' &&
+    Number.isFinite(input.alt) &&
+    input.alt > 0
+  ) {
+    params.set('alt', String(input.alt));
+  }
   return params.toString();
+}
+
+function parseFiniteParam(
+  params: URLSearchParams,
+  key: string,
+  min: number,
+  max: number,
+): number | undefined {
+  const raw = params.get(key);
+  if (raw === null || raw.trim() === '') return undefined;
+  const val = parseFloat(raw);
+  if (!Number.isFinite(val)) return undefined;
+  return Math.min(max, Math.max(min, val));
 }
 
 /**
@@ -120,6 +148,11 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     rawMarathonDate && parseIsoDate(rawMarathonDate)
       ? rawMarathonDate
       : undefined;
+  const temp = parseFiniteParam(params, 'temp', -20, 55);
+  const dew = parseFiniteParam(params, 'dew', -30, 40);
+  const hum =
+    dew === undefined ? parseFiniteParam(params, 'hum', 0, 100) : undefined;
+  const alt = parseFiniteParam(params, 'alt', 0, 6000);
 
   const weeks = Number(params.get('mw'));
   const rawRunDays = Number(params.get('rd'));
@@ -149,7 +182,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'time'
         : undefined;
 
-  return {
+  const decoded: UserInput = {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     ...(thresholdPace
       ? {
@@ -175,4 +208,11 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(dayOrder !== undefined ? { dayOrder } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
   };
+
+  if (temp !== undefined) decoded.temp = temp;
+  if (dew !== undefined) decoded.dew = dew;
+  if (hum !== undefined) decoded.hum = hum;
+  if (alt !== undefined && alt > 0) decoded.alt = alt;
+
+  return decoded;
 }

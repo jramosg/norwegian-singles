@@ -71,6 +71,7 @@
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
 
+  .vc-conditions,
   .vc-cta {
     grid-column: 1 / -1;
   }
@@ -194,6 +195,13 @@
   color: var(--flag);
 }
 
+.vc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .vc-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -247,7 +255,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-
 /* The score: the one number visitors came for. */
 .vc-score {
   display: grid;
@@ -498,6 +505,13 @@
   color: var(--ink);
   font-size: var(--text-lg);
   font-weight: 600;
+}
+
+.vc-pace-base {
+  display: block;
+  color: var(--slate);
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 
 .vc-zone-name,

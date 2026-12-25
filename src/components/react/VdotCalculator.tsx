@@ -1,6 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
+import { getConditionsTranslations } from '../../i18n/conditions';
 import { trackEvent } from '../../lib/analytics';
+import {
+  adjustPace,
+  calculateEnvironmentSlowdownPct,
+  conditionsToUserInputFields,
+  createDefaultConditions,
+} from '../../lib/environment';
 import { convertPaceString, formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
@@ -24,10 +31,13 @@ import {
 } from '../../lib/vdot-report';
 import {
   DISTANCE_METERS,
+  type ConditionUnitSystem,
+  type EnvironmentConditions,
   type Locale,
   type RaceDistance,
   type Unit,
 } from '../../types';
+import ConditionsDrawer, { ConditionsToggleButton } from './ConditionsDrawer';
 
 interface Props {
   locale: Locale;
@@ -72,6 +82,8 @@ export default function VdotCalculator({
   defaultTime = '20:00',
 }: Props) {
   const id = useId();
+  const drawerId = `${id}-conditions`;
+  const condCopy = getConditionsTranslations(locale);
   const [mode, setMode] = useState<VdotInputMode>('time');
   const [distance, setDistance] = useState<RaceDistance>(defaultDistance);
   const [customDistance, setCustomDistance] = useState('8');
@@ -80,9 +92,20 @@ export default function VdotCalculator({
   const [paceInput, setPaceInput] = useState('4:00');
   const [vdotInput, setVdotInput] = useState('49.8');
   const [unit, setUnit] = useState<Unit>('km');
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [conditions, setConditions] = useState<EnvironmentConditions>(
+    createDefaultConditions,
+  );
+  const [conditionUnitSystem, setConditionUnitSystem] =
+    useState<ConditionUnitSystem>('metric');
   const [pacesTab, setPacesTab] = useState<'paces' | 'splits'>('paces');
   const [expandedDistance, setExpandedDistance] = useState<VdotDistance | null>(
     defaultDistance,
+  );
+
+  const slowdownPct = useMemo(
+    () => calculateEnvironmentSlowdownPct(conditions),
+    [conditions],
   );
   const [copied, setCopied] = useState(false);
 
@@ -106,6 +129,7 @@ export default function VdotCalculator({
       setPaceInput(decoded.pace);
       setVdotInput(decoded.vdot);
       setUnit(decoded.unit);
+      setConditionUnitSystem(decoded.unit === 'mile' ? 'imperial' : 'metric');
       if (decoded.distance !== 'custom') {
         setExpandedDistance(decoded.distance);
       }
@@ -264,6 +288,7 @@ export default function VdotCalculator({
       setPaceInput(convertVdotPaceInput(paceInput, mode, unit, nextUnit));
     }
     setUnit(nextUnit);
+    setConditionUnitSystem(nextUnit === 'mile' ? 'imperial' : 'metric');
   };
 
   const handleCopyLink = async () => {
@@ -311,11 +336,17 @@ export default function VdotCalculator({
 
   const unitLabel = unit === 'km' ? '/km' : '/mi';
   const pace = (secondsPerKm: number) => formatPace(secondsPerKm, unit);
-  const per400 = (secondsPerKm: number) => formatTime(secondsPerKm * 0.4);
+  const adjPace = (secondsPerKm: number) =>
+    formatPace(adjustPace(secondsPerKm, slowdownPct), unit);
+  const per400 = (secondsPerKm: number) =>
+    formatTime(adjustPace(secondsPerKm, slowdownPct) * 0.4);
+  const formatSeaLevel = (seaLevelPace: string) =>
+    condCopy.seaLevelPace.replace('{pace}', seaLevelPace);
 
   const planHref = useMemo(() => {
     const fiveKFallback =
       shown?.equivalents.find((e) => e.distance === '5K')?.seconds ?? 1200;
+    const envFields = conditionsToUserInputFields(conditions);
 
     if (mode === 'time' && report) {
       const seconds = parseRaceTime(time);
@@ -327,6 +358,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        ...envFields,
       })}`;
     }
 
@@ -344,6 +376,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        ...envFields,
       })}`;
     }
 
@@ -352,6 +385,7 @@ export default function VdotCalculator({
       raceTime: formatTime(fiveKFallback),
       weeklyHours: 6,
       unit,
+      ...envFields,
     })}`;
   }, [
     shown,
@@ -366,6 +400,7 @@ export default function VdotCalculator({
     resolvedMeters,
     paceInput,
     locale,
+    conditions,
   ]);
 
   useEffect(() => {
@@ -403,36 +438,57 @@ export default function VdotCalculator({
     {
       key: 'easy',
       ...copy.zones.easy,
-      pace: `${pace(paces.easy.min)}–${pace(paces.easy.max)}`,
+      pace: `${adjPace(paces.easy.min)}–${adjPace(paces.easy.max)}`,
+      basePace:
+        slowdownPct > 0
+          ? `${pace(paces.easy.min)}–${pace(paces.easy.max)}`
+          : undefined,
       rep: '',
     },
     {
       key: 'marathon',
       ...copy.zones.marathon,
-      pace: pace(paces.marathon),
+      pace: adjPace(paces.marathon),
+      basePace: slowdownPct > 0 ? pace(paces.marathon) : undefined,
       rep: '',
     },
     {
       key: 'threshold',
       ...copy.zones.threshold,
-      pace: pace(paces.threshold),
+      pace: adjPace(paces.threshold),
+      basePace: slowdownPct > 0 ? pace(paces.threshold) : undefined,
       rep: per400(paces.threshold),
     },
     {
       key: 'interval',
       ...copy.zones.interval,
-      pace: pace(paces.interval),
+      pace: adjPace(paces.interval),
+      basePace: slowdownPct > 0 ? pace(paces.interval) : undefined,
       rep: per400(paces.interval),
     },
     {
       key: 'repetition',
       ...copy.zones.repetition,
-      pace: pace(paces.repetition),
+      pace: adjPace(paces.repetition),
+      basePace: slowdownPct > 0 ? pace(paces.repetition) : undefined,
       rep: per400(paces.repetition),
     },
   ];
 
-  const trackSplitRows = computeTrackSplits(paces);
+  const adjustedVdotPaces =
+    slowdownPct > 0
+      ? {
+          easy: {
+            min: adjustPace(paces.easy.min, slowdownPct),
+            max: adjustPace(paces.easy.max, slowdownPct),
+          },
+          marathon: adjustPace(paces.marathon, slowdownPct),
+          threshold: adjustPace(paces.threshold, slowdownPct),
+          interval: adjustPace(paces.interval, slowdownPct),
+          repetition: adjustPace(paces.repetition, slowdownPct),
+        }
+      : paces;
+  const trackSplitRows = computeTrackSplits(adjustedVdotPaces);
   const outputFor =
     mode === 'vdot'
       ? `${id}-vdot`
@@ -618,18 +674,27 @@ export default function VdotCalculator({
           {hintMessage}
         </p>
         <div className="vc-toolbar">
-          <div className="unit-toggle" role="group" aria-label={copy.unit}>
-            {(['km', 'mile'] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                aria-pressed={unit === u}
-                onClick={() => handleUnitChange(u)}
-              >
-                {u === 'km' ? 'km' : 'mi'}
-              </button>
-            ))}
+          <div className="vc-controls">
+            <div className="unit-toggle" role="group" aria-label={copy.unit}>
+              {(['km', 'mile'] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
+                  aria-pressed={unit === u}
+                  onClick={() => handleUnitChange(u)}
+                >
+                  {u === 'km' ? 'km' : 'mi'}
+                </button>
+              ))}
+            </div>
+            <ConditionsToggleButton
+              locale={locale}
+              isOpen={conditionsOpen}
+              slowdownPct={slowdownPct}
+              drawerId={drawerId}
+              onToggle={() => setConditionsOpen((open) => !open)}
+            />
           </div>
 
           <button
@@ -673,6 +738,22 @@ export default function VdotCalculator({
           {shown.inTableRange ? copy.vdotNote : copy.outOfRange}
         </span>
       </output>
+
+      {conditionsOpen && (
+        <div className="vc-conditions">
+          <ConditionsDrawer
+            locale={locale}
+            conditions={conditions}
+            unitSystem={conditionUnitSystem}
+            slowdownPct={slowdownPct}
+            drawerId={drawerId}
+            variant="embedded"
+            onChange={setConditions}
+            onUnitSystemChange={setConditionUnitSystem}
+            onReset={() => setConditions(createDefaultConditions())}
+          />
+        </div>
+      )}
 
       <section className="vc-block" aria-labelledby={`${id}-paces`}>
         <div className="vc-block-head vc-block-head-row">
@@ -726,7 +807,14 @@ export default function VdotCalculator({
                     <span className="vc-zone-name">{zone.name}</span>
                     <span className="vc-zone-use">{zone.use}</span>
                   </th>
-                  <td className="vc-num vc-strong">{zone.pace}</td>
+                  <td className="vc-num vc-strong">
+                    <span>{zone.pace}</span>
+                    {zone.basePace && (
+                      <span className="vc-pace-base">
+                        ({formatSeaLevel(zone.basePace)})
+                      </span>
+                    )}
+                  </td>
                   <td className="vc-num">{zone.rep}</td>
                 </tr>
               ))}

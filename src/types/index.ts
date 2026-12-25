@@ -16,11 +16,27 @@ export type RaceDistance = Distance | 'custom';
 export type FitnessInputMode = 'race' | 'threshold';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
+export type MoistureMode = 'dew' | 'hum';
+export type ConditionUnitSystem = 'metric' | 'imperial';
 export type DisplayMode = 'road' | 'treadmill';
 export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+
+/** Canonical metric environmental conditions for pace adjustment */
+export interface EnvironmentConditions {
+  /** Air temperature in °C */
+  tempC: number;
+  /** Whether the runner specifies dew point (°C) or relative humidity (%) */
+  moistureMode: MoistureMode;
+  /** Dew point in °C (used when moistureMode === 'dew') */
+  dewPointC: number;
+  /** Relative humidity in % 0–100 (used when moistureMode === 'hum') */
+  humidityPct: number;
+  /** Elevation above sea level in meters */
+  altitudeM: number;
+}
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -75,6 +91,14 @@ export interface UserInput {
   weekStart?: WeekStart;
   /** Custom 7-day permutation (indices 0..6 for Mon..Sun), optional */
   dayOrder?: number[];
+  /** Optional air temperature in °C */
+  temp?: number;
+  /** Optional relative humidity in % (0–100) */
+  hum?: number;
+  /** Optional dew point in °C */
+  dew?: number;
+  /** Optional elevation above sea level in meters */
+  alt?: number;
   /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
   subTMode?: SubTMode;
 }
