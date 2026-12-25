@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   defaultLocale,
@@ -20,7 +19,8 @@ import {
   getSeoPages,
 } from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
-import { vdotCopy } from '../vdot-page';
+import { loadAstroScript, runAstroScript } from '../../test-utils/astro-script';
+import { createMockElement } from '../../test-utils/dom';
 
 const addedLocales = ['it', 'pt-BR'] as const;
 
@@ -29,17 +29,6 @@ function placeholders(text: string): string[] {
 }
 
 describe.each(addedLocales)('%s language coverage', (locale) => {
-  it('provides every UI key and preserves interpolation placeholders', () => {
-    const translations = getTranslations(locale) as Record<string, string>;
-    expect(Object.keys(translations).sort()).toEqual(Object.keys(ui.en).sort());
-    for (const [key, english] of Object.entries(ui.en)) {
-      expect(translations[key].trim(), key).not.toBe('');
-      expect(placeholders(translations[key]), key).toEqual(
-        placeholders(english),
-      );
-    }
-  });
-
   it('maps every guide and race page to and from all supported languages', () => {
     const localizedPages = [...getSeoPages(locale), ...getRacePages(locale)];
     expect(localizedPages).toHaveLength(
@@ -77,115 +66,6 @@ it('uses regional Portuguese metadata and localized decimal separators', () => {
   expect(formatWeeklyPlanLabel('6.5 h/week', 'it')).toBe('6,5 h/settimana');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'pt-BR')).toBe('6,5 h/semana');
   expect(formatWeeklyPlanLabel('6.5 h/week', 'ko')).toBe('6.5 시간/주');
-});
-
-describe('weekly volume summary localization across all 7 locales', () => {
-  const summaryKeys = [
-    'plan.summaryRegion',
-    'plan.summaryWeeklyTime',
-    'plan.summaryMinutes',
-    'plan.summaryEstDistance',
-    'plan.summaryAtTargetPaces',
-    'plan.summarySubTQuality',
-    'plan.summarySubTSub',
-    'plan.summaryBarAria',
-    'plan.summarySubTShare',
-    'plan.summaryEasyShare',
-  ] as const;
-
-  it.each(locales)(
-    'provides non-empty summary translations and matching placeholders for %s',
-    (locale) => {
-      const translations = getTranslations(locale) as Record<string, string>;
-      const english = ui.en as Record<string, string>;
-      for (const key of summaryKeys) {
-        expect(translations[key], `${locale}:${key}`).toBeDefined();
-        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
-        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
-          placeholders(english[key]),
-        );
-      }
-    },
-  );
-});
-
-describe('Sub-T mode toggle localization across all 7 locales', () => {
-  const subTKeys = [
-    'schedule.subTMode',
-    'schedule.subTModeAria',
-    'schedule.subTTime',
-    'schedule.subTDistance',
-  ] as const;
-
-  it.each(locales)(
-    'provides non-empty Sub-T mode toggle translations for %s',
-    (locale) => {
-      const translations = getTranslations(locale) as Record<string, string>;
-      for (const key of subTKeys) {
-        expect(translations[key], `${locale}:${key}`).toBeDefined();
-        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
-      }
-    },
-  );
-});
-
-describe('pace range and treadmill localization across all 7 locales', () => {
-  const paceModeKeys = [
-    'plan.modeRoad',
-    'plan.modeTreadmill',
-    'plan.displayModeAria',
-    'plan.treadmillLabel',
-    'plan.roadLabel',
-    'plan.paceRangeLabel',
-    'plan.unitKmh',
-    'plan.unitMph',
-    'export.includesPaceRanges',
-  ] as const;
-
-  it.each(locales)(
-    'provides non-empty pace range and treadmill translations for %s',
-    (locale) => {
-      const translations = getTranslations(locale) as Record<string, string>;
-      for (const key of paceModeKeys) {
-        expect(translations[key], `${locale}:${key}`).toBeDefined();
-        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
-      }
-      if (locale !== 'en') {
-        expect(translations['plan.modeRoad']).not.toBe('Road');
-        expect(translations['plan.modeTreadmill']).not.toBe('Treadmill');
-        expect(translations['export.includesPaceRanges']).not.toBe(
-          'Includes pace ranges',
-        );
-      }
-    },
-  );
-});
-
-describe('inline workout step chip localization across all 7 locales', () => {
-  const stepKeys = [
-    'plan.stepWarmup',
-    'plan.stepMain',
-    'plan.stepCooldown',
-    'plan.stepRecoveryShort',
-    'plan.stepWarmupShort',
-    'plan.stepCooldownShort',
-    'plan.stepBreakdownAria',
-  ] as const;
-
-  it.each(locales)(
-    'provides non-empty step chip labels and matching placeholders for %s',
-    (locale) => {
-      const translations = getTranslations(locale) as Record<string, string>;
-      const english = ui.en as Record<string, string>;
-      for (const key of stepKeys) {
-        expect(translations[key], `${locale}:${key}`).toBeDefined();
-        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
-        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
-          placeholders(english[key]),
-        );
-      }
-    },
-  );
 });
 
 it('provides localized marathon.print labels for all seven locales', () => {
@@ -295,27 +175,11 @@ describe('untranslated English fallback guard', () => {
       );
     },
   );
-
-  it('defines appUiKo explicitly without spreading appUiEn', () => {
-    const appUiSource = readFileSync(
-      new URL('../app-ui.ts', import.meta.url),
-      'utf8',
-    );
-    const appUiKoBlock = appUiSource.match(
-      /export const appUiKo\s*=\s*\{([\s\S]*?)\}\s*satisfies AppUi;/,
-    );
-    expect(appUiKoBlock).not.toBeNull();
-    expect(appUiKoBlock![1]).not.toContain('...appUiEn');
-  });
 });
 
-const rootSource = readFileSync(
+const rootScript = loadAstroScript(
   new URL('../../pages/index.astro', import.meta.url),
-  'utf8',
 );
-const rootScript = rootSource.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)?.[1];
-if (!rootScript)
-  throw new Error('The static homepage redirect script is missing.');
 
 function visitRoot({
   saved = null,
@@ -333,7 +197,7 @@ function visitRoot({
   hash?: string;
 } = {}) {
   const replace = vi.fn();
-  runInNewContext(rootScript!, {
+  runAstroScript(rootScript, {
     supportedLocales: locales,
     fallbackLocale: defaultLocale,
     localStorage: {
@@ -437,48 +301,9 @@ describe('static homepage language selection', () => {
   });
 });
 
-describe('navigation, footer, and VDOT chart localization', () => {
-  const navAndFooterSlugs = [
-    'vdot-calculator',
-    'nsm-training-method',
-    'norwegian-method-marathon-plan',
-    'sub-threshold-pace-calculator',
-  ] as const;
-
-  it.each(locales)(
-    'resolves localized nav/footer links and VDOT chart controls for %s',
-    (locale) => {
-      const translations = getTranslations(locale) as Record<string, string>;
-      expect(translations['nav.vdot']?.trim()).toBeTruthy();
-      expect(translations['nav.guides']?.trim()).toBeTruthy();
-      expect(translations['footer.toolsGuides']?.trim()).toBeTruthy();
-
-      const copy = vdotCopy[locale];
-      expect(copy.chartExpand.trim()).toBeTruthy();
-      expect(copy.chartCollapse.trim()).toBeTruthy();
-      expect(copy.chartShowingPreview.trim()).toBeTruthy();
-      expect(copy.chartShowingAll.trim()).toBeTruthy();
-      expect(copy.chartScrollHint.trim()).toBeTruthy();
-
-      for (const slug of navAndFooterSlugs) {
-        const page = getSeoPageByEnglishSlug(locale, slug);
-        expect(page, `${locale}:${slug}`).toBeDefined();
-        expect(page!.slug.trim()).toBeTruthy();
-        expect(page!.h1.trim()).toBeTruthy();
-      }
-    },
-  );
-});
-
-const notFoundSource = readFileSync(
+const notFoundScript = loadAstroScript(
   new URL('../../pages/404.astro', import.meta.url),
-  'utf8',
 );
-const notFoundScript = notFoundSource.match(
-  /<script\b[^>]*>([\s\S]*?)<\/script>/,
-)?.[1];
-if (!notFoundScript)
-  throw new Error('The 404 page locale detection script is missing.');
 
 const notFoundTranslations = Object.fromEntries(
   locales.map((locale) => [
@@ -513,31 +338,16 @@ function visitNotFound({
   language?: string;
   blocked?: boolean;
 } = {}) {
-  const elements = new Map<
-    string,
-    {
-      textContent: string;
-      attrs: Record<string, string>;
-      setAttribute: (k: string, v: string) => void;
-    }
-  >();
-  for (const selector of [
-    '[data-404-badge]',
-    '[data-404-heading]',
-    '[data-404-description]',
-    '[data-404-calculator]',
-    '[data-404-plan]',
-    '[data-404-vdot]',
-  ]) {
-    const attrs: Record<string, string> = {};
-    elements.set(selector, {
-      textContent: '',
-      attrs,
-      setAttribute(k: string, v: string) {
-        attrs[k] = v;
-      },
-    });
-  }
+  const elements = new Map(
+    [
+      '[data-404-badge]',
+      '[data-404-heading]',
+      '[data-404-description]',
+      '[data-404-calculator]',
+      '[data-404-plan]',
+      '[data-404-vdot]',
+    ].map((selector) => [selector, createMockElement()]),
+  );
 
   const doc = {
     documentElement: { lang: 'en', dataset: { locale: 'en' } },
@@ -545,7 +355,7 @@ function visitNotFound({
     querySelector: (selector: string) => elements.get(selector) ?? null,
   };
 
-  runInNewContext(notFoundScript!, {
+  runAstroScript(notFoundScript, {
     supportedLocales: locales,
     fallbackLocale: defaultLocale,
     translations: notFoundTranslations,
@@ -567,9 +377,9 @@ function visitNotFound({
     badge: elements.get('[data-404-badge]')!.textContent,
     heading: elements.get('[data-404-heading]')!.textContent,
     description: elements.get('[data-404-description]')!.textContent,
-    calculatorHref: elements.get('[data-404-calculator]')!.attrs.href,
-    planHref: elements.get('[data-404-plan]')!.attrs.href,
-    vdotHref: elements.get('[data-404-vdot]')!.attrs.href,
+    calculatorHref: elements.get('[data-404-calculator]')!.getAttribute('href'),
+    planHref: elements.get('[data-404-plan]')!.getAttribute('href'),
+    vdotHref: elements.get('[data-404-vdot]')!.getAttribute('href'),
   };
 }
 

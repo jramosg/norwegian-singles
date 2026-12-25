@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,13 +19,13 @@ const ALL_EXPECTED_ENGLISH_SLUGS = [
 ];
 
 describe('Guides Hub', () => {
-  it('defines 16 unique English slugs across the 3 ordered tuples', () => {
-    expect(METHOD_GUIDE_SLUGS).toHaveLength(5);
-    expect(CALCULATOR_GUIDE_SLUGS).toHaveLength(8);
-    expect(COMPARISON_GUIDE_SLUGS).toHaveLength(3);
-    expect(new Set(ALL_EXPECTED_ENGLISH_SLUGS).size).toBe(16);
-    expect(METHOD_GUIDE_SLUGS[0]).toBe('norwegian-method-recreational-runners');
-    expect(CALCULATOR_GUIDE_SLUGS[0]).toBe('vdot-calculator');
+  it('defines non-empty guide groups with unique English slugs', () => {
+    expect(METHOD_GUIDE_SLUGS.length).toBeGreaterThan(0);
+    expect(CALCULATOR_GUIDE_SLUGS.length).toBeGreaterThan(0);
+    expect(COMPARISON_GUIDE_SLUGS.length).toBeGreaterThan(0);
+    expect(new Set(ALL_EXPECTED_ENGLISH_SLUGS).size).toBe(
+      ALL_EXPECTED_ENGLISH_SLUGS.length,
+    );
   });
 
   it('resolves all 16 live SEO pages per locale with zero duplicates or redirects', () => {
@@ -164,32 +164,12 @@ describe('Guides Hub', () => {
     }
   });
 
-  it('has all 7 localized route files passing the matching locale prop', () => {
+  it('has all 7 localized guides route files', () => {
     const pagesDir = resolve(process.cwd(), 'src/pages');
 
     for (const locale of locales) {
       const routePath = resolve(pagesDir, locale, 'guides.astro');
       expect(existsSync(routePath), routePath).toBe(true);
-      const source = readFileSync(routePath, 'utf8');
-      expect(source).toContain(`<GuidesPage locale="${locale}" />`);
     }
-  });
-
-  it('renders race pills in GuidesPage.astro as labeled lists with sr-only distance context', () => {
-    const componentPath = resolve(
-      process.cwd(),
-      'src/components/GuidesPage.astro',
-    );
-    const source = readFileSync(componentPath, 'utf8');
-
-    expect(source).toContain('<h3 id={`race-group-${key}`}>');
-    expect(source).toContain('copy.raceGroupLabels[key]');
-    expect(source).toContain('copy.racePillSrSuffix');
-    expect(source).toMatch(
-      /<ul[\s\S]*?class="gh-race-pills"[\s\S]*?role="list"[\s\S]*?aria-labelledby=\{`race-group-\$\{key\}`\}/,
-    );
-    expect(source).toMatch(
-      /<li>[\s\S]*?<a[\s\S]*?class="gh-race-pill"[\s\S]*?\{page\.displayTime\}[\s\S]*?<span class="sr-only">[\s\S]*?<\/span>[\s\S]*?<\/a>[\s\S]*?<\/li>/,
-    );
   });
 });

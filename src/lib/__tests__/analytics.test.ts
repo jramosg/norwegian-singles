@@ -8,20 +8,16 @@ import {
   type AnalyticsEvent,
 } from '../analytics';
 
-type MockElement = {
-  dataset: Record<string, string | undefined>;
-  hidden: boolean;
-  closest: (selector: string) => unknown;
-};
+import { createMockElement, type MockElement } from '../../test-utils/dom';
 
-function createMockElement(options?: {
+function createMonetizationElement(options?: {
   block?: string;
   placement?: string;
   hidden?: boolean;
   closestHidden?: boolean;
   closestTrueLabs?: boolean;
 }): MockElement {
-  return {
+  return createMockElement({
     dataset: {
       ...(options?.block !== undefined
         ? { monetizationBlock: options.block }
@@ -30,13 +26,13 @@ function createMockElement(options?: {
         ? { placement: options.placement }
         : {}),
     },
-    hidden: options?.hidden ?? false,
+    hidden: options?.hidden,
     closest: (selector: string) => {
       if (selector === '[hidden]' && options?.closestHidden) return {};
       if (selector === '.true-labs' && options?.closestTrueLabs) return {};
       return null;
     },
-  };
+  });
 }
 
 function mockBrowser(options?: {
@@ -596,7 +592,7 @@ describe('analytics', () => {
       });
       const { instances } = setupMockIntersectionObserver();
 
-      const el = createMockElement({
+      const el = createMonetizationElement({
         block: 'support-card',
         placement: 'vdot-results',
       });
@@ -692,7 +688,7 @@ describe('analytics', () => {
       });
       const { instances } = setupMockIntersectionObserver();
 
-      const el = createMockElement({
+      const el = createMonetizationElement({
         block: 'recommendations',
         placement: 'plan',
       });
@@ -746,15 +742,14 @@ describe('analytics', () => {
       const { instances } = setupMockIntersectionObserver();
 
       let closestHidden = true;
-      const el: MockElement = {
+      const el = createMockElement({
         dataset: {
           monetizationBlock: 'recommendations',
           placement: 'plan',
         },
-        hidden: false,
         closest: (selector: string) =>
           selector === '[hidden]' && closestHidden ? {} : null,
-      };
+      });
       const root = {
         querySelectorAll: vi.fn(() => (el.dataset.impressionSeen ? [] : [el])),
       } as unknown as ParentNode;
@@ -800,7 +795,7 @@ describe('analytics', () => {
       });
       const { instances } = setupMockIntersectionObserver();
 
-      const headerCoffee = createMockElement({
+      const headerCoffee = createMonetizationElement({
         block: 'header-support',
         placement: 'header',
       });
@@ -858,7 +853,7 @@ describe('analytics', () => {
       expect(winListeners.get('nsm:monetization-refresh')?.size).toBe(1);
 
       // Simulate client:idle hydration mounting LivePreview support block
-      hydratedEl = createMockElement({
+      hydratedEl = createMonetizationElement({
         block: 'live-preview-support',
         placement: 'live-preview',
       });
@@ -903,11 +898,11 @@ describe('analytics', () => {
       mockBrowser({ sendBeacon });
       const { instances } = setupMockIntersectionObserver();
 
-      const byAttr = createMockElement({
+      const byAttr = createMonetizationElement({
         block: 'truelabs',
         placement: 'plan',
       });
-      const byAncestor = createMockElement({
+      const byAncestor = createMonetizationElement({
         block: 'promo-card',
         placement: 'plan',
         closestTrueLabs: true,
