@@ -1,6 +1,6 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
-import Recommendations from './Recommendations.astro';
+import GearStrip from './GearStrip.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
@@ -347,7 +347,8 @@ const sessionDetail = (session: DaySession): string => {
 
     <section class="race-section">
       <div class="container race-conversion">
-        <SupportCard locale={locale} placement="race-page" />
+        <SupportCard locale={locale} placement="race-seo" />
+        <GearStrip locale={locale} placement="race-seo-strip" showDisclosure />
       </div>
     </section>
 
@@ -411,8 +412,6 @@ const sessionDetail = (session: DaySession): string => {
         </div>
       </div>
     </section>
-
-    <Recommendations locale={locale} placement="race-page" />
   </div>
 </AppLayout>
 
