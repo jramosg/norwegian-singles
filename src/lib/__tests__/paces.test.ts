@@ -69,6 +69,13 @@ describe('formatTime', () => {
   it('formats seconds as h:mm:ss when >= 1 hour', () => {
     expect(formatTime(3661)).toBe('1:01:01');
   });
+
+  it('clamps negative and non-finite times to 0:00', () => {
+    expect(formatTime(-5)).toBe('0:00');
+    expect(formatTime(Number.NaN)).toBe('0:00');
+    expect(formatTime(Number.POSITIVE_INFINITY)).toBe('0:00');
+    expect(formatTime(Number.NEGATIVE_INFINITY)).toBe('0:00');
+  });
 });
 
 describe('formatTimeInput', () => {

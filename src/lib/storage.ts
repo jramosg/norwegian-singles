@@ -224,11 +224,3 @@ export function clearPlan(): void {
     // ignore
   }
 }
-
-export function getSavedLocale(): 'es' | 'en' | null {
-  try {
-    return localStorage.getItem('ns-locale') as 'es' | 'en' | null;
-  } catch {
-    return null;
-  }
-}

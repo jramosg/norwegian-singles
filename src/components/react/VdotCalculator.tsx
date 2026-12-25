@@ -1,9 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
-import { convertPaceString, formatTimeInput } from '../../lib/paces';
+import {
+  convertPaceString,
+  formatPace,
+  formatTime,
+  formatTimeInput,
+} from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
-import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
+import { calculateTimeFromVDOT } from '../../lib/vdot';
 import {
   computeRaceSplits,
   computeTrackSplits,

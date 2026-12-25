@@ -3,13 +3,7 @@
  * Based on Jack Daniels' running formula, matching vdoto2.com's implementation.
  */
 
-import type { Distance, ParsedTime } from '../types';
-
-interface VDOTResult {
-  vdot: number;
-  distance: Distance;
-  time: number;
-}
+import type { Distance } from '../types';
 import { DISTANCE_METERS } from '../types';
 
 export interface VDOTTrainingPaces {
@@ -44,74 +38,6 @@ function slowRunnerVdot(vdot: number): number {
 function effortPaceSecondsPerKm(vdot: number, fraction: number): number {
   const velocity = paceVelocity(vdot * fraction); // m/min
   return (1000 / velocity) * 60; // s/km
-}
-
-/**
- * Parse a time string (mm:ss or h:mm:ss) to seconds
- */
-export function parseTime(timeStr: string): ParsedTime | null {
-  if (!timeStr) return null;
-
-  const parts = timeStr.split(':').map(Number);
-
-  if (parts.some(isNaN)) return null;
-
-  let hours = 0;
-  let minutes = 0;
-  let seconds = 0;
-
-  if (parts.length === 2) {
-    [minutes, seconds] = parts;
-  } else if (parts.length === 3) {
-    [hours, minutes, seconds] = parts;
-  } else {
-    return null;
-  }
-
-  if (
-    minutes >= 60 ||
-    seconds >= 60 ||
-    minutes < 0 ||
-    seconds < 0 ||
-    hours < 0
-  ) {
-    return null;
-  }
-
-  const totalSeconds = hours * 3600 + minutes * 60 + seconds;
-
-  return { hours, minutes, seconds, totalSeconds };
-}
-
-/**
- * Format seconds to mm:ss or h:mm:ss string
- */
-export function formatTime(totalSeconds: number): string {
-  // Round first so 59.6 s becomes 1:00 instead of 0:60.
-  const rounded = Math.round(totalSeconds);
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const seconds = rounded % 60;
-
-  if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-  }
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
-
-/**
- * Format pace (seconds per km) to mm:ss string
- */
-export function formatPace(
-  secondsPerKm: number,
-  unit: 'km' | 'mile' = 'km',
-): string {
-  const pace = Math.round(
-    unit === 'mile' ? secondsPerKm * 1.60934 : secondsPerKm,
-  );
-  const minutes = Math.floor(pace / 60);
-  const seconds = pace % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 /**
@@ -161,26 +87,6 @@ export function calculateTimeFromVDOT(
     t -= (t - distanceMeters / o) / denom;
   }
   return Math.round(t * 60);
-}
-
-/**
- * Get VDOT from a race result
- */
-export function getVDOTFromRace(
-  distance: Distance,
-  timeStr: string,
-): VDOTResult | null {
-  const parsed = parseTime(timeStr);
-  if (!parsed) return null;
-
-  const distanceMeters = DISTANCE_METERS[distance];
-  const vdot = calculateVDOT(distanceMeters, parsed.totalSeconds);
-
-  return {
-    vdot,
-    distance,
-    time: parsed.totalSeconds,
-  };
 }
 
 /**
@@ -264,136 +170,3 @@ export function calculate5KFromThresholdPace(
   if (!Number.isFinite(vdot) || vdot <= 0) return Number.NaN;
   return calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
 }
-
-/**
- * Convert between 5K and 10K times using VDOT
- */
-export function estimate5KFrom10K(time10K: string): string | null {
-  const parsed = parseTime(time10K);
-  if (!parsed) return null;
-
-  const vdot = calculateVDOT(DISTANCE_METERS['10K'], parsed.totalSeconds);
-  const time5K = calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
-
-  return formatTime(time5K);
-}
-
-export function estimate10KFrom5K(time5K: string): string | null {
-  const parsed = parseTime(time5K);
-  if (!parsed) return null;
-
-  const vdot = calculateVDOT(DISTANCE_METERS['5K'], parsed.totalSeconds);
-  const time10K = calculateTimeFromVDOT(vdot, DISTANCE_METERS['10K']);
-
-  return formatTime(time10K);
-}
-
-// VDOT reference table for common values
-export const VDOT_TABLE: Record<
-  number,
-  {
-    '5K': string;
-    '10K': string;
-    '21K': string;
-    '42K': string;
-    threshold: string;
-    easy: string;
-  }
-> = {
-  30: {
-    '5K': '30:40',
-    '10K': '63:46',
-    '21K': '2:21:04',
-    '42K': '4:49:17',
-    threshold: '7:03',
-    easy: '9:23',
-  },
-  35: {
-    '5K': '25:37',
-    '10K': '53:10',
-    '21K': '1:57:29',
-    '42K': '4:03:06',
-    threshold: '5:53',
-    easy: '7:48',
-  },
-  40: {
-    '5K': '21:58',
-    '10K': '45:35',
-    '21K': '1:40:49',
-    '42K': '3:28:10',
-    threshold: '5:03',
-    easy: '6:42',
-  },
-  45: {
-    '5K': '19:18',
-    '10K': '40:04',
-    '21K': '1:28:17',
-    '42K': '3:02:27',
-    threshold: '4:27',
-    easy: '5:54',
-  },
-  50: {
-    '5K': '17:16',
-    '10K': '35:50',
-    '21K': '1:18:49',
-    '42K': '2:43:01',
-    threshold: '3:59',
-    easy: '5:19',
-  },
-  55: {
-    '5K': '15:40',
-    '10K': '32:32',
-    '21K': '1:11:29',
-    '42K': '2:28:06',
-    threshold: '3:37',
-    easy: '4:50',
-  },
-  57: {
-    '5K': '15:03',
-    '10K': '31:14',
-    '21K': '1:08:40',
-    '42K': '2:22:36',
-    threshold: '3:29',
-    easy: '4:40',
-  },
-  60: {
-    '5K': '14:21',
-    '10K': '29:47',
-    '21K': '1:05:30',
-    '42K': '2:15:56',
-    threshold: '3:19',
-    easy: '4:26',
-  },
-  65: {
-    '5K': '13:14',
-    '10K': '27:28',
-    '21K': '1:00:24',
-    '42K': '2:05:47',
-    threshold: '3:04',
-    easy: '4:05',
-  },
-  70: {
-    '5K': '12:18',
-    '10K': '25:31',
-    '21K': '56:04',
-    '42K': '1:56:56',
-    threshold: '2:51',
-    easy: '3:49',
-  },
-  75: {
-    '5K': '11:31',
-    '10K': '23:52',
-    '21K': '52:26',
-    '42K': '1:49:18',
-    threshold: '2:40',
-    easy: '3:35',
-  },
-  80: {
-    '5K': '10:49',
-    '10K': '22:27',
-    '21K': '49:18',
-    '42K': '1:42:37',
-    threshold: '2:31',
-    easy: '3:23',
-  },
-};

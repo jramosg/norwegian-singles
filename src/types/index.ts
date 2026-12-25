@@ -119,11 +119,3 @@ export interface SavedPlan {
   createdAt: string;
   updatedAt: string;
 }
-
-/** Time parsing result */
-export interface ParsedTime {
-  hours: number;
-  minutes: number;
-  seconds: number;
-  totalSeconds: number;
-}
