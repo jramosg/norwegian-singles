@@ -16,7 +16,9 @@ import {
   getTrainingPacesFromVDOT,
   type VDOTTrainingPaces,
 } from './vdot';
-import { isValidRaceSpeed } from './race-validation';
+import { isValidRaceSpeed, parseThresholdPace } from './race-validation';
+
+export { parseThresholdPace as parsePaceTime } from './race-validation';
 
 const METERS_PER_MILE = 1609.344;
 const MAX_CUSTOM_DISTANCE_METERS = 250_000;
@@ -157,19 +159,6 @@ export function parseRaceTime(value: string): number | null {
   return total > 0 ? total : null;
 }
 
-/** Parse a per-km or per-mile pace string ("m:ss" or "mm:ss") into seconds. */
-export function parsePaceTime(value: string): number | null {
-  const parts = value.trim().split(':');
-  if (parts.length !== 2) return null;
-  if (parts.some((part) => !/^\d+$/.test(part))) return null;
-
-  const [minutes, seconds] = parts.map(Number);
-  if (seconds >= 60) return null;
-
-  const total = minutes * 60 + seconds;
-  return total > 0 ? total : null;
-}
-
 /** Parse a direct VDOT numeric input, accepting dot or comma decimals. */
 export function parseVdotInput(value: string): number | null {
   const normalized = value.trim().replace(',', '.');
@@ -217,7 +206,7 @@ export function computeVdotReportFromPace(
   customDistance?: number,
   customUnit: Unit = 'km',
 ): VdotReport | null {
-  const secondsPerUnit = parsePaceTime(pace);
+  const secondsPerUnit = parseThresholdPace(pace);
   if (!secondsPerUnit) return null;
 
   const meters = resolveDistanceMeters(distance, customDistance, customUnit);
