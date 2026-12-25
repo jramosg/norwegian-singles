@@ -107,6 +107,15 @@ export interface ScheduledSession {
 
 const METERS_PER_MILE = 1609.344;
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+export const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/jramosg';
+
+function defaultPlanUrl(locale: Locale): string {
+  return `https://norwegian-singles.app/${locale}/plan`;
+}
+
+function formatSupportNote(locale: Locale): string {
+  return `${t(locale, 'export.supportLabel')}: ${BUY_ME_A_COFFEE_URL}`;
+}
 
 // ---------------------------------------------------------------------------
 // Date helpers (timezone-safe local YYYY-MM-DD math)
@@ -1030,6 +1039,10 @@ export function buildMarathonSchedule(
 export function generateIntervalsIcuWorkout(
   workout: StructuredWorkout,
   unit: Unit,
+  options?: {
+    locale?: Locale;
+    planUrl?: string;
+  },
 ): string {
   const suffix = `${paceUnitSuffix(unit)} Pace`;
   const easyRange =
@@ -1074,6 +1087,12 @@ export function generateIntervalsIcuWorkout(
     );
   }
 
+  const locale = options?.locale ?? 'en';
+  const planUrl = options?.planUrl || defaultPlanUrl(locale);
+  lines.push('');
+  lines.push(`# ${t(locale, 'export.planUrlLabel')}: ${planUrl}`);
+  lines.push(`# ${formatSupportNote(locale)}`);
+
   return lines.join('\n');
 }
 
@@ -1084,6 +1103,7 @@ export function generateIntervalsIcuSchedule(
   sessions: ScheduledSession[],
   unit: Unit,
   locale: Locale,
+  options?: { planUrl?: string },
 ): string {
   const blocks: string[] = [];
 
@@ -1093,7 +1113,7 @@ export function generateIntervalsIcuSchedule(
     const header = `# ${session.date} — ${dayName}: ${session.title}`;
     if (session.workout) {
       blocks.push(
-        `${header}\n${generateIntervalsIcuWorkout(session.workout, unit)}`,
+        `${header}\n${generateIntervalsIcuWorkout(session.workout, unit, { locale, planUrl: options?.planUrl })}`,
       );
     } else {
       const noteLine = session.notes ? `\n# ${session.notes}` : '';
@@ -1162,9 +1182,11 @@ export function generateIcs(
     unit: Unit;
     locale: Locale;
     calendarName?: string;
+    planUrl?: string;
   },
 ): string {
   const { scope, unit, locale } = options;
+  const planUrl = options.planUrl || defaultPlanUrl(locale);
   const calName =
     options.calendarName ??
     (scope === 'marathon_15w'
@@ -1184,9 +1206,10 @@ export function generateIcs(
   ];
 
   const dateSlotCounts = new Map<string, number>();
+  const activeSessions = sessions.filter((s) => s.kind !== 'rest');
 
-  for (const session of sessions) {
-    if (session.kind === 'rest') continue;
+  for (let idx = 0; idx < activeSessions.length; idx++) {
+    const session = activeSessions[idx];
 
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
@@ -1213,6 +1236,9 @@ export function generateIcs(
     if (session.notes) {
       descParts.push(session.notes);
     }
+    if (idx === 0 || idx === activeSessions.length - 1) {
+      descParts.push(formatSupportNote(locale));
+    }
 
     const description = descParts.join('\n');
 
@@ -1225,6 +1251,7 @@ export function generateIcs(
       `DTEND;VALUE=DATE:${dtEnd}`,
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
+      `URL:${planUrl}`,
       'END:VEVENT',
     );
   }
@@ -1260,7 +1287,16 @@ function paceToRelativePower(
 /**
  * Generate a Zwift .zwo XML workout file for a StructuredWorkout.
  */
-export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
+export function generateZwo(
+  workout: StructuredWorkout,
+  unit: Unit,
+  options?: {
+    locale?: Locale;
+    planUrl?: string;
+  },
+): string {
+  const locale = options?.locale ?? 'en';
+  const planUrl = options?.planUrl || defaultPlanUrl(locale);
   const repRange =
     workout.repPaceRange ?? getSubTPaceRange(workout.repPaceSecPerKm);
   const repPaceStr = `${formatPaceRange(repRange, unit)}${paceUnitSuffix(unit)}`;
@@ -1308,12 +1344,20 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     );
   }
 
+  const description = [
+    workout.notes,
+    `${t(locale, 'export.planUrlLabel')}: ${planUrl}`,
+    formatSupportNote(locale),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<workout_file>',
     '  <author>Norwegian Singles</author>',
     `  <name>${escapeXml(name)}</name>`,
-    `  <description>${escapeXml(workout.notes)}</description>`,
+    `  <description>${escapeXml(description)}</description>`,
     '  <sportType>run</sportType>',
     '  <durationType>time</durationType>',
     `  <thresholdSecPerKm>${workout.fiveKPaceSecPerKm}</thresholdSecPerKm>`,
@@ -1361,7 +1405,9 @@ function escapeCsvField(value: string): string {
 export function generateCsv(
   sessions: ScheduledSession[],
   locale: Locale,
+  options?: { planUrl?: string },
 ): string {
+  const planUrl = options?.planUrl || defaultPlanUrl(locale);
   const headers = [
     t(locale, 'export.week'),
     t(locale, 'export.phase'),
@@ -1385,6 +1431,16 @@ export function generateCsv(
       session.notes,
     ]);
   }
+
+  rows.push([
+    '',
+    '',
+    '',
+    '',
+    '',
+    'Norwegian Singles',
+    `${t(locale, 'export.planUrlLabel')}: ${planUrl} · ${formatSupportNote(locale)}`,
+  ]);
 
   return `${rows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}\r\n`;
 }

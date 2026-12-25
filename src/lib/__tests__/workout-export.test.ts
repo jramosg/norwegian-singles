@@ -26,12 +26,14 @@ import {
   type MBMarathonSpecificDay,
   type MBSubTDay,
 } from '../marathon-build';
+import { buildPlanUrl, formatDisplayPlanUrl } from '../plan-url';
 import {
   addDays,
   buildMarathonSchedule,
   buildSubTStructuredWorkout,
   buildTaperSchedule,
   buildWeeklySchedule,
+  BUY_ME_A_COFFEE_URL,
   buildWorkoutEntryFilename,
   foldIcsLine,
   formatIsoDate,
@@ -426,7 +428,11 @@ describe('localized CSV export', () => {
       ].join(',');
 
       expect(lines[0]).toBe(expectedHeader);
-      expect(lines).toHaveLength(8); // 1 header + 7 days
+      expect(lines).toHaveLength(9); // 1 header + 7 days + 1 attribution row
+      expect(lines[8]).toContain(BUY_ME_A_COFFEE_URL);
+      expect(lines[8]).toContain(
+        `https://norwegian-singles.app/${locale}/plan`,
+      );
       // Ensure non-English locales don't accidentally fall back to English headers
       if (locale !== 'en') {
         expect(lines[0]).not.toBe('week,phase,date,day,kind,session,notes');
@@ -454,6 +460,182 @@ describe('localized CSV export', () => {
     }).replace(/\r\n /g, '');
     expect(ics).toContain(`@ ${formatPaceRange(rep10Range, 'km')}/km`);
     expect(ics).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
+  });
+});
+
+describe('export attribution (plan URL & Buy Me a Coffee)', () => {
+  const sampleInput = {
+    time5K: '20:00',
+    weeklyHours: 6,
+    unit: 'km' as const,
+  };
+  const samplePlanUrl = buildPlanUrl('en', sampleInput);
+
+  function extractVevents(ics: string): string[] {
+    const unfolded = ics.replace(/\r\n /g, '');
+    return [...unfolded.matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)END:VEVENT/g)].map(
+      (m) => m[1],
+    );
+  }
+
+  it('builds canonical plan URLs and display URLs without tracking params', () => {
+    expect(samplePlanUrl).toBe(
+      'https://norwegian-singles.app/en/plan?t5=20%3A00&h=6&u=km',
+    );
+    expect(formatDisplayPlanUrl('en', sampleInput)).toBe(
+      'norwegian-singles.app/en/plan?t5=20:00&h=6&u=km',
+    );
+  });
+
+  it.each(['1w', '6w', 'marathon_15w', 'taper_10k', 'taper_half'] as const)(
+    'emits folded URL: on every VEVENT and localized Buy Me a Coffee notes on week-1 start and final milestone events for %s',
+    (scope) => {
+      const plan6h = getPlanByHours(6);
+      const sessions =
+        scope === 'marathon_15w'
+          ? buildMarathonSchedule(SAMPLE_PACES, {
+              marathonDate: '2027-04-18',
+              unit: 'km',
+              locale: 'es',
+            })
+          : scope === 'taper_10k' || scope === 'taper_half'
+            ? buildTaperSchedule(
+                scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+                plan6h,
+                SAMPLE_PACES,
+                { startDate: '2026-12-21', unit: 'km', locale: 'es' },
+              )
+            : buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+                startDate: '2026-12-21',
+                weeks: scope === '1w' ? 1 : 6,
+                unit: 'km',
+                locale: 'es',
+              });
+
+      const longUrl = buildPlanUrl('es', {
+        ...sampleInput,
+        marathonDate: '2027-04-18',
+        marathonWeeks: 15,
+        runDays: 6,
+        longRunDay: 'saturday',
+      });
+      const ics = generateIcs(sessions, {
+        scope,
+        unit: 'km',
+        locale: 'es',
+        planUrl: longUrl,
+      });
+
+      // Strict RFC 5545 CRLF & 75-octet folding
+      expect(ics.endsWith('\r\n')).toBe(true);
+      expect(ics.replace(/\r\n/g, '')).not.toContain('\n');
+      const encoder = new TextEncoder();
+      for (const line of ics.split('\r\n')) {
+        expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+      }
+
+      const events = extractVevents(ics);
+      expect(events.length).toBeGreaterThan(2);
+
+      // Every VEVENT has the exact URL: property
+      for (const event of events) {
+        expect(event).toContain(`URL:${longUrl}\r\n`);
+      }
+
+      // First (week-1 start) and last (retest/race-week milestone) events include localized Buy Me a Coffee note
+      const expectedNote = `${t('es', 'export.supportLabel')}: ${BUY_ME_A_COFFEE_URL}`;
+      expect(events[0]).toContain(expectedNote);
+      expect(events[events.length - 1]).toContain(expectedNote);
+
+      // Intermediate workouts remain uncluttered
+      for (let i = 1; i < events.length - 1; i++) {
+        expect(events[i]).not.toContain(BUY_ME_A_COFFEE_URL);
+      }
+    },
+  );
+
+  it('folds Korean Buy Me a Coffee notes cleanly within 75 UTF-8 octets', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'ko',
+    });
+    const koUrl = buildPlanUrl('ko', sampleInput);
+    const ics = generateIcs(sessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'ko',
+      planUrl: koUrl,
+    });
+    const encoder = new TextEncoder();
+    for (const line of ics.split('\r\n')) {
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+    }
+    const events = extractVevents(ics);
+    expect(events[0]).toContain(t('ko', 'export.supportLabel'));
+    expect(events[0]).toContain(BUY_ME_A_COFFEE_URL);
+    expect(events[0]).toContain(`URL:${koUrl}`);
+  });
+
+  it('includes XML-escaped plan URL and Buy Me a Coffee attribution in generateZwo', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const primary = selectPrimaryWorkoutForZwo(sessions)!;
+    const zwo = generateZwo(primary, 'km', {
+      locale: 'en',
+      planUrl: samplePlanUrl,
+    });
+
+    const descMatch = zwo.match(/<description>([\s\S]*?)<\/description>/);
+    expect(descMatch).not.toBeNull();
+    const descXml = descMatch![1];
+    // Ampersands in query string must be XML-escaped
+    expect(descXml).toContain(
+      'https://norwegian-singles.app/en/plan?t5=20%3A00&amp;h=6&amp;u=km',
+    );
+    expect(descXml).toContain(BUY_ME_A_COFFEE_URL);
+  });
+
+  it('includes trailing comment lines with plan URL and Buy Me a Coffee in generateIntervalsIcuWorkout', () => {
+    const plan6h = getPlanByHours(6);
+    const tuesday = plan6h.days[1] as SubTSession;
+    const workout = buildSubTStructuredWorkout(
+      tuesday,
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    const text = generateIntervalsIcuWorkout(workout, 'km', {
+      locale: 'en',
+      planUrl: samplePlanUrl,
+    });
+    const lines = text.trim().split('\n');
+    expect(lines[lines.length - 2]).toBe(`# Plan: ${samplePlanUrl}`);
+    expect(lines[lines.length - 1]).toBe(
+      `# Support this free tool: ${BUY_ME_A_COFFEE_URL}`,
+    );
+  });
+
+  it('includes the encoded plan URL and Buy Me a Coffee in trailing CSV row', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const csv = generateCsv(sessions, 'en', { planUrl: samplePlanUrl });
+    const lines = csv.trim().split('\r\n');
+    const lastRow = lines[lines.length - 1];
+    expect(lastRow).toContain(samplePlanUrl);
+    expect(lastRow).toContain(BUY_ME_A_COFFEE_URL);
   });
 });
 

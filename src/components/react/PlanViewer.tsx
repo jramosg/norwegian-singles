@@ -37,7 +37,11 @@ import {
 } from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
-import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import {
+  encodePlanInput,
+  decodePlanInput,
+  formatDisplayPlanUrl,
+} from '../../lib/plan-url';
 import { applyUnitToPlan } from '../../lib/form-defaults';
 import TrainingForm from './TrainingForm';
 import {
@@ -2042,6 +2046,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           )}
         </div>
       )}
+
+      <footer className="pv-print-footer">
+        <span className="pv-print-footer-url">
+          {formatDisplayPlanUrl(locale, { ...input, unit })}
+        </span>
+        <span className="pv-print-footer-support">
+          {t('export.supportLabel')}: <strong>buymeacoffee.com/jramosg</strong>
+        </span>
+      </footer>
 
       <style>{`
         .pv { max-width: 780px; margin: 0 auto; }

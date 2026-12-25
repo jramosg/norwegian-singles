@@ -233,6 +233,7 @@ describe('untranslated English fallback guard', () => {
     de: new Set([
       'plan.summaryMinutes',
       'export.horizon',
+      'export.planUrlLabel',
       'nav.guides',
       'form.previewThreshold',
       'distance.42K',
@@ -251,6 +252,7 @@ describe('untranslated English fallback guard', () => {
       'export.date',
       'export.notes',
       'export.horizon',
+      'export.planUrlLabel',
       'nav.guides',
       'distance.42K',
       'session.test',
