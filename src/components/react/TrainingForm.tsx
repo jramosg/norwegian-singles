@@ -45,8 +45,12 @@ import {
   type TrainingFormField,
   type TrainingFormFieldErrors,
 } from '../../lib/training-form-validation';
-import { savePlan } from '../../lib/storage';
-import { encodePlanInput } from '../../lib/plan-url';
+import { loadPlan, savePlan } from '../../lib/storage';
+import {
+  decodePlanInput,
+  encodePlanInput,
+  normalizePlanInputForForm,
+} from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
   buildAdaptedWeeklyPlan,
@@ -354,6 +358,27 @@ export default function TrainingForm({
       ? (initialValues.marathonWeeks ?? 15)
       : getAvailableBuildWeeks(marathonDate)
     : undefined;
+
+  useEffect(() => {
+    if (compact || initialValues) return;
+    const fromUrl = decodePlanInput(
+      new URLSearchParams(window.location.search),
+    );
+    const hydratedInput = fromUrl ?? loadPlan()?.input;
+    if (!hydratedInput) return;
+
+    const normalized = normalizePlanInputForForm(hydratedInput);
+    setInputMode(normalized.inputMode ?? 'race');
+    setThresholdPace(normalized.thresholdPace ?? '');
+    setThresholdPaceUnit(normalized.thresholdPaceUnit ?? normalized.unit);
+    setRaceDistance(normalized.raceDistance);
+    setRaceTime(normalized.raceTime);
+    setCustomDistanceRaw(normalized.customDistanceRaw);
+    setCustomDistanceUnit(normalized.customDistanceUnit);
+    setWeeklyHoursRaw(normalized.weeklyHoursRaw);
+    setUnit(normalized.unit);
+    setMarathonDate(normalized.marathonDate);
+  }, [compact, initialValues]);
 
   const weeklyHours = Number(weeklyHoursRaw);
   const validHours = isValidWeeklyHours(weeklyHours);

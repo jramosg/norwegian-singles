@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedPlan, TrainingPaces, UserInput } from '../../types';
 import {
+  clearPlan,
   isValidSavedPlan,
   isValidTrainingPaces,
   isValidUserInput,
@@ -146,25 +147,15 @@ describe('storage runtime validators', () => {
 });
 
 describe('loadPlan and loadPlanWithStatus', () => {
-  const originalStorage = globalThis.localStorage;
-
   beforeEach(() => {
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: createMemoryStorage(),
-      configurable: true,
-      writable: true,
-    });
+    vi.stubGlobal('localStorage', createMemoryStorage());
   });
 
   afterEach(() => {
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: originalStorage,
-      configurable: true,
-      writable: true,
-    });
+    vi.unstubAllGlobals();
   });
 
-  it('preserves and loads a valid legacy nsm-plan-v2 record without ranges', () => {
+  it('preserves and loads a valid legacy nsm-plan-v2 record without ranges and clears it via clearPlan', () => {
     savePlan(validPlan);
     const result = loadPlanWithStatus();
     expect(result.reason).toBeNull();
@@ -175,6 +166,19 @@ describe('loadPlan and loadPlanWithStatus', () => {
     });
     expect(result.plan?.paces.ranges).toBeUndefined();
     expect(loadPlan()).not.toBeNull();
+
+    clearPlan();
+    expect(loadPlan()).toBeNull();
+  });
+
+  it('persists updated unit preferences when saving an updated plan', () => {
+    savePlan(validPlan);
+    savePlan({
+      ...validPlan,
+      input: { ...validPlan.input, unit: 'mile' },
+    });
+
+    expect(loadPlan()?.input.unit).toBe('mile');
   });
 
   it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {
@@ -198,6 +202,24 @@ describe('loadPlan and loadPlanWithStatus', () => {
   it('returns null with no recovery reason when storage is empty', () => {
     expect(loadPlanWithStatus()).toEqual({ plan: null, reason: null });
     expect(loadPlan()).toBeNull();
+  });
+
+  it('handles unavailable localStorage without throwing', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+
+    expect(() => savePlan(validPlan)).not.toThrow();
+    expect(loadPlan()).toBeNull();
+    expect(() => clearPlan()).not.toThrow();
   });
 });
 

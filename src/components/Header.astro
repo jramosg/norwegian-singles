@@ -20,6 +20,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
+const currentSearch = Astro.url.search;
 
 const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
 const normalizedPath = normalizePath(currentPath);
@@ -69,9 +70,12 @@ const navItems = [
   },
 ];
 
-const localizedPath = (lang: Locale) =>
-  getAlternateSeoPath(currentPath, locale, lang) ||
-  getPathInLocale(currentPath, lang);
+const localizedPath = (lang: Locale) => {
+  const path =
+    getAlternateSeoPath(currentPath, locale, lang) ||
+    getPathInLocale(currentPath, lang);
+  return `${path}${currentSearch}`;
+};
 const currentLanguage = languageLabels[locale];
 const languageMenuLabel = {
   en: 'Language',
@@ -887,17 +891,25 @@ const languageMenuLabel = {
   updateHeader();
   window.addEventListener('scroll', updateHeader, { passive: true });
 
-  document.querySelectorAll('[data-lang-target]').forEach((link) => {
-    link.addEventListener('click', () => {
-      const target = link.getAttribute('data-lang-target');
-      const current = document.documentElement.dataset.locale;
-      if (!target || target === current) return;
+  document
+    .querySelectorAll<HTMLAnchorElement>('[data-lang-target]')
+    .forEach((link) => {
+      link.addEventListener('click', () => {
+        const url = new URL(link.href, window.location.origin);
+        if (!url.search && window.location.search) {
+          url.search = window.location.search;
+          link.href = `${url.pathname}${url.search}${url.hash}`;
+        }
 
-      trackEvent('language_change', {
-        locale: current,
-        to: target,
-        path: window.location.pathname,
+        const target = link.getAttribute('data-lang-target');
+        const current = document.documentElement.dataset.locale;
+        if (!target || target === current) return;
+
+        trackEvent('language_change', {
+          locale: current,
+          to: target,
+          path: window.location.pathname,
+        });
       });
     });
-  });
 </script>
