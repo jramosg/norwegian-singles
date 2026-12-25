@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -18,6 +20,7 @@ import {
   getSeoPages,
 } from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
+import { vdotCopy } from '../vdot-page';
 
 const addedLocales = ['it', 'pt-BR'] as const;
 
@@ -101,6 +104,26 @@ describe('weekly volume summary localization across all 7 locales', () => {
         expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
           placeholders(english[key]),
         );
+      }
+    },
+  );
+});
+
+describe('Sub-T mode toggle localization across all 7 locales', () => {
+  const subTKeys = [
+    'schedule.subTMode',
+    'schedule.subTModeAria',
+    'schedule.subTTime',
+    'schedule.subTDistance',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty Sub-T mode toggle translations for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      for (const key of subTKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
       }
     },
   );
@@ -190,6 +213,8 @@ describe('untranslated English fallback guard', () => {
   const universalEnglishAllowlist = new Set([
     'hero.title',
     'export.calendarName',
+    'export.downloadFitZip',
+    'export.downloadZwoZip',
     'plan.summarySubTShare',
     'form.timePlaceholder',
     'unit.km',
@@ -198,6 +223,7 @@ describe('untranslated English fallback guard', () => {
     'plan.unitMph',
     'distance.5K',
     'distance.10K',
+    'schedule.subTMode',
   ]);
 
   // Language-specific cognates and abbreviations that legitimately match English.
@@ -235,6 +261,7 @@ describe('untranslated English fallback guard', () => {
       'race.type',
       'intervals.type',
       'intervals.structure',
+      'schedule.subTDistance',
     ]),
     it: new Set([
       'plan.summaryMinutes',
@@ -408,6 +435,39 @@ describe('static homepage language selection', () => {
       }),
     ).toHaveBeenCalledWith('/pt-BR/?utm_source=test#calculator');
   });
+});
+
+describe('navigation, footer, and VDOT chart localization', () => {
+  const navAndFooterSlugs = [
+    'vdot-calculator',
+    'nsm-training-method',
+    'norwegian-method-marathon-plan',
+    'sub-threshold-pace-calculator',
+  ] as const;
+
+  it.each(locales)(
+    'resolves localized nav/footer links and VDOT chart controls for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      expect(translations['nav.vdot']?.trim()).toBeTruthy();
+      expect(translations['nav.guides']?.trim()).toBeTruthy();
+      expect(translations['footer.toolsGuides']?.trim()).toBeTruthy();
+
+      const copy = vdotCopy[locale];
+      expect(copy.chartExpand.trim()).toBeTruthy();
+      expect(copy.chartCollapse.trim()).toBeTruthy();
+      expect(copy.chartShowingPreview.trim()).toBeTruthy();
+      expect(copy.chartShowingAll.trim()).toBeTruthy();
+      expect(copy.chartScrollHint.trim()).toBeTruthy();
+
+      for (const slug of navAndFooterSlugs) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim()).toBeTruthy();
+        expect(page!.h1.trim()).toBeTruthy();
+      }
+    },
+  );
 });
 
 const notFoundSource = readFileSync(
@@ -589,5 +649,43 @@ describe('404 page locale detection', () => {
       }).lang,
     ).toBe('en');
     expect(visitNotFound({ pathname: '/unknown' }).lang).toBe('en');
+  });
+});
+
+function listSourceFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '__tests__') continue;
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...listSourceFiles(fullPath));
+    } else if (/\.(?:ts|tsx|astro)$/.test(entry.name)) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe('copy punctuation guard', () => {
+  it('rejects em dashes, spaced en dashes, and curly quotes in src/i18n and src/components', () => {
+    const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
+    const dirs = [join(srcRoot, 'i18n'), join(srcRoot, 'components')];
+    const forbiddenPattern = /\u2014| \u2013 |[\u2018\u2019\u201c\u201d]/;
+    const violations: string[] = [];
+
+    for (const dir of dirs) {
+      for (const filePath of listSourceFiles(dir)) {
+        const lines = readFileSync(filePath, 'utf8').split('\n');
+        lines.forEach((line, index) => {
+          if (forbiddenPattern.test(line)) {
+            violations.push(
+              `${relative(srcRoot, filePath)}:${index + 1}: ${line.trim()}`,
+            );
+          }
+        });
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 });
