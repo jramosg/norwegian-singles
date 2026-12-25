@@ -8,6 +8,7 @@ import {
   type LongRunDay,
   type RunDays,
   type SubTMode,
+  type TaperTargetRace,
   type Unit,
   type UserInput,
   type WeekStart,
@@ -20,6 +21,12 @@ import {
 } from './training-plans';
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
+const taperTargetRaces = new Set<TaperTargetRace>([
+  '5k',
+  '10k',
+  'half',
+  'marathon',
+]);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
 function parseDayOrderParam(raw: string | null): number[] | undefined {
@@ -59,6 +66,8 @@ export function encodePlanInput(input: UserInput): string {
   }
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
+  if (input.targetRace) params.set('tr', input.targetRace);
+  if (input.targetRaceDate) params.set('td', input.targetRaceDate);
   if (input.marathonDate) {
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
@@ -115,11 +124,31 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
 
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
+  const rawTargetRace = params.get('tr');
+  let targetRace: TaperTargetRace | undefined = taperTargetRaces.has(
+    (rawTargetRace || '') as TaperTargetRace,
+  )
+    ? (rawTargetRace as TaperTargetRace)
+    : undefined;
+  const rawTargetRaceDate = params.get('td');
+  let targetRaceDate =
+    rawTargetRaceDate && parseIsoDate(rawTargetRaceDate)
+      ? rawTargetRaceDate
+      : undefined;
   const rawMarathonDate = params.get('m');
-  const marathonDate =
+  const legacyMarathonDate =
     rawMarathonDate && parseIsoDate(rawMarathonDate)
       ? rawMarathonDate
       : undefined;
+
+  let marathonDate = legacyMarathonDate;
+  if (!targetRace && !targetRaceDate && legacyMarathonDate) {
+    targetRace = 'marathon';
+    targetRaceDate = legacyMarathonDate;
+    marathonDate = legacyMarathonDate;
+  } else if (targetRace === 'marathon' && targetRaceDate && !marathonDate) {
+    marathonDate = targetRaceDate;
+  }
 
   const weeks = Number(params.get('mw'));
   const rawRunDays = Number(params.get('rd'));
@@ -168,6 +197,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       customDistance && !params.has('cu') ? customDistance : undefined,
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
+    targetRace,
+    targetRaceDate,
     marathonDate,
     ...(runDays !== undefined ? { runDays } : {}),
     ...(longRunDay !== undefined ? { longRunDay } : {}),

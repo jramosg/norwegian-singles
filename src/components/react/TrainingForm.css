@@ -52,13 +52,30 @@
   display: block;
   width: 100%;
   min-width: 0;
-  max-width: 100%;
+  max-width: min(200px, 100%);
   -webkit-appearance: none;
   appearance: none;
   font-family: var(--font-mono);
 }
 .tf-date-input::-webkit-date-and-time-value {
   text-align: left;
+}
+.tf-target-race-group {
+  margin-top: var(--space-4);
+}
+.tf-target-race-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tf-target-race-pills {
+  flex-wrap: wrap;
+}
+.tf-target-race-btn {
+  min-width: auto;
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
 }
 .tf-custom-unit {
   margin-top: var(--space-3);
@@ -232,5 +249,8 @@
   }
   .tf-workbench .tf-row .form-group > p {
     align-self: start;
+  }
+  .tf-workbench .tf-row .unit-toggle {
+    justify-self: start;
   }
 }

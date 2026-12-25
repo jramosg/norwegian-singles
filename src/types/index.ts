@@ -16,6 +16,7 @@ export type RaceDistance = Distance | 'custom';
 export type FitnessInputMode = 'race' | 'threshold';
 export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
+export type TaperTargetRace = '5k' | '10k' | 'half' | 'marathon';
 export type DisplayMode = 'road' | 'treadmill';
 export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
@@ -63,7 +64,11 @@ export interface UserInput {
   /** Weekly training hours (4.5 to 8) */
   weeklyHours: number;
   unit: Unit;
-  /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
+  /** Target race distance for dated taper or marathon build, optional */
+  targetRace?: TaperTargetRace;
+  /** Target race date as ISO date string (YYYY-MM-DD), optional */
+  targetRaceDate?: string;
+  /** Target marathon date as ISO date string (YYYY-MM-DD), optional (legacy) */
   marathonDate?: string;
   /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
   marathonWeeks?: number;

@@ -532,7 +532,14 @@ function buildModifiedTaperWorkout(
   let recoverySec = 120;
   let totalDurationMin = 50;
 
-  if (day.description === 'taper.desc.10k_taper_thursday') {
+  if (day.description === 'taper.desc.5k_taper_thursday') {
+    reps = 5;
+    repMin = 3;
+    repPace = paces.rep6min;
+    repPaceRange = ranges.rep6min;
+    recoverySec = 60;
+    totalDurationMin = 38;
+  } else if (day.description === 'taper.desc.10k_taper_thursday') {
     reps = 6;
     repMin = 3;
     repPace = paces.rep6min;

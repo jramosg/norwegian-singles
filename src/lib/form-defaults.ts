@@ -7,6 +7,7 @@ import type {
   FitnessInputMode,
   RaceDistance,
   SavedPlan,
+  TaperTargetRace,
   Unit,
   UserInput,
 } from '../types';
@@ -21,6 +22,8 @@ export interface ResolvedFormValues {
   thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
   unit: Unit;
+  targetRace: TaperTargetRace | '';
+  targetRaceDate: string;
   marathonDate: string;
 }
 
@@ -69,6 +72,9 @@ export function resolveInitialFormValues(
 
   const unit: Unit = initialValues?.unit === 'mile' ? 'mile' : 'km';
   const marathonDate = initialValues?.marathonDate ?? '';
+  const targetRace: TaperTargetRace | '' =
+    initialValues?.targetRace ?? (marathonDate ? 'marathon' : '');
+  const targetRaceDate = initialValues?.targetRaceDate ?? marathonDate;
 
   const isThresholdMode =
     initialValues?.inputMode === 'threshold' ||
@@ -91,6 +97,8 @@ export function resolveInitialFormValues(
     customDistanceUnit,
     weeklyHoursRaw,
     unit,
+    targetRace,
+    targetRaceDate,
     marathonDate,
   };
 }
