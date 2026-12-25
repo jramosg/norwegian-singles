@@ -47,6 +47,7 @@ import {
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
+import { buildSupportUrl } from '../../lib/support';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -200,6 +201,11 @@ interface ShareStatus {
   tone: 'success' | 'error';
 }
 
+interface PostSharePrompt {
+  lead: string;
+  placement: 'plan-post-share' | 'plan-post-export';
+}
+
 const PLAN_VIEWER_TEXT: Record<
   Locale,
   {
@@ -216,6 +222,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: string;
     shareImage: string;
     linkCopied: string;
+    linkShared: string;
     shareFailed: string;
     imageShared: string;
     imageDownloaded: string;
@@ -239,6 +246,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Share plan',
     shareImage: 'Share as image',
     linkCopied: 'Plan link copied',
+    linkShared: 'Plan link shared',
     shareFailed: 'Could not share plan link',
     imageShared: 'Pace card shared',
     imageDownloaded: 'Pace card downloaded',
@@ -261,6 +269,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Condividi il piano',
     shareImage: 'Condividi come immagine',
     linkCopied: 'Link del piano copiato',
+    linkShared: 'Link del piano condiviso',
     shareFailed: 'Impossibile condividere il link del piano',
     imageShared: 'Scheda ritmi condivisa',
     imageDownloaded: 'Scheda ritmi scaricata',
@@ -283,6 +292,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Compartilhar plano',
     shareImage: 'Compartilhar como imagem',
     linkCopied: 'Link do plano copiado',
+    linkShared: 'Link do plano compartilhado',
     shareFailed: 'Não foi possível compartilhar o link do plano',
     imageShared: 'Imagem dos ritmos compartilhada',
     imageDownloaded: 'Imagem dos ritmos baixada',
@@ -305,6 +315,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Compartir plan',
     shareImage: 'Compartir como imagen',
     linkCopied: 'Enlace del plan copiado',
+    linkShared: 'Enlace del plan compartido',
     shareFailed: 'No se pudo compartir el enlace del plan',
     imageShared: 'Tarjeta de ritmos compartida',
     imageDownloaded: 'Tarjeta de ritmos descargada',
@@ -327,6 +338,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: '플랜 공유',
     shareImage: '이미지로 공유',
     linkCopied: '플랜 링크가 복사되었습니다',
+    linkShared: '플랜 링크가 공유되었습니다',
     shareFailed: '플랜 링크를 공유할 수 없습니다',
     imageShared: '페이스 카드가 공유되었습니다',
     imageDownloaded: '페이스 카드가 저장되었습니다',
@@ -349,6 +361,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Plan teilen',
     shareImage: 'Als Bild teilen',
     linkCopied: 'Planlink kopiert',
+    linkShared: 'Planlink geteilt',
     shareFailed: 'Planlink konnte nicht geteilt werden',
     imageShared: 'Pace-Karte geteilt',
     imageDownloaded: 'Pace-Karte heruntergeladen',
@@ -371,6 +384,7 @@ const PLAN_VIEWER_TEXT: Record<
     sharePlan: 'Partager le plan',
     shareImage: 'Partager en image',
     linkCopied: 'Lien du plan copié',
+    linkShared: 'Lien du plan partagé',
     shareFailed: 'Impossible de partager le lien du plan',
     imageShared: "Carte d'allures partagée",
     imageDownloaded: "Carte d'allures téléchargée",
@@ -590,6 +604,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     >
   >({});
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
+  const [postSharePrompt, setPostSharePrompt] =
+    useState<PostSharePrompt | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
@@ -791,7 +807,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const method = await sharePlanLink(url);
       if (method === 'cancelled') return;
       trackEvent('plan_share', { locale, method });
-      if (method === 'native') return;
+      setShareStatus(null);
+      if (method === 'native') {
+        setPostSharePrompt({
+          lead: text.linkShared,
+          placement: 'plan-post-share',
+        });
+        return;
+      }
       setCopied(true);
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
@@ -800,7 +823,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         setCopied(false);
         copiedTimerRef.current = null;
       }, 2000);
-      showShareStatus(text.linkCopied, 'success');
+      setPostSharePrompt({
+        lead: text.linkCopied,
+        placement: 'plan-post-share',
+      });
     } catch {
       showShareStatus(text.shareFailed, 'error');
     }
@@ -899,10 +925,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           locale,
           weeklyHours: plan.input.weeklyHours,
         });
-        showShareStatus(
-          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
-          'success',
-        );
+        setShareStatus(null);
+        setPostSharePrompt({
+          lead: outcome === 'shared' ? text.imageShared : text.imageDownloaded,
+          placement: 'plan-post-export',
+        });
       } else {
         showShareStatus(text.imageFailed, 'error');
       }
@@ -1460,6 +1487,71 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </button>
         ))}
       </div>
+
+      {/* Post-share gratitude prompt */}
+      {postSharePrompt && (
+        <div
+          className="pv-post-share surface-dark"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="pv-post-share-main">
+            <span className="pv-post-share-icon" aria-hidden="true">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 48 48"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z" />
+                <path d="M34 21h3a5 5 0 0 1 0 10h-3" />
+                <path d="M17 7c-2 3 2 5 0 8M24 7c-2 3 2 5 0 8" />
+              </svg>
+            </span>
+            <p className="pv-post-share-text">
+              {postSharePrompt.lead}. {t('support.postSharePrompt')}
+            </p>
+          </div>
+          <div className="pv-post-share-actions">
+            <a
+              className="pv-post-share-cta"
+              href={buildSupportUrl(postSharePrompt.placement, locale)}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="support"
+              data-placement={postSharePrompt.placement}
+              data-item="buy-me-a-coffee"
+            >
+              {t('support.floatingButton')}
+            </a>
+            <button
+              type="button"
+              className="pv-post-share-dismiss"
+              onClick={() => setPostSharePrompt(null)}
+              aria-label={t('support.dismiss')}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
 
       <CalendarExport
         key={tab + (input.marathonDate ?? '')}
@@ -2186,6 +2278,82 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
+        .pv-post-share {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
+          padding: 0.8rem 1rem;
+          margin-bottom: var(--space-5);
+          background: var(--ink);
+          color: #fff;
+          border-radius: var(--radius-xl);
+          box-shadow: var(--shadow-sm);
+        }
+        @media (min-width: 640px) {
+          .pv-post-share {
+            flex-wrap: nowrap;
+          }
+        }
+        .pv-post-share-main {
+          display: flex;
+          align-items: center;
+          gap: var(--space-3);
+          min-width: 0;
+        }
+        .pv-post-share-icon {
+          display: inline-flex;
+          flex-shrink: 0;
+          color: #ffdd00;
+        }
+        .pv-post-share-text {
+          margin: 0;
+          font-size: var(--text-sm);
+          line-height: 1.4;
+          color: rgba(255, 255, 255, 0.95);
+        }
+        .pv-post-share-actions {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          flex-shrink: 0;
+          margin-left: auto;
+        }
+        .pv-post-share-cta {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.45rem 0.9rem;
+          background: #ffdd00;
+          color: var(--ink);
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: 700;
+          white-space: nowrap;
+          text-decoration: none;
+          transition: transform var(--transition-fast);
+        }
+        .pv-post-share-cta:hover {
+          color: var(--ink);
+          transform: translateY(-1px);
+        }
+        .pv-post-share-dismiss {
+          display: inline-grid;
+          place-items: center;
+          width: 1.75rem;
+          height: 1.75rem;
+          padding: 0;
+          background: transparent;
+          border: none;
+          border-radius: var(--radius-md);
+          color: #a9bacb;
+          cursor: pointer;
+          transition: color var(--transition-fast), background var(--transition-fast);
+        }
+        .pv-post-share-dismiss:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.1);
+        }
         .pv-week { display: grid; gap: var(--space-3); }
         .pv-summary {
           padding: var(--space-5);
@@ -2651,7 +2819,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           .pv-header { margin-bottom: var(--space-4); }
           .pv-header-actions,
           .pv-tabs,
-          .pv-schedule-toolbar, .pv-drag-handle, .pv-day-action, .pv-next { display: none; }
+          .pv-post-share,
+          .pv-schedule-toolbar,
+          .pv-drag-handle,
+          .pv-day-action,
+          .pv-next { display: none; }
           .pv-day {
             grid-template-columns: 110px 1fr;
             gap: var(--space-4);

@@ -299,7 +299,7 @@ describe('Header and footer navigation i18n and structure', () => {
 
   it('marks the header Buy Me a Coffee link for monetization impression and click tracking', () => {
     expect(headerSource).toContain('class="coffee-link"');
-    expect(headerSource).toContain('href="https://buymeacoffee.com/jramosg"');
+    expect(headerSource).toContain("href={buildSupportUrl('header', locale)}");
     expect(headerSource).toContain('data-monetization="support"');
     expect(headerSource).toContain('data-monetization-block="header-support"');
     expect(headerSource).toContain('data-placement="header"');

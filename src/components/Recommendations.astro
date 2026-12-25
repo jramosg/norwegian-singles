@@ -10,6 +10,7 @@ import { gear, books } from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
+import { buildSupportUrl } from '../lib/support';
 
 interface Props {
   locale: Locale;
@@ -565,7 +566,7 @@ const copy = {
     >
       <span>{copy.supportPrompt}</span>
       <a
-        href="https://buymeacoffee.com/jramosg"
+        href={buildSupportUrl(`books-${placement}`, locale)}
         target="_blank"
         rel="noopener noreferrer"
         data-monetization="support"
