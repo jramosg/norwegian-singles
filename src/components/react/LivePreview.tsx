@@ -82,7 +82,7 @@ export default function LivePreview({
   distanceLabel: string;
   validHours: boolean;
   onSubTModeChange?: (mode: SubTMode) => void;
-  onUnitChange?: (unit: Unit) => void;
+  onUnitChange: (unit: Unit) => void;
   seoPage?: string;
   submitting?: boolean;
   onOpenFullPlan?: () => void;
@@ -523,7 +523,7 @@ export default function LivePreview({
                   }`}
                   onClick={() => {
                     if (u === livePreview.unit) return;
-                    onUnitChange?.(u);
+                    onUnitChange(u);
                   }}
                 >
                   {u === 'km' ? 'km' : 'mi'}
