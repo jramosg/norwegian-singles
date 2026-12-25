@@ -6,7 +6,11 @@
 import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import { productImage } from '../lib/product-images';
-import { gear } from '../lib/affiliate';
+import {
+  gear,
+  getAffiliateDisclosure,
+  resolveAffiliateUrl,
+} from '../lib/affiliate';
 import type { Locale } from '../types';
 
 interface Props {
@@ -68,10 +72,16 @@ const copy = {
   },
 }[locale];
 
+const disclosure = getAffiliateDisclosure(locale);
+
 const picks = [
   { item: gear.find((g) => g.key === 'coros-pace4')!, role: copy.watch },
   { item: gear.find((g) => g.key === 'polar-h10')!, role: copy.strap },
-].map((pick) => ({ ...pick, photo: productImage(pick.item.cover) }));
+].map((pick) => ({
+  ...pick,
+  href: resolveAffiliateUrl(pick.item, locale),
+  photo: productImage(pick.item.cover),
+}));
 ---
 
 <aside
@@ -85,9 +95,9 @@ const picks = [
     <p class="gear-strip-text">{copy.text}</p>
   </div>
   <ul class="gear-strip-picks">
-    {picks.map(({ item, role, photo }) => <li>
+    {picks.map(({ item, role, href, photo }) => <li>
       <a
-        href={item.link}
+        href={href}
         target="_blank"
         rel="sponsored nofollow noopener noreferrer"
         data-monetization="affiliate"
@@ -114,7 +124,7 @@ const picks = [
       </a>
     </li>)}
   </ul>
-  <small class="gear-strip-paid">{copy.paid}</small>
+  <small class="gear-strip-paid">{disclosure}</small>
 </aside>
 
 <style>
@@ -215,5 +225,6 @@ const picks = [
   .gear-strip-paid {
     color: var(--slate);
     font-size: 0.7rem;
+    line-height: 1.45;
   }
 </style>
