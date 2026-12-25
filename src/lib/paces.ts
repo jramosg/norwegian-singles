@@ -248,3 +248,46 @@ export function formatTime(totalSeconds: number): string {
   }
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
+
+/**
+ * Convert a mm:ss pace string between km and mile units using KM_PER_MILE.
+ * Returns the original string unchanged when units match or the input is empty/unparseable.
+ */
+export function convertPaceString(
+  paceStr: string,
+  fromUnit: Unit,
+  toUnit: Unit,
+): string {
+  if (fromUnit === toUnit) return paceStr;
+  const trimmed = paceStr.trim();
+  if (!/^\d+:\d+$/.test(trimmed)) return paceStr;
+
+  const parsedSeconds = parseTime(trimmed);
+  if (parsedSeconds === null || parsedSeconds <= 0) return paceStr;
+
+  const secondsPerKm =
+    fromUnit === 'mile' ? parsedSeconds / KM_PER_MILE : parsedSeconds;
+  return formatPace(secondsPerKm, toUnit);
+}
+
+/**
+ * Convert a positive numeric distance string between km and mile units using KM_PER_MILE.
+ * Formats to at most 2 decimal places without trailing zeros.
+ * Returns the original string unchanged when units match or the input is empty/invalid.
+ */
+export function convertDistanceString(
+  distanceStr: string,
+  fromUnit: Unit,
+  toUnit: Unit,
+): string {
+  if (fromUnit === toUnit) return distanceStr;
+  const trimmed = distanceStr.trim();
+  if (!trimmed) return distanceStr;
+
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) return distanceStr;
+
+  const converted =
+    fromUnit === 'mile' ? parsed * KM_PER_MILE : parsed / KM_PER_MILE;
+  return Number(converted.toFixed(2)).toString();
+}

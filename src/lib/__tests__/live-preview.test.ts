@@ -152,6 +152,53 @@ it('flags VDOT results outside the 30-85 table range', () => {
   expect(preview.vdot?.inTableRange).toBe(false);
 });
 
+it('renders pace-scaled distance repeats in LivePreview when subTMode is distance', () => {
+  const kmPreview = computeLivePreview({
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    subTMode: 'distance',
+  });
+  expect(kmPreview.subTMode).toBe('distance');
+  const kmSubT = kmPreview.weekSessions.filter((s) => s.kind === 'subT');
+  expect(kmSubT.map((s) => s.repDistanceM)).toEqual([3000, 2000, 1000]);
+  expect(kmSubT.map((s) => s.repDistanceLabel)).toEqual([
+    '3 km',
+    '2 km',
+    '1 km',
+  ]);
+
+  const miPreview = computeLivePreview({
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'mile',
+    subTMode: 'distance',
+  });
+  const miSubT = miPreview.weekSessions.filter((s) => s.kind === 'subT');
+  expect(miSubT.map((s) => s.repDistanceM)).toEqual([3000, 2000, 1000]);
+  expect(miSubT.map((s) => s.repDistanceLabel)).toEqual([
+    '1.86 mi',
+    '1.24 mi',
+    '0.62 mi',
+  ]);
+
+  // Faster runner gets more reps for the same weekly hours
+  const fastPreview = computeLivePreview({
+    raceDistance: '5K',
+    raceTime: '16:00',
+    weeklyHours: 6,
+    unit: 'km',
+    subTMode: 'distance',
+  });
+  const kmRepsTotal = kmSubT.reduce((sum, s) => sum + (s.reps ?? 0), 0);
+  const fastRepsTotal = fastPreview.weekSessions
+    .filter((s) => s.kind === 'subT')
+    .reduce((sum, s) => sum + (s.reps ?? 0), 0);
+  expect(fastRepsTotal).toBeGreaterThan(kmRepsTotal);
+});
+
 it('computes live NSA sessions and VDOT zones from threshold pace in km and mile', () => {
   const kmPreview = computeLivePreview({
     inputMode: 'threshold',

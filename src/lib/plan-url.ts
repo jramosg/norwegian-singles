@@ -9,6 +9,7 @@ import {
   type LongRunDay,
   type RaceDistance,
   type RunDays,
+  type SubTMode,
   type Unit,
   type UserInput,
   type WeekStart,
@@ -161,6 +162,9 @@ export function encodePlanInput(input: UserInput): string {
   ) {
     params.set('o', input.dayOrder.join(''));
   }
+  if (input.subTMode === 'distance') {
+    params.set('st', 'dist');
+  }
   return params.toString();
 }
 
@@ -219,6 +223,13 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'monday'
         : undefined;
   const dayOrder = parseDayOrderParam(params.get('o'));
+  const rawSubTMode = params.get('st');
+  const subTMode: SubTMode | undefined =
+    rawSubTMode === 'dist' || rawSubTMode === 'distance'
+      ? 'distance'
+      : rawSubTMode === 'time'
+        ? 'time'
+        : undefined;
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
@@ -244,5 +255,6 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(longRunDay !== undefined ? { longRunDay } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),
     ...(dayOrder !== undefined ? { dayOrder } : {}),
+    ...(subTMode !== undefined ? { subTMode } : {}),
   };
 }

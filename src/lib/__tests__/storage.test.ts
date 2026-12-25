@@ -231,6 +231,13 @@ it('accepts only valid saved weekly schedule settings', () => {
       weekStart: 'sunday',
       longRunDay: 'saturday',
       dayOrder: [0, 1, 3, 2, 4, 5, 6],
+      subTMode: 'distance',
+    }),
+  ).toBe(true);
+  expect(
+    isValidUserInput({
+      ...validInput,
+      subTMode: 'time',
     }),
   ).toBe(true);
   for (const invalid of [
@@ -238,6 +245,8 @@ it('accepts only valid saved weekly schedule settings', () => {
     { longRunDay: 'monday' },
     { weekStart: 'friday' },
     { dayOrder: [0, 1, 2, 3, 4, 5, 5] },
+    { subTMode: 'meters' },
+    { subTMode: 42 },
   ]) {
     expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
   }
