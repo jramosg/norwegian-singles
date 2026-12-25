@@ -1023,11 +1023,12 @@ export function buildMarathonSchedule(
 // Format 1: Intervals.icu structured workout text
 // ---------------------------------------------------------------------------
 
-/**
- * Serialize a single StructuredWorkout into Intervals.icu workout builder syntax
- * with `intensity=` step labels for Garmin/COROS watch sync.
- */
-export function generateIntervalsIcuWorkout(
+const SITE_URL = 'https://norwegian-singles.app';
+const SUPPORT_URL = 'https://buymeacoffee.com/jramosg';
+const EXPORT_ATTRIBUTION = `Norwegian Singles: ${SITE_URL} · Support: ${SUPPORT_URL}`;
+const INTERVALS_ATTRIBUTION_COMMENT = `# Norwegian Singles: ${SITE_URL} | Support: ${SUPPORT_URL}`;
+
+function formatIntervalsIcuWorkoutBody(
   workout: StructuredWorkout,
   unit: Unit,
 ): string {
@@ -1078,6 +1079,17 @@ export function generateIntervalsIcuWorkout(
 }
 
 /**
+ * Serialize a single StructuredWorkout into Intervals.icu workout builder syntax
+ * with `intensity=` step labels for Garmin/COROS watch sync.
+ */
+export function generateIntervalsIcuWorkout(
+  workout: StructuredWorkout,
+  unit: Unit,
+): string {
+  return `${formatIntervalsIcuWorkoutBody(workout, unit)}\n\n${INTERVALS_ATTRIBUTION_COMMENT}`;
+}
+
+/**
  * Serialize all non-rest sessions in a schedule to Intervals.icu text.
  */
 export function generateIntervalsIcuSchedule(
@@ -1093,7 +1105,7 @@ export function generateIntervalsIcuSchedule(
     const header = `# ${session.date} — ${dayName}: ${session.title}`;
     if (session.workout) {
       blocks.push(
-        `${header}\n${generateIntervalsIcuWorkout(session.workout, unit)}`,
+        `${header}\n${formatIntervalsIcuWorkoutBody(session.workout, unit)}`,
       );
     } else {
       const noteLine = session.notes ? `\n# ${session.notes}` : '';
@@ -1101,7 +1113,8 @@ export function generateIntervalsIcuSchedule(
     }
   }
 
-  return blocks.join('\n\n---\n\n');
+  if (blocks.length === 0) return '';
+  return `${blocks.join('\n\n---\n\n')}\n\n${INTERVALS_ATTRIBUTION_COMMENT}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1184,9 +1197,11 @@ export function generateIcs(
   ];
 
   const dateSlotCounts = new Map<string, number>();
+  const activeSessions = sessions.filter((s) => s.kind !== 'rest');
+  const isMultiWeek = new Set(activeSessions.map((s) => s.week)).size > 1;
 
-  for (const session of sessions) {
-    if (session.kind === 'rest') continue;
+  for (let idx = 0; idx < activeSessions.length; idx++) {
+    const session = activeSessions[idx];
 
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
@@ -1204,6 +1219,12 @@ export function generateIcs(
       : '';
     const summary = `${session.title}${summaryPace}`;
 
+    const isFirst = idx === 0;
+    const isLast = idx === activeSessions.length - 1;
+    const isWeeklySummaryDay =
+      isMultiWeek && (isLast || activeSessions[idx + 1].week !== session.week);
+    const isMilestone = isFirst || isLast || isWeeklySummaryDay;
+
     const descParts: string[] = [];
     if (session.phase) {
       descParts.push(
@@ -1212,6 +1233,9 @@ export function generateIcs(
     }
     if (session.notes) {
       descParts.push(session.notes);
+    }
+    if (isMilestone) {
+      descParts.push(EXPORT_ATTRIBUTION);
     }
 
     const description = descParts.join('\n');
@@ -1225,6 +1249,7 @@ export function generateIcs(
       `DTEND;VALUE=DATE:${dtEnd}`,
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
+      `URL:${SITE_URL}`,
       'END:VEVENT',
     );
   }
@@ -1308,12 +1333,16 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     );
   }
 
+  const description = workout.notes
+    ? `${workout.notes}\n\n${EXPORT_ATTRIBUTION}`
+    : EXPORT_ATTRIBUTION;
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<workout_file>',
     '  <author>Norwegian Singles</author>',
     `  <name>${escapeXml(name)}</name>`,
-    `  <description>${escapeXml(workout.notes)}</description>`,
+    `  <description>${escapeXml(description)}</description>`,
     '  <sportType>run</sportType>',
     '  <durationType>time</durationType>',
     `  <thresholdSecPerKm>${workout.fiveKPaceSecPerKm}</thresholdSecPerKm>`,
@@ -1374,7 +1403,14 @@ export function generateCsv(
 
   const rows: string[][] = [headers];
 
-  for (const session of sessions) {
+  for (let i = 0; i < sessions.length; i++) {
+    const session = sessions[i];
+    const isLast = i === sessions.length - 1;
+    const notes = isLast
+      ? session.notes
+        ? `${session.notes} | ${EXPORT_ATTRIBUTION}`
+        : EXPORT_ATTRIBUTION
+      : session.notes;
     rows.push([
       String(session.week),
       session.phase,
@@ -1382,7 +1418,7 @@ export function generateCsv(
       localizedDayName(session.dayOfWeek, locale),
       localizedKindLabel(session.kind, locale),
       session.title,
-      session.notes,
+      notes,
     ]);
   }
 
