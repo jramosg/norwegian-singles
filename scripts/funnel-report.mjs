@@ -7,8 +7,9 @@
  *
  * Separates impressions (`monetization_impression`, `block=truelabs`,
  * `truelabs_view`) from real outbound clicks (`truelabs`, `support`,
- * `affiliate`) and newsletter events (`newsletter_confirmed`, `newsletter`,
- * `newsletter_attempt`) so CTR calculations are never inflated across channels.
+ * `affiliate`), newsletter events (`newsletter_confirmed`, legacy `newsletter`
+ * / `newsletter_attempt`), and newsletter proxy health so CTR calculations are
+ * never inflated across channels.
  *
  * Usage:
  *   FUNNEL_SSH_HOST=user@your-server node scripts/funnel-report.mjs
@@ -262,10 +263,24 @@ export function summarize(records) {
   const outboundClicksByChannelPlacement = new Map(); // "channel|placement" (non-truelabs outbound)
   const outboundClicksByItem = new Map();
   const outboundPaths = new Map();
+  const newsletterByType = new Map();
   const newsletterByDelivery = new Map();
   const newsletterByPlacement = new Map();
   const newsletterProxyByStatus = new Map();
   const newsletterProxyByUpstreamStatus = new Map();
+
+  // Newsletter proxy health (Nginx /api/newsletter/subscribe)
+  const newsletterProxy = {
+    total: 0,
+    ok2xx: 0,
+    rateLimited429: 0,
+    error5xx: 0,
+    other: 0,
+    acceptanceRate: null,
+    byStatus: newsletterProxyByStatus,
+    byUpstreamStatus: newsletterProxyByUpstreamStatus,
+    byMethod: new Map(),
+  };
 
   let funnelTotal = 0;
   let shareImageTotal = 0;
@@ -274,6 +289,8 @@ export function summarize(records) {
   let truelabsImpressionTotal = 0;
   let outboundClickTotal = 0;
   let newsletterTotal = 0;
+  let newsletterConfirmedTotal = 0;
+  let newsletterAttemptTotal = 0;
   let newsletterProxyTotal = 0;
   let newsletterProxyRateLimited = 0;
   let newsletterProxyUpstreamErrors = 0;
@@ -300,11 +317,23 @@ export function summarize(records) {
 
     if (r.kind === 'newsletter_proxy') {
       newsletterProxyTotal += 1;
+      newsletterProxy.total += 1;
       dayRow.newsletterProxy += 1;
       const status = r.status || 'unknown';
       const upstreamStatus = r.upstream_status || '-';
+      const statusNum = Number(r.status);
+      if (Number.isFinite(statusNum) && statusNum >= 200 && statusNum < 300) {
+        newsletterProxy.ok2xx += 1;
+      } else if (status === '429') {
+        newsletterProxy.rateLimited429 += 1;
+      } else if (is5xxStatus(status)) {
+        newsletterProxy.error5xx += 1;
+      } else {
+        newsletterProxy.other += 1;
+      }
       inc(newsletterProxyByStatus, status);
       inc(newsletterProxyByUpstreamStatus, upstreamStatus);
+      inc(newsletterProxy.byMethod, r.method || 'unknown');
       if (status === '429') newsletterProxyRateLimited += 1;
       if (is5xxStatus(status) || is5xxStatus(upstreamStatus)) {
         newsletterProxyUpstreamErrors += 1;
@@ -405,6 +434,12 @@ export function summarize(records) {
         newsletterTotal += 1;
         dayRow.newsletter += 1;
         locRow.newsletter += 1;
+        if (type === 'newsletter_confirmed') {
+          newsletterConfirmedTotal += 1;
+        } else {
+          newsletterAttemptTotal += 1;
+        }
+        inc(newsletterByType, type);
         inc(newsletterByDelivery, r.delivery || 'unknown');
         inc(newsletterByPlacement, placement);
       } else {
@@ -425,6 +460,11 @@ export function summarize(records) {
     }
   }
 
+  newsletterProxy.acceptanceRate =
+    newsletterProxy.total > 0
+      ? newsletterProxy.ok2xx / newsletterProxy.total
+      : null;
+
   return {
     total: records.length,
     funnelTotal,
@@ -435,6 +475,8 @@ export function summarize(records) {
     totalImpressions: monetizationImpressionTotal + truelabsImpressionTotal,
     outboundClickTotal,
     newsletterTotal,
+    newsletterConfirmedTotal,
+    newsletterAttemptTotal,
     newsletterProxyTotal,
     newsletterProxyRateLimited,
     newsletterProxyUpstreamErrors,
@@ -471,13 +513,14 @@ export function summarize(records) {
     outboundClicksByChannelPlacement,
     outboundClicksByItem,
     outboundPaths,
+    newsletterByType,
     newsletterByDelivery,
     newsletterByPlacement,
     newsletterProxyByStatus,
     newsletterProxyByUpstreamStatus,
+    newsletterProxy,
   };
 }
-
 export function buildInsights(cur) {
   const insights = [];
   const formStarts = cur.events.get('training_form_start') || 0;
@@ -573,6 +616,8 @@ export function buildJsonSummary(records, opts, startedAt) {
       truelabsImpressions: cur.truelabsImpressionTotal,
       outboundClicks: cur.outboundClickTotal,
       newsletter: cur.newsletterTotal,
+      newsletterConfirmed: cur.newsletterConfirmedTotal,
+      newsletterAttempts: cur.newsletterAttemptTotal,
       newsletterProxyTotal: cur.newsletterProxyTotal,
       newsletterProxyRateLimited: cur.newsletterProxyRateLimited,
       newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
@@ -590,12 +635,24 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterImpressionsByPlacement: mapToObj(
         cur.newsletterImpressionsByPlacement,
       ),
+      newsletterByType: mapToObj(cur.newsletterByType),
       newsletterByPlacement: mapToObj(cur.newsletterByPlacement),
       newsletterByDelivery: mapToObj(cur.newsletterByDelivery),
       newsletterProxyByStatus: mapToObj(cur.newsletterProxyByStatus),
       newsletterProxyByUpstreamStatus: mapToObj(
         cur.newsletterProxyByUpstreamStatus,
       ),
+      newsletterProxy: {
+        total: cur.newsletterProxy.total,
+        ok2xx: cur.newsletterProxy.ok2xx,
+        rateLimited429: cur.newsletterProxy.rateLimited429,
+        error5xx: cur.newsletterProxy.error5xx,
+        other: cur.newsletterProxy.other,
+        acceptanceRate: cur.newsletterProxy.acceptanceRate,
+        byStatus: mapToObj(cur.newsletterProxy.byStatus),
+        byUpstreamStatus: mapToObj(cur.newsletterProxy.byUpstreamStatus),
+        byMethod: mapToObj(cur.newsletterProxy.byMethod),
+      },
       truelabsViewsByKey: mapToObj(cur.truelabsViewsByKey),
       truelabsClicksByKey: mapToObj(cur.truelabsClicksByKey),
     },
@@ -608,9 +665,19 @@ export function buildJsonSummary(records, opts, startedAt) {
       truelabsImpressions: old.truelabsImpressionTotal,
       outboundClicks: old.outboundClickTotal,
       newsletter: old.newsletterTotal,
+      newsletterConfirmed: old.newsletterConfirmedTotal,
+      newsletterAttempts: old.newsletterAttemptTotal,
       newsletterProxyTotal: old.newsletterProxyTotal,
       newsletterProxyRateLimited: old.newsletterProxyRateLimited,
       newsletterProxyUpstreamErrors: old.newsletterProxyUpstreamErrors,
+      newsletterProxy: {
+        total: old.newsletterProxy.total,
+        ok2xx: old.newsletterProxy.ok2xx,
+        rateLimited429: old.newsletterProxy.rateLimited429,
+        error5xx: old.newsletterProxy.error5xx,
+        other: old.newsletterProxy.other,
+        acceptanceRate: old.newsletterProxy.acceptanceRate,
+      },
     },
     insights: buildInsights(cur),
   };
@@ -714,10 +781,16 @@ function main() {
         delta(cur.outboundClickTotal, old.outboundClickTotal),
       ],
       [
-        'Newsletter signups (`newsletter_confirmed` / legacy)',
-        cur.newsletterTotal,
-        old.newsletterTotal,
-        delta(cur.newsletterTotal, old.newsletterTotal),
+        'Newsletter signups (`newsletter_confirmed`)',
+        cur.newsletterConfirmedTotal,
+        old.newsletterConfirmedTotal,
+        delta(cur.newsletterConfirmedTotal, old.newsletterConfirmedTotal),
+      ],
+      [
+        'Newsletter attempts (legacy / unverified)',
+        cur.newsletterAttemptTotal,
+        old.newsletterAttemptTotal,
+        delta(cur.newsletterAttemptTotal, old.newsletterAttemptTotal),
       ],
       [
         'Newsletter conversion (signups / `retest-signup` impressions)',
@@ -983,13 +1056,17 @@ function main() {
       }),
   );
   printTable(
+    ['Type', 'Count'],
+    sortedEntries(cur.newsletterByType).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
     ['Delivery', 'Count'],
     sortedEntries(cur.newsletterByDelivery).map(([k, v]) => [`\`${k}\``, v]),
   );
 
   console.log(`### Newsletter proxy health (\`/api/newsletter/subscribe\`)\n`);
   console.log(
-    `- Total proxy requests: **${cur.newsletterProxyTotal}** | Rate-limited (\`429\`): **${cur.newsletterProxyRateLimited}** | Upstream errors (\`5xx\`): **${cur.newsletterProxyUpstreamErrors}**\n`,
+    `- Total proxy requests: **${cur.newsletterProxyTotal}** | \`2xx\`: **${cur.newsletterProxy.ok2xx}** (${pct(cur.newsletterProxy.ok2xx, cur.newsletterProxyTotal)}) | Rate-limited (\`429\`): **${cur.newsletterProxyRateLimited}** | Upstream errors (\`5xx\`): **${cur.newsletterProxyUpstreamErrors}**\n`,
   );
   printTable(
     ['HTTP status', 'Count'],
