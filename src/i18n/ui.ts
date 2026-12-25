@@ -473,7 +473,7 @@ export const ui = {
     'support.shortButton': 'Coffee',
     'support.floatingAria':
       'Enjoying the free training planner? Fuel the next features with a coffee',
-    'support.plan.message': 'Your training plan is ready — help keep it free',
+    'support.plan.message': 'Your training plan is ready. Help keep it free',
     'support.plan.sub':
       'Buy a one-time coffee or join recurring Monthly Support to back the planner across your 6-week training blocks.',
     'support.vdot.message':
@@ -557,7 +557,7 @@ export const ui = {
     'form.time10K': 'Tempo attuale sui 10 km',
     'form.timePlaceholder': 'mm:ss',
     'form.timeHint':
-      'Inserisci almeno un tempo sui 5 o 10 km. Stimeremo automaticamente l’altro.',
+      "Inserisci almeno un tempo sui 5 o 10 km. Stimeremo automaticamente l'altro.",
     'form.trainingDays': 'Giorni di allenamento',
     'form.trainingDaysHint':
       'Consigliamo 5–6 giorni per ottenere i migliori risultati',
@@ -674,7 +674,7 @@ export const ui = {
     'method.principle1.title': 'Il margine sotto soglia',
     'method.principle1.desc':
       'Corri le sedute principali sotto soglia. Mantienile intorno al 20–25% del volume settimanale.',
-    'method.principle2.title': 'Mai fino all’esaurimento',
+    'method.principle2.title': "Mai fino all'esaurimento",
     'method.principle2.desc':
       'Usa ritmi che puoi ripetere settimana dopo settimana. Finisci con un margine di energie.',
     'method.principle3.title': 'Recuperi brevi',
@@ -731,9 +731,9 @@ export const ui = {
       'Calcolatore Norwegian Singles gratuito: ritmi sotto soglia da un risultato sui 5 o 10 km, piani da 4,5 a 9 ore settimanali e preparazione alla maratona di 15 settimane.',
 
     // SEO Content Section
-    'seo.content.h2': 'Cos’è il Norwegian Singles Method?',
+    'seo.content.h2': "Cos'è il Norwegian Singles Method?",
     'seo.content.intro':
-      'Il <strong>Norwegian Singles Approach (NSA)</strong>, noto anche come <strong>Norwegian Singles Method (NSM)</strong>, applica i principi norvegesi dell’allenamento sotto soglia a <strong>una sola seduta al giorno</strong>, rendendoli accessibili ai corridori amatoriali.',
+      "Il <strong>Norwegian Singles Approach (NSA)</strong>, noto anche come <strong>Norwegian Singles Method (NSM)</strong>, applica i principi norvegesi dell'allenamento sotto soglia a <strong>una sola seduta al giorno</strong>, rendendoli accessibili ai corridori amatoriali.",
     'seo.content.doubleThreshold.title':
       'Dalla doppia soglia al Norwegian Singles',
     'seo.content.doubleThreshold.text':
@@ -755,7 +755,7 @@ export const ui = {
     'seo.content.marathon.title':
       'Preparazione alla maratona: programma di 15 settimane',
     'seo.content.marathon.text':
-      'Per chi prepara una maratona, questa app genera un <strong>programma di 15 settimane</strong> con lunghi progressivi, gare di preparazione e <strong>sedute specifiche al ritmo maratona</strong> nelle ultime settimane. Inserisci la data della maratona per creare l’intero percorso fino alla gara.',
+      "Per chi prepara una maratona, questa app genera un <strong>programma di 15 settimane</strong> con lunghi progressivi, gare di preparazione e <strong>sedute specifiche al ritmo maratona</strong> nelle ultime settimane. Inserisci la data della maratona per creare l'intero percorso fino alla gara.",
     'seo.content.whoIsItFor.title': 'A chi è rivolto?',
     'seo.content.whoIsItFor.text':
       'Il NSM si adatta a molti livelli, dai 5 km in 30 minuti agli atleti sotto i 15 minuti. Le tabelle coprono tempi sui 5 km da 15:00 a 30:00. Puoi usare la stessa struttura per i tuoi primi 10 km o per un personale in maratona.',
@@ -940,7 +940,7 @@ export const ui = {
     'support.shortButton': 'Café',
     'support.floatingAria':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
-    'support.plan.message': 'Seu plano está pronto — ajude a mantê-lo gratuito',
+    'support.plan.message': 'Seu plano está pronto. Ajude a mantê-lo gratuito',
     'support.plan.sub':
       'Pague um café avulso ou escolha o apoio mensal recorrente para sustentar a ferramenta durante seus blocos de treino de 6 semanas.',
     'support.vdot.message':
@@ -1168,7 +1168,7 @@ export const ui = {
     'support.floatingAria':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
     'support.plan.message':
-      '훈련 플랜이 준비되었습니다 — 무료 운영을 응원해 주세요',
+      '훈련 플랜이 준비되었습니다. 무료 운영을 응원해 주세요',
     'support.plan.sub':
       '일회성 커피 한 잔이나 6주 훈련 블록마다 함께하는 월간 정기 후원으로 플래너 개발을 지원할 수 있습니다.',
     'support.vdot.message':
@@ -1396,7 +1396,7 @@ export const ui = {
     'support.floatingAria':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
     'support.plan.message':
-      'Dein Trainingsplan ist bereit — hilf mit, ihn kostenlos zu halten',
+      'Dein Trainingsplan ist bereit. Hilf mit, ihn kostenlos zu halten',
     'support.plan.sub':
       'Unterstütze das Tool mit einem einmaligen Kaffee oder einer wiederkehrenden monatlichen Unterstützung über deine 6-Wochen-Trainingsblöcke.',
     'support.vdot.message':
@@ -1626,7 +1626,7 @@ export const ui = {
     'support.floatingAria':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
     'support.plan.message':
-      'Ton plan est prêt — aide à garder cet outil gratuit',
+      'Ton plan est prêt. Aide à garder cet outil gratuit',
     'support.plan.sub':
       "Offre un café ponctuel ou choisis le soutien mensuel récurrent pour accompagner l'outil sur tes blocs d'entraînement de 6 semaines.",
     'support.vdot.message':
