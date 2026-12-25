@@ -4,7 +4,6 @@ import {
   buildMarathonPlan,
   findAdjacentMarathonQualityDays,
   formatBuildDistance,
-  formatLocalISODate,
   getAvailableBuildWeeks,
   parseIsoDate,
   getBuildStartDate,
@@ -14,6 +13,7 @@ import {
   getWeekDurationMin,
   getMarathonSpecificDurationMin,
 } from '../marathon-build';
+import { formatIsoDate } from '../race-validation';
 import { PLAN_HOURS } from '../training-plans';
 import {
   formatMarathonPaceNote,
@@ -439,7 +439,7 @@ describe('Date helpers', () => {
     expect(week1!.getMonth()).toBe(5); // June (0-indexed)
     expect(week1!.getDate()).toBe(29);
     expect(week1!.getDay()).toBe(1); // Monday
-    expect(formatLocalISODate(week1!)).toBe('2026-06-29');
+    expect(formatIsoDate(week1!)).toBe('2026-06-29');
   });
 
   it('getCurrentBuildWeek returns null for past marathon', () => {
@@ -449,7 +449,7 @@ describe('Date helpers', () => {
   it('getCurrentBuildWeek returns null if build not started', () => {
     const far = new Date();
     far.setFullYear(far.getFullYear() + 2);
-    expect(getCurrentBuildWeek(formatLocalISODate(far))).toBeNull();
+    expect(getCurrentBuildWeek(formatIsoDate(far))).toBeNull();
   });
 
   it('getWeeksToMarathon returns 0 for past date', () => {
@@ -459,7 +459,7 @@ describe('Date helpers', () => {
   it('getWeeksToMarathon returns > 0 for future date', () => {
     const future = new Date();
     future.setFullYear(future.getFullYear() + 1);
-    expect(getWeeksToMarathon(formatLocalISODate(future))).toBeGreaterThan(0);
+    expect(getWeeksToMarathon(formatIsoDate(future))).toBeGreaterThan(0);
   });
 
   it('getAvailableBuildWeeks returns 6 for a race 6 weeks away and 15 for 15+ weeks away', () => {
@@ -636,9 +636,7 @@ describe('stable build history', () => {
     const race = '2027-04-03';
     const weeks = getAvailableBuildWeeks(race, parseIsoDate('2027-02-20')!);
     expect(weeks).toBe(6);
-    expect(formatLocalISODate(getBuildStartDate(race, weeks)!)).toBe(
-      '2027-02-21',
-    );
+    expect(formatIsoDate(getBuildStartDate(race, weeks)!)).toBe('2027-02-21');
     expect(getCurrentBuildWeek(race, weeks, parseIsoDate('2027-03-28')!)).toBe(
       6,
     );

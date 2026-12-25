@@ -18,9 +18,9 @@ import {
   buildAdaptedWeeklyPlan,
   getDefaultRunDays,
   getPlanByHours,
+  getSessionMinutes,
   isDefaultDayOrder,
   WEEKLY_PLANS,
-  type DaySession,
   type PlanHours,
   type RunDays,
   type ScheduleOptions,
@@ -493,25 +493,16 @@ function roundTo500(n: number): number {
   return Math.round(n / 500) * 500;
 }
 
-function getSessionDurationMin(session: DaySession): number {
-  if (session.kind === 'rest') return 0;
-  if (session.kind === 'easy') return session.durationMin;
-  if (session.kind === 'double') {
-    return session.morning.durationMin + session.afternoon.durationMin;
-  }
-  return session.totalDurationMin;
-}
-
 function getBaselineEasyMin(tier: PlanHours, dayIndex: number): number {
   const plan = WEEKLY_PLANS[tier];
   const day = plan.days[dayIndex];
   if (day.kind === 'easy' || day.kind === 'double') {
-    return getSessionDurationMin(day);
+    return getSessionMinutes(day);
   }
   const easyDays = [0, 2, 4]
     .map((idx) => plan.days[idx])
     .filter((d) => d.kind === 'easy' || d.kind === 'double')
-    .map((d) => getSessionDurationMin(d));
+    .map((d) => getSessionMinutes(d));
   if (easyDays.length === 0) return 35;
   return easyDays.reduce((a, b) => a + b, 0) / easyDays.length;
 }
@@ -1127,16 +1118,6 @@ function diffCalendarDays(later: Date, earlier: Date): number {
     earlier.getDate(),
   );
   return Math.round((laterUtc - earlierUtc) / 86_400_000);
-}
-
-/**
- * Format a Date as a local YYYY-MM-DD ISO string without UTC conversion.
- */
-export function formatLocalISODate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 /**
