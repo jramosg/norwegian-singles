@@ -327,6 +327,28 @@ export default function TrainingForm({
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
+
+  useEffect(() => {
+    if (compact) return;
+    const applyExternalUnit = (nextUnit: Unit) => {
+      setUnit(nextUnit);
+      if (!thresholdPaceRef.current?.value) {
+        setThresholdPaceUnit(nextUnit);
+      }
+    };
+    const presetUnit = document.documentElement.dataset.raceUnit;
+    if (presetUnit === 'km' || presetUnit === 'mile') {
+      applyExternalUnit(presetUnit);
+    }
+    const handleUnitChange = (event: Event) => {
+      const nextUnit = (event as CustomEvent<{ unit?: Unit }>).detail?.unit;
+      if (nextUnit === 'km' || nextUnit === 'mile') {
+        applyExternalUnit(nextUnit);
+      }
+    };
+    window.addEventListener('ns:unit-change', handleUnitChange);
+    return () => window.removeEventListener('ns:unit-change', handleUnitChange);
+  }, [compact]);
   const startedRef = useRef(false);
   const raceTimeRef = useRef<HTMLInputElement>(null);
   const customDistanceRef = useRef<HTMLInputElement>(null);

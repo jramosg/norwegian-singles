@@ -5,6 +5,7 @@
 
 import type { Distance, Locale } from '../types';
 import { DISTANCE_METERS } from '../types';
+import { useTranslations } from '../i18n/ui';
 import { parseTime, formatPace, formatTime } from './paces';
 import {
   getSubTPaces,
@@ -21,6 +22,10 @@ export interface PaceCardData {
   rep6min: string;
   rep10min: string;
   easy: string;
+  rep3minMi: string;
+  rep6minMi: string;
+  rep10minMi: string;
+  easyMi: string;
 }
 
 export interface RaceSeoPage {
@@ -213,6 +218,10 @@ function buildEquivalents(
   }));
 }
 
+function dualPace(km: string, mi: string): string {
+  return `<span class="u-km">${km}</span><span class="u-mi">${mi}</span>`;
+}
+
 function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
   const { distance, time } = entry;
   const fiveK = compute5KSeconds(distance, time);
@@ -220,10 +229,18 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
   const raceDistance = distanceForEntry(distance);
   const equivalents = buildEquivalents(distance, time, locale);
 
-  const r3 = `${formatPace(paces.rep3min)}/km`;
-  const r6 = `${formatPace(paces.rep6min)}/km`;
-  const r10 = `${formatPace(paces.rep10min)}/km`;
-  const ez = `${formatPace(paces.easy)}/km`;
+  const r3 = `${formatPace(paces.rep3min, 'km')}/km`;
+  const r6 = `${formatPace(paces.rep6min, 'km')}/km`;
+  const r10 = `${formatPace(paces.rep10min, 'km')}/km`;
+  const ez = `${formatPace(paces.easy, 'km')}/km`;
+  const r3Mi = `${formatPace(paces.rep3min, 'mile')}/mi`;
+  const r6Mi = `${formatPace(paces.rep6min, 'mile')}/mi`;
+  const r10Mi = `${formatPace(paces.rep10min, 'mile')}/mi`;
+  const ezMi = `${formatPace(paces.easy, 'mile')}/mi`;
+  const r3Dual = dualPace(r3, r3Mi);
+  const r6Dual = dualPace(r6, r6Mi);
+  const r10Dual = dualPace(r10, r10Mi);
+  const ezDual = dualPace(ez, ezMi);
   const dt = displayTime(time);
   const tSlug = timeToSlug(time);
 
@@ -266,8 +283,8 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         ? `Ritmi di allenamento NSA / NSM: ${performance}`
         : `Ritmos de treino NSA / NSM: ${performance}`,
       intro: italian
-        ? `Questi <strong>ritmi di allenamento NSA / NSM</strong> si basano su un tempo di ${result}. Le ripetute brevi (3 min) si corrono a ${r3}, quelle medie (6 min) a ${r6} e quelle lunghe (10 min) a ${r10}. La corsa lenta resta intorno a ${ez}. Apri il piano di esempio o usa il calcolatore qui sotto per adattare i ritmi al tuo tempo effettivo.`
-        : `Estes <strong>ritmos de treino NSA / NSM</strong> se baseiam em um tempo de ${result}. As repetições curtas (3 min) são feitas a ${r3}, as médias (6 min) a ${r6} e as longas (10 min) a ${r10}. A rodagem leve fica em torno de ${ez}. Abra o plano de exemplo ou use a calculadora abaixo para ajustar os ritmos ao seu tempo real.`,
+        ? `Questi <strong>ritmi di allenamento NSA / NSM</strong> si basano su un tempo di ${result}. Le ripetute brevi (3 min) si corrono a ${r3Dual}, quelle medie (6 min) a ${r6Dual} e quelle lunghe (10 min) a ${r10Dual}. La corsa lenta resta intorno a ${ezDual}. Apri il piano di esempio o usa il calcolatore qui sotto per adattare i ritmi al tuo tempo effettivo.`
+        : `Estes <strong>ritmos de treino NSA / NSM</strong> se baseiam em um tempo de ${result}. As repetições curtas (3 min) são feitas a ${r3Dual}, as médias (6 min) a ${r6Dual} e as longas (10 min) a ${r10Dual}. A rodagem leve fica em torno de ${ezDual}. Abra o plano de exemplo ou use a calculadora abaixo para ajustar os ritmos ao seu tempo real.`,
       howToName: italian
         ? `Calcolare i ritmi NSA da un tempo di ${result}`
         : `Calcular os ritmos NSA a partir de um tempo de ${result}`,
@@ -277,6 +294,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         rep6min: r6,
         rep10min: r10,
         easy: ez,
+        rep3minMi: r3Mi,
+        rep6minMi: r6Mi,
+        rep10minMi: r10Mi,
+        easyMi: ezMi,
       },
       distanceKey: distance,
       raceDistance,
@@ -315,9 +336,9 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
       h1: `${dt} ${distLabel} NSA / NSM training paces`,
       intro:
         `These <strong>NSA / NSM training paces</strong> are based on a ` +
-        `${dt} ${distLabel}. Short reps (3 min) target ${r3}, medium reps ` +
-        `(6 min) ${r6}, long reps (10 min) ${r10}, and easy running stays ` +
-        `around ${ez}. Open the sample plan or use the calculator below to ` +
+        `${dt} ${distLabel}. Short reps (3 min) target ${r3Dual}, medium reps ` +
+        `(6 min) ${r6Dual}, long reps (10 min) ${r10Dual}, and easy running stays ` +
+        `around ${ezDual}. Open the sample plan or use the calculator below to ` +
         `adjust to your actual time.`,
       howToName: `Calculate NSA training paces from a ${dt} ${distLabel}`,
       paceCard: {
@@ -326,6 +347,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         rep6min: r6,
         rep10min: r10,
         easy: ez,
+        rep3minMi: r3Mi,
+        rep6minMi: r6Mi,
+        rep10minMi: r10Mi,
+        easyMi: ezMi,
       },
       distanceKey: distance,
       raceDistance,
@@ -365,8 +390,8 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
       intro:
         `이 <strong>NSA / NSM 훈련 페이스</strong>는 ${dt} ` +
         `${distLabel} 기록을 기준으로 계산했습니다. 짧은 반복(3분)은 ` +
-        `${r3}, 중간 반복(6분)은 ${r6}, 긴 반복(10분)은 ${r10}, ` +
-        `이지런은 약 ${ez}입니다. 예시 플랜을 열거나 아래 계산기로 ` +
+        `${r3Dual}, 중간 반복(6분)은 ${r6Dual}, 긴 반복(10분)은 ${r10Dual}, ` +
+        `이지런은 약 ${ezDual}입니다. 예시 플랜을 열거나 아래 계산기로 ` +
         `실제 기록에 맞게 조정하세요.`,
       howToName: `${dt} ${distLabel}에서 NSA 훈련 페이스 계산하기`,
       paceCard: {
@@ -375,6 +400,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         rep6min: r6,
         rep10min: r10,
         easy: ez,
+        rep3minMi: r3Mi,
+        rep6minMi: r6Mi,
+        rep10minMi: r10Mi,
+        easyMi: ezMi,
       },
       distanceKey: distance,
       raceDistance,
@@ -413,9 +442,9 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
       h1: `${dt} ${distLabel} NSA / NSM Trainingspaces`,
       intro:
         `Diese <strong>NSA / NSM Trainingspaces</strong> basieren auf einem ` +
-        `${dt} ${distLabel}. Kurze Intervalle (3 min) zielen auf ${r3}, ` +
-        `mittlere (6 min) ${r6}, lange (10 min) ${r10}, und lockeres Laufen ` +
-        `bleibt um ${ez}. Öffne den Beispielplan oder nutze den Rechner ` +
+        `${dt} ${distLabel}. Kurze Intervalle (3 min) zielen auf ${r3Dual}, ` +
+        `mittlere (6 min) ${r6Dual}, lange (10 min) ${r10Dual}, und lockeres Laufen ` +
+        `bleibt um ${ezDual}. Öffne den Beispielplan oder nutze den Rechner ` +
         `unten, um auf deine echte Zeit anzupassen.`,
       howToName: `NSA Trainingspaces aus einem ${dt} ${distLabel} berechnen`,
       paceCard: {
@@ -424,6 +453,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         rep6min: r6,
         rep10min: r10,
         easy: ez,
+        rep3minMi: r3Mi,
+        rep6minMi: r6Mi,
+        rep10minMi: r10Mi,
+        easyMi: ezMi,
       },
       distanceKey: distance,
       raceDistance,
@@ -462,9 +495,9 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
       h1: `Allures NSA / NSM pour un ${distLabel} en ${dt}`,
       intro:
         `Ces <strong>allures NSA / NSM</strong> sont calculées pour un ` +
-        `${distLabel} en ${dt}. Intervalles courts (3 min) à ${r3}, ` +
-        `moyens (6 min) à ${r6}, longs (10 min) à ${r10}, et footing facile ` +
-        `autour de ${ez}. Utilise le calculateur pour ajuster à ton résultat réel.`,
+        `${distLabel} en ${dt}. Intervalles courts (3 min) à ${r3Dual}, ` +
+        `moyens (6 min) à ${r6Dual}, longs (10 min) à ${r10Dual}, et footing facile ` +
+        `autour de ${ezDual}. Utilise le calculateur pour ajuster à ton résultat réel.`,
       howToName: `Calculer les allures NSA pour un ${distLabel} en ${dt}`,
       paceCard: {
         raceLabel: `${distTitle} ${dt}`,
@@ -472,6 +505,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
         rep6min: r6,
         rep10min: r10,
         easy: ez,
+        rep3minMi: r3Mi,
+        rep6minMi: r6Mi,
+        rep10minMi: r10Mi,
+        easyMi: ezMi,
       },
       distanceKey: distance,
       raceDistance,
@@ -510,9 +547,9 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
     h1: `Ritmos NSA / NSM para ${distLabel} en ${dt}`,
     intro:
       `Estos <strong>ritmos NSA / NSM</strong> están calculados para una ` +
-      `marca de ${dt} en ${distLabel}. Intervalos cortos (3 min) a ${r3}, ` +
-      `medios (6 min) a ${r6}, largos (10 min) a ${r10}, y rodaje fácil ` +
-      `alrededor de ${ez}. Usa la calculadora para ajustar a tu resultado real.`,
+      `marca de ${dt} en ${distLabel}. Intervalos cortos (3 min) a ${r3Dual}, ` +
+      `medios (6 min) a ${r6Dual}, largos (10 min) a ${r10Dual}, y rodaje fácil ` +
+      `alrededor de ${ezDual}. Usa la calculadora para ajustar a tu resultado real.`,
     howToName: `Calcular ritmos NSA para ${distLabel} en ${dt}`,
     distanceKey: distance,
     raceDistance,
@@ -525,6 +562,10 @@ function buildPage(entry: RaceEntry, locale: Locale): RaceSeoPage {
       rep6min: r6,
       rep10min: r10,
       easy: ez,
+      rep3minMi: r3Mi,
+      rep6minMi: r6Mi,
+      rep10minMi: r10Mi,
+      easyMi: ezMi,
     },
   };
 }
@@ -597,6 +638,7 @@ export function createRaceSeoStructuredData(
 ): Record<string, unknown>[] {
   const site = 'https://norwegian-singles.app';
   const url = `${site}/${locale}/${page.slug}`;
+  const t = useTranslations(locale);
 
   return [
     {
@@ -625,6 +667,12 @@ export function createRaceSeoStructuredData(
         {
           '@type': 'ListItem',
           position: 2,
+          name: t('nav.guides'),
+          item: `${site}/${locale}/guides/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
           name: page.h1,
           item: url,
         },
