@@ -102,6 +102,49 @@ it('accepts expanded 3.5 and 12 h/week tiers without validation errors', () => {
   }
 });
 
+it('places the workout display unit control in the preview card and keeps input and output units independent', () => {
+  const html = renderToStaticMarkup(
+    createElement(TrainingForm, {
+      locale: 'en',
+      initialValues: {
+        inputMode: 'threshold',
+        thresholdPace: '4:15',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'mile',
+      },
+    }),
+  );
+
+  expect(html).toContain('Pace unit');
+  expect(html).toContain('Workout display unit');
+  expect(html.indexOf('Workout display unit')).toBeGreaterThan(
+    html.indexOf('</form>'),
+  );
+  expect(html).not.toMatch(/>Unit</);
+  expect(html).toContain('<span class="tf-hours-unit">/km</span>');
+  expect(html).toContain('/mi</em>');
+});
+
+it('omits the workout display unit control from compact edit forms', () => {
+  const html = renderToStaticMarkup(
+    createElement(TrainingForm, {
+      locale: 'en',
+      compact: true,
+      initialValues: {
+        raceDistance: '5K',
+        raceTime: '20:00',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      onSubmitPlan: vi.fn(),
+    }),
+  );
+
+  expect(html).not.toContain('tf-output-display-unit');
+  expect(html).not.toContain('Workout display unit');
+});
+
 describe('convertThresholdInputsOnUnitChange', () => {
   it('converts threshold pace in place and keeps LivePreview paces consistent', () => {
     const before = computeLivePreview({

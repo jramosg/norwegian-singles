@@ -367,7 +367,6 @@ export default function TrainingForm({
   const timeTrialDistanceId = useId();
   const marathonDateId = useId();
   const marathonDateErrorId = useId();
-  const unitLabelId = useId();
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
   const marathonWeeks = marathonDate
@@ -704,7 +703,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/week',
       tiersRange: '3.5–12 h/week tiers',
       hoursHint: 'Nearest plan:',
-      unitLabel: 'Unit',
       submit: 'Generate plan',
       updatePlan: 'Update plan',
       cancel: 'Cancel',
@@ -737,7 +735,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/settimana',
       tiersRange: 'Livelli 3,5–12 h/settimana',
       hoursHint: 'Piano più vicino:',
-      unitLabel: 'Unità',
       submit: 'Genera il piano',
       updatePlan: 'Aggiorna piano',
       cancel: 'Annulla',
@@ -770,7 +767,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/semana',
       tiersRange: 'Faixas de 3,5–12 h/semana',
       hoursHint: 'Plano mais próximo:',
-      unitLabel: 'Unidade',
       submit: 'Gerar plano',
       updatePlan: 'Atualizar plano',
       cancel: 'Cancelar',
@@ -803,7 +799,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/semana',
       tiersRange: 'Niveles de 3,5–12 h/semana',
       hoursHint: 'Plan más cercano:',
-      unitLabel: 'Unidad',
       submit: 'Generar plan',
       updatePlan: 'Actualizar plan',
       cancel: 'Cancelar',
@@ -836,7 +831,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/주',
       tiersRange: '3.5–12 시간/주 단계',
       hoursHint: '가장 가까운 플랜:',
-      unitLabel: '단위',
       submit: '플랜 생성',
       updatePlan: '플랜 업데이트',
       cancel: '취소',
@@ -869,7 +863,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/Woche',
       tiersRange: '3,5–12 h/Woche Stufen',
       hoursHint: 'Nächster Plan:',
-      unitLabel: 'Einheit',
       submit: 'Plan generieren',
       updatePlan: 'Plan aktualisieren',
       cancel: 'Abbrechen',
@@ -902,7 +895,6 @@ export default function TrainingForm({
       milesPerWeek: 'mi/semaine',
       tiersRange: 'Paliers 3,5–12 h/semaine',
       hoursHint: 'Plan le plus proche :',
-      unitLabel: 'Unité',
       submit: 'Générer le plan',
       updatePlan: 'Mettre à jour',
       cancel: 'Annuler',
@@ -914,6 +906,39 @@ export default function TrainingForm({
   }[locale];
 
   const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
+
+  const handleDisplayUnitChange = (nextUnit: Unit) => {
+    if (nextUnit === unit) return;
+    const isSample = computeLivePreview(
+      validHours
+        ? baseInput
+        : {
+            ...baseInput,
+            weeklyHours: 6,
+            raceTime: undefined,
+            thresholdPace: undefined,
+          },
+    ).isSample;
+    setUnit(nextUnit);
+    if (
+      volumeMode === 'distance' &&
+      Number.isFinite(weeklyDistance) &&
+      weeklyDistance > 0
+    ) {
+      const converted =
+        nextUnit === 'mile'
+          ? weeklyDistance / KM_PER_MILE
+          : weeklyDistance * KM_PER_MILE;
+      setWeeklyDistanceRaw(String(Math.round(converted)));
+    }
+    if (!thresholdPace) setThresholdPaceUnit(nextUnit);
+    trackEvent('live_preview_unit_toggle', {
+      locale,
+      unit: nextUnit,
+      isSample,
+      seoPage,
+    });
+  };
 
   return (
     <div
@@ -1363,64 +1388,6 @@ export default function TrainingForm({
             )}{' '}
           </div>
         </div>
-        {!compact && (
-          <>
-            {/* Unit */}
-            <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
-              <span className="form-label" id={unitLabelId}>
-                {T.unitLabel}
-              </span>
-              <div
-                className="unit-toggle"
-                role="group"
-                aria-labelledby={unitLabelId}
-              >
-                {(['km', 'mile'] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    aria-pressed={unit === u}
-                    className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                    onClick={() => {
-                      if (u === unit) return;
-                      const isSample = computeLivePreview(
-                        validHours
-                          ? baseInput
-                          : {
-                              ...baseInput,
-                              weeklyHours: 6,
-                              raceTime: undefined,
-                              thresholdPace: undefined,
-                            },
-                      ).isSample;
-                      setUnit(u);
-                      if (
-                        volumeMode === 'distance' &&
-                        Number.isFinite(weeklyDistance) &&
-                        weeklyDistance > 0
-                      ) {
-                        const converted =
-                          u === 'mile'
-                            ? weeklyDistance / KM_PER_MILE
-                            : weeklyDistance * KM_PER_MILE;
-                        setWeeklyDistanceRaw(String(Math.round(converted)));
-                      }
-                      if (!thresholdPace) setThresholdPaceUnit(u);
-                      trackEvent('live_preview_unit_toggle', {
-                        locale,
-                        unit: u,
-                        isSample,
-                        seoPage,
-                      });
-                    }}
-                  >
-                    {u === 'km' ? 'km' : 'mi'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
         <div className="tf-actions">
           {onCancel && (
             <button
@@ -1447,6 +1414,7 @@ export default function TrainingForm({
           input={baseInput}
           validHours={validHours}
           onSubTModeChange={setSubTMode}
+          onUnitChange={handleDisplayUnitChange}
           seoPage={seoPage}
           submitting={submitting}
           onOpenFullPlan={submitForm}
