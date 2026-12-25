@@ -9,7 +9,11 @@ import {
   type Unit,
   type UserInput,
 } from '../types';
-import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
+import {
+  isValidDayOrder,
+  isValidWorkoutOverrides,
+  VALID_RUN_DAYS,
+} from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 
 const KEY = 'nsm-plan-v2';
@@ -65,6 +69,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     value.subTMode !== undefined &&
     value.subTMode !== 'time' &&
     value.subTMode !== 'distance'
+  )
+    return false;
+  if (
+    value.workoutOverrides !== undefined &&
+    !isValidWorkoutOverrides(value.workoutOverrides)
   )
     return false;
 

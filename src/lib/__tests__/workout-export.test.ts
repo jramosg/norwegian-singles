@@ -9,6 +9,7 @@ import {
 } from '../paces';
 import {
   applySubTModeToWeeklyPlan,
+  applyWorkoutOverrides,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
   type SubTSession,
@@ -1244,5 +1245,101 @@ describe('session step breakdown helper', () => {
     expect(taperBreakdown.easyPace).toBe(
       `${formatPaceRange(getEasyPaceRange(SAMPLE_PACES.easy), 'km')}/km`,
     );
+  });
+
+  it('exports customized Sub-T warm-up, cool-down, reps, recovery, and easy/rest edits across all formats', () => {
+    const base = buildAdaptedWeeklyPlan(6);
+    const customized = applyWorkoutOverrides(
+      base,
+      {
+        '1': {
+          kind: 'subT',
+          paceColumn: 'rep6min',
+          reps: 4,
+          repDurationMin: 6,
+          recoverySeconds: 75,
+          warmupMin: 12,
+          cooldownMin: 8,
+        },
+        '2': { kind: 'easy', durationMin: 30 },
+        '4': { kind: 'rest' },
+      },
+      SAMPLE_PACES,
+    );
+
+    const tueSession = customized.days[1] as SubTSession;
+    const structured = buildSubTStructuredWorkout(
+      tueSession,
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(structured.title).toBe('4 × 6 min');
+    expect(structured.warmupSec).toBe(12 * 60);
+    expect(structured.cooldownSec).toBe(8 * 60);
+    expect(structured.recoverySec).toBe(75);
+    expect(structured.steps.find((s) => s.kind === 'warmup')?.durationSec).toBe(
+      720,
+    );
+    expect(
+      structured.steps.find((s) => s.kind === 'cooldown')?.durationSec,
+    ).toBe(480);
+
+    const schedule = buildWeeklySchedule(customized, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+
+    // Tuesday Sub-T
+    expect(schedule[1].title).toBe('4 × 6 min');
+    expect(schedule[1].workout?.warmupSec).toBe(720);
+    expect(schedule[1].workout?.cooldownSec).toBe(480);
+    // Wednesday shortened easy run
+    expect(schedule[2].kind).toBe('easy');
+    expect(schedule[2].durationMin).toBe(30);
+    // Friday converted to rest
+    expect(schedule[4].kind).toBe('rest');
+    expect(schedule[4].workout).toBeUndefined();
+
+    const ics = generateIcs(schedule, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(ics).toContain('4 × 6 min');
+    expect(ics).toContain('30 min');
+
+    const csv = generateCsv(schedule, 'en');
+    expect(csv).toContain('4 × 6 min');
+    expect(csv).toContain('30 min');
+
+    const zwo = generateZwo(schedule[1].workout!, 'km');
+    expect(zwo).toContain('Duration="720"');
+    expect(zwo).toContain('Duration="480"');
+    expect(zwo).toContain('Repeat="3" OnDuration="360" OffDuration="75"');
+    expect(zwo).toContain('<SteadyState Duration="360"');
+
+    const intervals = generateIntervalsIcuWorkout(schedule[1].workout!, 'km');
+    expect(intervals).toContain('12m ');
+    expect(intervals).toContain('8m ');
+    expect(intervals).toContain('Main Set 3x');
+    expect(intervals).toContain('75s intensity=rest');
+
+    const fit = generateFitWorkout(schedule[1].workout!);
+    expect(fit.byteLength).toBeGreaterThan(100);
+
+    // Zero warm-up/cool-down omits those steps cleanly
+    const noWuCd = buildSubTStructuredWorkout(
+      { ...tueSession, warmupMin: 0, cooldownMin: 0 },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(noWuCd.warmupSec).toBe(0);
+    expect(noWuCd.cooldownSec).toBe(0);
+    expect(noWuCd.steps.some((s) => s.kind === 'warmup')).toBe(false);
+    expect(noWuCd.steps.some((s) => s.kind === 'cooldown')).toBe(false);
   });
 });
