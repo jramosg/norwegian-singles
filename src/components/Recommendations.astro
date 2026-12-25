@@ -6,7 +6,7 @@
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import { gear, books, type GearItem } from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -18,7 +18,15 @@ interface Props {
 }
 
 const { locale, placement = 'landing' } = Astro.props;
-const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
+const featuredGearKeys = new Set<GearItem['key']>([
+  'polar-h10',
+  'coros-pace4',
+  'garmin-fr265',
+  'coospo',
+]);
+const gearItems = gear
+  .filter((g) => featuredGearKeys.has(g.key))
+  .map((g) => ({ ...g, photo: productImage(g.cover) }));
 const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
 
 const copy = {
