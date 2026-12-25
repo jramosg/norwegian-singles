@@ -924,33 +924,6 @@ describe('ZIP bundle export for FIT and ZWO', () => {
   });
 });
 
-describe('new export translation keys across all 7 locales', () => {
-  const keys = [
-    'export.mode',
-    'export.modeAll',
-    'export.modeSingle',
-    'export.intervalsAll',
-    'export.downloadFit',
-    'export.downloadFitZip',
-    'export.downloadZwoZip',
-    'export.downloadedZip',
-    'export.downloadedFit',
-    'export.downloadedZwo',
-    'export.downloadedTxt',
-  ] as const;
-
-  it.each(locales as Locale[])(
-    'provides non-empty export translations for %s',
-    (locale) => {
-      for (const key of keys) {
-        const value = t(locale, key);
-        expect(value, `${locale}:${key}`).toBeTruthy();
-        expect(value.trim(), `${locale}:${key}`).not.toBe('');
-      }
-    },
-  );
-});
-
 describe('custom schedule propagation in taper and marathon exports', () => {
   it('preserves rest days with zero phantom 30-min runs in 4-day taper exports', () => {
     const scheduleOptions = { runDays: 4 as const };

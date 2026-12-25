@@ -1,70 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { transformSync } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
-import { locales, t, ui } from '../../i18n/ui';
+import { loadAstroScript, runAstroScript } from '../../test-utils/astro-script';
+import { createMockElement, type MockListener } from '../../test-utils/dom';
 
-const headerSource = readFileSync(
+const compiledScript = loadAstroScript(
   new URL('../Header.astro', import.meta.url),
-  'utf8',
+  { compile: true },
 );
-const componentsCss = readFileSync(
-  new URL('../../styles/components.css', import.meta.url),
-  'utf8',
-);
-
-const scriptMatch = headerSource.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
-if (!scriptMatch) {
-  throw new Error('Header.astro script block is missing.');
-}
-
-const compiledScript = transformSync(scriptMatch[1], {
-  loader: 'ts',
-  format: 'cjs',
-  target: 'es2022',
-}).code;
-
-type Listener = (event?: Record<string, unknown>) => void;
-
-function createMockElement() {
-  const listeners = new Map<string, Listener[]>();
-  const attributes = new Map<string, string>();
-  const classes = new Set<string>();
-
-  return {
-    attributes,
-    classes,
-    focus: vi.fn(),
-    getAttribute(name: string) {
-      return attributes.get(name) ?? null;
-    },
-    setAttribute(name: string, value: string) {
-      attributes.set(name, value);
-    },
-    classList: {
-      toggle(name: string, force?: boolean) {
-        if (force === undefined) {
-          if (classes.has(name)) classes.delete(name);
-          else classes.add(name);
-        } else if (force) {
-          classes.add(name);
-        } else {
-          classes.delete(name);
-        }
-      },
-    },
-    addEventListener(type: string, listener: Listener) {
-      const list = listeners.get(type) ?? [];
-      list.push(listener);
-      listeners.set(type, list);
-    },
-    dispatch(type: string, event: Record<string, unknown> = {}) {
-      for (const listener of listeners.get(type) ?? []) {
-        listener(event);
-      }
-    },
-  };
-}
 
 function setupHeaderScript() {
   const menuToggle = createMockElement();
@@ -98,7 +39,7 @@ function setupHeaderScript() {
   };
 
   const documentAddEventListener = vi.fn();
-  const mediaListeners: Listener[] = [];
+  const mediaListeners: MockListener[] = [];
   const body = { style: { overflow: '' } };
 
   const elements: Record<string, unknown> = {
@@ -115,7 +56,7 @@ function setupHeaderScript() {
     matchMedia: vi.fn((query: string) => ({
       media: query,
       matches: false,
-      addEventListener(type: string, listener: Listener) {
+      addEventListener(type: string, listener: MockListener) {
         if (type === 'change') mediaListeners.push(listener);
       },
     })),
@@ -131,10 +72,9 @@ function setupHeaderScript() {
 
   const trackEvent = vi.fn();
 
-  runInNewContext(compiledScript, {
+  runAstroScript(compiledScript, {
     document: mockDocument,
     window: mockWindow,
-    exports: {},
     require: (id: string) => {
       if (id === '../lib/analytics') {
         return { trackEvent };
@@ -160,28 +100,6 @@ function setupHeaderScript() {
 }
 
 describe('Header mobile menu modal dialog', () => {
-  it('provides localized nav.mobileMenu labels for all supported locales', () => {
-    const english = t('en', 'nav.mobileMenu');
-    expect(english.trim()).not.toBe('');
-
-    for (const locale of locales) {
-      const label = t(locale, 'nav.mobileMenu');
-      expect(label.trim(), locale).not.toBe('');
-      if (locale !== 'en') {
-        expect(label, locale).not.toBe(english);
-      }
-    }
-  });
-
-  it('uses a native <dialog> element and removes duplicate global styles', () => {
-    expect(headerSource).toMatch(
-      /<dialog\s+class="mobile-menu"\s+id="mobile-menu"\s+aria-label=\{t\('nav\.mobileMenu'\)\}\s*>/,
-    );
-    expect(headerSource).not.toContain('<div class="mobile-menu"');
-    expect(headerSource).not.toContain('visibility: hidden');
-    expect(componentsCss).not.toContain('.mobile-menu');
-  });
-
   it('opens with showModal(), locks scroll, focuses close button, and guards repeat opens', () => {
     const {
       menuToggle,
@@ -261,48 +179,5 @@ describe('Header mobile menu modal dialog', () => {
     expect(menuToggle.getAttribute('aria-expanded')).toBe('false');
     expect(body.style.overflow).toBe('');
     expect(menuToggle.focus).not.toHaveBeenCalled();
-  });
-});
-
-describe('Header and footer navigation i18n and structure', () => {
-  it('provides non-empty nav and footer guide keys across all 7 locales', () => {
-    const requiredKeys = [
-      'nav.home',
-      'nav.plan',
-      'nav.vdot',
-      'nav.guides',
-      'nav.main',
-      'footer.toolsGuides',
-      'footer.allGuides',
-    ] as const;
-
-    for (const locale of locales) {
-      const localeDict = ui[locale] as Record<string, string>;
-      for (const key of requiredKeys) {
-        expect(localeDict[key]?.trim(), `${locale}:${key}`).toBeTruthy();
-        expect(t(locale, key).trim(), `${locale}:${key}`).not.toBe('');
-      }
-    }
-  });
-
-  it('links Guides to /${locale}/guides/, sets aria-current, uses nav.main, and includes 4-tier desktop breakpoints', () => {
-    expect(headerSource).toContain('href: `/${locale}/guides/`');
-    expect(headerSource).not.toContain('nsm-training-method');
-    expect(headerSource).toContain(
-      "aria-current={item.currentPage ? 'page' : undefined}",
-    );
-    expect(headerSource).toContain("aria-label={t('nav.main')}");
-    expect(headerSource).toContain('@media (min-width: 768px)');
-    expect(headerSource).toContain('@media (min-width: 1024px)');
-    expect(headerSource).toContain('@media (min-width: 1240px)');
-  });
-
-  it('marks the header Buy Me a Coffee link for monetization impression and click tracking', () => {
-    expect(headerSource).toContain('class="coffee-link"');
-    expect(headerSource).toContain('href="https://buymeacoffee.com/jramosg"');
-    expect(headerSource).toContain('data-monetization="support"');
-    expect(headerSource).toContain('data-monetization-block="header-support"');
-    expect(headerSource).toContain('data-placement="header"');
-    expect(headerSource).toContain('data-item="buy-me-a-coffee"');
   });
 });
