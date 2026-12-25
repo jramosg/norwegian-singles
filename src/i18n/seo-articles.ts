@@ -69,7 +69,7 @@ const en: ArticleSet = {
       },
       {
         title: 'How this calculator follows it',
-        html: 'The calculator uses Copeland’s rep lengths (3, 6 and 10 minutes), short recoveries, and weekly volumes from 4.5 to 9 hours. Add a marathon date and it builds the <strong>15-week marathon block</strong> from his book, with marathon-pace work inside long runs, tune-up races and a taper.',
+        html: "The calculator uses Copeland's rep lengths (3, 6 and 10 minutes), short recoveries, and weekly volumes from 4.5 to 9 hours. Add a marathon date and it builds the <strong>15-week marathon block</strong> from his book, with marathon-pace work inside long runs, tune-up races and a taper.",
       },
       {
         title: 'Independent and unofficial',
@@ -78,11 +78,11 @@ const en: ArticleSet = {
     ],
     faqs: [
       {
-        q: 'What is sirpoc’s Norwegian Singles method?',
-        a: 'It is James Copeland’s single-session version of Norwegian threshold training: three controlled sub-threshold workouts a week plus easy running, with paces set from a recent race.',
+        q: "What is sirpoc's Norwegian Singles method?",
+        a: "It is James Copeland's single-session version of Norwegian threshold training: three controlled sub-threshold workouts a week plus easy running, with paces set from a recent race.",
       },
       {
-        q: 'What is the name of James Copeland’s book?',
+        q: "What is the name of James Copeland's book?",
         a: 'NSM: Subthreshold Running Kept Simple. It explains the method, the paces and the 15-week marathon build that this planner uses.',
       },
       {
@@ -114,7 +114,7 @@ const en: ArticleSet = {
     faqs: [
       {
         q: 'How long is the Norwegian Singles marathon plan?',
-        a: '15 weeks, counted back from your race date, following the build in James Copeland’s NSM book.',
+        a: "15 weeks, counted back from your race date, following the build in James Copeland's NSM book.",
       },
       {
         q: 'Do I run long runs in this plan?',
@@ -166,7 +166,7 @@ const en: ArticleSet = {
     sections: [
       {
         title: 'About the book',
-        html: '<strong>NSM: Subthreshold Running Kept Simple</strong> is James Copeland’s write-up of the Norwegian Singles Method. It explains why sub-threshold training works for amateurs, how to set paces, how to structure a week, and how to build towards a marathon.',
+        html: "<strong>NSM: Subthreshold Running Kept Simple</strong> is James Copeland's write-up of the Norwegian Singles Method. It explains why sub-threshold training works for amateurs, how to set paces, how to structure a week, and how to build towards a marathon.",
       },
       {
         title: 'Key ideas in short',
@@ -178,7 +178,7 @@ const en: ArticleSet = {
       },
       {
         title: 'Related reading',
-        html: 'For the elite double threshold system it grew from, Marius Bakken’s <strong>The Norwegian Method Applied</strong> covers the background in depth.',
+        html: "For the elite double threshold system it grew from, Marius Bakken's <strong>The Norwegian Method Applied</strong> covers the background in depth.",
       },
     ],
     faqs: [
@@ -745,38 +745,38 @@ const fr: ArticleSet = {
   'norwegian-method-recreational-runners': {
     sections: [
       {
-        title: 'Qu’est-ce que la Norwegian Singles Method ?',
-        html: 'La <strong>Norwegian Singles Method</strong> (aussi appelée Norwegian Singles Approach, NSA ou NSM) est une façon de t’entraîner comme les coureurs de fond norvégiens sans avoir leur emploi du temps. Au lieu de deux séances au seuil dans la même journée, tu fais <strong>une seule séance contrôlée sous le seuil</strong> trois jours par semaine et tout le reste est en endurance facile.',
+        title: "Qu'est-ce que la Norwegian Singles Method ?",
+        html: "La <strong>Norwegian Singles Method</strong> (aussi appelée Norwegian Singles Approach, NSA ou NSM) est une façon de t'entraîner comme les coureurs de fond norvégiens sans avoir leur emploi du temps. Au lieu de deux séances au seuil dans la même journée, tu fais <strong>une seule séance contrôlée sous le seuil</strong> trois jours par semaine et tout le reste est en endurance facile.",
       },
       {
-        title: 'D’où ça vient',
-        html: 'Les coureurs norvégiens de haut niveau font des journées de <strong>double seuil</strong> : deux séances juste sous le seuil lactique, matin et soir, souvent contrôlées avec un lactatomètre. Ça marche pour des athlètes à plein temps. James Copeland, connu en ligne sous le nom de sirpoc, a adapté l’idée pour les gens qui travaillent : des séances uniques, réglées à l’allure plutôt qu’au lactate, et répétées semaine après semaine. Son livre s’appelle <strong>NSM: Subthreshold Running Kept Simple</strong>.',
+        title: "D'où ça vient",
+        html: "Les coureurs norvégiens de haut niveau font des journées de <strong>double seuil</strong> : deux séances juste sous le seuil lactique, matin et soir, souvent contrôlées avec un lactatomètre. Ça marche pour des athlètes à plein temps. James Copeland, connu en ligne sous le nom de sirpoc, a adapté l'idée pour les gens qui travaillent : des séances uniques, réglées à l'allure plutôt qu'au lactate, et répétées semaine après semaine. Son livre s'appelle <strong>NSM: Subthreshold Running Kept Simple</strong>.",
       },
       {
         title: 'À quoi ressemble une semaine',
-        html: 'Une semaine type comprend trois séances sous le seuil : <strong>3 × 10 minutes</strong>, <strong>5 × 6 minutes</strong> et <strong>9 × 3 minutes</strong>, chacune avec environ une minute de trot lent ou d’arrêt entre les répétitions. Le reste de la semaine, c’est de la course facile. Le travail de qualité reste autour de 20 à 25% du volume hebdomadaire, donc la plus grande partie de ton temps reste facile.',
+        html: "Une semaine type comprend trois séances sous le seuil : <strong>3 × 10 minutes</strong>, <strong>5 × 6 minutes</strong> et <strong>9 × 3 minutes</strong>, chacune avec environ une minute de trot lent ou d'arrêt entre les répétitions. Le reste de la semaine, c'est de la course facile. Le travail de qualité reste autour de 20 à 25% du volume hebdomadaire, donc la plus grande partie de ton temps reste facile.",
       },
       {
         title: 'Pourquoi ça marche pour les coureurs du quotidien',
-        html: 'Courir juste sous le seuil construit beaucoup de condition aérobie pour peu de fatigue. Tu finis chaque séance en sachant que tu pourrais en faire plus, donc tu es récupéré pour la suivante et tu peux répéter la semaine pendant des mois. Le progrès vient de la régularité et d’allures qui montent à mesure que tes chronos s’améliorent, pas de séances plus dures.',
+        html: "Courir juste sous le seuil construit beaucoup de condition aérobie pour peu de fatigue. Tu finis chaque séance en sachant que tu pourrais en faire plus, donc tu es récupéré pour la suivante et tu peux répéter la semaine pendant des mois. Le progrès vient de la régularité et d'allures qui montent à mesure que tes chronos s'améliorent, pas de séances plus dures.",
       },
       {
         title: 'Comment démarrer',
-        html: 'Entre un 5K ou un 10K récent dans le calculateur ci-dessus. Tu obtiens ton allure pour chaque durée de répétition, une plage d’allure facile et une semaine adaptée à tes heures d’entraînement, de 4,5 à 9 par semaine. Fais la semaine telle qu’elle est écrite, refais un test en course toutes les 6 semaines environ et laisse les allures suivre.',
+        html: "Entre un 5K ou un 10K récent dans le calculateur ci-dessus. Tu obtiens ton allure pour chaque durée de répétition, une plage d'allure facile et une semaine adaptée à tes heures d'entraînement, de 4,5 à 9 par semaine. Fais la semaine telle qu'elle est écrite, refais un test en course toutes les 6 semaines environ et laisse les allures suivre.",
       },
     ],
     faqs: [
       {
         q: 'La Norwegian Singles Method convient-elle aux débutants ?',
-        a: 'Elle convient aux coureurs qui courent déjà régulièrement et qui supportent trois séances structurées par semaine. Si tu débutes, construis d’abord quelques mois de course facile, puis commence avec le plus petit nombre d’heures hebdomadaires.',
+        a: "Elle convient aux coureurs qui courent déjà régulièrement et qui supportent trois séances structurées par semaine. Si tu débutes, construis d'abord quelques mois de course facile, puis commence avec le plus petit nombre d'heures hebdomadaires.",
       },
       {
         q: 'À quelle vitesse se font les répétitions sous le seuil ?',
-        a: 'Plus lentement que l’allure seuil. Les répétitions de 3 minutes se situent près de l’allure de course sur 15K, celles de 6 minutes près de l’allure semi-marathon et celles de 10 minutes plus près de l’allure sur 30K.',
+        a: "Plus lentement que l'allure seuil. Les répétitions de 3 minutes se situent près de l'allure de course sur 15K, celles de 6 minutes près de l'allure semi-marathon et celles de 10 minutes plus près de l'allure sur 30K.",
       },
       {
-        q: 'Ai-je besoin d’un lactatomètre ?',
-        a: 'Non. La méthode utilise l’allure d’une course récente, avec la fréquence cardiaque et les sensations comme vérification. Finir chaque séance avec de la réserve compte plus qu’une valeur de lactate.',
+        q: "Ai-je besoin d'un lactatomètre ?",
+        a: "Non. La méthode utilise l'allure d'une course récente, avec la fréquence cardiaque et les sensations comme vérification. Finir chaque séance avec de la réserve compte plus qu'une valeur de lactate.",
       },
     ],
   },
@@ -785,11 +785,11 @@ const fr: ArticleSet = {
     sections: [
       {
         title: 'Qui est James Copeland ?',
-        html: '<strong>James Copeland</strong>, connu sur les forums de course à pied sous le nom de <strong>sirpoc</strong>, est le coureur amateur qui a rendu populaire la Norwegian Singles Approach. Il a partagé son entraînement publiquement, expliqué pourquoi le travail sous le seuil lui permettait de s’entraîner avec régularité, puis l’a mis par écrit dans <strong>NSM: Subthreshold Running Kept Simple</strong>.',
+        html: "<strong>James Copeland</strong>, connu sur les forums de course à pied sous le nom de <strong>sirpoc</strong>, est le coureur amateur qui a rendu populaire la Norwegian Singles Approach. Il a partagé son entraînement publiquement, expliqué pourquoi le travail sous le seuil lui permettait de s'entraîner avec régularité, puis l'a mis par écrit dans <strong>NSM: Subthreshold Running Kept Simple</strong>.",
       },
       {
         title: 'Le cœur de sa méthode',
-        html: 'Trois séances sous le seuil par semaine, construites avec des répétitions courtes, moyennes et longues, et de la course facile partout ailleurs. Les allures viennent d’une course récente et restent contrôlées : le but est une séance que tu pourrais refaire demain, pas une qui te laisse vidé pendant des jours. La même structure est répétée semaine après semaine pendant que la forme et les allures progressent.',
+        html: "Trois séances sous le seuil par semaine, construites avec des répétitions courtes, moyennes et longues, et de la course facile partout ailleurs. Les allures viennent d'une course récente et restent contrôlées : le but est une séance que tu pourrais refaire demain, pas une qui te laisse vidé pendant des jours. La même structure est répétée semaine après semaine pendant que la forme et les allures progressent.",
       },
       {
         title: 'Comment ce calculateur la suit',
@@ -797,21 +797,21 @@ const fr: ArticleSet = {
       },
       {
         title: 'Indépendant et non officiel',
-        html: 'Ce site n’est pas affilié à James Copeland. C’est un outil gratuit qui transforme la méthode publiée en allures et en plans. Pour le raisonnement complet, les exemples et les cas particuliers, lis le livre.',
+        html: "Ce site n'est pas affilié à James Copeland. C'est un outil gratuit qui transforme la méthode publiée en allures et en plans. Pour le raisonnement complet, les exemples et les cas particuliers, lis le livre.",
       },
     ],
     faqs: [
       {
-        q: 'Qu’est-ce que la méthode Norwegian Singles de sirpoc ?',
-        a: 'C’est la version de James Copeland de l’entraînement norvégien au seuil en séance unique : trois séances contrôlées sous le seuil par semaine plus de la course facile, avec des allures réglées d’après une course récente.',
+        q: "Qu'est-ce que la méthode Norwegian Singles de sirpoc ?",
+        a: "C'est la version de James Copeland de l'entraînement norvégien au seuil en séance unique : trois séances contrôlées sous le seuil par semaine plus de la course facile, avec des allures réglées d'après une course récente.",
       },
       {
-        q: 'Comment s’appelle le livre de James Copeland ?',
-        a: 'NSM: Subthreshold Running Kept Simple. Il explique la méthode, les allures et la préparation marathon de 15 semaines qu’utilise ce planificateur.',
+        q: "Comment s'appelle le livre de James Copeland ?",
+        a: "NSM: Subthreshold Running Kept Simple. Il explique la méthode, les allures et la préparation marathon de 15 semaines qu'utilise ce planificateur.",
       },
       {
         q: 'Est-ce le calculateur officiel de James Copeland ?',
-        a: 'Non. C’est un calculateur indépendant et gratuit, basé sur son approche publiée.',
+        a: "Non. C'est un calculateur indépendant et gratuit, basé sur son approche publiée.",
       },
     ],
   },
@@ -820,15 +820,15 @@ const fr: ArticleSet = {
     sections: [
       {
         title: 'Comment fonctionne la préparation de 15 semaines',
-        html: 'Ajoute la date de ton marathon et le planificateur compte <strong>15 semaines</strong> à rebours. Chaque semaine garde les séances sous le seuil qui ont construit ta forme, puis ajoute du travail spécifique marathon : des blocs à <strong>allure marathon à l’intérieur de sorties faciles plus longues</strong>, une sortie plus longue le week-end et des courses de préparation en chemin.',
+        html: "Ajoute la date de ton marathon et le planificateur compte <strong>15 semaines</strong> à rebours. Chaque semaine garde les séances sous le seuil qui ont construit ta forme, puis ajoute du travail spécifique marathon : des blocs à <strong>allure marathon à l'intérieur de sorties faciles plus longues</strong>, une sortie plus longue le week-end et des courses de préparation en chemin.",
       },
       {
         title: 'Pourquoi garder le travail sous le seuil dans un bloc marathon',
-        html: 'La plupart des plans marathon remplacent le travail aérobie par de longs footings tempo et de gros fractionnés. La préparation Norwegian Singles garde les séances contrôlées qui te permettent de t’entraîner chaque semaine sans te casser, et ajoute l’allure marathon par-dessus. La régularité sur 15 semaines vaut mieux que quelques séances héroïques.',
+        html: "La plupart des plans marathon remplacent le travail aérobie par de longs footings tempo et de gros fractionnés. La préparation Norwegian Singles garde les séances contrôlées qui te permettent de t'entraîner chaque semaine sans te casser, et ajoute l'allure marathon par-dessus. La régularité sur 15 semaines vaut mieux que quelques séances héroïques.",
       },
       {
         title: 'Allure marathon et affûtage',
-        html: 'L’allure marathon vient de ta forme actuelle, pas d’un temps objectif, donc les séances restent réalistes. Les dernières semaines réduisent le volume tout en gardant un peu de qualité, pour que tu arrives sur la ligne de départ frais, mais pas éteint.',
+        html: "L'allure marathon vient de ta forme actuelle, pas d'un temps objectif, donc les séances restent réalistes. Les dernières semaines réduisent le volume tout en gardant un peu de qualité, pour que tu arrives sur la ligne de départ frais, mais pas éteint.",
       },
       {
         title: 'Quel volume horaire choisir',
@@ -845,8 +845,8 @@ const fr: ArticleSet = {
         a: 'Oui. Les sorties longues faciles sont conservées, et certaines comportent des blocs à allure marathon.',
       },
       {
-        q: 'Puis-je l’utiliser pour un premier marathon ?',
-        a: 'Oui, si tu cours déjà régulièrement. Choisis moins d’heures hebdomadaires et règle les allures d’après un 5K ou un 10K récent.',
+        q: "Puis-je l'utiliser pour un premier marathon ?",
+        a: "Oui, si tu cours déjà régulièrement. Choisis moins d'heures hebdomadaires et règle les allures d'après un 5K ou un 10K récent.",
       },
     ],
   },
@@ -859,15 +859,15 @@ const fr: ArticleSet = {
       },
       {
         title: 'Récupérations',
-        html: 'Le repos est court : environ 60 secondes entre les répétitions de 3 minutes, et de 60 à 120 secondes pour les plus longues. Reste debout, marche ou trotte très lentement. Les repos courts gardent la séance assez continue pour travailler le système aérobie sans laisser l’effort grimper.',
+        html: "Le repos est court : environ 60 secondes entre les répétitions de 3 minutes, et de 60 à 120 secondes pour les plus longues. Reste debout, marche ou trotte très lentement. Les repos courts gardent la séance assez continue pour travailler le système aérobie sans laisser l'effort grimper.",
       },
       {
         title: 'Les jours faciles font partie de la méthode',
-        html: 'Tout ce qui n’est pas une séance sous le seuil est facile, à environ 70% de la fréquence cardiaque maximale ou moins. Ce sont les jours faciles qui te permettent d’aborder la séance suivante à la bonne allure. Si la fatigue s’accumule, ralentis d’abord les sorties faciles avant de toucher aux séances.',
+        html: "Tout ce qui n'est pas une séance sous le seuil est facile, à environ 70% de la fréquence cardiaque maximale ou moins. Ce sont les jours faciles qui te permettent d'aborder la séance suivante à la bonne allure. Si la fatigue s'accumule, ralentis d'abord les sorties faciles avant de toucher aux séances.",
       },
       {
         title: 'Progresser avec la NSM',
-        html: 'Répète la même semaine. Toutes les 6 semaines environ, cours un 5K ou un 10K en course ou en test chronométré et mets tes allures à jour. Augmente le volume lentement, en passant à plus d’heures hebdomadaires seulement quand la semaine en cours te semble routinière.',
+        html: "Répète la même semaine. Toutes les 6 semaines environ, cours un 5K ou un 10K en course ou en test chronométré et mets tes allures à jour. Augmente le volume lentement, en passant à plus d'heures hebdomadaires seulement quand la semaine en cours te semble routinière.",
       },
     ],
     faqs: [
@@ -877,7 +877,7 @@ const fr: ArticleSet = {
       },
       {
         q: 'Et si une séance me paraît dure ?',
-        a: 'Ralentis. Chaque répétition doit se terminer avec de la marge. Une séance qui paraît dure signifie que l’allure est trop rapide pour aujourd’hui.',
+        a: "Ralentis. Chaque répétition doit se terminer avec de la marge. Une séance qui paraît dure signifie que l'allure est trop rapide pour aujourd'hui.",
       },
       {
         q: 'Puis-je ajouter une sortie longue ?',
@@ -890,11 +890,11 @@ const fr: ArticleSet = {
     sections: [
       {
         title: 'À propos du livre',
-        html: '<strong>NSM: Subthreshold Running Kept Simple</strong> est l’exposé de James Copeland sur la Norwegian Singles Method. Il explique pourquoi l’entraînement sous le seuil marche pour les amateurs, comment régler les allures, comment structurer une semaine et comment préparer un marathon.',
+        html: "<strong>NSM: Subthreshold Running Kept Simple</strong> est l'exposé de James Copeland sur la Norwegian Singles Method. Il explique pourquoi l'entraînement sous le seuil marche pour les amateurs, comment régler les allures, comment structurer une semaine et comment préparer un marathon.",
       },
       {
         title: 'Les idées clés en bref',
-        html: 'Entraîne-toi sous le seuil, jamais jusqu’à l’échec. Fais trois séances structurées par semaine avec des récupérations courtes et garde le reste facile. Répète la semaine et laisse la forme, pas l’effort, faire monter les allures. Refais des tests en course plutôt que de courir après des séances plus dures.',
+        html: "Entraîne-toi sous le seuil, jamais jusqu'à l'échec. Fais trois séances structurées par semaine avec des récupérations courtes et garde le reste facile. Répète la semaine et laisse la forme, pas l'effort, faire monter les allures. Refais des tests en course plutôt que de courir après des séances plus dures.",
       },
       {
         title: 'Utiliser le livre avec ce calculateur',
@@ -908,7 +908,7 @@ const fr: ArticleSet = {
     faqs: [
       {
         q: 'Qui a écrit le livre sur la Norwegian Singles Method ?',
-        a: 'James Copeland, aussi connu sous le nom de sirpoc. Le livre s’appelle NSM: Subthreshold Running Kept Simple.',
+        a: "James Copeland, aussi connu sous le nom de sirpoc. Le livre s'appelle NSM: Subthreshold Running Kept Simple.",
       },
       {
         q: 'Existe-t-il un PDF gratuit du livre ?',
@@ -926,12 +926,12 @@ const it: ArticleSet = {
   'norwegian-method-recreational-runners': {
     sections: [
       {
-        title: 'Che cos’è la Norwegian Singles Method?',
+        title: "Che cos'è la Norwegian Singles Method?",
         html: 'La <strong>Norwegian Singles Method</strong> (chiamata anche Norwegian Singles Approach, NSA o NSM) è un modo di allenarti come i fondisti norvegesi senza avere i loro orari. Invece di due sedute di soglia nello stesso giorno, fai <strong>una sola seduta controllata sotto soglia</strong> in tre giorni della settimana e tutte le altre uscite restano facili.',
       },
       {
         title: 'Da dove viene',
-        html: 'I corridori norvegesi d’élite usano giornate di <strong>doppia soglia</strong>: due sedute appena sotto la soglia del lattato, mattina e sera, spesso controllate con un lattacidometro. Funziona per atleti a tempo pieno. James Copeland, noto online come sirpoc, ha adattato l’idea per chi lavora: sedute singole, impostate sul ritmo anziché sul lattato e ripetute settimana dopo settimana. Il suo libro è <strong>NSM: Subthreshold Running Kept Simple</strong>.',
+        html: "I corridori norvegesi d'élite usano giornate di <strong>doppia soglia</strong>: due sedute appena sotto la soglia del lattato, mattina e sera, spesso controllate con un lattacidometro. Funziona per atleti a tempo pieno. James Copeland, noto online come sirpoc, ha adattato l'idea per chi lavora: sedute singole, impostate sul ritmo anziché sul lattato e ripetute settimana dopo settimana. Il suo libro è <strong>NSM: Subthreshold Running Kept Simple</strong>.",
       },
       {
         title: 'Come si presenta una settimana',
@@ -966,11 +966,11 @@ const it: ArticleSet = {
     sections: [
       {
         title: 'Chi è James Copeland?',
-        html: '<strong>James Copeland</strong>, noto nei forum di corsa come <strong>sirpoc</strong>, è il runner amatoriale che ha reso popolare la Norwegian Singles Approach. Ha condiviso pubblicamente i suoi allenamenti, ha spiegato perché il lavoro sotto soglia gli permetteva di allenarsi con costanza e in seguito l’ha messo per iscritto in <strong>NSM: Subthreshold Running Kept Simple</strong>.',
+        html: "<strong>James Copeland</strong>, noto nei forum di corsa come <strong>sirpoc</strong>, è il runner amatoriale che ha reso popolare la Norwegian Singles Approach. Ha condiviso pubblicamente i suoi allenamenti, ha spiegato perché il lavoro sotto soglia gli permetteva di allenarsi con costanza e in seguito l'ha messo per iscritto in <strong>NSM: Subthreshold Running Kept Simple</strong>.",
       },
       {
         title: 'Il nucleo del suo metodo',
-        html: 'Tre sedute sotto soglia a settimana, costruite con ripetute brevi, medie e lunghe, e corsa facile tutto il resto del tempo. I ritmi derivano da una gara recente e restano controllati: l’obiettivo è una seduta che potresti ripetere domani, non una che ti lascia a terra per giorni. La stessa struttura si ripete settimana dopo settimana mentre forma e ritmi crescono.',
+        html: "Tre sedute sotto soglia a settimana, costruite con ripetute brevi, medie e lunghe, e corsa facile tutto il resto del tempo. I ritmi derivano da una gara recente e restano controllati: l'obiettivo è una seduta che potresti ripetere domani, non una che ti lascia a terra per giorni. La stessa struttura si ripete settimana dopo settimana mentre forma e ritmi crescono.",
       },
       {
         title: 'Come lo segue questo calcolatore',
@@ -983,8 +983,8 @@ const it: ArticleSet = {
     ],
     faqs: [
       {
-        q: 'Che cos’è il metodo Norwegian Singles di sirpoc?',
-        a: 'È la versione di James Copeland dell’allenamento norvegese di soglia a seduta singola: tre allenamenti controllati sotto soglia a settimana più corsa facile, con ritmi impostati da una gara recente.',
+        q: "Che cos'è il metodo Norwegian Singles di sirpoc?",
+        a: "È la versione di James Copeland dell'allenamento norvegese di soglia a seduta singola: tre allenamenti controllati sotto soglia a settimana più corsa facile, con ritmi impostati da una gara recente.",
       },
       {
         q: 'Come si chiama il libro di James Copeland?',
@@ -1009,7 +1009,7 @@ const it: ArticleSet = {
       },
       {
         title: 'Ritmo maratona e tapering',
-        html: 'Il ritmo maratona deriva dalla tua forma attuale, non da un tempo obiettivo, così le sedute restano realistiche. Le ultime settimane riducono il volume mantenendo un po’ di qualità, così arrivi al via fresco ma non scarico.',
+        html: "Il ritmo maratona deriva dalla tua forma attuale, non da un tempo obiettivo, così le sedute restano realistiche. Le ultime settimane riducono il volume mantenendo un po' di qualità, così arrivi al via fresco ma non scarico.",
       },
       {
         title: 'Quali ore settimanali scegliere',
@@ -1044,7 +1044,7 @@ const it: ArticleSet = {
       },
       {
         title: 'I giorni facili fanno parte del metodo',
-        html: 'Tutto ciò che non è una seduta sotto soglia è facile, a circa il 70% della frequenza cardiaca massima o meno. I giorni facili ti permettono di affrontare l’allenamento successivo al ritmo giusto. Se la fatica si accumula, rallenta prima le uscite facili prima di toccare gli allenamenti.',
+        html: "Tutto ciò che non è una seduta sotto soglia è facile, a circa il 70% della frequenza cardiaca massima o meno. I giorni facili ti permettono di affrontare l'allenamento successivo al ritmo giusto. Se la fatica si accumula, rallenta prima le uscite facili prima di toccare gli allenamenti.",
       },
       {
         title: 'Progredire con la NSM',
@@ -1062,7 +1062,7 @@ const it: ArticleSet = {
       },
       {
         q: 'Posso aggiungere un lungo?',
-        a: 'Sì. L’uscita facile del weekend è spesso la più lunga della settimana. Tienila facile.',
+        a: "Sì. L'uscita facile del weekend è spesso la più lunga della settimana. Tienila facile.",
       },
     ],
   },
@@ -1071,7 +1071,7 @@ const it: ArticleSet = {
     sections: [
       {
         title: 'Sul libro',
-        html: '<strong>NSM: Subthreshold Running Kept Simple</strong> è l’esposizione di James Copeland della Norwegian Singles Method. Spiega perché l’allenamento sotto soglia funziona per gli amatori, come impostare i ritmi, come strutturare una settimana e come costruire verso una maratona.',
+        html: "<strong>NSM: Subthreshold Running Kept Simple</strong> è l'esposizione di James Copeland della Norwegian Singles Method. Spiega perché l'allenamento sotto soglia funziona per gli amatori, come impostare i ritmi, come strutturare una settimana e come costruire verso una maratona.",
       },
       {
         title: 'Le idee chiave in breve',
@@ -1083,7 +1083,7 @@ const it: ArticleSet = {
       },
       {
         title: 'Letture correlate',
-        html: 'Per il sistema di doppia soglia d’élite da cui è nato, <strong>The Norwegian Method Applied</strong> di Marius Bakken approfondisce il contesto.',
+        html: "Per il sistema di doppia soglia d'élite da cui è nato, <strong>The Norwegian Method Applied</strong> di Marius Bakken approfondisce il contesto.",
       },
     ],
     faqs: [
