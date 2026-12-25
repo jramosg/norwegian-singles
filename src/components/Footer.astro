@@ -4,6 +4,11 @@ import { useTranslations } from '../i18n/ui';
 import Logo from './Logo.astro';
 import { engagementCopy } from '../i18n/engagement';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
+import {
+  buildTrueLabsUrl,
+  getTrueLabsLang,
+  trueLabsCompanionCopy,
+} from '../lib/truelabs';
 
 interface Props {
   locale: Locale;
@@ -11,6 +16,8 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = useTranslations(locale);
+const trueLabsLang = getTrueLabsLang(locale);
+const trueLabsCopy = trueLabsCompanionCopy[locale];
 
 const featuredSlugs = [
   'vdot-calculator',
@@ -36,8 +43,47 @@ const guideLinks = [
   <div class="container">
     <div class="footer-content">
       <div class="footer-brand">
-        <Logo href={`/${locale}`} />
-        <p class="footer-tagline">{t('footer.credit')}</p>
+        <div>
+          <Logo href={`/${locale}`} />
+          <p class="footer-tagline">{t('footer.credit')}</p>
+        </div>
+        <p class="footer-truelabs">
+          <span>{trueLabsCopy.footerLabel}</span>
+          <a
+            href={buildTrueLabsUrl({
+              item: 'truehrv',
+              locale,
+              placement: 'footer',
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            hreflang={trueLabsLang}
+            data-monetization="truelabs"
+            data-placement="footer"
+            data-item="truehrv"
+          >
+            TrueHRV ↗
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href={buildTrueLabsUrl({
+              item: 'truealpha1',
+              locale,
+              placement: 'footer',
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            hreflang={trueLabsLang}
+            data-monetization="truelabs"
+            data-placement="footer"
+            data-item="truealpha1"
+          >
+            TrueAlpha1 ↗
+          </a>
+          {trueLabsCopy.langNote && <span class="footer-truelabs-lang"
+            >({trueLabsCopy.langNote})</span
+          >}
+        </p>
       </div>
 
       <div class="footer-principles">
@@ -160,11 +206,43 @@ const guideLinks = [
     font-weight: 500;
   }
 
+  .footer-brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
   .footer-tagline,
   .support-text {
     max-width: 34ch;
     color: #a9bacb;
     font-size: var(--text-sm);
+  }
+
+  .footer-truelabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
+    color: #a9bacb;
+    font-size: var(--text-xs);
+  }
+
+  .footer-truelabs a {
+    color: #e6eef5;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color var(--transition-fast);
+  }
+
+  .footer-truelabs a:hover {
+    color: #fff;
+  }
+
+  .footer-truelabs-lang {
+    color: #8ea1b4;
   }
 
   .footer-heading {
