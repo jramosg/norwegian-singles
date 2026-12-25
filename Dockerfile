@@ -5,13 +5,13 @@ WORKDIR /app
 # packageManager with npm. pnpm-workspace.yaml lists the install scripts
 # pnpm may run.
 RUN npm install -g pnpm@12.18.0
-ENV PNPM_STORE_PATH=/pnpm/store
+ENV pnpm_config_store_dir=/pnpm/store
 
 # Copy only manifest files to leverage build cache
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 FROM base AS build-deps
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 FROM build-deps AS build
 COPY . .

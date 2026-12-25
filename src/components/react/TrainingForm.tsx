@@ -16,12 +16,18 @@ import LivePreview from './LivePreview';
 import {
   type FitnessInputMode,
   type SavedPlan,
+  type SubTMode,
   type UserInput,
   type Locale,
   type RaceDistance,
   type Unit,
 } from '../../types';
-import { formatPace, formatTimeInput } from '../../lib/paces';
+import {
+  convertDistanceString,
+  convertPaceString,
+  formatPace,
+  formatTimeInput,
+} from '../../lib/paces';
 import { createPlan } from '../../lib/plan-generator';
 import {
   getLocalTodayISO,
@@ -211,6 +217,67 @@ const RACE_OPTIONS = [
   labels: Record<Locale, string>;
 }>;
 
+export interface ThresholdUnitConversionResult {
+  thresholdPace: string;
+  timeTrialDistanceRaw: string;
+  convertedFrom: { pace: string; unit: Unit } | null;
+}
+
+/**
+ * Convert threshold pace and optional 30-min time trial distance when switching Pace unit.
+ * When a valid positive time trial distance is present, derives thresholdPace from the
+ * converted distance so the time-trial summary equation stays synchronized.
+ */
+export function convertThresholdInputsOnUnitChange({
+  thresholdPace,
+  timeTrialDistanceRaw,
+  fromUnit,
+  toUnit,
+}: {
+  thresholdPace: string;
+  timeTrialDistanceRaw: string;
+  fromUnit: Unit;
+  toUnit: Unit;
+}): ThresholdUnitConversionResult {
+  if (fromUnit === toUnit) {
+    return {
+      thresholdPace,
+      timeTrialDistanceRaw,
+      convertedFrom: null,
+    };
+  }
+
+  const trimmedDistance = timeTrialDistanceRaw.trim();
+  const parsedDistance = trimmedDistance ? Number(trimmedDistance) : Number.NaN;
+  const hasValidDistance =
+    Number.isFinite(parsedDistance) && parsedDistance > 0;
+  const nextTimeTrialDistanceRaw = hasValidDistance
+    ? convertDistanceString(timeTrialDistanceRaw, fromUnit, toUnit)
+    : timeTrialDistanceRaw;
+
+  const parsedNextDistance = hasValidDistance
+    ? Number(nextTimeTrialDistanceRaw)
+    : Number.NaN;
+  const nextThresholdPace =
+    hasValidDistance &&
+    Number.isFinite(parsedNextDistance) &&
+    parsedNextDistance > 0
+      ? formatPace(1800 / parsedNextDistance, 'km')
+      : convertPaceString(thresholdPace, fromUnit, toUnit);
+
+  const previousPace = thresholdPace.trim();
+  const convertedFrom =
+    previousPace && nextThresholdPace !== thresholdPace
+      ? { pace: previousPace, unit: fromUnit }
+      : null;
+
+  return {
+    thresholdPace: nextThresholdPace,
+    timeTrialDistanceRaw: nextTimeTrialDistanceRaw,
+    convertedFrom,
+  };
+}
+
 export default function TrainingForm({
   locale,
   initialValues,
@@ -242,10 +309,14 @@ export default function TrainingForm({
   );
   const [showTimeTrial, setShowTimeTrial] = useState(false);
   const [timeTrialDistanceRaw, setTimeTrialDistanceRaw] = useState('');
+  const [conversionNote, setConversionNote] = useState('');
   const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
+  const [subTMode, setSubTMode] = useState<SubTMode>(
+    initialValues?.subTMode === 'distance' ? 'distance' : 'time',
+  );
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -276,7 +347,6 @@ export default function TrainingForm({
   const timeTrialDistanceId = useId();
   const marathonDateId = useId();
   const marathonDateErrorId = useId();
-  const unitLabelId = useId();
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
   const marathonWeeks = marathonDate
@@ -311,6 +381,7 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
           }
         : {
             raceDistance,
@@ -330,6 +401,7 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(subTMode === 'distance' ? { subTMode } : {}),
           },
     [
       customDistance,
@@ -340,6 +412,7 @@ export default function TrainingForm({
       matchedPlan.hours,
       raceDistance,
       raceTime,
+      subTMode,
       thresholdPace,
       thresholdPaceUnit,
       unit,
@@ -412,6 +485,7 @@ export default function TrainingForm({
       : '';
 
   const handleTimeTrialDistanceChange = (rawValue: string) => {
+    setConversionNote('');
     setTimeTrialDistanceRaw(rawValue);
     const parsedDistance = parseFloat(rawValue);
     if (Number.isFinite(parsedDistance) && parsedDistance > 0) {
@@ -490,6 +564,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Custom distance unit',
       thresholdPace: 'Threshold pace (LT2)',
       thresholdPaceUnit: 'Pace unit',
+      convertedFrom: 'Converted from {pace}/{unit}',
       thresholdHint:
         'Enter your lactate threshold (LT2) pace from a GPS watch, lab test, or 30-minute time trial.',
       timeTrialToggle: 'Calculate from 30-min time trial',
@@ -498,7 +573,6 @@ export default function TrainingForm({
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
-      unitLabel: 'Unit',
       submit: 'Generate plan',
       updatePlan: 'Update plan',
       cancel: 'Cancel',
@@ -517,6 +591,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Unità della distanza personalizzata',
       thresholdPace: 'Ritmo di soglia (LT2)',
       thresholdPaceUnit: 'Unità del ritmo',
+      convertedFrom: 'Convertito da {pace}/{unit}',
       thresholdHint:
         'Inserisci il tuo ritmo di soglia anaerobica (LT2) da orologio GPS, test del lattato o test sui 30 minuti.',
       timeTrialToggle: 'Calcola da un test di 30 min',
@@ -525,7 +600,6 @@ export default function TrainingForm({
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
-      unitLabel: 'Unità',
       submit: 'Genera il piano',
       updatePlan: 'Aggiorna piano',
       cancel: 'Annulla',
@@ -544,6 +618,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Unidade da distância personalizada',
       thresholdPace: 'Ritmo de limiar (LT2)',
       thresholdPaceUnit: 'Unidade do ritmo',
+      convertedFrom: 'Convertido de {pace}/{unit}',
       thresholdHint:
         'Informe seu ritmo de limiar de lactato (LT2) do relógio GPS, teste de lactato ou contrarrelógio de 30 minutos.',
       timeTrialToggle: 'Calcular pelo teste de 30 min',
@@ -552,7 +627,6 @@ export default function TrainingForm({
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
-      unitLabel: 'Unidade',
       submit: 'Gerar plano',
       updatePlan: 'Atualizar plano',
       cancel: 'Cancelar',
@@ -571,6 +645,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Unidad de distancia personalizada',
       thresholdPace: 'Ritmo de umbral (LT2)',
       thresholdPaceUnit: 'Unidad del ritmo',
+      convertedFrom: 'Convertido desde {pace}/{unit}',
       thresholdHint:
         'Introduce tu ritmo de umbral de lactato (LT2) desde tu reloj GPS, test de lactato o test de 30 minutos.',
       timeTrialToggle: 'Calcular desde un test de 30 min',
@@ -579,7 +654,6 @@ export default function TrainingForm({
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
-      unitLabel: 'Unidad',
       submit: 'Generar plan',
       updatePlan: 'Actualizar plan',
       cancel: 'Cancelar',
@@ -598,6 +672,7 @@ export default function TrainingForm({
       customDistanceUnit: '사용자 지정 거리 단위',
       thresholdPace: '역치 페이스 (LT2)',
       thresholdPaceUnit: '페이스 단위',
+      convertedFrom: '{pace}/{unit}에서 변환됨',
       thresholdHint:
         'GPS 워치, 젖산 테스트 또는 30분 타임트라이얼로 측정한 젖산 역치(LT2) 페이스를 입력하세요.',
       timeTrialToggle: '30분 타임트라이얼로 계산',
@@ -606,7 +681,6 @@ export default function TrainingForm({
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
-      unitLabel: '단위',
       submit: '플랜 생성',
       updatePlan: '플랜 업데이트',
       cancel: '취소',
@@ -625,6 +699,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Einheit der eigenen Distanz',
       thresholdPace: 'Schwellenpace (LT2)',
       thresholdPaceUnit: 'Pace-Einheit',
+      convertedFrom: 'Umgerechnet von {pace}/{unit}',
       thresholdHint:
         'Gib deine Laktatschwellen-Pace (LT2) aus GPS-Uhr, Laktattest oder einem 30-Minuten-Zeitfahren ein.',
       timeTrialToggle: 'Aus 30-Min-Zeitfahren berechnen',
@@ -633,7 +708,6 @@ export default function TrainingForm({
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
-      unitLabel: 'Einheit',
       submit: 'Plan generieren',
       updatePlan: 'Plan aktualisieren',
       cancel: 'Abbrechen',
@@ -652,6 +726,7 @@ export default function TrainingForm({
       customDistanceUnit: 'Unité de distance personnalisée',
       thresholdPace: 'Allure au seuil (LT2)',
       thresholdPaceUnit: "Unité d'allure",
+      convertedFrom: 'Converti depuis {pace}/{unit}',
       thresholdHint:
         'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
       timeTrialToggle: 'Calculer depuis un test de 30 min',
@@ -660,7 +735,6 @@ export default function TrainingForm({
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
-      unitLabel: 'Unité',
       submit: 'Générer le plan',
       updatePlan: 'Mettre à jour',
       cancel: 'Annuler',
@@ -672,6 +746,28 @@ export default function TrainingForm({
   }[locale];
 
   const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
+
+  const handleDisplayUnitChange = (nextUnit: Unit) => {
+    if (nextUnit === unit) return;
+    const isSample = computeLivePreview(
+      validHours
+        ? baseInput
+        : {
+            ...baseInput,
+            weeklyHours: 6,
+            raceTime: undefined,
+            thresholdPace: undefined,
+          },
+    ).isSample;
+    setUnit(nextUnit);
+    if (!thresholdPace) setThresholdPaceUnit(nextUnit);
+    trackEvent('live_preview_unit_toggle', {
+      locale,
+      unit: nextUnit,
+      isSample,
+      seoPage,
+    });
+  };
 
   return (
     <div
@@ -702,6 +798,7 @@ export default function TrainingForm({
               className={`tf-mode-btn${inputMode === mode.value ? ' is-active' : ''}`}
               onClick={() => {
                 setInputMode(mode.value);
+                setConversionNote('');
                 clearFieldError('raceTime', 'customDistance', 'thresholdPace');
               }}
             >
@@ -849,6 +946,7 @@ export default function TrainingForm({
                     }
                     value={thresholdPace}
                     onChange={(e) => {
+                      setConversionNote('');
                       clearFieldError('thresholdPace');
                       setThresholdPace(formatTimeInput(e.target.value, false));
                     }}
@@ -862,6 +960,14 @@ export default function TrainingForm({
                     role="alert"
                   >
                     {thresholdPaceError}
+                  </p>
+                )}
+                {!thresholdPaceError && conversionNote && (
+                  <p
+                    className="form-hint tf-conversion-note"
+                    aria-live="polite"
+                  >
+                    {conversionNote}
                   </p>
                 )}
               </div>
@@ -884,8 +990,32 @@ export default function TrainingForm({
                       }`}
                       onClick={() => {
                         if (thresholdPaceUnit !== u) {
+                          const converted = convertThresholdInputsOnUnitChange({
+                            thresholdPace,
+                            timeTrialDistanceRaw,
+                            fromUnit: thresholdPaceUnit,
+                            toUnit: u,
+                          });
                           setThresholdPaceUnit(u);
-                          setTimeTrialDistanceRaw('');
+                          setThresholdPace(converted.thresholdPace);
+                          setTimeTrialDistanceRaw(
+                            converted.timeTrialDistanceRaw,
+                          );
+                          setConversionNote(
+                            converted.convertedFrom
+                              ? T.convertedFrom
+                                  .replace(
+                                    '{pace}',
+                                    converted.convertedFrom.pace,
+                                  )
+                                  .replace(
+                                    '{unit}',
+                                    converted.convertedFrom.unit === 'mile'
+                                      ? 'mi'
+                                      : 'km',
+                                  )
+                              : '',
+                          );
                           clearFieldError('thresholdPace');
                         }
                       }}
@@ -1035,53 +1165,6 @@ export default function TrainingForm({
             )}{' '}
           </div>
         </div>
-        {!compact && (
-          <>
-            {/* Unit */}
-            <div className="form-group" style={{ marginTop: 'var(--space-4)' }}>
-              <span className="form-label" id={unitLabelId}>
-                {T.unitLabel}
-              </span>
-              <div
-                className="unit-toggle"
-                role="group"
-                aria-labelledby={unitLabelId}
-              >
-                {(['km', 'mile'] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    aria-pressed={unit === u}
-                    className={`unit-toggle-btn ${unit === u ? 'is-active' : ''}`}
-                    onClick={() => {
-                      if (u === unit) return;
-                      const isSample = computeLivePreview(
-                        validHours
-                          ? baseInput
-                          : {
-                              ...baseInput,
-                              weeklyHours: 6,
-                              raceTime: undefined,
-                              thresholdPace: undefined,
-                            },
-                      ).isSample;
-                      setUnit(u);
-                      if (!thresholdPace) setThresholdPaceUnit(u);
-                      trackEvent('live_preview_unit_toggle', {
-                        locale,
-                        unit: u,
-                        isSample,
-                        seoPage,
-                      });
-                    }}
-                  >
-                    {u === 'km' ? 'km' : 'mi'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
         <div className="tf-actions">
           {onCancel && (
             <button
@@ -1107,6 +1190,8 @@ export default function TrainingForm({
           locale={locale}
           input={baseInput}
           validHours={validHours}
+          onSubTModeChange={setSubTMode}
+          onUnitChange={handleDisplayUnitChange}
           seoPage={seoPage}
           submitting={submitting}
           onOpenFullPlan={submitForm}

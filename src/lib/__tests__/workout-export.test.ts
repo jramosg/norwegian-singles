@@ -8,6 +8,7 @@ import {
   getSubTPaceRange,
 } from '../paces';
 import {
+  applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
   type SubTSession,
@@ -674,6 +675,77 @@ it('starts on Sunday without moving the workouts to a different weekday', () => 
     dayOfWeek: 'tuesday',
     kind: 'subT',
     date: '2026-12-22',
+  });
+});
+
+describe('distance-mode weekly Sub-T exports', () => {
+  it('populates repDistanceM and WorkoutStep.distanceM and exports distance targets across all formats', () => {
+    const distPlan = applySubTModeToWeeklyPlan(
+      getPlanByHours(6),
+      SAMPLE_PACES,
+      'distance',
+    );
+    const satSession = distPlan.days[5] as SubTSession;
+    expect(satSession.repDistanceM).toBe(1000);
+
+    const rep3Range = getSubTPaceRange(SAMPLE_PACES.rep3min);
+
+    // km unit
+    const kmWorkout = buildSubTStructuredWorkout(
+      satSession,
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(kmWorkout.repDistanceM).toBe(1000);
+    expect(kmWorkout.repDurationSec).toBeUndefined();
+    expect(kmWorkout.title).toBe(`${satSession.reps} × 1 km`);
+    expect(kmWorkout.steps.find((s) => s.kind === 'work')?.distanceM).toBe(
+      1000,
+    );
+
+    const kmIntervals = generateIntervalsIcuWorkout(kmWorkout, 'km');
+    expect(kmIntervals).toContain(
+      `- 1km ${formatPaceRange(rep3Range, 'km', '-')}/km Pace intensity=active`,
+    );
+
+    const kmZwo = generateZwo(kmWorkout, 'km');
+    expect(kmZwo).toContain(
+      `<name>${satSession.reps} × 1 km (${formatPaceRange(rep3Range, 'km')}/km · ${formatSpeedRange(rep3Range, 'km')} km/h)</name>`,
+    );
+    expect(kmZwo).toContain('OnDuration="247"');
+
+    // mile unit
+    const miWorkout = buildSubTStructuredWorkout(
+      satSession,
+      SAMPLE_PACES,
+      'mile',
+      'en',
+    );
+    expect(miWorkout.title).toBe(`${satSession.reps} × 0.62 mi`);
+    const miIntervals = generateIntervalsIcuWorkout(miWorkout, 'mile');
+    expect(miIntervals).toContain('- 0.62mi ');
+
+    // ICS and CSV schedule export
+    const sessions = buildWeeklySchedule(distPlan, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const ics = generateIcs(sessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(ics).toContain('× 3 km');
+    expect(ics).toContain('× 2 km');
+    expect(ics).toContain('× 1 km');
+
+    const csv = generateCsv(sessions, 'en');
+    expect(csv).toContain('× 3 km');
+    expect(csv).toContain('× 2 km');
+    expect(csv).toContain('× 1 km');
   });
 });
 
