@@ -16,6 +16,7 @@ export type AnalyticsEvent =
   | 'vdot_plan_click'
   | 'affiliate_click'
   | 'support_click'
+  | 'shop_click'
   | 'truelabs_click';
 
 type AnalyticsPayload = Record<string, string | number | boolean | undefined>;

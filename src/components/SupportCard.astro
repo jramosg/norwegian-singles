@@ -30,17 +30,31 @@ const t = useTranslations(locale);
     <p class="support-message">{t('support.floatingMessage')}</p>
     <p class="support-sub">{t('footer.supportTagline')}</p>
   </div>
-  <a
-    class="support-button"
-    href="https://buymeacoffee.com/jramosg"
-    target="_blank"
-    rel="noopener noreferrer"
-    data-monetization="support"
-    data-placement={placement}
-    data-item="buy-me-a-coffee"
-  >
-    {t('support.floatingButton')}
-  </a>
+  <div class="support-actions">
+    <a
+      class="support-button"
+      href="https://buymeacoffee.com/jramosg"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-monetization="support"
+      data-placement={placement}
+      data-item="buy-me-a-coffee"
+    >
+      {t('support.floatingButton')}
+    </a>
+    <a
+      class="support-shop-button"
+      href="https://buymeacoffee.com/jramosg/extras"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t('support.shopAria')}
+      data-monetization="shop"
+      data-placement={`${placement}-shop`}
+      data-item="bmc-shop"
+    >
+      {t('support.shopButton')}
+    </a>
+  </div>
 </aside>
 
 <style>
@@ -95,26 +109,57 @@ const t = useTranslations(locale);
     font-size: var(--text-sm);
   }
 
-  .support-button {
+  .support-actions {
     grid-column: 1 / -1;
-    justify-self: start;
-    padding: 0.9rem 1.6rem;
-    color: var(--ink);
-    background: #ffdd00;
-    border-radius: var(--radius-full);
-    font-weight: 700;
-    white-space: nowrap;
-    transition: transform var(--transition-fast);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
   }
 
   @media (min-width: 768px) {
-    .support-button {
+    .support-actions {
       grid-column: auto;
+      justify-content: flex-end;
     }
+  }
+
+  .support-button,
+  .support-shop-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.85rem 1.45rem;
+    border-radius: var(--radius-full);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+      transform var(--transition-fast),
+      background var(--transition-fast),
+      border-color var(--transition-fast);
+  }
+
+  .support-button {
+    color: var(--ink);
+    background: #ffdd00;
   }
 
   .support-button:hover {
     color: var(--ink);
+    transform: translateY(-1px);
+  }
+
+  .support-shop-button {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .support-shop-button:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.5);
     transform: translateY(-1px);
   }
 </style>

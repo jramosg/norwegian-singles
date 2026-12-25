@@ -380,19 +380,30 @@ a:hover {
   }
 }
 
-/* ---------- Print ---------- */
+/* ---------- Print Layout ---------- */
 @media print {
+  @page {
+    margin: 1.25cm;
+  }
+
   body {
-    background: #ffffff;
-    color: #000000;
+    background: #ffffff !important;
+    color: #000000 !important;
     min-height: auto;
   }
 
+  #site-header,
   .header,
   .mobile-menu,
   .footer,
   [data-plan-revenue],
   .methodology-section,
+  .pv-header-actions,
+  .pv-tabs,
+  .pv-next,
+  .calendar-export,
+  .pv-schedule-toolbar,
+  .pv-post-export-support,
   .true-labs {
     display: none !important;
   }
@@ -401,16 +412,53 @@ a:hover {
     padding-top: 0 !important;
   }
 
-  .plan-page {
+  .plan-page,
+  .plan-page.section {
+    padding: 0 !important;
+  }
+
+  .container {
+    max-width: none !important;
     padding: 0 !important;
   }
 
   .page-header {
     margin-bottom: var(--space-4) !important;
+    text-align: left !important;
   }
 
-  .container {
-    max-width: none;
-    padding: 0;
+  .page-header h1 {
+    font-size: 1.5rem !important;
+  }
+
+  .pv {
+    max-width: none !important;
+  }
+
+  .pv-day,
+  .pv-pace-card,
+  .pv-taper-section,
+  .mb-week,
+  .mb-header {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .pv-day {
+    border-color: #cbd5e1 !important;
+    padding: 0.6rem 0.75rem !important;
+  }
+
+  .pv-day--rest {
+    opacity: 0.75 !important;
+  }
+
+  .mb-week--past {
+    opacity: 1 !important;
+  }
+
+  .mb-week-chevron {
+    display: none !important;
   }
 }

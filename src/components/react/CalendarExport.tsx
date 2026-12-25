@@ -33,6 +33,7 @@ interface Props {
   unit: Unit;
   input: UserInput;
   tab: string;
+  onExportComplete?: (format: ExportFormat) => void;
 }
 
 export default function CalendarExport(props: Props) {
@@ -67,7 +68,15 @@ export default function CalendarExport(props: Props) {
   );
 }
 
-function Options({ locale, weekly, paces, unit, input, tab }: Props) {
+function Options({
+  locale,
+  weekly,
+  paces,
+  unit,
+  input,
+  tab,
+  onExportComplete,
+}: Props) {
   const t = useTranslations(locale);
   const [scope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
@@ -200,6 +209,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       }
     }
     trackEvent('plan_export', { format, scope, unit, locale });
+    onExportComplete?.(format);
   }
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>

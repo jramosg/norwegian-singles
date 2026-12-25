@@ -223,6 +223,11 @@ const PLAN_VIEWER_TEXT: Record<
     unit: string;
     wucd: string;
     recovery: string;
+    print: string;
+    printAria: string;
+    postExportTitle: string;
+    postExportBody: string;
+    dismiss: string;
   }
 > = {
   en: {
@@ -246,6 +251,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Unit',
     wucd: 'WU+CD incl.',
     recovery: 'recovery',
+    print: 'Print',
+    printAria: 'Print or save plan as PDF',
+    postExportTitle: 'Export ready — happy training!',
+    postExportBody:
+      'Keep the planner free & explore digital workout guides or monthly support.',
+    dismiss: 'Dismiss',
   },
   it: {
     empty: 'Non hai ancora un piano',
@@ -268,6 +279,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Unità',
     wucd: 'risc. e defat. inclusi',
     recovery: 'recupero',
+    print: 'Stampa',
+    printAria: 'Stampa o salva il piano in PDF',
+    postExportTitle: 'Esportazione pronta — buon allenamento!',
+    postExportBody:
+      'Mantieni il pianificatore gratuito e scopri guide digitali o supporto mensile.',
+    dismiss: 'Chiudi',
   },
   'pt-BR': {
     empty: 'Você ainda não tem um plano',
@@ -290,6 +307,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Unidade',
     wucd: 'aquec. e desaquec. incluídos',
     recovery: 'recuperação',
+    print: 'Imprimir',
+    printAria: 'Imprimir ou salvar plano em PDF',
+    postExportTitle: 'Exportação pronta — bons treinos!',
+    postExportBody:
+      'Mantenha o planejador gratuito e confira guias digitais ou apoio mensal.',
+    dismiss: 'Fechar',
   },
   es: {
     empty: 'Aún no tienes un plan',
@@ -312,6 +335,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Unidad',
     wucd: 'cal.+vuelta a calma incl.',
     recovery: 'recup.',
+    print: 'Imprimir',
+    printAria: 'Imprimir o guardar plan en PDF',
+    postExportTitle: '¡Exportación lista — buen entrenamiento!',
+    postExportBody:
+      'Mantén el planificador gratis y descubre guías digitales o apoyo mensual.',
+    dismiss: 'Cerrar',
   },
   ko: {
     empty: '아직 플랜이 없습니다',
@@ -334,6 +363,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: '단위',
     wucd: '워밍업+쿨다운 포함',
     recovery: '회복',
+    print: '인쇄',
+    printAria: '플랜 인쇄 또는 PDF 저장',
+    postExportTitle: '내보내기 완료 — 즐거운 러닝 되세요!',
+    postExportBody:
+      '무료 플래너를 계속 유지할 수 있도록 가이드 팩이나 월간 후원을 확인해 보세요.',
+    dismiss: '닫기',
   },
   de: {
     empty: 'Du hast noch keinen Plan',
@@ -356,6 +391,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Einheit',
     wucd: 'inkl. Ein-/Auslaufen',
     recovery: 'Pause',
+    print: 'Drucken',
+    printAria: 'Plan drucken oder als PDF speichern',
+    postExportTitle: 'Export bereit — viel Spaß beim Training!',
+    postExportBody:
+      'Halte den Planer kostenlos und entdecke digitale Guides oder monatliche Unterstützung.',
+    dismiss: 'Schließen',
   },
   fr: {
     empty: "Tu n'as pas encore de plan",
@@ -378,6 +419,12 @@ const PLAN_VIEWER_TEXT: Record<
     unit: 'Unité',
     wucd: 'éch.+retour au calme incl.',
     recovery: 'récup.',
+    print: 'Imprimer',
+    printAria: 'Imprimer ou enregistrer le plan en PDF',
+    postExportTitle: 'Export prêt — bon entraînement !',
+    postExportBody:
+      'Soutiens ce planificateur gratuit avec nos guides numériques ou un soutien mensuel.',
+    dismiss: 'Fermer',
   },
 };
 
@@ -574,6 +621,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [postExportFormat, setPostExportFormat] = useState<string | null>(null);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
@@ -911,15 +959,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     }
   };
 
-  const handlePrint = () => {
-    trackEvent('plan_print', {
-      locale,
-      tab,
-      weeklyHours: plan?.input.weeklyHours,
-    });
-    window.print();
-  };
-
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
@@ -1196,6 +1235,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
 
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan?.input.weeklyHours,
+    });
+    trackEvent('plan_export', {
+      locale,
+      format: 'print',
+      scope: tab,
+      unit,
+      placement: 'plan-header',
+    });
+    setPostExportFormat('print');
+    window.print();
+  };
+
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
     { id: 'paces' as const, label: text.paces },
@@ -1351,7 +1407,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             type="button"
             className="pv-share-btn"
             onClick={handlePrint}
-            aria-label={t('marathon.print')}
+            aria-label={text.printAria}
           >
             <svg
               className="pv-share-icon"
@@ -1369,7 +1425,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
               <rect x="6" y="14" width="12" height="8" />
             </svg>
-            <span className="pv-share-label">{t('marathon.print')}</span>
+            <span className="pv-share-label">{text.print}</span>
           </button>
           <div
             className="unit-toggle"
@@ -1412,6 +1468,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </p>
         )}
       </div>
+
       {/* Inline Plan Editor */}
       {editing && (
         <section
@@ -1469,7 +1526,56 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         unit={unit}
         input={input}
         tab={tab}
+        onExportComplete={(format) => setPostExportFormat(format)}
       />
+
+      {/* Compact Post-Export Support Card */}
+      {postExportFormat && (
+        <aside
+          className="pv-post-export-support"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="pv-post-export-copy">
+            <strong className="pv-post-export-title">
+              {text.postExportTitle}
+            </strong>
+            <span className="pv-post-export-body">{text.postExportBody}</span>
+          </div>
+          <div className="pv-post-export-actions">
+            <a
+              className="pv-post-export-shop"
+              href="https://buymeacoffee.com/jramosg/extras"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="shop"
+              data-placement="post-export-shop"
+              data-item="bmc-shop"
+            >
+              {t('support.shopButton')}
+            </a>
+            <a
+              className="pv-post-export-monthly"
+              href="https://buymeacoffee.com/jramosg/membership"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="support"
+              data-placement="post-export-monthly"
+              data-item="bmc-monthly"
+            >
+              {t('support.monthlyButton')}
+            </a>
+            <button
+              type="button"
+              className="pv-post-export-dismiss"
+              onClick={() => setPostExportFormat(null)}
+              aria-label={text.dismiss}
+            >
+              ×
+            </button>
+          </div>
+        </aside>
+      )}
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
         <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
@@ -2080,6 +2186,86 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           align-items: center;
           justify-content: flex-end;
           gap: var(--space-2);
+        }
+        .pv-post-export-support {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: var(--space-3);
+          padding: var(--space-3) var(--space-4);
+          margin-bottom: var(--space-5);
+          background: var(--ink);
+          color: #dbe5ee;
+          border-radius: var(--radius-lg);
+        }
+        .pv-post-export-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 200px;
+          flex: 1 1 240px;
+        }
+        .pv-post-export-title {
+          font-size: var(--text-sm);
+          color: #fff;
+        }
+        .pv-post-export-body {
+          font-size: var(--text-xs);
+          color: #a9bacb;
+        }
+        .pv-post-export-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-post-export-shop,
+        .pv-post-export-monthly {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.45rem 0.9rem;
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          white-space: nowrap;
+          text-decoration: none;
+          transition: transform var(--transition-fast);
+        }
+        .pv-post-export-shop {
+          background: #ffdd00;
+          color: var(--ink);
+        }
+        .pv-post-export-shop:hover {
+          color: var(--ink);
+          transform: translateY(-1px);
+        }
+        .pv-post-export-monthly {
+          background: rgba(255, 255, 255, 0.1);
+          color: #fff;
+          border: 1px solid rgba(255, 255, 255, 0.28);
+        }
+        .pv-post-export-monthly:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.18);
+          transform: translateY(-1px);
+        }
+        .pv-post-export-dismiss {
+          display: inline-grid;
+          place-items: center;
+          width: 1.75rem;
+          height: 1.75rem;
+          border: none;
+          border-radius: var(--radius-full);
+          background: transparent;
+          color: #a9bacb;
+          font-size: 1.1rem;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .pv-post-export-dismiss:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.12);
         }
         .pv-share-btn {
           display: inline-flex;
