@@ -586,16 +586,16 @@ export const appUiFr = {
   'plan.afternoon': 'Soir',
   'plan.totalMinutes': '{minutes} min au total',
   'plan.gatewayIntensity':
-    '~95 % de l’allure marathon (intensité d’introduction)',
+    "~95 % de l'allure marathon (intensité d'introduction)",
   'plan.reps3Title': 'Répétitions de 3 min (sous-seuil court)',
   'plan.reps6Title': 'Répétitions de 6 min (sous-seuil moyen)',
   'plan.reps10Title': 'Répétitions de 10 min (sous-seuil long)',
-  'plan.reps3Note': 'Environ l’allure de course sur 15 km',
-  'plan.reps6Note': 'Environ l’allure de course sur 30 km',
-  'plan.reps10Note': 'Proche de l’allure marathon',
+  'plan.reps3Note': "Environ l'allure de course sur 15 km",
+  'plan.reps6Note': "Environ l'allure de course sur 30 km",
+  'plan.reps10Note': "Proche de l'allure marathon",
   'plan.mpTitle': 'Allure marathon (AM)',
   'plan.mpNote':
-    'Utilisée pendant l’affûtage et la récupération (« @ AM à intensité réduite »). Environ 14 % plus lente que l’allure 5 km.',
+    "Utilisée pendant l'affûtage et la récupération (« @ AM à intensité réduite »). Environ 14 % plus lente que l'allure 5 km.",
   'plan.easyNote':
     'Une allure confortable qui permet de discuter, pour toutes les journées faciles.',
   'plan.recoveryNote':
@@ -626,7 +626,7 @@ export const appUiFr = {
   'marathon.reserveSeveral': 'Plusieurs répétitions supplémentaires',
   'marathon.reserveOneTwo': 'Une ou deux de plus',
   'marathon.reserveNone': 'Plus aucune réserve',
-  'marathon.reserveUnfinished': 'Je n’ai pas pu terminer',
+  'marathon.reserveUnfinished': "Je n'ai pas pu terminer",
   'marathon.lastRepQuestion':
     'La dernière répétition par rapport à la première ?',
   'marathon.lastRepHeld': 'Allure maintenue',
@@ -647,7 +647,7 @@ export const appUiFr = {
   'marathon.recoverHeading': 'Recevoir à nouveau le lien de mon plan',
   'marathon.recoverSent':
     'Si un plan est associé à cette adresse, son lien te sera envoyé. Vérifie tes courriers indésirables si tu ne le reçois pas.',
-  'marathon.emailLabel': 'L’adresse e-mail utilisée lors du paiement',
+  'marathon.emailLabel': "L'adresse e-mail utilisée lors du paiement",
   'marathon.recoverSubmit': 'Envoyer le lien',
   'marathon.notFound': 'Plan introuvable',
   'checkout.unknownPlan': 'Plan inconnu.',
@@ -658,7 +658,7 @@ export const appUiFr = {
   'checkout.raceDistance': 'Saisis une distance de course.',
   'checkout.raceTime': 'Saisis un temps de course.',
   'checkout.dateFormat': 'La date de course doit être au format AAAA-MM-JJ.',
-  'checkout.invalidDate': 'Cette date de course n’est pas valide.',
+  'checkout.invalidDate': "Cette date de course n'est pas valide.",
   'checkout.failed': 'Impossible de démarrer le paiement. Réessaie.',
   'request.unsupported': 'Format de demande non pris en charge.',
   'fitness.unknownPlan': 'Lien de plan inconnu.',
@@ -707,7 +707,7 @@ export const appUiFr = {
   'strength.hill_sprints': 'Sprints en côte',
   'schedule.controls': 'Réglages du planning',
   'schedule.days': 'Jours',
-  'schedule.daysAria': 'Jours d’entraînement par semaine',
+  'schedule.daysAria': "Jours d'entraînement par semaine",
   'schedule.longRun': 'Sortie longue',
   'schedule.longRunAria': 'Jour de la sortie longue',
   'schedule.weekStart': 'Début semaine',
@@ -820,7 +820,7 @@ export const appUiIt = {
   'plan.stepRecoveryShort': 'rec.',
   'plan.stepWarmupShort': 'Risc.',
   'plan.stepCooldownShort': 'Defat.',
-  'plan.stepBreakdownAria': 'Fasi dell’allenamento',
+  'plan.stepBreakdownAria': "Fasi dell'allenamento",
   'share.caption': 'I miei ritmi sotto soglia 🇳🇴',
   'marathon.options': 'Opzioni del piano',
   'marathon.calendar': 'Calendario',
@@ -831,7 +831,7 @@ export const appUiIt = {
   'marathon.reserveOneTwo': 'Ancora una o due',
   'marathon.reserveNone': 'Nessuna energia rimasta',
   'marathon.reserveUnfinished': 'Non sono riuscito a finire',
-  'marathon.lastRepQuestion': 'L’ultima ripetuta rispetto alla prima?',
+  'marathon.lastRepQuestion': "L'ultima ripetuta rispetto alla prima?",
   'marathon.lastRepHeld': 'Ho mantenuto il ritmo',
   'marathon.lastRepDrifted': 'Ho rallentato leggermente',
   'marathon.lastRepFaded': 'Ho rallentato molto',
@@ -850,13 +850,13 @@ export const appUiIt = {
   'marathon.recoverHeading': 'Invia di nuovo il link al mio piano',
   'marathon.recoverSent':
     'Se a questo indirizzo è associato un piano, riceverai il link via email. Se non arriva, controlla anche la cartella spam.',
-  'marathon.emailLabel': 'L’indirizzo email usato per il pagamento',
+  'marathon.emailLabel': "L'indirizzo email usato per il pagamento",
   'marathon.recoverSubmit': 'Invia il link',
   'marathon.notFound': 'Non trovato',
   'checkout.unknownPlan': 'Piano sconosciuto.',
   'checkout.unknownLocale': 'Lingua sconosciuta.',
   'checkout.pickTier': 'Scegli un livello.',
-  'checkout.wrongTier': 'Questo livello non è incluso nell’acquisto.',
+  'checkout.wrongTier': "Questo livello non è incluso nell'acquisto.",
   'checkout.pickLength': 'Scegli 12, 15 o 18 settimane.',
   'checkout.raceDistance': 'Inserisci una distanza di gara.',
   'checkout.raceTime': 'Inserisci un tempo di gara.',
@@ -868,7 +868,7 @@ export const appUiIt = {
   'fitness.unknownPlan': 'Link del piano sconosciuto.',
   'fitness.answer': 'Rispondi alle domande sulla tua forma.',
   'fitness.race': 'Inserisci una distanza e un tempo.',
-  'fitness.range': 'La stima della forma è fuori dall’intervallo consentito.',
+  'fitness.range': "La stima della forma è fuori dall'intervallo consentito.",
   'marathon.calendarName': 'Piano maratona',
   'export.week': 'settimana',
   'export.phase': 'fase',
@@ -949,7 +949,7 @@ export const appUiIt = {
     'Invia gli allenamenti datati al tuo calendario Intervals.icu per la sincronizzazione automatica con Garmin e COROS. Risincronizzando aggiorni le sedute senza duplicati.',
   'export.intervalsAthleteId': 'ID atleta',
   'export.intervalsAthleteIdHint':
-    'Lascia 0 per sincronizzare con l’account associato alla chiave API.',
+    "Lascia 0 per sincronizzare con l'account associato alla chiave API.",
   'export.intervalsApiKey': 'Chiave API personale',
   'export.intervalsApiKeyPlaceholder':
     'Inserisci la tua chiave API di Intervals.icu',
@@ -972,9 +972,9 @@ export const appUiIt = {
   'export.intervalsErrorRateLimited':
     'Limite di richieste Intervals.icu raggiunto. Attendi un momento e riprova.',
   'export.intervalsErrorNetwork':
-    'Impossibile raggiungere Intervals.icu da questo browser (rete o CORS). Controlla la connessione o usa un’alternativa qui sotto.',
+    "Impossibile raggiungere Intervals.icu da questo browser (rete o CORS). Controlla la connessione o usa un'alternativa qui sotto.",
   'export.intervalsErrorGeneric':
-    'Sincronizzazione Intervals.icu non riuscita (HTTP {status}). Controlla i dati o usa un’alternativa qui sotto.',
+    "Sincronizzazione Intervals.icu non riuscita (HTTP {status}). Controlla i dati o usa un'alternativa qui sotto.",
   'export.intervalsFallbackHint': 'Alternativa immediata:',
 } satisfies AppUi;
 

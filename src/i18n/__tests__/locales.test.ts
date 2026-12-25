@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -690,4 +692,42 @@ describe('Intervals.icu direct sync localization across all 7 locales', () => {
       }
     },
   );
+});
+
+function listSourceFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '__tests__') continue;
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...listSourceFiles(fullPath));
+    } else if (/\.(?:ts|tsx|astro)$/.test(entry.name)) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe('copy punctuation guard', () => {
+  it('rejects em dashes, spaced en dashes, and curly quotes in src/i18n and src/components', () => {
+    const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
+    const dirs = [join(srcRoot, 'i18n'), join(srcRoot, 'components')];
+    const forbiddenPattern = /\u2014| \u2013 |[\u2018\u2019\u201c\u201d]/;
+    const violations: string[] = [];
+
+    for (const dir of dirs) {
+      for (const filePath of listSourceFiles(dir)) {
+        const lines = readFileSync(filePath, 'utf8').split('\n');
+        lines.forEach((line, index) => {
+          if (forbiddenPattern.test(line)) {
+            violations.push(
+              `${relative(srcRoot, filePath)}:${index + 1}: ${line.trim()}`,
+            );
+          }
+        });
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });

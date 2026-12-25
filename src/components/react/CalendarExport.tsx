@@ -245,7 +245,7 @@ function Options({
     });
   const dateRange =
     sessions.length > 0
-      ? `${date(sessions[0].date)} – ${date(sessions[sessions.length - 1].date)}`
+      ? `${date(sessions[0].date)} - ${date(sessions[sessions.length - 1].date)}`
       : '';
 
   function formatSyncError(

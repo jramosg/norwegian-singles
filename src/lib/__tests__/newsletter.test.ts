@@ -4,6 +4,7 @@ import { engagementCopy } from '../../i18n/engagement';
 import {
   NEWSLETTER,
   bindRetestSignup,
+  isMailerLiteEmailError,
   isValidEmail,
   resolvePlanUrl,
   retestDate,
@@ -158,6 +159,29 @@ describe('newsletter helpers', () => {
       expect(reminder.submitError.trim().length, locale).toBeGreaterThan(0);
       expect(reminder.submitError, locale).not.toBe(reminder.invalidEmail);
     }
+  });
+
+  it('detects MailerLite email validation errors', () => {
+    expect(
+      isMailerLiteEmailError({
+        success: false,
+        errors: { fields: { email: ['The email field must be valid.'] } },
+      }),
+    ).toBe(true);
+    expect(
+      isMailerLiteEmailError({
+        success: false,
+        errors: { email: ['Invalid address'] },
+      }),
+    ).toBe(true);
+    expect(isMailerLiteEmailError({ success: true })).toBe(false);
+    expect(isMailerLiteEmailError({ success: false })).toBe(false);
+    expect(
+      isMailerLiteEmailError({
+        success: false,
+        errors: { fields: { locale: ['Invalid locale'] } },
+      }),
+    ).toBe(false);
   });
 });
 
@@ -323,12 +347,39 @@ describe('bindRetestSignup', () => {
     );
   });
 
-  it('shows submitError, preserves email input, and emits no beacon when MailerLite returns HTTP 200 with success: false', async () => {
+  it('maps MailerLite email validation errors back to invalidEmail without resetting or sending beacon', async () => {
     const { sendBeaconMock } = stubBrowser({
       fetch: vi.fn().mockResolvedValue(
         createJsonResponse({
           success: false,
-          errors: { fields: { email: ['Invalid email'] } },
+          errors: {
+            fields: {
+              email: ['The email field must be a valid email address.'],
+            },
+          },
+        }),
+      ),
+    });
+    const { form, email, button, status, submit } = createRetestFixture();
+
+    await submit();
+
+    expect(form.reset).not.toHaveBeenCalled();
+    expect(email.value).toBe('runner@example.com');
+    expect(button.disabled).toBe(false);
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(email.focus).toHaveBeenCalledOnce();
+    expect(status.textContent).toBe('Enter a valid email address.');
+    expect(status.classList.contains('is-error')).toBe(true);
+    expect(sendBeaconMock).not.toHaveBeenCalled();
+  });
+
+  it('shows submitError, preserves email input, and emits no beacon when MailerLite returns HTTP 200 with non-email rejection', async () => {
+    const { sendBeaconMock } = stubBrowser({
+      fetch: vi.fn().mockResolvedValue(
+        createJsonResponse({
+          success: false,
+          errors: { fields: { form: ['Too many attempts'] } },
         }),
       ),
     });
