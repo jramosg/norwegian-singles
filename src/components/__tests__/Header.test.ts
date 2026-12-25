@@ -182,6 +182,21 @@ describe('Header mobile menu modal dialog', () => {
     expect(componentsCss).not.toContain('.mobile-menu');
   });
 
+  it('includes a localized Buy Me a Coffee support link inside #mobile-menu', () => {
+    const dialogMatch = headerSource.match(
+      /<dialog\s+class="mobile-menu"\s+id="mobile-menu"[\s\S]*?<\/dialog>/,
+    );
+    expect(dialogMatch).not.toBeNull();
+    const dialogMarkup = dialogMatch![0];
+    expect(dialogMarkup).toContain(
+      "href={buildBuyMeACoffeeUrl('mobile-menu', locale)}",
+    );
+    expect(dialogMarkup).toContain('data-monetization="support"');
+    expect(dialogMarkup).toContain('data-placement="mobile-menu"');
+    expect(dialogMarkup).toContain('data-item="buy-me-a-coffee"');
+    expect(dialogMarkup).toContain("{t('support.floatingButton')}");
+  });
+
   it('opens with showModal(), locks scroll, focuses close button, and guards repeat opens', () => {
     const {
       menuToggle,
@@ -299,7 +314,9 @@ describe('Header and footer navigation i18n and structure', () => {
 
   it('marks the header Buy Me a Coffee link for monetization impression and click tracking', () => {
     expect(headerSource).toContain('class="coffee-link"');
-    expect(headerSource).toContain('href="https://buymeacoffee.com/jramosg"');
+    expect(headerSource).toContain(
+      "href={buildBuyMeACoffeeUrl('header', locale)}",
+    );
     expect(headerSource).toContain('data-monetization="support"');
     expect(headerSource).toContain('data-monetization-block="header-support"');
     expect(headerSource).toContain('data-placement="header"');
