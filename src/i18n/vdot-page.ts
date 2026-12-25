@@ -632,7 +632,7 @@ const de: VdotCopy = {
   sections: [
     {
       title: 'Was VDOT bedeutet',
-      text: 'VDOT ist Jack Daniels’ Schätzung deiner aktuellen Laufform. Er wird aus einem einzigen Wettkampfergebnis berechnet und wirkt wie eine effektive VO2max: Zwei Läufer mit demselben VDOT sollten auf jeder Distanz etwa gleich schnell sein, egal was ihre Laborwerte sagen.',
+      text: "VDOT ist Jack Daniels' Schätzung deiner aktuellen Laufform. Er wird aus einem einzigen Wettkampfergebnis berechnet und wirkt wie eine effektive VO2max: Zwei Läufer mit demselben VDOT sollten auf jeder Distanz etwa gleich schnell sein, egal was ihre Laborwerte sagen.",
     },
     {
       title: 'So funktioniert der Rechner',
@@ -688,7 +688,7 @@ const fr: VdotCopy = {
   customSupported: 'Distance libre',
   customDistance: 'Distance personnalisée',
   customDistancePlaceholder: '8',
-  invalidCustomDistance: 'Saisis une distance d’au moins 0,8 km (0,5 mi).',
+  invalidCustomDistance: "Saisis une distance d'au moins 0,8 km (0,5 mi).",
   time: 'Temps final',
   timePlaceholder: '20:00',
   timeHint: 'Utilise une course des 6 à 8 dernières semaines, courue à fond.',
@@ -700,12 +700,12 @@ const fr: VdotCopy = {
   vdotPlaceholder: '49.8',
   vdotInputHint: 'Saisis un VDOT entre 30 et 85 pour les tables standards.',
   invalidVdot: 'Saisis un nombre VDOT entre 15 et 100.',
-  unit: 'Unité d’allure',
+  unit: "Unité d'allure",
   copyLink: 'Copier le lien',
   linkCopied: 'Lien copié',
   vdotLabel: 'Ton VDOT',
   vdotNote:
-    'Un score de forme issu d’une seule course. Plus il est élevé, plus tu es rapide sur toutes les distances.',
+    "Un score de forme issu d'une seule course. Plus il est élevé, plus tu es rapide sur toutes les distances.",
   invalidTime: 'Saisis un temps comme 20:00 ou 1:35:00.',
   outOfRange:
     'Ce résultat est hors de la plage habituelle du VDOT (30 à 85), considère donc les chiffres comme approximatifs.',
@@ -723,9 +723,9 @@ const fr: VdotCopy = {
     '42K': 'Marathon',
     custom: 'Distance personnalisée…',
   },
-  pacesTitle: 'Allures d’entraînement',
+  pacesTitle: "Allures d'entraînement",
   pacesIntro: 'Les cinq zones de Daniels pour ta forme actuelle.',
-  pacesViewLabel: 'Vue des allures d’entraînement',
+  pacesViewLabel: "Vue des allures d'entraînement",
   pacesTab: 'Allures',
   trackSplitsTab: 'Temps piste',
   zoneCol: 'Zone',
@@ -734,7 +734,7 @@ const fr: VdotCopy = {
   zones: {
     easy: {
       name: 'Facile',
-      use: 'Sorties de récupération et l’essentiel du kilométrage hebdomadaire',
+      use: "Sorties de récupération et l'essentiel du kilométrage hebdomadaire",
     },
     marathon: {
       name: 'Marathon',
@@ -742,7 +742,7 @@ const fr: VdotCopy = {
     },
     threshold: {
       name: 'Seuil',
-      use: 'Footings tempo et intervalles de croisière, effort d’une course d’environ une heure',
+      use: "Footings tempo et intervalles de croisière, effort d'une course d'environ une heure",
     },
     interval: {
       name: 'Intervalles',
@@ -750,12 +750,12 @@ const fr: VdotCopy = {
     },
     repetition: {
       name: 'Répétitions',
-      use: 'Courtes répétitions rapides pour la vitesse et l’économie de course',
+      use: "Courtes répétitions rapides pour la vitesse et l'économie de course",
     },
   },
   equivTitle: 'Temps de course équivalents',
   equivIntro:
-    'Ce que la même forme laisse prévoir sur d’autres distances. Les courses plus longues demandent aussi un entraînement adapté.',
+    "Ce que la même forme laisse prévoir sur d'autres distances. Les courses plus longues demandent aussi un entraînement adapté.",
   distanceCol: 'Distance',
   timeCol: 'Temps',
   showSplits: 'Afficher les temps de passage',
@@ -766,7 +766,7 @@ const fr: VdotCopy = {
   ctaButton: 'Créer mon plan',
   chartTitle: 'Tableau VDOT',
   chartIntro:
-    'Temps de course et allures d’entraînement pour un VDOT de 30 à 85, avec la même formule que le calculateur.',
+    "Temps de course et allures d'entraînement pour un VDOT de 30 à 85, avec la même formule que le calculateur.",
   chartVdotCol: 'VDOT',
   chartMarathonCol: 'Marathon',
   chartHalfCol: 'Semi',
@@ -778,42 +778,42 @@ const fr: VdotCopy = {
   chartShowingPreview: 'Vue compacte · 56 lignes',
   chartShowingAll: 'Toutes les 56 lignes affichées',
   chartScrollHint: 'Glisser pour voir les allures',
-  chartCtaPrompt: 'Prêt à t’entraîner à ces allures ?',
+  chartCtaPrompt: "Prêt à t'entraîner à ces allures ?",
   sections: [
     {
       title: 'Ce que signifie le VDOT',
-      text: 'Le VDOT est l’estimation de Jack Daniels de ta forme actuelle en course à pied. Il se calcule à partir d’un seul résultat de course et fonctionne comme une VO2max effective : deux coureurs avec le même VDOT devraient courir à peu près pareil sur n’importe quelle distance, quels que soient leurs chiffres de laboratoire.',
+      text: "Le VDOT est l'estimation de Jack Daniels de ta forme actuelle en course à pied. Il se calcule à partir d'un seul résultat de course et fonctionne comme une VO2max effective : deux coureurs avec le même VDOT devraient courir à peu près pareil sur n'importe quelle distance, quels que soient leurs chiffres de laboratoire.",
     },
     {
       title: 'Comment fonctionne le calculateur',
-      text: 'Il utilise les équations de Daniels et Gilbert. L’une estime le coût en oxygène de la course à ta vitesse de compétition. L’autre estime la part de VO2max que tu peux tenir pendant la durée de la course. En divisant la première par la seconde, on obtient ton VDOT. Les allures d’entraînement et les prédictions de course appliquent les mêmes équations à l’envers.',
+      text: "Il utilise les équations de Daniels et Gilbert. L'une estime le coût en oxygène de la course à ta vitesse de compétition. L'autre estime la part de VO2max que tu peux tenir pendant la durée de la course. En divisant la première par la seconde, on obtient ton VDOT. Les allures d'entraînement et les prédictions de course appliquent les mêmes équations à l'envers.",
     },
     {
       title: 'Utiliser les cinq zones',
-      text: 'Les allures Facile et Marathon construisent la base aérobie et devraient représenter l’essentiel de ta semaine. Le travail au seuil augmente l’allure que tu peux tenir pendant environ une heure. Les séances d’intervalles et de répétitions sont courtes et dures, alors limite-les à une petite part du volume hebdomadaire.',
+      text: "Les allures Facile et Marathon construisent la base aérobie et devraient représenter l'essentiel de ta semaine. Le travail au seuil augmente l'allure que tu peux tenir pendant environ une heure. Les séances d'intervalles et de répétitions sont courtes et dures, alors limite-les à une petite part du volume hebdomadaire.",
     },
     {
       title: 'VDOT et Norwegian Singles',
-      text: 'Norwegian Singles part aussi d’un résultat de course, mais remplace les séances de seuil, d’intervalles et de répétitions de Daniels par trois séances sous le seuil par semaine, courues un peu plus lentement que l’allure seuil. Utilise le VDOT pour évaluer ta forme et prédire tes temps, et le planificateur quand tu veux la structure norvégienne.',
+      text: "Norwegian Singles part aussi d'un résultat de course, mais remplace les séances de seuil, d'intervalles et de répétitions de Daniels par trois séances sous le seuil par semaine, courues un peu plus lentement que l'allure seuil. Utilise le VDOT pour évaluer ta forme et prédire tes temps, et le planificateur quand tu veux la structure norvégienne.",
     },
     {
       title: 'Quand recalculer',
-      text: 'Refais un test toutes les 4 à 6 semaines, ou après toute course courue à fond. La chaleur, les côtes, le vent et l’altitude ralentissent les temps, donc un résultat sur un parcours difficile sous-estimera ton VDOT.',
+      text: "Refais un test toutes les 4 à 6 semaines, ou après toute course courue à fond. La chaleur, les côtes, le vent et l'altitude ralentissent les temps, donc un résultat sur un parcours difficile sous-estimera ton VDOT.",
     },
   ],
   faqTitle: 'Questions sur le VDOT',
   faqs: [
     {
       q: 'Est-ce le calculateur VDOT officiel de Jack Daniels ?',
-      a: 'Non. C’est un calculateur indépendant basé sur les formules publiées de Daniels et Gilbert, et ses résultats correspondent de très près aux tables VDOT officielles.',
+      a: "Non. C'est un calculateur indépendant basé sur les formules publiées de Daniels et Gilbert, et ses résultats correspondent de très près aux tables VDOT officielles.",
     },
     {
       q: 'Quelle course donne le VDOT le plus précis ?',
-      a: 'Une course du 5K au semi-marathon courue à fond au cours des 6 à 8 dernières semaines. Les courses très courtes surestiment l’endurance, et les marathons sont souvent ralentis par l’alimentation ou la gestion de l’allure.',
+      a: "Une course du 5K au semi-marathon courue à fond au cours des 6 à 8 dernières semaines. Les courses très courtes surestiment l'endurance, et les marathons sont souvent ralentis par l'alimentation ou la gestion de l'allure.",
     },
     {
-      q: 'Qu’est-ce qu’un bon VDOT ?',
-      a: 'La plupart des coureurs loisir se situent entre 30 et 50. Un 10K en 50:00 correspond à un VDOT de 40, un 5K en 20:00 s’approche de 50 et un marathon en 3:00 vaut environ 53,5.',
+      q: "Qu'est-ce qu'un bon VDOT ?",
+      a: "La plupart des coureurs loisir se situent entre 30 et 50. Un 10K en 50:00 correspond à un VDOT de 40, un 5K en 20:00 s'approche de 50 et un marathon en 3:00 vaut environ 53,5.",
     },
     {
       q: 'Pourquoi ma prédiction de marathon est-elle plus rapide que ce que je peux courir ?',
@@ -821,7 +821,7 @@ const fr: VdotCopy = {
     },
     {
       q: 'Puis-je voir les allures au mile ?',
-      a: 'Oui. Passe l’unité d’allure sur mi et toutes les allures du calculateur et du tableau sont mises à jour.',
+      a: "Oui. Passe l'unité d'allure sur mi et toutes les allures du calculateur et du tableau sont mises à jour.",
     },
   ],
 };
@@ -858,7 +858,7 @@ const it: VdotCopy = {
     'Un punteggio di forma ricavato da una sola gara. Più è alto, più sei veloce su ogni distanza.',
   invalidTime: 'Inserisci un tempo come 20:00 o 1:35:00.',
   outOfRange:
-    'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
+    "Questo risultato è fuori dall'intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.",
   distances: {
     '1500M': '1500 m',
     '1600M': '1600 m',
@@ -892,7 +892,7 @@ const it: VdotCopy = {
     },
     threshold: {
       name: 'Soglia',
-      use: 'Corse a tempo e cruise intervals, sforzo di una gara di circa un’ora',
+      use: "Corse a tempo e cruise intervals, sforzo di una gara di circa un'ora",
     },
     interval: {
       name: 'Intervalli',
@@ -936,15 +936,15 @@ const it: VdotCopy = {
     },
     {
       title: 'Come funziona il calcolatore',
-      text: 'Usa le equazioni di Daniels e Gilbert. Una stima il costo di ossigeno della corsa alla tua velocità di gara. L’altra stima la quota di VO2max che riesci a sostenere per la durata della gara. Dividendo la prima per la seconda si ottiene il tuo VDOT. I passi di allenamento e le previsioni di gara applicano le stesse equazioni al contrario.',
+      text: "Usa le equazioni di Daniels e Gilbert. Una stima il costo di ossigeno della corsa alla tua velocità di gara. L'altra stima la quota di VO2max che riesci a sostenere per la durata della gara. Dividendo la prima per la seconda si ottiene il tuo VDOT. I passi di allenamento e le previsioni di gara applicano le stesse equazioni al contrario.",
     },
     {
       title: 'Usare le cinque zone',
-      text: 'I passi Lento e Maratona costruiscono la base aerobica e dovrebbero occupare la maggior parte della tua settimana. Il lavoro a soglia alza il passo che riesci a tenere per circa un’ora. Le sedute a intervalli e di ripetute sono brevi e dure, quindi tienile a una piccola parte del volume settimanale.',
+      text: "I passi Lento e Maratona costruiscono la base aerobica e dovrebbero occupare la maggior parte della tua settimana. Il lavoro a soglia alza il passo che riesci a tenere per circa un'ora. Le sedute a intervalli e di ripetute sono brevi e dure, quindi tienile a una piccola parte del volume settimanale.",
     },
     {
       title: 'VDOT e Norwegian Singles',
-      text: 'Anche Norwegian Singles parte da un risultato di gara, ma sostituisce le sedute di soglia, intervalli e ripetute di Daniels con tre allenamenti sotto soglia a settimana, corsi un po’ più lenti del passo soglia. Usa il VDOT per valutare la forma e prevedere i tempi, e il planner quando vuoi la struttura norvegese.',
+      text: "Anche Norwegian Singles parte da un risultato di gara, ma sostituisce le sedute di soglia, intervalli e ripetute di Daniels con tre allenamenti sotto soglia a settimana, corsi un po' più lenti del passo soglia. Usa il VDOT per valutare la forma e prevedere i tempi, e il planner quando vuoi la struttura norvegese.",
     },
     {
       title: 'Quando ricalcolare',
@@ -971,7 +971,7 @@ const it: VdotCopy = {
     },
     {
       q: 'Posso vedere i passi al miglio?',
-      a: 'Sì. Cambia l’unità di passo in mi e tutti i passi nel calcolatore e nella tabella si aggiornano.',
+      a: "Sì. Cambia l'unità di passo in mi e tutti i passi nel calcolatore e nella tabella si aggiornano.",
     },
   ],
 };
