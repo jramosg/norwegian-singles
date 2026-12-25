@@ -1,0 +1,12 @@
+---
+import LandingPage from '../../components/LandingPage.astro';
+import { locales } from '../../i18n/ui';
+
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale } }));
+}
+
+const { locale } = Astro.params;
+---
+
+<LandingPage locale={locale} />
