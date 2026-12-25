@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { locales } from '../../../i18n/ui';
 import { vdotCopy } from '../../../i18n/vdot-page';
+import { VDOT_DISTANCES } from '../../../lib/vdot-report';
+import type { Locale } from '../../../types';
 import VdotCalculator, {
   convertVdotPaceInput,
   syncPostChartPlanLinks,
@@ -17,6 +19,7 @@ const vdotCss = readFileSync(
   new URL('../../../styles/vdot.css', import.meta.url),
   'utf8',
 );
+const LOCALES = Object.keys(vdotCopy) as Locale[];
 
 describe('VdotCalculator', () => {
   it('renders the calculator with default plan link and does not fire analytics during SSR', () => {
@@ -43,7 +46,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(enHtml).toContain(
-      `<div class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
     );
 
     const esHtml = renderToStaticMarkup(
@@ -56,7 +59,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(esHtml).toContain(
-      `<div class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
     );
   });
 
@@ -82,6 +85,71 @@ describe('VdotCalculator', () => {
       if (locale !== 'en') {
         expect(value, `${locale}.raceSplitsLabel`).not.toBe(english);
       }
+    }
+  });
+
+  it('exposes visible distance, pace, time, sr-only splits cue, and aria-controls without aria-label across all locales', () => {
+    for (const locale of LOCALES) {
+      const copy = vdotCopy[locale];
+      const html = renderToStaticMarkup(
+        createElement(VdotCalculator, {
+          locale,
+          copy,
+        }),
+      );
+
+      const buttonMatches = [
+        ...html.matchAll(
+          /<button\b([^>]*\bclass="vc-equiv-row"[^>]*)>([\s\S]*?)<\/button>/g,
+        ),
+      ];
+      expect(buttonMatches).toHaveLength(VDOT_DISTANCES.length);
+
+      const splitsMatches = [
+        ...html.matchAll(/<div\b([^>]*\bclass="vc-race-splits"[^>]*)>/g),
+      ];
+      expect(splitsMatches).toHaveLength(1);
+      const splitsPanelId = splitsMatches[0][1].match(/\bid="([^"]+)"/)?.[1];
+      expect(splitsPanelId).toBeTruthy();
+      expect(splitsPanelId).toMatch(/-splits-5K$/);
+
+      let expandedCount = 0;
+      let collapsedCount = 0;
+
+      for (let i = 0; i < buttonMatches.length; i++) {
+        const [, attrs, innerHtml] = buttonMatches[i];
+        const distance = VDOT_DISTANCES[i];
+        const isDefaultExpanded = distance === '5K';
+
+        // Must not override visible button text with aria-label (WCAG 2.2 SC 2.5.3)
+        expect(attrs).not.toMatch(/\baria-label=/);
+
+        // Must contain visible distance, pace, and time spans
+        expect(innerHtml).toContain(`<span>${copy.distances[distance]}</span>`);
+        expect(innerHtml).toMatch(/<span class="vc-equiv-pace">[^<]+<\/span>/);
+        expect(innerHtml).toMatch(/<span class="vc-equiv-time">[^<]+<\/span>/);
+
+        // Must include .sr-only splits cue with leading space
+        const expectedCue = isDefaultExpanded
+          ? copy.hideSplits
+          : copy.showSplits;
+        expect(innerHtml).toContain(
+          `<span class="sr-only"> ${expectedCue}</span>`,
+        );
+
+        if (isDefaultExpanded) {
+          expandedCount++;
+          expect(attrs).toContain('aria-expanded="true"');
+          expect(attrs).toContain(`aria-controls="${splitsPanelId}"`);
+        } else {
+          collapsedCount++;
+          expect(attrs).toContain('aria-expanded="false"');
+          expect(attrs).not.toMatch(/\baria-controls=/);
+        }
+      }
+
+      expect(expandedCount).toBe(1);
+      expect(collapsedCount).toBe(VDOT_DISTANCES.length - 1);
     }
   });
 

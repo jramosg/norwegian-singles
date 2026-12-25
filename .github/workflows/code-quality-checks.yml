@@ -73,4 +73,4 @@ jobs:
           context: .
           tags: site:ci
           cache-from: type=gha,scope=image
-          cache-to: type=gha,mode=max,scope=image
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'type=gha,mode=max,scope=image' || '' }}
