@@ -5,10 +5,11 @@
  * logs, deduplicated) and prints a detailed, accurate markdown (or JSON)
  * analytics report.
  *
- * Separates impressions (`monetization_impression`, `truelabs_view`) from real
- * outbound clicks (`truelabs`, `support`, `affiliate`), newsletter events
- * (`newsletter_confirmed`, legacy `newsletter` / `newsletter_attempt`), and
- * newsletter proxy health so CTR calculations are never inflated.
+ * Separates impressions (`monetization_impression`, `block=truelabs`,
+ * `truelabs_view`) from real outbound clicks (`truelabs`, `support`,
+ * `affiliate`), newsletter events (`newsletter_confirmed`, legacy `newsletter`
+ * / `newsletter_attempt`), and newsletter proxy health so CTR calculations are
+ * never inflated across channels.
  *
  * Usage:
  *   FUNNEL_SSH_HOST=user@your-server node scripts/funnel-report.mjs
@@ -106,6 +107,27 @@ export function parseKvLine(line) {
   return fields;
 }
 
+const BLOCK_CHANNELS = new Map([
+  ['support-card', 'support'],
+  ['header-support', 'support'],
+  ['footer-support', 'support'],
+  ['live-preview-support', 'support'],
+  ['recommendations-support', 'support'],
+  ['vdot-chart-cta', 'support'],
+  ['recommendations', 'affiliate'],
+  ['gear-strip', 'affiliate'],
+  ['book-card', 'affiliate'],
+  ['retest-signup', 'newsletter'],
+]);
+
+/**
+ * Maps a `data-monetization-block` value to its conversion channel so shared
+ * placements (`plan`, `landing`, `race-page`) never merge distinct blocks.
+ */
+export function blockToChannel(block) {
+  return BLOCK_CHANNELS.get(block) || 'other';
+}
+
 /**
  * Classifies a parsed `monetization` log line so impressions (`truelabs_view`)
  * and newsletter events (`newsletter_confirmed`, `newsletter`,
@@ -122,36 +144,6 @@ export function classifyMonetization(record) {
     return 'newsletter';
   }
   return 'outbound_click';
-}
-
-const AFFILIATE_BLOCKS = new Set([
-  'recommendations',
-  'book-card',
-  'gear-strip',
-]);
-const SUPPORT_BLOCKS = new Set([
-  'support-card',
-  'footer-support',
-  'header-support',
-  'live-preview-support',
-  'recommendations-support',
-  'vdot-chart-cta',
-]);
-
-/**
- * Maps a `data-monetization-block` value to the conversion event type it drives.
- */
-export function blockConversionSpec(block) {
-  if (block === 'retest-signup') {
-    return { kind: 'newsletter', clickType: null, label: 'newsletter' };
-  }
-  if (AFFILIATE_BLOCKS.has(block)) {
-    return { kind: 'outbound', clickType: 'affiliate', label: 'affiliate' };
-  }
-  if (SUPPORT_BLOCKS.has(block) || block.includes('support')) {
-    return { kind: 'outbound', clickType: 'support', label: 'support' };
-  }
-  return { kind: 'outbound', clickType: null, label: 'outbound' };
 }
 
 function fetchLogs(opts) {
@@ -252,6 +244,7 @@ export function summarize(records) {
   const vdotCalcUnit = new Map();
   const vdotPlanPlacement = new Map();
   const shareMethod = new Map();
+  const shareImageHours = new Map();
   const exportFormat = new Map();
   const exportScope = new Map();
   const exportUnit = new Map();
@@ -260,19 +253,21 @@ export function summarize(records) {
 
   // Strictly separated monetization tracking
   const impressionsByBlock = new Map();
-  const impressionsByBlockPlacement = new Map(); // "block|placement"
   const impressionsByPlacement = new Map();
+  const impressionsByChannelPlacement = new Map(); // "channel|placement" (outbound blocks only)
+  const newsletterImpressionsByPlacement = new Map();
   const truelabsViewsByKey = new Map(); // "placement|item"
   const truelabsClicksByKey = new Map(); // "placement|item"
   const outboundClicksByType = new Map();
-  const outboundClicksByTypePlacement = new Map(); // "type|placement"
   const outboundClicksByPlacement = new Map();
+  const outboundClicksByChannelPlacement = new Map(); // "channel|placement" (non-truelabs outbound)
   const outboundClicksByItem = new Map();
   const outboundPaths = new Map();
   const newsletterByType = new Map();
   const newsletterByDelivery = new Map();
   const newsletterByPlacement = new Map();
-  const newsletterConfirmedByPlacement = new Map();
+  const newsletterProxyByStatus = new Map();
+  const newsletterProxyByUpstreamStatus = new Map();
 
   // Newsletter proxy health (Nginx /api/newsletter/subscribe)
   const newsletterProxy = {
@@ -282,54 +277,71 @@ export function summarize(records) {
     error5xx: 0,
     other: 0,
     acceptanceRate: null,
-    byStatus: new Map(),
-    byUpstreamStatus: new Map(),
+    byStatus: newsletterProxyByStatus,
+    byUpstreamStatus: newsletterProxyByUpstreamStatus,
     byMethod: new Map(),
   };
 
   let funnelTotal = 0;
+  let shareImageTotal = 0;
   let monetizationImpressionTotal = 0;
+  let newsletterImpressionTotal = 0;
   let truelabsImpressionTotal = 0;
   let outboundClickTotal = 0;
   let newsletterTotal = 0;
   let newsletterConfirmedTotal = 0;
   let newsletterAttemptTotal = 0;
+  let newsletterProxyTotal = 0;
+  let newsletterProxyRateLimited = 0;
+  let newsletterProxyUpstreamErrors = 0;
   let missingOutboundPathCount = 0;
 
-  for (const r of records) {
-    if (r.kind === 'newsletter_proxy') {
-      newsletterProxy.total += 1;
-      const statusRaw = r.status || 'unknown';
-      const statusNum = Number(r.status);
-      if (Number.isFinite(statusNum) && statusNum >= 200 && statusNum < 300) {
-        newsletterProxy.ok2xx += 1;
-      } else if (statusNum === 429) {
-        newsletterProxy.rateLimited429 += 1;
-      } else if (
-        Number.isFinite(statusNum) &&
-        statusNum >= 500 &&
-        statusNum < 600
-      ) {
-        newsletterProxy.error5xx += 1;
-      } else {
-        newsletterProxy.other += 1;
-      }
-      inc(newsletterProxy.byStatus, statusRaw);
-      inc(newsletterProxy.byUpstreamStatus, r.upstream_status || '-');
-      inc(newsletterProxy.byMethod, r.method || 'unknown');
-      continue;
-    }
+  const is5xxStatus = (val) =>
+    Boolean(val) &&
+    String(val)
+      .split(',')
+      .some((part) => /^5\d\d$/.test(part.trim()));
 
-    const loc = r.locale || 'unknown';
+  for (const r of records) {
     const dayRow = getOrCreate(byDay, r.day, () => ({
       total: 0,
       funnel: 0,
       impressions: 0,
       clicks: 0,
       newsletter: 0,
+      newsletterProxy: 0,
       plans: 0,
       vdot: 0,
     }));
+    dayRow.total += 1;
+
+    if (r.kind === 'newsletter_proxy') {
+      newsletterProxyTotal += 1;
+      newsletterProxy.total += 1;
+      dayRow.newsletterProxy += 1;
+      const status = r.status || 'unknown';
+      const upstreamStatus = r.upstream_status || '-';
+      const statusNum = Number(r.status);
+      if (Number.isFinite(statusNum) && statusNum >= 200 && statusNum < 300) {
+        newsletterProxy.ok2xx += 1;
+      } else if (status === '429') {
+        newsletterProxy.rateLimited429 += 1;
+      } else if (is5xxStatus(status)) {
+        newsletterProxy.error5xx += 1;
+      } else {
+        newsletterProxy.other += 1;
+      }
+      inc(newsletterProxyByStatus, status);
+      inc(newsletterProxyByUpstreamStatus, upstreamStatus);
+      inc(newsletterProxy.byMethod, r.method || 'unknown');
+      if (status === '429') newsletterProxyRateLimited += 1;
+      if (is5xxStatus(status) || is5xxStatus(upstreamStatus)) {
+        newsletterProxyUpstreamErrors += 1;
+      }
+      continue;
+    }
+
+    const loc = r.locale || 'unknown';
     const locRow = getOrCreate(localeStats, loc, () => ({
       total: 0,
       formStarts: 0,
@@ -339,8 +351,6 @@ export function summarize(records) {
       clicks: 0,
       newsletter: 0,
     }));
-
-    dayRow.total += 1;
     locRow.total += 1;
 
     if (r.kind === 'funnel') {
@@ -378,6 +388,9 @@ export function summarize(records) {
         inc(vdotPlanPlacement, d.get('placement'));
       } else if (ev === 'plan_share') {
         inc(shareMethod, d.get('method'));
+      } else if (ev === 'plan_share_image') {
+        shareImageTotal += 1;
+        inc(shareImageHours, d.get('weeklyHours') || 'unknown');
       } else if (ev === 'plan_export') {
         inc(exportFormat, d.get('format'));
         inc(exportScope, d.get('scope'));
@@ -387,19 +400,24 @@ export function summarize(records) {
       } else if (ev === 'language_change') {
         inc(langTo, d.get('to'));
       } else if (ev === 'monetization_impression') {
+        dayRow.impressions += 1;
         const block = d.get('block') || 'unknown';
         const placement = d.get('placement') || 'unknown';
         if (block === 'truelabs') {
           const item = d.get('item') || 'unknown';
           truelabsImpressionTotal += 1;
-          dayRow.impressions += 1;
           inc(truelabsViewsByKey, `${placement}|${item}`);
         } else {
           monetizationImpressionTotal += 1;
-          dayRow.impressions += 1;
           inc(impressionsByBlock, `${block} (${placement})`);
-          inc(impressionsByBlockPlacement, `${block}|${placement}`);
           inc(impressionsByPlacement, placement);
+          const channel = blockToChannel(block);
+          if (channel === 'newsletter') {
+            newsletterImpressionTotal += 1;
+            inc(newsletterImpressionsByPlacement, placement);
+          } else {
+            inc(impressionsByChannelPlacement, `${channel}|${placement}`);
+          }
         }
       }
     } else if (r.kind === 'monetization') {
@@ -418,7 +436,6 @@ export function summarize(records) {
         locRow.newsletter += 1;
         if (type === 'newsletter_confirmed') {
           newsletterConfirmedTotal += 1;
-          inc(newsletterConfirmedByPlacement, placement);
         } else {
           newsletterAttemptTotal += 1;
         }
@@ -430,11 +447,12 @@ export function summarize(records) {
         dayRow.clicks += 1;
         locRow.clicks += 1;
         inc(outboundClicksByType, type);
-        inc(outboundClicksByTypePlacement, `${type}|${placement}`);
         inc(outboundClicksByPlacement, placement);
         inc(outboundClicksByItem, `${type} · ${item} (${placement})`);
         if (type === 'truelabs') {
           inc(truelabsClicksByKey, `${placement}|${item}`);
+        } else {
+          inc(outboundClicksByChannelPlacement, `${type}|${placement}`);
         }
         if (r.path) inc(outboundPaths, r.path);
         else missingOutboundPathCount += 1;
@@ -450,13 +468,18 @@ export function summarize(records) {
   return {
     total: records.length,
     funnelTotal,
+    shareImageTotal,
     monetizationImpressionTotal,
+    newsletterImpressionTotal,
     truelabsImpressionTotal,
     totalImpressions: monetizationImpressionTotal + truelabsImpressionTotal,
     outboundClickTotal,
     newsletterTotal,
     newsletterConfirmedTotal,
     newsletterAttemptTotal,
+    newsletterProxyTotal,
+    newsletterProxyRateLimited,
+    newsletterProxyUpstreamErrors,
     missingOutboundPathCount,
     events,
     byDay,
@@ -473,81 +496,31 @@ export function summarize(records) {
     vdotCalcUnit,
     vdotPlanPlacement,
     shareMethod,
+    shareImageHours,
     exportFormat,
     exportScope,
     exportUnit,
     printTab,
     langTo,
     impressionsByBlock,
-    impressionsByBlockPlacement,
     impressionsByPlacement,
+    impressionsByChannelPlacement,
+    newsletterImpressionsByPlacement,
     truelabsViewsByKey,
     truelabsClicksByKey,
     outboundClicksByType,
-    outboundClicksByTypePlacement,
     outboundClicksByPlacement,
+    outboundClicksByChannelPlacement,
     outboundClicksByItem,
     outboundPaths,
     newsletterByType,
     newsletterByDelivery,
     newsletterByPlacement,
-    newsletterConfirmedByPlacement,
+    newsletterProxyByStatus,
+    newsletterProxyByUpstreamStatus,
     newsletterProxy,
   };
 }
-
-export function buildBlockCtrRows(summary) {
-  const rows = [];
-  const matchedClickKeys = new Set();
-
-  for (const [
-    key,
-    impressions,
-  ] of summary.impressionsByBlockPlacement.entries()) {
-    const sep = key.indexOf('|');
-    const block = sep === -1 ? key : key.slice(0, sep);
-    const placement = sep === -1 ? 'unknown' : key.slice(sep + 1);
-    const spec = blockConversionSpec(block);
-
-    let conversions = 0;
-    if (spec.kind === 'newsletter') {
-      conversions = summary.newsletterByPlacement.get(placement) || 0;
-    } else if (spec.clickType) {
-      const clickKey = `${spec.clickType}|${placement}`;
-      conversions = summary.outboundClicksByTypePlacement.get(clickKey) || 0;
-      matchedClickKeys.add(clickKey);
-    } else {
-      conversions = summary.outboundClicksByPlacement.get(placement) || 0;
-    }
-
-    rows.push({
-      block,
-      placement,
-      conversionType: spec.label,
-      impressions,
-      conversions,
-    });
-  }
-
-  for (const [key, clicks] of summary.outboundClicksByTypePlacement.entries()) {
-    const sep = key.indexOf('|');
-    const type = sep === -1 ? key : key.slice(0, sep);
-    const placement = sep === -1 ? 'unknown' : key.slice(sep + 1);
-    if (type === 'truelabs' || matchedClickKeys.has(key)) continue;
-    rows.push({
-      block: `(unmatched ${type})`,
-      placement,
-      conversionType: type,
-      impressions: 0,
-      conversions: clicks,
-    });
-  }
-
-  return rows.sort(
-    (a, b) => b.conversions - a.conversions || b.impressions - a.impressions,
-  );
-}
-
 export function buildInsights(cur) {
   const insights = [];
   const formStarts = cur.events.get('training_form_start') || 0;
@@ -580,32 +553,26 @@ export function buildInsights(cur) {
     );
   }
 
-  for (const row of buildBlockCtrRows(cur)) {
-    if (row.block === 'retest-signup') continue;
-    if (row.impressions >= 20 && row.conversions === 0) {
+  for (const [key, imps] of cur.impressionsByChannelPlacement.entries()) {
+    const clicks = cur.outboundClicksByChannelPlacement.get(key) || 0;
+    if (imps >= 20 && clicks === 0) {
+      const [channel, placement] = key.split('|');
       insights.push(
-        `Block \`${row.block}\` at placement \`${row.placement}\` has **${row.impressions} impressions** and **0 ${row.conversionType} clicks** — candidate for copy/position review.`,
+        `Channel \`${channel}\` on placement \`${placement}\` has **${imps} impressions** and **0 clicks** — candidate for copy/position review.`,
       );
     }
   }
 
-  if (cur.newsletterProxy.total > 0) {
-    const proxy = cur.newsletterProxy;
-    if (proxy.error5xx > 0) {
-      insights.push(
-        `Newsletter proxy logged **${proxy.error5xx} 5xx error(s)** out of ${proxy.total} requests (${pct(proxy.ok2xx, proxy.total)} 2xx acceptance).`,
-      );
-    }
-    if (proxy.rateLimited429 > 0) {
-      insights.push(
-        `Newsletter proxy rate-limited **${proxy.rateLimited429} request(s)** (HTTP 429) out of ${proxy.total} requests.`,
-      );
-    }
-    if (proxy.error5xx === 0 && proxy.rateLimited429 === 0) {
-      insights.push(
-        `Newsletter proxy acceptance: **${pct(proxy.ok2xx, proxy.total)}** (${proxy.ok2xx}/${proxy.total} 2xx).`,
-      );
-    }
+  if (cur.newsletterProxyRateLimited > 0) {
+    insights.push(
+      `Newsletter proxy rate-limited **${cur.newsletterProxyRateLimited}** request(s) with HTTP \`429\` (out of ${cur.newsletterProxyTotal} proxy requests).`,
+    );
+  }
+
+  if (cur.newsletterProxyUpstreamErrors > 0) {
+    insights.push(
+      `Newsletter proxy recorded **${cur.newsletterProxyUpstreamErrors}** upstream \`5xx\` error(s) (out of ${cur.newsletterProxyTotal} proxy requests).`,
+    );
   }
 
   if (cur.total < 50) {
@@ -643,26 +610,38 @@ export function buildJsonSummary(records, opts, startedAt) {
     current: {
       total: cur.total,
       funnelTotal: cur.funnelTotal,
+      planShareImageTotal: cur.shareImageTotal,
       monetizationImpressions: cur.monetizationImpressionTotal,
+      newsletterImpressions: cur.newsletterImpressionTotal,
       truelabsImpressions: cur.truelabsImpressionTotal,
       outboundClicks: cur.outboundClickTotal,
       newsletter: cur.newsletterTotal,
       newsletterConfirmed: cur.newsletterConfirmedTotal,
       newsletterAttempts: cur.newsletterAttemptTotal,
+      newsletterProxyTotal: cur.newsletterProxyTotal,
+      newsletterProxyRateLimited: cur.newsletterProxyRateLimited,
+      newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
       events: mapToObj(cur.events),
+      planShareImageByWeeklyHours: mapToObj(cur.shareImageHours),
       outboundClicksByType: mapToObj(cur.outboundClicksByType),
-      outboundClicksByTypePlacement: mapToObj(
-        cur.outboundClicksByTypePlacement,
-      ),
       outboundClicksByPlacement: mapToObj(cur.outboundClicksByPlacement),
-      impressionsByBlockPlacement: mapToObj(cur.impressionsByBlockPlacement),
+      outboundClicksByChannelPlacement: mapToObj(
+        cur.outboundClicksByChannelPlacement,
+      ),
       impressionsByPlacement: mapToObj(cur.impressionsByPlacement),
-      blockCtr: buildBlockCtrRows(cur),
-      truelabsViewsByKey: mapToObj(cur.truelabsViewsByKey),
-      truelabsClicksByKey: mapToObj(cur.truelabsClicksByKey),
+      impressionsByChannelPlacement: mapToObj(
+        cur.impressionsByChannelPlacement,
+      ),
+      newsletterImpressionsByPlacement: mapToObj(
+        cur.newsletterImpressionsByPlacement,
+      ),
       newsletterByType: mapToObj(cur.newsletterByType),
-      newsletterByDelivery: mapToObj(cur.newsletterByDelivery),
       newsletterByPlacement: mapToObj(cur.newsletterByPlacement),
+      newsletterByDelivery: mapToObj(cur.newsletterByDelivery),
+      newsletterProxyByStatus: mapToObj(cur.newsletterProxyByStatus),
+      newsletterProxyByUpstreamStatus: mapToObj(
+        cur.newsletterProxyByUpstreamStatus,
+      ),
       newsletterProxy: {
         total: cur.newsletterProxy.total,
         ok2xx: cur.newsletterProxy.ok2xx,
@@ -674,16 +653,23 @@ export function buildJsonSummary(records, opts, startedAt) {
         byUpstreamStatus: mapToObj(cur.newsletterProxy.byUpstreamStatus),
         byMethod: mapToObj(cur.newsletterProxy.byMethod),
       },
+      truelabsViewsByKey: mapToObj(cur.truelabsViewsByKey),
+      truelabsClicksByKey: mapToObj(cur.truelabsClicksByKey),
     },
     previous: {
       total: old.total,
       funnelTotal: old.funnelTotal,
+      planShareImageTotal: old.shareImageTotal,
       monetizationImpressions: old.monetizationImpressionTotal,
+      newsletterImpressions: old.newsletterImpressionTotal,
       truelabsImpressions: old.truelabsImpressionTotal,
       outboundClicks: old.outboundClickTotal,
       newsletter: old.newsletterTotal,
       newsletterConfirmed: old.newsletterConfirmedTotal,
       newsletterAttempts: old.newsletterAttemptTotal,
+      newsletterProxyTotal: old.newsletterProxyTotal,
+      newsletterProxyRateLimited: old.newsletterProxyRateLimited,
+      newsletterProxyUpstreamErrors: old.newsletterProxyUpstreamErrors,
       newsletterProxy: {
         total: old.newsletterProxy.total,
         ok2xx: old.newsletterProxy.ok2xx,
@@ -805,6 +791,18 @@ function main() {
         cur.newsletterAttemptTotal,
         old.newsletterAttemptTotal,
         delta(cur.newsletterAttemptTotal, old.newsletterAttemptTotal),
+      ],
+      [
+        'Newsletter conversion (signups / `retest-signup` impressions)',
+        `${cur.newsletterTotal} / ${cur.newsletterImpressionTotal} (${pct(cur.newsletterTotal, cur.newsletterImpressionTotal)})`,
+        `${old.newsletterTotal} / ${old.newsletterImpressionTotal} (${pct(old.newsletterTotal, old.newsletterImpressionTotal)})`,
+        '—',
+      ],
+      [
+        'Newsletter proxy requests (`429` / `5xx`)',
+        `${cur.newsletterProxyTotal} (${cur.newsletterProxyRateLimited} / ${cur.newsletterProxyUpstreamErrors})`,
+        `${old.newsletterProxyTotal} (${old.newsletterProxyRateLimited} / ${old.newsletterProxyUpstreamErrors})`,
+        delta(cur.newsletterProxyTotal, old.newsletterProxyTotal),
       ],
       [
         '`training_form_start` → `training_plan_generate`',
@@ -934,6 +932,10 @@ function main() {
     sortedEntries(cur.shareMethod).map(([k, v]) => [`\`${k}\``, v]),
   );
   printTable(
+    ['Plan image share (`weeklyHours`)', 'Count'],
+    sortedEntries(cur.shareImageHours).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
     ['Export format', 'Count'],
     sortedEntries(cur.exportFormat).map(([k, v]) => [`\`${k}\``, v]),
   );
@@ -983,25 +985,35 @@ function main() {
   );
 
   console.log(
-    `### Block CTR (matched conversions ÷ \`monetization_impression\` by block & placement)\n`,
+    `### Block CTR by channel & placement (real outbound clicks ÷ \`monetization_impression\`)\n`,
   );
+  const allChannelPlacements = new Set([
+    ...cur.impressionsByChannelPlacement.keys(),
+    ...cur.outboundClicksByChannelPlacement.keys(),
+  ]);
   printTable(
-    [
-      'Block',
-      'Placement',
-      'Conversion type',
-      'Impressions',
-      'Conversions',
-      'Rate',
-    ],
-    buildBlockCtrRows(cur).map((row) => [
-      `\`${row.block}\``,
-      `\`${row.placement}\``,
-      `\`${row.conversionType}\``,
-      row.impressions,
-      row.conversions,
-      pct(row.conversions, row.impressions),
-    ]),
+    ['Channel', 'Placement', 'Block impressions', 'Outbound clicks', 'CTR'],
+    [...allChannelPlacements]
+      .sort(
+        (a, b) =>
+          (cur.outboundClicksByChannelPlacement.get(b) || 0) -
+            (cur.outboundClicksByChannelPlacement.get(a) || 0) ||
+          (cur.impressionsByChannelPlacement.get(b) || 0) -
+            (cur.impressionsByChannelPlacement.get(a) || 0) ||
+          a.localeCompare(b),
+      )
+      .map((key) => {
+        const [channel, placement] = key.split('|');
+        const imps = cur.impressionsByChannelPlacement.get(key) || 0;
+        const clicks = cur.outboundClicksByChannelPlacement.get(key) || 0;
+        return [
+          `\`${channel}\``,
+          `\`${placement}\``,
+          imps,
+          clicks,
+          pct(clicks, imps),
+        ];
+      }),
   );
 
   console.log(`### Impressions by block\n`);
@@ -1020,7 +1032,29 @@ function main() {
     sortedEntries(cur.outboundClicksByItem, 25).map(([k, v]) => [k, v]),
   );
 
-  console.log(`### Newsletter signups & attempts\n`);
+  console.log(
+    `### Newsletter conversion (\`newsletter\` signups ÷ \`retest-signup\` impressions)\n`,
+  );
+  const allNewsletterPlacements = new Set([
+    ...cur.newsletterImpressionsByPlacement.keys(),
+    ...cur.newsletterByPlacement.keys(),
+  ]);
+  printTable(
+    ['Placement', 'Block impressions', 'Signups', 'Conversion rate'],
+    [...allNewsletterPlacements]
+      .sort(
+        (a, b) =>
+          (cur.newsletterByPlacement.get(b) || 0) -
+            (cur.newsletterByPlacement.get(a) || 0) ||
+          (cur.newsletterImpressionsByPlacement.get(b) || 0) -
+            (cur.newsletterImpressionsByPlacement.get(a) || 0),
+      )
+      .map((placement) => {
+        const imps = cur.newsletterImpressionsByPlacement.get(placement) || 0;
+        const signups = cur.newsletterByPlacement.get(placement) || 0;
+        return [`\`${placement}\``, imps, signups, pct(signups, imps)];
+      }),
+  );
   printTable(
     ['Type', 'Count'],
     sortedEntries(cur.newsletterByType).map(([k, v]) => [`\`${k}\``, v]),
@@ -1031,31 +1065,20 @@ function main() {
   );
 
   console.log(`### Newsletter proxy health (\`/api/newsletter/subscribe\`)\n`);
-  if (cur.newsletterProxy.total === 0) {
-    console.log('_No `newsletter_proxy` requests in this window._\n');
-  } else {
-    const proxy = cur.newsletterProxy;
-    printTable(
-      ['Total requests', '2xx', '429 (rate limited)', '5xx', 'Acceptance rate'],
-      [
-        [
-          proxy.total,
-          proxy.ok2xx,
-          proxy.rateLimited429,
-          proxy.error5xx,
-          pct(proxy.ok2xx, proxy.total),
-        ],
-      ],
-    );
-    printTable(
-      ['HTTP status', 'Requests'],
-      sortedEntries(proxy.byStatus).map(([k, v]) => [`\`${k}\``, v]),
-    );
-    printTable(
-      ['Upstream status', 'Requests'],
-      sortedEntries(proxy.byUpstreamStatus).map(([k, v]) => [`\`${k}\``, v]),
-    );
-  }
+  console.log(
+    `- Total proxy requests: **${cur.newsletterProxyTotal}** | \`2xx\`: **${cur.newsletterProxy.ok2xx}** (${pct(cur.newsletterProxy.ok2xx, cur.newsletterProxyTotal)}) | Rate-limited (\`429\`): **${cur.newsletterProxyRateLimited}** | Upstream errors (\`5xx\`): **${cur.newsletterProxyUpstreamErrors}**\n`,
+  );
+  printTable(
+    ['HTTP status', 'Count'],
+    sortedEntries(cur.newsletterProxyByStatus).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Upstream status', 'Count'],
+    sortedEntries(cur.newsletterProxyByUpstreamStatus).map(([k, v]) => [
+      `\`${k}\``,
+      v,
+    ]),
+  );
 
   console.log(`### Top outbound click paths\n`);
   printTable(
