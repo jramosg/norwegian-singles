@@ -306,6 +306,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.vc-table-scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
 .vc-splits-table {
   min-width: 31rem;
   font-size: var(--text-xs);
@@ -434,6 +440,12 @@
   padding-left: 1.35rem;
   max-height: 11rem;
   overflow-y: auto;
+}
+
+.vc-race-splits:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
 }
 
 .vc-split-chip {

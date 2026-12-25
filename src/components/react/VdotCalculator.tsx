@@ -763,41 +763,45 @@ export default function VdotCalculator({
           </table>
         </div>
 
-        <div
-          {...panelProps(`${id}-paces`, 'splits', pacesTab)}
-          className="vc-table-scroll"
-        >
-          <table className="vc-table vc-splits-table">
-            <thead>
-              <tr>
-                <th scope="col">{copy.zoneCol}</th>
-                {TRACK_SPLIT_DISTANCES.map((meters) => (
-                  <th key={meters} scope="col" className="vc-num">
-                    {meters} m
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {trackSplitRows.map((row) => (
-                <tr key={row.zone} className={`vc-zone vc-zone-${row.zone}`}>
-                  <th scope="row">
-                    <span className="vc-zone-name">
-                      {copy.zones[row.zone].name}
-                    </span>
-                  </th>
+        <div {...panelProps(`${id}-paces`, 'splits', pacesTab)}>
+          <div
+            className="vc-table-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={copy.trackSplitsTab}
+          >
+            <table className="vc-table vc-splits-table">
+              <thead>
+                <tr>
+                  <th scope="col">{copy.zoneCol}</th>
                   {TRACK_SPLIT_DISTANCES.map((meters) => (
-                    <td
-                      key={meters}
-                      className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
-                    >
-                      {formatTime(row.splits[meters])}
-                    </td>
+                    <th key={meters} scope="col" className="vc-num">
+                      {meters} m
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {trackSplitRows.map((row) => (
+                  <tr key={row.zone} className={`vc-zone vc-zone-${row.zone}`}>
+                    <th scope="row">
+                      <span className="vc-zone-name">
+                        {copy.zones[row.zone].name}
+                      </span>
+                    </th>
+                    {TRACK_SPLIT_DISTANCES.map((meters) => (
+                      <td
+                        key={meters}
+                        className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
+                      >
+                        {formatTime(row.splits[meters])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -814,6 +818,7 @@ export default function VdotCalculator({
             const splits = isExpanded
               ? computeRaceSplits(DISTANCE_METERS[e.distance], e.seconds, unit)
               : [];
+            const splitsId = `${id}-splits-${e.distance}`;
 
             return (
               <div
@@ -824,7 +829,9 @@ export default function VdotCalculator({
                   type="button"
                   className="vc-equiv-row"
                   aria-expanded={isExpanded}
-                  aria-label={`${copy.distances[e.distance]} — ${isExpanded ? copy.hideSplits : copy.showSplits}`}
+                  aria-controls={
+                    isExpanded && splits.length > 0 ? splitsId : undefined
+                  }
                   onClick={() =>
                     setExpandedDistance(isExpanded ? null : e.distance)
                   }
@@ -848,10 +855,19 @@ export default function VdotCalculator({
                       {formatTime(e.seconds)}
                     </span>
                   </span>
+                  <span className="sr-only">
+                    {` ${isExpanded ? copy.hideSplits : copy.showSplits}`}
+                  </span>
                 </button>
 
                 {isExpanded && splits.length > 0 && (
-                  <div className="vc-race-splits">
+                  <div
+                    id={splitsId}
+                    className="vc-race-splits"
+                    role="region"
+                    tabIndex={0}
+                    aria-label={`${copy.distances[e.distance]} - ${copy.raceSplitsLabel}`}
+                  >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
                         <span className="vc-split-chip-dist">
