@@ -33,6 +33,7 @@ import {
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import {
   buildMarathonPlan,
+  formatImperialDistance,
   getSubTDurationMin,
   getBuildStartDate,
   getMarathonSpecificDurationMin,
@@ -105,7 +106,6 @@ export interface ScheduledSession {
   workout?: StructuredWorkout;
 }
 
-const METERS_PER_MILE = 1609.344;
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 // ---------------------------------------------------------------------------
@@ -199,8 +199,7 @@ export function formatDistanceForUnit(
     }
     return compact ? `${distanceM}m` : `${distanceM} m`;
   }
-  const miles = Math.round((distanceM / METERS_PER_MILE) * 100) / 100;
-  return compact ? `${miles}mi` : `${miles} mi`;
+  return formatImperialDistance(distanceM, compact);
 }
 
 function localizedDayName(day: DayOfWeek, locale: Locale): string {
