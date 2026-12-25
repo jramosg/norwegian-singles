@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   defaultLocale,
   formatWeeklyPlanLabel,
+  getDayLabel,
   getLocaleFromPath,
   getPathInLocale,
+  getRaceDistanceLabel,
+  getShortDayLabels,
   getTranslations,
   languageLabels,
   locales,
@@ -647,5 +650,53 @@ describe('404 page locale detection', () => {
       }).lang,
     ).toBe('en');
     expect(visitNotFound({ pathname: '/unknown' }).lang).toBe('en');
+  });
+});
+
+describe('shared weekday and race distance helpers', () => {
+  it.each(locales)(
+    'returns shared short and full weekday labels backed by ui for %s',
+    (locale) => {
+      const shortDays = getShortDayLabels(locale);
+      expect(shortDays).toEqual([
+        t(locale, 'day.mon'),
+        t(locale, 'day.tue'),
+        t(locale, 'day.wed'),
+        t(locale, 'day.thu'),
+        t(locale, 'day.fri'),
+        t(locale, 'day.sat'),
+        t(locale, 'day.sun'),
+      ]);
+      // Pre-allocated reference equality across repeated calls
+      expect(getShortDayLabels(locale)).toBe(shortDays);
+
+      expect(getDayLabel('monday', locale)).toBe(t(locale, 'day.monday'));
+      expect(getDayLabel('Sunday', locale)).toBe(t(locale, 'day.sunday'));
+      expect(getDayLabel('unknown-day', locale)).toBe('unknown-day');
+    },
+  );
+
+  it.each(locales)(
+    'returns shared race distance labels backed by ui and invariant codes for %s',
+    (locale) => {
+      expect(getRaceDistanceLabel('5K', locale)).toBe(t(locale, 'distance.5K'));
+      expect(getRaceDistanceLabel('10K', locale)).toBe(
+        t(locale, 'distance.10K'),
+      );
+      expect(getRaceDistanceLabel('21K', locale)).toBe(
+        t(locale, 'distance.21K'),
+      );
+      expect(getRaceDistanceLabel('42K', locale)).toBe(
+        t(locale, 'distance.42K'),
+      );
+      expect(getRaceDistanceLabel('15K', locale)).toBe('15K');
+      expect(getRaceDistanceLabel('3K', locale)).toBe('3K');
+      expect(getRaceDistanceLabel('custom', locale).trim()).not.toBe('');
+    },
+  );
+
+  it('aligns 21K distance label on distance.21K in en and es', () => {
+    expect(getRaceDistanceLabel('21K', 'en')).toBe('Half Marathon');
+    expect(getRaceDistanceLabel('21K', 'es')).toBe('Media Maratón');
   });
 });

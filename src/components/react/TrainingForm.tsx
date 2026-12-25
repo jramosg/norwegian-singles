@@ -54,7 +54,11 @@ import {
 } from '../../lib/training-plans';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
-import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import {
+  formatWeeklyPlanLabel,
+  getRaceDistanceLabel,
+  useTranslations,
+} from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
 import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
@@ -67,155 +71,246 @@ interface Props {
   compact?: boolean;
 }
 
-const RACE_OPTIONS = [
-  {
-    value: '42K',
-    labels: {
-      en: 'Marathon',
-      it: 'Maratona',
-      'pt-BR': 'Maratona',
-      es: 'Maratón',
-      ko: '마라톤',
-      de: 'Marathon',
-      fr: 'Marathon',
-    },
+const RACE_DISTANCES = [
+  '42K',
+  '21K',
+  '15K',
+  '10K',
+  '5K',
+  '2MI',
+  '3200M',
+  '3K',
+  '1MI',
+  '1600M',
+  '1500M',
+  'custom',
+] as const satisfies readonly RaceDistance[];
+
+interface TrainingFormCopy {
+  inputModeLabel: string;
+  modeRace: string;
+  modeThreshold: string;
+  raceDistance: string;
+  raceTime: string;
+  customDistance: string;
+  customDistanceUnit: string;
+  thresholdPace: string;
+  thresholdPaceUnit: string;
+  convertedFrom: string;
+  thresholdHint: string;
+  timeTrialToggle: string;
+  timeTrialLabel: string;
+  timeTrialHint: string;
+  hint: string;
+  hours: string;
+  hoursHint: string;
+  unitLabel: string;
+  submit: string;
+  updatePlan: string;
+  cancel: string;
+  marathonDateLabel: string;
+  marathonDateHint: string;
+  marathonLeadTime: (weeks: number) => string;
+}
+
+const TRAINING_FORM_COPY: Record<Locale, TrainingFormCopy> = {
+  en: {
+    inputModeLabel: 'Fitness input mode',
+    modeRace: 'Race result',
+    modeThreshold: 'Threshold pace',
+    raceDistance: 'Race distance',
+    raceTime: 'Recent race time',
+    customDistance: 'Custom distance',
+    customDistanceUnit: 'Custom distance unit',
+    thresholdPace: 'Threshold pace (LT2)',
+    thresholdPaceUnit: 'Pace unit',
+    convertedFrom: 'Converted from {pace}/{unit}',
+    thresholdHint:
+      'Enter your lactate threshold (LT2) pace from a GPS watch, lab test, or 30-minute time trial.',
+    timeTrialToggle: 'Calculate from 30-min time trial',
+    timeTrialLabel: 'Distance covered in 30 minutes',
+    timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
+    hours: 'Weekly training hours',
+    hoursHint: 'Nearest plan:',
+    unitLabel: 'Unit',
+    submit: 'Generate plan',
+    updatePlan: 'Update plan',
+    cancel: 'Cancel',
+    marathonDateLabel: 'Marathon date (optional)',
+    marathonDateHint: 'Generates a 15-week build plan.',
+    marathonLeadTime: (weeks: number) =>
+      `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
   },
-  {
-    value: '21K',
-    labels: {
-      en: 'Half-Marathon',
-      it: 'Mezza maratona',
-      'pt-BR': 'Meia maratona',
-      es: 'Media maratón',
-      ko: '하프 마라톤',
-      de: 'Halbmarathon',
-      fr: 'Semi-marathon',
-    },
+  it: {
+    inputModeLabel: 'Modalità di inserimento forma',
+    modeRace: 'Risultato di gara',
+    modeThreshold: 'Ritmo di soglia',
+    raceDistance: 'Distanza di gara',
+    raceTime: 'Tempo di gara recente',
+    customDistance: 'Distanza personalizzata',
+    customDistanceUnit: 'Unità della distanza personalizzata',
+    thresholdPace: 'Ritmo di soglia (LT2)',
+    thresholdPaceUnit: 'Unità del ritmo',
+    convertedFrom: 'Convertito da {pace}/{unit}',
+    thresholdHint:
+      'Inserisci il tuo ritmo di soglia anaerobica (LT2) da orologio GPS, test del lattato o test sui 30 minuti.',
+    timeTrialToggle: 'Calcola da un test di 30 min',
+    timeTrialLabel: 'Distanza coperta in 30 minuti',
+    timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
+    hours: 'Ore di allenamento settimanali',
+    hoursHint: 'Piano più vicino:',
+    unitLabel: 'Unità',
+    submit: 'Genera il piano',
+    updatePlan: 'Aggiorna piano',
+    cancel: 'Annulla',
+    marathonDateLabel: 'Data della maratona (facoltativa)',
+    marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
+    marathonLeadTime: (weeks: number) =>
+      `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
   },
-  {
-    value: '15K',
-    labels: {
-      en: '15K',
-      it: '15K',
-      'pt-BR': '15K',
-      es: '15K',
-      ko: '15K',
-      de: '15K',
-      fr: '15K',
-    },
+  'pt-BR': {
+    inputModeLabel: 'Modo de entrada de condicionamento',
+    modeRace: 'Resultado de prova',
+    modeThreshold: 'Ritmo de limiar',
+    raceDistance: 'Distância da prova',
+    raceTime: 'Tempo de prova recente',
+    customDistance: 'Distância personalizada',
+    customDistanceUnit: 'Unidade da distância personalizada',
+    thresholdPace: 'Ritmo de limiar (LT2)',
+    thresholdPaceUnit: 'Unidade do ritmo',
+    convertedFrom: 'Convertido de {pace}/{unit}',
+    thresholdHint:
+      'Informe seu ritmo de limiar de lactato (LT2) do relógio GPS, teste de lactato ou contrarrelógio de 30 minutos.',
+    timeTrialToggle: 'Calcular pelo teste de 30 min',
+    timeTrialLabel: 'Distância percorrida em 30 minutos',
+    timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
+    hours: 'Horas de treino por semana',
+    hoursHint: 'Plano mais próximo:',
+    unitLabel: 'Unidade',
+    submit: 'Gerar plano',
+    updatePlan: 'Atualizar plano',
+    cancel: 'Cancelar',
+    marathonDateLabel: 'Data da maratona (opcional)',
+    marathonDateHint: 'Gera uma preparação de 15 semanas.',
+    marathonLeadTime: (weeks: number) =>
+      `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
   },
-  {
-    value: '10K',
-    labels: {
-      en: '10K',
-      it: '10K',
-      'pt-BR': '10K',
-      es: '10K',
-      ko: '10K',
-      de: '10K',
-      fr: '10K',
-    },
+  es: {
+    inputModeLabel: 'Modo de entrada de estado de forma',
+    modeRace: 'Resultado de carrera',
+    modeThreshold: 'Ritmo de umbral',
+    raceDistance: 'Distancia de carrera',
+    raceTime: 'Marca reciente',
+    customDistance: 'Distancia personalizada',
+    customDistanceUnit: 'Unidad de distancia personalizada',
+    thresholdPace: 'Ritmo de umbral (LT2)',
+    thresholdPaceUnit: 'Unidad del ritmo',
+    convertedFrom: 'Convertido desde {pace}/{unit}',
+    thresholdHint:
+      'Introduce tu ritmo de umbral de lactato (LT2) desde tu reloj GPS, test de lactato o test de 30 minutos.',
+    timeTrialToggle: 'Calcular desde un test de 30 min',
+    timeTrialLabel: 'Distancia recorrida en 30 minutos',
+    timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
+    hours: 'Horas de entrenamiento / semana',
+    hoursHint: 'Plan más cercano:',
+    unitLabel: 'Unidad',
+    submit: 'Generar plan',
+    updatePlan: 'Actualizar plan',
+    cancel: 'Cancelar',
+    marathonDateLabel: 'Fecha del maratón (opcional)',
+    marathonDateHint: 'Genera un plan de 15 semanas.',
+    marathonLeadTime: (weeks: number) =>
+      `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
   },
-  {
-    value: '5K',
-    labels: {
-      en: '5K',
-      it: '5K',
-      'pt-BR': '5K',
-      es: '5K',
-      ko: '5K',
-      de: '5K',
-      fr: '5K',
-    },
+  ko: {
+    inputModeLabel: '체력 입력 방식',
+    modeRace: '레이스 기록',
+    modeThreshold: '역치 페이스',
+    raceDistance: '레이스 거리',
+    raceTime: '최근 레이스 기록',
+    customDistance: '사용자 지정 거리',
+    customDistanceUnit: '사용자 지정 거리 단위',
+    thresholdPace: '역치 페이스 (LT2)',
+    thresholdPaceUnit: '페이스 단위',
+    convertedFrom: '{pace}/{unit}에서 변환됨',
+    thresholdHint:
+      'GPS 워치, 젖산 테스트 또는 30분 타임트라이얼로 측정한 젖산 역치(LT2) 페이스를 입력하세요.',
+    timeTrialToggle: '30분 타임트라이얼로 계산',
+    timeTrialLabel: '30분 동안 달린 거리',
+    timeTrialHint: '30분 ÷ {distance} {unit} = {pace}/{unit}',
+    hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
+    hours: '주간 훈련 시간',
+    hoursHint: '가장 가까운 플랜:',
+    unitLabel: '단위',
+    submit: '플랜 생성',
+    updatePlan: '플랜 업데이트',
+    cancel: '취소',
+    marathonDateLabel: '마라톤 날짜(선택)',
+    marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
+    marathonLeadTime: (weeks: number) =>
+      `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
   },
-  {
-    value: '2MI',
-    labels: {
-      en: '2Mi',
-      it: '2Mi',
-      'pt-BR': '2Mi',
-      es: '2 mi',
-      ko: '2마일',
-      de: '2 mi',
-      fr: '2 mi',
-    },
+  de: {
+    inputModeLabel: 'Eingabemodus für Leistungsstand',
+    modeRace: 'Wettkampfergebnis',
+    modeThreshold: 'Schwellenpace',
+    raceDistance: 'Renndistanz',
+    raceTime: 'Aktuelle Rennzeit',
+    customDistance: 'Eigene Distanz',
+    customDistanceUnit: 'Einheit der eigenen Distanz',
+    thresholdPace: 'Schwellenpace (LT2)',
+    thresholdPaceUnit: 'Pace-Einheit',
+    convertedFrom: 'Umgerechnet von {pace}/{unit}',
+    thresholdHint:
+      'Gib deine Laktatschwellen-Pace (LT2) aus GPS-Uhr, Laktattest oder einem 30-Minuten-Zeitfahren ein.',
+    timeTrialToggle: 'Aus 30-Min-Zeitfahren berechnen',
+    timeTrialLabel: 'In 30 Minuten gelaufene Distanz',
+    timeTrialHint: '30 Min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
+    hours: 'Wöchentliche Trainingsstunden',
+    hoursHint: 'Nächster Plan:',
+    unitLabel: 'Einheit',
+    submit: 'Plan generieren',
+    updatePlan: 'Plan aktualisieren',
+    cancel: 'Abbrechen',
+    marathonDateLabel: 'Marathon-Datum (optional)',
+    marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
+    marathonLeadTime: (weeks: number) =>
+      `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
   },
-  {
-    value: '3200M',
-    labels: {
-      en: '3200m',
-      it: '3200m',
-      'pt-BR': '3200m',
-      es: '3200 m',
-      ko: '3200m',
-      de: '3200 m',
-      fr: '3200 m',
-    },
+  fr: {
+    inputModeLabel: 'Mode de saisie de forme',
+    modeRace: 'Résultat de course',
+    modeThreshold: 'Allure au seuil',
+    raceDistance: 'Distance de course',
+    raceTime: 'Temps de course récent',
+    customDistance: 'Distance personnalisée',
+    customDistanceUnit: 'Unité de distance personnalisée',
+    thresholdPace: 'Allure au seuil (LT2)',
+    thresholdPaceUnit: "Unité d'allure",
+    convertedFrom: 'Converti depuis {pace}/{unit}',
+    thresholdHint:
+      'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
+    timeTrialToggle: 'Calculer depuis un test de 30 min',
+    timeTrialLabel: 'Distance parcourue en 30 minutes',
+    timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
+    hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
+    hours: "Heures d'entraînement / semaine",
+    hoursHint: 'Plan le plus proche :',
+    unitLabel: 'Unité',
+    submit: 'Générer le plan',
+    updatePlan: 'Mettre à jour',
+    cancel: 'Annuler',
+    marathonDateLabel: 'Date du marathon (optionnel)',
+    marathonDateHint: 'Génère un plan de 15 semaines.',
+    marathonLeadTime: (weeks: number) =>
+      `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
   },
-  {
-    value: '3K',
-    labels: {
-      en: '3K',
-      it: '3K',
-      'pt-BR': '3K',
-      es: '3K',
-      ko: '3K',
-      de: '3K',
-      fr: '3K',
-    },
-  },
-  {
-    value: '1MI',
-    labels: {
-      en: '1Mi',
-      it: '1Mi',
-      'pt-BR': '1Mi',
-      es: '1 mi',
-      ko: '1마일',
-      de: '1 mi',
-      fr: '1 mi',
-    },
-  },
-  {
-    value: '1600M',
-    labels: {
-      en: '1600m',
-      it: '1600m',
-      'pt-BR': '1600m',
-      es: '1600 m',
-      ko: '1600m',
-      de: '1600 m',
-      fr: '1600 m',
-    },
-  },
-  {
-    value: '1500M',
-    labels: {
-      en: '1500m',
-      it: '1500m',
-      'pt-BR': '1500m',
-      es: '1500 m',
-      ko: '1500m',
-      de: '1500 m',
-      fr: '1500 m',
-    },
-  },
-  {
-    value: 'custom',
-    labels: {
-      en: 'Other',
-      it: 'Altra',
-      'pt-BR': 'Outra',
-      es: 'Otra',
-      ko: '기타',
-      de: 'Andere',
-      fr: 'Autre',
-    },
-  },
-] as const satisfies ReadonlyArray<{
-  value: RaceDistance;
-  labels: Record<Locale, string>;
-}>;
+};
 
 export interface ThresholdUnitConversionResult {
   thresholdPace: string;
@@ -459,9 +554,7 @@ export default function TrainingForm({
   const raceTimeError = fieldErrors.raceTime
     ? getTrainingFormErrorMessage(fieldErrors.raceTime, locale, {
         distance: raceDistance,
-        distanceLabel: RACE_OPTIONS.find(
-          (option) => option.value === raceDistance,
-        )?.labels[locale],
+        distanceLabel: getRaceDistanceLabel(raceDistance, locale),
       })
     : '';
   const customDistanceError = fieldErrors.customDistance
@@ -554,204 +647,7 @@ export default function TrainingForm({
     submitForm();
   };
 
-  const T = {
-    en: {
-      inputModeLabel: 'Fitness input mode',
-      modeRace: 'Race result',
-      modeThreshold: 'Threshold pace',
-      raceDistance: 'Race distance',
-      raceTime: 'Recent race time',
-      customDistance: 'Custom distance',
-      customDistanceUnit: 'Custom distance unit',
-      thresholdPace: 'Threshold pace (LT2)',
-      thresholdPaceUnit: 'Pace unit',
-      convertedFrom: 'Converted from {pace}/{unit}',
-      thresholdHint:
-        'Enter your lactate threshold (LT2) pace from a GPS watch, lab test, or 30-minute time trial.',
-      timeTrialToggle: 'Calculate from 30-min time trial',
-      timeTrialLabel: 'Distance covered in 30 minutes',
-      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
-      hours: 'Weekly training hours',
-      hoursHint: 'Nearest plan:',
-      unitLabel: 'Unit',
-      submit: 'Generate plan',
-      updatePlan: 'Update plan',
-      cancel: 'Cancel',
-      marathonDateLabel: 'Marathon date (optional)',
-      marathonDateHint: 'Generates a 15-week build plan.',
-      marathonLeadTime: (weeks: number) =>
-        `Shortened build: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, ending on race day.`,
-    },
-    it: {
-      inputModeLabel: 'Modalità di inserimento forma',
-      modeRace: 'Risultato di gara',
-      modeThreshold: 'Ritmo di soglia',
-      raceDistance: 'Distanza di gara',
-      raceTime: 'Tempo di gara recente',
-      customDistance: 'Distanza personalizzata',
-      customDistanceUnit: 'Unità della distanza personalizzata',
-      thresholdPace: 'Ritmo di soglia (LT2)',
-      thresholdPaceUnit: 'Unità del ritmo',
-      convertedFrom: 'Convertito da {pace}/{unit}',
-      thresholdHint:
-        'Inserisci il tuo ritmo di soglia anaerobica (LT2) da orologio GPS, test del lattato o test sui 30 minuti.',
-      timeTrialToggle: 'Calcola da un test di 30 min',
-      timeTrialLabel: 'Distanza coperta in 30 minuti',
-      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
-      hours: 'Ore di allenamento settimanali',
-      hoursHint: 'Piano più vicino:',
-      unitLabel: 'Unità',
-      submit: 'Genera il piano',
-      updatePlan: 'Aggiorna piano',
-      cancel: 'Annulla',
-      marathonDateLabel: 'Data della maratona (facoltativa)',
-      marathonDateHint: 'Genera un programma di preparazione di 15 settimane.',
-      marathonLeadTime: (weeks: number) =>
-        `Preparazione ridotta: ${weeks} ${weeks === 1 ? 'settimana' : 'settimane'} fino alla gara.`,
-    },
-    'pt-BR': {
-      inputModeLabel: 'Modo de entrada de condicionamento',
-      modeRace: 'Resultado de prova',
-      modeThreshold: 'Ritmo de limiar',
-      raceDistance: 'Distância da prova',
-      raceTime: 'Tempo de prova recente',
-      customDistance: 'Distância personalizada',
-      customDistanceUnit: 'Unidade da distância personalizada',
-      thresholdPace: 'Ritmo de limiar (LT2)',
-      thresholdPaceUnit: 'Unidade do ritmo',
-      convertedFrom: 'Convertido de {pace}/{unit}',
-      thresholdHint:
-        'Informe seu ritmo de limiar de lactato (LT2) do relógio GPS, teste de lactato ou contrarrelógio de 30 minutos.',
-      timeTrialToggle: 'Calcular pelo teste de 30 min',
-      timeTrialLabel: 'Distância percorrida em 30 minutos',
-      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
-      hours: 'Horas de treino por semana',
-      hoursHint: 'Plano mais próximo:',
-      unitLabel: 'Unidade',
-      submit: 'Gerar plano',
-      updatePlan: 'Atualizar plano',
-      cancel: 'Cancelar',
-      marathonDateLabel: 'Data da maratona (opcional)',
-      marathonDateHint: 'Gera uma preparação de 15 semanas.',
-      marathonLeadTime: (weeks: number) =>
-        `Preparação reduzida: ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} até a prova.`,
-    },
-    es: {
-      inputModeLabel: 'Modo de entrada de estado de forma',
-      modeRace: 'Resultado de carrera',
-      modeThreshold: 'Ritmo de umbral',
-      raceDistance: 'Distancia de carrera',
-      raceTime: 'Marca reciente',
-      customDistance: 'Distancia personalizada',
-      customDistanceUnit: 'Unidad de distancia personalizada',
-      thresholdPace: 'Ritmo de umbral (LT2)',
-      thresholdPaceUnit: 'Unidad del ritmo',
-      convertedFrom: 'Convertido desde {pace}/{unit}',
-      thresholdHint:
-        'Introduce tu ritmo de umbral de lactato (LT2) desde tu reloj GPS, test de lactato o test de 30 minutos.',
-      timeTrialToggle: 'Calcular desde un test de 30 min',
-      timeTrialLabel: 'Distancia recorrida en 30 minutos',
-      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
-      hours: 'Horas de entrenamiento / semana',
-      hoursHint: 'Plan más cercano:',
-      unitLabel: 'Unidad',
-      submit: 'Generar plan',
-      updatePlan: 'Actualizar plan',
-      cancel: 'Cancelar',
-      marathonDateLabel: 'Fecha del maratón (opcional)',
-      marathonDateHint: 'Genera un plan de 15 semanas.',
-      marathonLeadTime: (weeks: number) =>
-        `Plan abreviado de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'} que termina el día de la carrera.`,
-    },
-    ko: {
-      inputModeLabel: '체력 입력 방식',
-      modeRace: '레이스 기록',
-      modeThreshold: '역치 페이스',
-      raceDistance: '레이스 거리',
-      raceTime: '최근 레이스 기록',
-      customDistance: '사용자 지정 거리',
-      customDistanceUnit: '사용자 지정 거리 단위',
-      thresholdPace: '역치 페이스 (LT2)',
-      thresholdPaceUnit: '페이스 단위',
-      convertedFrom: '{pace}/{unit}에서 변환됨',
-      thresholdHint:
-        'GPS 워치, 젖산 테스트 또는 30분 타임트라이얼로 측정한 젖산 역치(LT2) 페이스를 입력하세요.',
-      timeTrialToggle: '30분 타임트라이얼로 계산',
-      timeTrialLabel: '30분 동안 달린 거리',
-      timeTrialHint: '30분 ÷ {distance} {unit} = {pace}/{unit}',
-      hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
-      hours: '주간 훈련 시간',
-      hoursHint: '가장 가까운 플랜:',
-      unitLabel: '단위',
-      submit: '플랜 생성',
-      updatePlan: '플랜 업데이트',
-      cancel: '취소',
-      marathonDateLabel: '마라톤 날짜(선택)',
-      marathonDateHint: '15주 빌드업 플랜을 생성합니다.',
-      marathonLeadTime: (weeks: number) =>
-        `대회 당일까지 ${weeks}주 단축 훈련 계획입니다.`,
-    },
-    de: {
-      inputModeLabel: 'Eingabemodus für Leistungsstand',
-      modeRace: 'Wettkampfergebnis',
-      modeThreshold: 'Schwellenpace',
-      raceDistance: 'Renndistanz',
-      raceTime: 'Aktuelle Rennzeit',
-      customDistance: 'Eigene Distanz',
-      customDistanceUnit: 'Einheit der eigenen Distanz',
-      thresholdPace: 'Schwellenpace (LT2)',
-      thresholdPaceUnit: 'Pace-Einheit',
-      convertedFrom: 'Umgerechnet von {pace}/{unit}',
-      thresholdHint:
-        'Gib deine Laktatschwellen-Pace (LT2) aus GPS-Uhr, Laktattest oder einem 30-Minuten-Zeitfahren ein.',
-      timeTrialToggle: 'Aus 30-Min-Zeitfahren berechnen',
-      timeTrialLabel: 'In 30 Minuten gelaufene Distanz',
-      timeTrialHint: '30 Min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
-      hours: 'Wöchentliche Trainingsstunden',
-      hoursHint: 'Nächster Plan:',
-      unitLabel: 'Einheit',
-      submit: 'Plan generieren',
-      updatePlan: 'Plan aktualisieren',
-      cancel: 'Abbrechen',
-      marathonDateLabel: 'Marathon-Datum (optional)',
-      marathonDateHint: 'Erstellt einen 15-Wochen-Aufbauplan.',
-      marathonLeadTime: (weeks: number) =>
-        `Verkürzter Plan über ${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} bis zum Wettkampf.`,
-    },
-    fr: {
-      inputModeLabel: 'Mode de saisie de forme',
-      modeRace: 'Résultat de course',
-      modeThreshold: 'Allure au seuil',
-      raceDistance: 'Distance de course',
-      raceTime: 'Temps de course récent',
-      customDistance: 'Distance personnalisée',
-      customDistanceUnit: 'Unité de distance personnalisée',
-      thresholdPace: 'Allure au seuil (LT2)',
-      thresholdPaceUnit: "Unité d'allure",
-      convertedFrom: 'Converti depuis {pace}/{unit}',
-      thresholdHint:
-        'Saisis ton allure au seuil lactique (LT2) issue de ta montre GPS, d’un test lactique ou d’un contre-la-montre de 30 minutes.',
-      timeTrialToggle: 'Calculer depuis un test de 30 min',
-      timeTrialLabel: 'Distance parcourue en 30 minutes',
-      timeTrialHint: '30 min ÷ {distance} {unit} = {pace}/{unit}',
-      hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
-      hours: "Heures d'entraînement / semaine",
-      hoursHint: 'Plan le plus proche :',
-      unitLabel: 'Unité',
-      submit: 'Générer le plan',
-      updatePlan: 'Mettre à jour',
-      cancel: 'Annuler',
-      marathonDateLabel: 'Date du marathon (optionnel)',
-      marathonDateHint: 'Génère un plan de 15 semaines.',
-      marathonLeadTime: (weeks: number) =>
-        `Plan raccourci de ${weeks} ${weeks === 1 ? 'semaine' : 'semaines'} jusqu’à la course.`,
-    },
-  }[locale];
+  const T = TRAINING_FORM_COPY[locale];
 
   const thresholdUnitLabel = thresholdPaceUnit === 'mile' ? 'mi' : 'km';
 
@@ -809,9 +705,9 @@ export default function TrainingForm({
                     clearFieldError('raceTime', 'customDistance');
                   }}
                 >
-                  {RACE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.labels[locale]}
+                  {RACE_DISTANCES.map((distance) => (
+                    <option key={distance} value={distance}>
+                      {getRaceDistanceLabel(distance, locale)}
                     </option>
                   ))}
                 </select>
@@ -1232,8 +1128,7 @@ export default function TrainingForm({
               ? customDistance +
                 ' ' +
                 (customDistanceUnit === 'mile' ? 'mi' : 'km')
-              : (RACE_OPTIONS.find((option) => option.value === raceDistance)
-                  ?.labels[locale] ?? '')
+              : getRaceDistanceLabel(raceDistance, locale)
           }
         />
       )}

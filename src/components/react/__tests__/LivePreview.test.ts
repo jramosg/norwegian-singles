@@ -16,6 +16,16 @@ const EXPECTED_CTA_LABELS: Record<Locale, string> = {
   ko: '전체 7일 플랜 및 내보내기 열기',
 };
 
+const EXPECTED_SUPPORT_PROMPTS: Record<Locale, string> = {
+  en: 'Helpful paces? Keep this calculator free',
+  it: 'Ritmi utili? Aiuta a tenere gratuito questo strumento',
+  'pt-BR': 'Ritmos úteis? Ajude a manter esta calculadora gratuita',
+  es: '¿Te sirven los ritmos? Mantén gratis esta calculadora',
+  ko: '페이스가 도움이 됐나요? 무료 계산기 유지 응원하기',
+  de: 'Hilfreiche Paces? Halte diesen Rechner kostenlos',
+  fr: 'Allures utiles ? Aidez à garder cet outil gratuit',
+};
+
 describe('LivePreview footer CTA and support cue', () => {
   it.each(locales)(
     'renders localized full-plan CTA and Buy Me a Coffee support cue in %s',
@@ -48,6 +58,7 @@ describe('LivePreview footer CTA and support cue', () => {
       expect(html).toContain('rel="noopener noreferrer"');
       expect(html).toContain('data-monetization="support"');
       expect(html).toContain('data-item="buy-me-a-coffee"');
+      expect(html).toContain(EXPECTED_SUPPORT_PROMPTS[locale]);
       expect(html).toContain(t('support.floatingButton'));
     },
   );
