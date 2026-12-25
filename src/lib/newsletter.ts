@@ -19,11 +19,37 @@ export const NEWSLETTER = {
   extra: { 'ml-submit': '1', anticsrf: 'true' } as Record<string, string>,
 } as const;
 
+export interface MailerLiteResponse {
+  success?: boolean;
+  errors?: {
+    email?: unknown;
+    fields?: Record<string, unknown>;
+  };
+}
+
 function isMailerLiteAccepted(payload: unknown): boolean {
   return (
     typeof payload === 'object' &&
     payload !== null &&
     (payload as { success?: unknown }).success === true
+  );
+}
+
+function hasNonEmptyError(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some((item) => hasNonEmptyError(item));
+  return false;
+}
+
+export function isMailerLiteEmailError(payload: unknown): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const response = payload as MailerLiteResponse;
+  if (response.success === true || !response.errors) return false;
+  const { errors } = response;
+  return (
+    hasNonEmptyError(errors.email) ||
+    hasNonEmptyError(errors.fields?.email) ||
+    hasNonEmptyError(errors.fields?.[NEWSLETTER.fields.email])
   );
 }
 
@@ -107,6 +133,7 @@ export function bindRetestSignup(root: HTMLElement): void {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (button.disabled) return;
 
     if (!isValidEmail(email.value)) {
       email.setAttribute('aria-invalid', 'true');
@@ -157,12 +184,17 @@ export function bindRetestSignup(root: HTMLElement): void {
         throw new Error(`HTTP ${res.status}`);
       }
       const payload: unknown = await res.json();
-      if (!isMailerLiteAccepted(payload)) {
-        throw new Error('Newsletter provider rejected submission');
+      if (isMailerLiteAccepted(payload)) {
+        form.reset();
+        show(root.dataset.msgSuccess);
+        succeeded = true;
+      } else if (isMailerLiteEmailError(payload)) {
+        email.setAttribute('aria-invalid', 'true');
+        show(root.dataset.msgEmail, true);
+        email.focus();
+      } else {
+        show(root.dataset.msgError, true);
       }
-      form.reset();
-      show(root.dataset.msgSuccess);
-      succeeded = true;
     } catch {
       show(root.dataset.msgError, true);
     } finally {
