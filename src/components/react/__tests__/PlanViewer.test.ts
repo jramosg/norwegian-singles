@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +13,10 @@ import type { Locale } from '../../../types';
 import PlanViewer, { WeeklySummaryBar } from '../PlanViewer';
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
+const PLAN_VIEWER_CSS = readFileSync(
+  new URL('../PlanViewer.css', import.meta.url),
+  'utf8',
+);
 
 const samplePlan = createPlan({
   raceDistance: '5K',
@@ -61,15 +66,18 @@ describe('PlanViewer summary bar', () => {
       expect(html).toContain(
         `<div class="pv-summary-bar-labels"><span>${subTShare}</span><span>${easyShare}</span></div>`,
       );
-
-      expect(html).toMatch(
-        /\.pv-summary-bar\s*\{[^}]*gap:\s*2px;[^}]*background:\s*var\(--paper\);/s,
-      );
-      expect(html).toMatch(
-        /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.pv-summary-bar\s*\{\s*border:\s*1px solid CanvasText;\s*\}\s*\}/s,
-      );
+      expect(html).not.toContain('<style>');
     },
   );
+
+  it('defines summary bar gap, background, and forced-colors border in PlanViewer.css', () => {
+    expect(PLAN_VIEWER_CSS).toMatch(
+      /\.pv-summary-bar\s*\{[^}]*gap:\s*2px;[^}]*background:\s*var\(--paper\);/s,
+    );
+    expect(PLAN_VIEWER_CSS).toMatch(
+      /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.pv-summary-bar\s*\{\s*border:\s*1px solid CanvasText;\s*\}\s*\}/s,
+    );
+  });
 
   it('omits the Sub-T segment when subTPct is 0 so no stray gap appears', () => {
     const html = renderToStaticMarkup(
