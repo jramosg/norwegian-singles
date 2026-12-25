@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { appUiEn } from '../app-ui';
 import {
   defaultLocale,
   formatWeeklyPlanLabel,
@@ -134,7 +137,6 @@ describe('pace range and treadmill localization across all 7 locales', () => {
     'plan.displayModeAria',
     'plan.treadmillLabel',
     'plan.roadLabel',
-    'plan.paceRangeLabel',
     'plan.unitKmh',
     'plan.unitMph',
     'export.includesPaceRanges',
@@ -205,7 +207,14 @@ it('provides localized marathon.print labels for all seven locales', () => {
 });
 
 describe('untranslated English fallback guard', () => {
-  const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
+  const completeNonEnglishLocales = [
+    'es',
+    'ko',
+    'de',
+    'fr',
+    'it',
+    'pt-BR',
+  ] as const;
 
   // Proper names, acronyms, and universal tokens legitimately identical to English across scripts.
   const universalEnglishAllowlist = new Set([
@@ -214,12 +223,8 @@ describe('untranslated English fallback guard', () => {
     'export.downloadFitZip',
     'export.downloadZwoZip',
     'plan.summarySubTShare',
-    'form.timePlaceholder',
-    'unit.km',
-    'unit.mile',
     'plan.unitKmh',
     'plan.unitMph',
-    'distance.5K',
     'distance.10K',
     'schedule.subTMode',
   ]);
@@ -229,20 +234,22 @@ describe('untranslated English fallback guard', () => {
     (typeof completeNonEnglishLocales)[number],
     ReadonlySet<string>
   > = {
+    es: new Set([
+      'plan.morning',
+      'plan.afternoon',
+      'plan.summaryMinutes',
+      'export.horizon',
+      'schedule.daysShort',
+      'taper.tab',
+    ]),
     ko: new Set(),
     de: new Set([
       'plan.summaryMinutes',
       'export.horizon',
       'nav.guides',
-      'form.previewThreshold',
       'distance.42K',
       'session.threshold',
-      'session.test',
-      'pace.threshold',
-      'pace.unit',
-      'plan.block',
       'taper.tab',
-      'race.name',
       'footer.toolsGuides',
     ]),
     fr: new Set([
@@ -253,25 +260,10 @@ describe('untranslated English fallback guard', () => {
       'export.horizon',
       'nav.guides',
       'distance.42K',
-      'session.test',
-      'pace.unit',
-      'race.date',
-      'race.type',
-      'intervals.type',
-      'intervals.structure',
       'schedule.subTDistance',
     ]),
-    it: new Set([
-      'plan.summaryMinutes',
-      'nav.home',
-      'session.test',
-      'pace.unit',
-    ]),
-    'pt-BR': new Set([
-      'plan.summaryMinutes',
-      'schedule.daysShort',
-      'pace.unit',
-    ]),
+    it: new Set(['plan.summaryMinutes', 'nav.home']),
+    'pt-BR': new Set(['plan.summaryMinutes', 'schedule.daysShort']),
   };
 
   it.each(completeNonEnglishLocales)(
@@ -294,16 +286,84 @@ describe('untranslated English fallback guard', () => {
     },
   );
 
-  it('defines appUiKo explicitly without spreading appUiEn', () => {
-    const appUiSource = readFileSync(
-      new URL('../app-ui.ts', import.meta.url),
-      'utf8',
+  it.each([
+    'appUiEs',
+    'appUiDe',
+    'appUiFr',
+    'appUiIt',
+    'appUiPtBr',
+    'appUiKo',
+  ] as const)(
+    'defines %s explicitly without spreading appUiEn',
+    (exportName) => {
+      const appUiSource = readFileSync(
+        new URL('../app-ui.ts', import.meta.url),
+        'utf8',
+      );
+      const block = appUiSource.match(
+        new RegExp(
+          `export const ${exportName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*satisfies AppUi;`,
+        ),
+      );
+      expect(block, exportName).not.toBeNull();
+      expect(block![1], exportName).not.toContain('...appUiEn');
+    },
+  );
+});
+
+describe('dead i18n key guard', () => {
+  const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
+  const dynamicWeekdayKeys = new Set([
+    'day.monday',
+    'day.tuesday',
+    'day.wednesday',
+    'day.thursday',
+    'day.friday',
+    'day.saturday',
+    'day.sunday',
+  ]);
+
+  function collectProductionFiles(dir: string): string[] {
+    const files: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = join(dir, entry.name);
+      const relPath = relative(srcRoot, fullPath).replace(/\\/g, '/');
+      if (entry.isDirectory()) {
+        if (relPath === 'i18n' || entry.name === '__tests__') continue;
+        files.push(...collectProductionFiles(fullPath));
+      } else if (
+        /\.(ts|tsx|astro)$/.test(entry.name) &&
+        !/\.(test|spec)\.(ts|tsx)$/.test(entry.name)
+      ) {
+        files.push(fullPath);
+      }
+    }
+    return files;
+  }
+
+  function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  it('has zero unused keys in appUiEn and ui.en across production src/ files', () => {
+    const productionSources = collectProductionFiles(srcRoot).map((filePath) =>
+      readFileSync(filePath, 'utf8'),
     );
-    const appUiKoBlock = appUiSource.match(
-      /export const appUiKo\s*=\s*\{([\s\S]*?)\}\s*satisfies AppUi;/,
+    const hasDynamicDayLookup = productionSources.some((source) =>
+      /`day\.\$\{[^}]+\}`/.test(source),
     );
-    expect(appUiKoBlock).not.toBeNull();
-    expect(appUiKoBlock![1]).not.toContain('...appUiEn');
+
+    const allKeys = new Set([...Object.keys(appUiEn), ...Object.keys(ui.en)]);
+
+    const unusedKeys = [...allKeys].filter((key) => {
+      if (dynamicWeekdayKeys.has(key) && hasDynamicDayLookup) {
+        return false;
+      }
+      const literalPattern = new RegExp(`['"\`]${escapeRegExp(key)}['"\`]`);
+      return !productionSources.some((source) => literalPattern.test(source));
+    });
+
+    expect(unusedKeys, 'Unused i18n keys found in appUiEn / ui.en').toEqual([]);
   });
 });
 
