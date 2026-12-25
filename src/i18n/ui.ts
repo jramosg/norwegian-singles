@@ -239,12 +239,29 @@ export const ui = {
     'footer.dev': 'Desarrollado por',
     'footer.support': 'Apoyar el proyecto',
     'footer.supportTagline':
-      'Ayuda a financiar futuras funciones como envío al reloj, impresión de calendarios y más.',
+      'Invita a un café puntual o únete al apoyo mensual para financiar nuevas funciones en tus bloques de entrenamiento de 6 semanas.',
     'support.floatingMessage':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
     'support.floatingButton': 'Invítame a un café',
+    'support.shortButton': 'Café',
     'support.floatingAria':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
+    'support.plan.message': '¿Tu plan está listo? Ayuda a mantenerlo gratuito',
+    'support.plan.sub':
+      'Invita a un café puntual o elige el apoyo mensual para respaldar la herramienta durante tus bloques de entrenamiento de 6 semanas.',
+    'support.vdot.message':
+      '¿Ya tienes tu VDOT y ritmos sub-umbral? Apoya la calculadora',
+    'support.vdot.sub':
+      'Impulsa futuras mejoras con un café puntual o con apoyo mensual recurrente en cada bloque de entrenamiento de 6 semanas.',
+    'support.landing.message':
+      '¿Te ayuda el planificador gratuito? Impulsa las próximas funciones',
+    'support.landing.sub':
+      'Colabora con un café puntual o con apoyo mensual recurrente mientras entrenas en bloques de 6 semanas.',
+    'support.postShare.message':
+      'Enlace del plan listo para compartir. Si esta herramienta gratuita te ayuda, invita a un café o únete al apoyo mensual.',
+    'support.postImage.message':
+      'Imagen de ritmos lista. Si esta herramienta gratuita te ayuda, invita a un café o únete al apoyo mensual.',
+    'support.dismiss': 'Cerrar aviso de apoyo',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles, ritmos y planes NSA/NSM',
@@ -449,12 +466,29 @@ export const ui = {
     'footer.dev': 'Built by',
     'footer.support': 'Support the project',
     'footer.supportTagline':
-      'Help fund future features like sending to watch, calendar print, and more.',
+      'Buy a one-time coffee or join Monthly Support to fund new features across your 6-week training blocks.',
     'support.floatingMessage':
       'Enjoying the free training planner? Fuel the next features with a coffee',
     'support.floatingButton': 'Buy me a coffee',
+    'support.shortButton': 'Coffee',
     'support.floatingAria':
       'Enjoying the free training planner? Fuel the next features with a coffee',
+    'support.plan.message': 'Your training plan is ready. Help keep it free',
+    'support.plan.sub':
+      'Buy a one-time coffee or join recurring Monthly Support to back the planner across your 6-week training blocks.',
+    'support.vdot.message':
+      'Got your VDOT and sub-threshold paces? Keep the calculator free',
+    'support.vdot.sub':
+      'Fuel future updates with a one-time coffee or recurring Monthly Support for every 6-week training block.',
+    'support.landing.message':
+      'Enjoying the free training planner? Fuel the next features',
+    'support.landing.sub':
+      'Support ongoing development with a one-time coffee or recurring Monthly Support across your 6-week training blocks.',
+    'support.postShare.message':
+      'Plan link ready to share. If this free tool helps your training, buy a coffee or join Monthly Support.',
+    'support.postImage.message':
+      'Pace image ready. If this free tool helps your training, buy a coffee or join Monthly Support.',
+    'support.dismiss': 'Dismiss support banner',
 
     // SEO
     'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
@@ -666,12 +700,30 @@ export const ui = {
     'footer.dev': 'Sviluppato da',
     'footer.support': 'Sostieni il progetto',
     'footer.supportTagline':
-      "Aiuta a finanziare nuove funzioni, come l'invio all'orologio e la stampa del calendario.",
+      'Offri un caffè una tantum o scegli il supporto mensile per finanziare nuove funzioni nei tuoi blocchi di allenamento di 6 settimane.',
     'support.floatingMessage':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
     'support.floatingButton': 'Offrimi un caffè',
+    'support.shortButton': 'Caffè',
     'support.floatingAria':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
+    'support.plan.message':
+      'Il tuo piano è pronto: aiuta a mantenerlo gratuito',
+    'support.plan.sub':
+      'Offri un caffè una tantum o attiva il supporto mensile ricorrente per sostenere lo strumento nei tuoi blocchi di allenamento di 6 settimane.',
+    'support.vdot.message':
+      'Hai calcolato VDOT e ritmi sotto soglia? Sostieni il calcolatore',
+    'support.vdot.sub':
+      'Finanzia i prossimi aggiornamenti con un caffè una tantum o con il supporto mensile ricorrente per ogni blocco di 6 settimane.',
+    'support.landing.message':
+      'Ti aiuta il pianificatore gratuito? Sostieni le prossime funzioni',
+    'support.landing.sub':
+      'Sostieni lo sviluppo con un caffè una tantum o con il supporto mensile ricorrente durante i tuoi blocchi di allenamento di 6 settimane.',
+    'support.postShare.message':
+      'Link del piano pronto da condividere. Se questo strumento gratuito ti aiuta, offri un caffè o scegli il supporto mensile.',
+    'support.postImage.message':
+      'Immagine dei ritmi pronta. Se questo strumento gratuito ti aiuta, offri un caffè o scegli il supporto mensile.',
+    'support.dismiss': 'Chiudi avviso di supporto',
 
     // SEO
     'seo.title': 'Calcolatore Norwegian Singles: ritmi e piani NSA / NSM',
@@ -881,12 +933,29 @@ export const ui = {
     'footer.dev': 'Desenvolvido por',
     'footer.support': 'Apoie o projeto',
     'footer.supportTagline':
-      'Ajude a financiar novos recursos, como envio para o relógio e impressão do calendário.',
+      'Pague um café avulso ou assine o apoio mensal para financiar novos recursos ao longo dos seus blocos de treino de 6 semanas.',
     'support.floatingMessage':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
     'support.floatingButton': 'Me pague um café',
+    'support.shortButton': 'Café',
     'support.floatingAria':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
+    'support.plan.message': 'Seu plano está pronto. Ajude a mantê-lo gratuito',
+    'support.plan.sub':
+      'Pague um café avulso ou escolha o apoio mensal recorrente para sustentar a ferramenta durante seus blocos de treino de 6 semanas.',
+    'support.vdot.message':
+      'Calculou seu VDOT e ritmos sub-limiar? Apoie a calculadora',
+    'support.vdot.sub':
+      'Impulsione futuras atualizações com um café avulso ou apoio mensal recorrente em cada bloco de treino de 6 semanas.',
+    'support.landing.message':
+      'Gostou do planejador gratuito? Apoie os próximos recursos',
+    'support.landing.sub':
+      'Ajude a manter o desenvolvimento com um café avulso ou apoio mensal recorrente nos seus blocos de treino de 6 semanas.',
+    'support.postShare.message':
+      'Link do plano pronto para compartilhar. Se esta ferramenta gratuita ajuda seu treino, pague um café ou escolha o apoio mensal.',
+    'support.postImage.message':
+      'Imagem dos ritmos pronta. Se esta ferramenta gratuita ajuda seu treino, pague um café ou escolha o apoio mensal.',
+    'support.dismiss': 'Fechar aviso de apoio',
 
     // SEO
     'seo.title': 'Calculadora Norwegian Singles: ritmos e planos NSA / NSM',
@@ -1091,12 +1160,30 @@ export const ui = {
     'footer.dev': '제작',
     'footer.support': '프로젝트 후원',
     'footer.supportTagline':
-      '워치 전송, 캘린더 출력 등 향후 기능 개발을 도와주세요.',
+      '일회성 커피 후원이나 월간 정기 후원으로 6주 훈련 블록을 위한 향후 기능 개발을 응원해 주세요.',
     'support.floatingMessage':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
     'support.floatingButton': '커피 후원',
+    'support.shortButton': '커피',
     'support.floatingAria':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
+    'support.plan.message':
+      '훈련 플랜이 준비되었습니다. 무료 운영을 응원해 주세요',
+    'support.plan.sub':
+      '일회성 커피 한 잔이나 6주 훈련 블록마다 함께하는 월간 정기 후원으로 플래너 개발을 지원할 수 있습니다.',
+    'support.vdot.message':
+      'VDOT와 서브스레숄드 페이스를 확인하셨나요? 계산기를 응원해 주세요',
+    'support.vdot.sub':
+      '일회성 커피 후원이나 매 6주 훈련 블록을 함께하는 월간 정기 후원으로 다음 업데이트를 만들어 갈 수 있습니다.',
+    'support.landing.message':
+      '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
+    'support.landing.sub':
+      '일회성 커피 한 잔 또는 6주 훈련 블록 동안 이어지는 월간 정기 후원으로 지속적인 개선을 응원해 주세요.',
+    'support.postShare.message':
+      '플랜 공유 링크가 준비되었습니다. 이 무료 도구가 훈련에 도움이 된다면 커피 한 잔이나 월간 후원으로 응원해 주세요.',
+    'support.postImage.message':
+      '페이스 이미지가 준비되었습니다. 이 무료 도구가 훈련에 도움이 된다면 커피 한 잔이나 월간 후원으로 응원해 주세요.',
+    'support.dismiss': '후원 배너 닫기',
 
     // SEO
     'seo.title': 'NSM 러닝 계산기, Norwegian Singles 페이스와 훈련 플랜',
@@ -1301,12 +1388,30 @@ export const ui = {
     'footer.dev': 'Entwickelt von',
     'footer.support': 'Projekt unterstützen',
     'footer.supportTagline':
-      'Hilf, künftige Funktionen wie Senden an die Uhr, Kalenderdruck und mehr zu finanzieren.',
+      'Spendiere einen einmaligen Kaffee oder wähle monatliche Unterstützung, um neue Funktionen für deine 6-Wochen-Trainingsblöcke zu finanzieren.',
     'support.floatingMessage':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
     'support.floatingButton': 'Spendier mir einen Kaffee',
+    'support.shortButton': 'Kaffee',
     'support.floatingAria':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
+    'support.plan.message':
+      'Dein Trainingsplan ist bereit. Hilf mit, ihn kostenlos zu halten',
+    'support.plan.sub':
+      'Unterstütze das Tool mit einem einmaligen Kaffee oder einer wiederkehrenden monatlichen Unterstützung über deine 6-Wochen-Trainingsblöcke.',
+    'support.vdot.message':
+      'VDOT und Sub-Threshold-Paces berechnet? Unterstütze den Rechner',
+    'support.vdot.sub':
+      'Ermögliche künftige Updates mit einem einmaligen Kaffee oder monatlicher Unterstützung für jeden 6-Wochen-Trainingsblock.',
+    'support.landing.message':
+      'Hilft dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen',
+    'support.landing.sub':
+      'Fördere die Weiterentwicklung mit einem einmaligen Kaffee oder monatlicher Unterstützung für deine 6-Wochen-Trainingsblöcke.',
+    'support.postShare.message':
+      'Plan-Link zum Teilen bereit. Wenn dir dieses kostenlose Tool hilft, spendiere einen Kaffee oder wähle monatliche Unterstützung.',
+    'support.postImage.message':
+      'Pace-Bild ist bereit. Wenn dir dieses kostenlose Tool hilft, spendiere einen Kaffee oder wähle monatliche Unterstützung.',
+    'support.dismiss': 'Unterstützungshinweis schließen',
 
     // SEO
     'seo.title': 'Norwegian Singles Rechner: NSA / NSM Paces und Pläne',
@@ -1513,12 +1618,30 @@ export const ui = {
     'footer.dev': 'Développé par',
     'footer.support': 'Soutenir le projet',
     'footer.supportTagline':
-      "Aide à financer les futures fonctions comme l'envoi à la montre, l'impression du calendrier et plus.",
+      "Offre un café ponctuel ou rejoins le soutien mensuel pour financer de nouvelles fonctions au fil de tes blocs d'entraînement de 6 semaines.",
     'support.floatingMessage':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
     'support.floatingButton': 'Offre-moi un café',
+    'support.shortButton': 'Café',
     'support.floatingAria':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
+    'support.plan.message':
+      'Ton plan est prêt. Aide à garder cet outil gratuit',
+    'support.plan.sub':
+      "Offre un café ponctuel ou choisis le soutien mensuel récurrent pour accompagner l'outil sur tes blocs d'entraînement de 6 semaines.",
+    'support.vdot.message':
+      'Tu as ton VDOT et tes allures sous-seuil ? Soutiens le calculateur',
+    'support.vdot.sub':
+      "Finance les prochaines mises à jour avec un café ponctuel ou un soutien mensuel récurrent pour chaque bloc d'entraînement de 6 semaines.",
+    'support.landing.message':
+      'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions',
+    'support.landing.sub':
+      "Soutiens le développement avec un café ponctuel ou un soutien mensuel récurrent au fil de tes blocs d'entraînement de 6 semaines.",
+    'support.postShare.message':
+      'Lien du plan prêt à partager. Si cet outil gratuit aide ton entraînement, offre un café ou rejoins le soutien mensuel.',
+    'support.postImage.message':
+      'Image des allures prête. Si cet outil gratuit aide ton entraînement, offre un café ou rejoins le soutien mensuel.',
+    'support.dismiss': 'Fermer le bandeau de soutien',
 
     // SEO
     'seo.title': 'Calculateur Norwegian Singles : allures et plans NSA / NSM',

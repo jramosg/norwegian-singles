@@ -206,6 +206,34 @@ it('provides localized marathon.print labels for all seven locales', () => {
   }
 });
 
+describe('support copy localization across all seven locales', () => {
+  const supportKeys = [
+    'footer.support',
+    'footer.supportTagline',
+    'support.floatingMessage',
+    'support.floatingButton',
+    'support.shortButton',
+    'support.floatingAria',
+    'support.plan.message',
+    'support.plan.sub',
+    'support.vdot.message',
+    'support.vdot.sub',
+    'support.landing.message',
+    'support.landing.sub',
+    'support.postShare.message',
+    'support.postImage.message',
+    'support.dismiss',
+  ] as const;
+
+  it.each(locales)('defines non-empty support keys for %s', (locale) => {
+    const translations = getTranslations(locale) as Record<string, string>;
+    for (const key of supportKeys) {
+      expect(translations[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+    }
+    expect(translations['support.shortButton'].length).toBeLessThanOrEqual(8);
+  });
+});
+
 describe('untranslated English fallback guard', () => {
   const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
 

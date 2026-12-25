@@ -1,7 +1,7 @@
 ---
 /** Buy Me a Coffee panel, shown at the moments the tool has just helped. */
 import type { Locale } from '../types';
-import { useTranslations } from '../i18n/ui';
+import { useTranslations, type TranslationKey } from '../i18n/ui';
 
 interface Props {
   locale: Locale;
@@ -11,11 +11,36 @@ interface Props {
 
 const { locale, placement } = Astro.props;
 const t = useTranslations(locale);
+
+const placementCopy: Record<
+  string,
+  { message: TranslationKey; sub: TranslationKey }
+> = {
+  plan: {
+    message: 'support.plan.message',
+    sub: 'support.plan.sub',
+  },
+  'vdot-results': {
+    message: 'support.vdot.message',
+    sub: 'support.vdot.sub',
+  },
+  landing: {
+    message: 'support.landing.message',
+    sub: 'support.landing.sub',
+  },
+};
+
+const copy = placementCopy[placement] ?? {
+  message: 'support.floatingMessage',
+  sub: 'footer.supportTagline',
+};
+const message = t(copy.message);
+const sub = t(copy.sub);
 ---
 
 <aside
   class="support-card surface-dark"
-  aria-label={t('support.floatingAria')}
+  aria-label={message}
   data-monetization-block="support-card"
   data-placement={placement}
 >
@@ -27,8 +52,8 @@ const t = useTranslations(locale);
     </svg>
   </div>
   <div class="support-copy">
-    <p class="support-message">{t('support.floatingMessage')}</p>
-    <p class="support-sub">{t('footer.supportTagline')}</p>
+    <p class="support-message">{message}</p>
+    <p class="support-sub">{sub}</p>
   </div>
   <a
     class="support-button"
