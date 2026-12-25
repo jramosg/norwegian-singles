@@ -19,6 +19,8 @@ import type {
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
+  getDayLabel,
+  getShortDayLabels,
   useTranslations,
   type TranslationKey,
 } from '../../i18n/ui';
@@ -112,72 +114,6 @@ interface Props {
   initialPlan?: SavedPlan;
 }
 
-const DAY_LABELS: Record<string, Record<Locale, string>> = {
-  monday: {
-    en: 'Monday',
-    it: 'Lunedì',
-    'pt-BR': 'Segunda-feira',
-    es: 'Lunes',
-    ko: '월요일',
-    de: 'Montag',
-    fr: 'Lundi',
-  },
-  tuesday: {
-    en: 'Tuesday',
-    it: 'Martedì',
-    'pt-BR': 'Terça-feira',
-    es: 'Martes',
-    ko: '화요일',
-    de: 'Dienstag',
-    fr: 'Mardi',
-  },
-  wednesday: {
-    en: 'Wednesday',
-    it: 'Mercoledì',
-    'pt-BR': 'Quarta-feira',
-    es: 'Miércoles',
-    ko: '수요일',
-    de: 'Mittwoch',
-    fr: 'Mercredi',
-  },
-  thursday: {
-    en: 'Thursday',
-    it: 'Giovedì',
-    'pt-BR': 'Quinta-feira',
-    es: 'Jueves',
-    ko: '목요일',
-    de: 'Donnerstag',
-    fr: 'Jeudi',
-  },
-  friday: {
-    en: 'Friday',
-    it: 'Venerdì',
-    'pt-BR': 'Sexta-feira',
-    es: 'Viernes',
-    ko: '금요일',
-    de: 'Freitag',
-    fr: 'Vendredi',
-  },
-  saturday: {
-    en: 'Saturday',
-    it: 'Sabato',
-    'pt-BR': 'Sábado',
-    es: 'Sábado',
-    ko: '토요일',
-    de: 'Samstag',
-    fr: 'Samedi',
-  },
-  sunday: {
-    en: 'Sunday',
-    it: 'Domenica',
-    'pt-BR': 'Domingo',
-    es: 'Domingo',
-    ko: '일요일',
-    de: 'Sonntag',
-    fr: 'Dimanche',
-  },
-};
-
 interface ScheduleSnapshot {
   runDays?: RunDays;
   longRunDay?: LongRunDay;
@@ -186,15 +122,6 @@ interface ScheduleSnapshot {
   subTMode?: SubTMode;
 }
 
-const SHORT_DAY_KEYS: TranslationKey[] = [
-  'day.mon',
-  'day.tue',
-  'day.wed',
-  'day.thu',
-  'day.fri',
-  'day.sat',
-  'day.sun',
-];
 interface ShareStatus {
   message: string;
   tone: 'success' | 'error';
@@ -833,7 +760,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
             : `${s.reps}×${s.repDurationMin}'`;
         return {
-          dayShort: t(SHORT_DAY_KEYS[idx]),
+          dayShort: getShortDayLabels(locale)[idx],
           label,
           kind: s.kind,
         };
@@ -1134,7 +1061,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     };
   })();
 
-  const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
+  const dayLabel = (day: string) => getDayLabel(day, locale);
 
   const paceForSession = (session: DaySession): string | null => {
     if (session.kind === 'rest') return null;
@@ -2746,8 +2673,7 @@ function TaperTable({
   const easyLabel = fmtTarget(ranges.easy);
   const adapted = adaptTaperPlan(plan, weekly, scheduleOptions);
   const displayIndices = getDisplayDayIndices(weekStart);
-  const taperDayLabel = (day: string) =>
-    DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
+  const taperDayLabel = (day: string) => getDayLabel(day, locale);
 
   const descFor = (d: import('../../lib/tapering').AdaptedTaperDay): string => {
     switch (d.resolvedKind) {

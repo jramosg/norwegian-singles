@@ -4,6 +4,7 @@ import Recommendations from './Recommendations.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
+import { getShortDayLabels } from '../i18n/ui';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
 import { getPlanByHours, type DaySession } from '../lib/training-plans';
@@ -220,15 +221,7 @@ const labels = {
   },
 }[locale];
 
-const dayLabels = {
-  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-  it: ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'],
-  'pt-BR': ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
-  es: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
-  ko: ['월', '화', '수', '목', '금', '토', '일'],
-  de: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
-  fr: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-}[locale];
+const dayLabels = getShortDayLabels(locale);
 
 const paceCards = [
   {
