@@ -4,7 +4,14 @@
  */
 
 import CalendarExport from './CalendarExport';
-import React, { useState, useEffect, useId, useRef } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useId,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
   SavedPlan,
@@ -177,6 +184,8 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
     fr: 'Dimanche',
   },
 };
+
+const subscribeNoop = () => () => {};
 
 interface ScheduleSnapshot {
   runDays?: RunDays;
@@ -498,6 +507,64 @@ const RECOVERY_COPY: Record<
   },
 };
 
+interface ResolvedClientPlan {
+  plan: SavedPlan | null;
+  urlSucceeded: boolean;
+  urlFailed: boolean;
+  droppedInvalidMarathonParam: boolean;
+  recoveryReason: RecoveryReason | null;
+}
+
+function resolveClientPlan(): ResolvedClientPlan {
+  // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
+  // back to the locally cached plan.
+  const params = new URLSearchParams(window.location.search);
+  const hasPlanParams = PLAN_QUERY_KEYS.some((key) => params.has(key));
+  const fromUrl = decodePlanInput(params);
+
+  let saved: SavedPlan | null = null;
+  let urlSucceeded = false;
+  let urlFailed = hasPlanParams && !fromUrl;
+  let droppedInvalidMarathonParam = false;
+
+  if (fromUrl) {
+    try {
+      saved = createPlan(fromUrl);
+      urlSucceeded = true;
+      droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
+    } catch {
+      saved = null;
+      urlFailed = true;
+    }
+  }
+
+  let storageReason: 'corrupt-storage' | null = null;
+  if (!saved) {
+    const loaded = loadPlanWithStatus();
+    saved = loaded.plan;
+    storageReason = loaded.reason;
+  }
+
+  let recoveryReason: RecoveryReason | null = null;
+  if (saved) {
+    if (urlFailed) {
+      recoveryReason = 'invalid-link-fallback';
+    }
+  } else if (urlFailed) {
+    recoveryReason = 'invalid-link';
+  } else if (storageReason === 'corrupt-storage') {
+    recoveryReason = 'corrupt-storage';
+  }
+
+  return {
+    plan: saved,
+    urlSucceeded,
+    urlFailed,
+    droppedInvalidMarathonParam,
+    recoveryReason,
+  };
+}
+
 export interface WeeklySummaryBarProps {
   locale: Locale;
   subTPct: number;
@@ -564,14 +631,30 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
-  const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
-  const [unit, setUnit] = useState<'km' | 'mile'>(
-    initialPlan?.input.unit ?? 'km',
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
   );
+  const initialState = useMemo(
+    () => (hydrated && !initialPlan ? resolveClientPlan() : null),
+    [hydrated, initialPlan],
+  );
+  const [planOverride, setPlan] = useState<SavedPlan | null>(null);
+  const plan = planOverride ?? initialPlan ?? initialState?.plan ?? null;
+  const loading = !hydrated && !initialPlan;
+  const [recoveryOverride, setRecoveryReason] = useState<
+    RecoveryReason | null | undefined
+  >(undefined);
+  const recoveryReason =
+    recoveryOverride !== undefined
+      ? recoveryOverride
+      : (initialState?.recoveryReason ?? null);
+  const [unitOverride, setUnit] = useState<'km' | 'mile' | null>(null);
+  const unit = unitOverride ?? plan?.input.unit ?? 'km';
   const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
     'week',
   );
-  const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
@@ -590,9 +673,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     >
   >({});
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
-  const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
-    null,
-  );
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
 
@@ -631,60 +711,30 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   }, [swapSourceDay]);
 
   useEffect(() => {
-    // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
-    // back to the locally cached plan.
-    const params = new URLSearchParams(window.location.search);
-    const hasPlanParams = PLAN_QUERY_KEYS.some((key) => params.has(key));
-    const fromUrl = decodePlanInput(params);
-
-    let saved: SavedPlan | null = null;
-    let urlSucceeded = false;
-    let urlFailed = hasPlanParams && !fromUrl;
-    let droppedInvalidMarathonParam = false;
-
-    if (fromUrl) {
-      try {
-        saved = createPlan(fromUrl);
-        if (!isTrueLabsPreview()) savePlan(saved);
-        urlSucceeded = true;
-        droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
-      } catch {
-        saved = null;
-        urlFailed = true;
-      }
-    }
-
-    let storageReason: 'corrupt-storage' | null = null;
-    if (!saved) {
-      const loaded = loadPlanWithStatus();
-      saved = loaded.plan;
-      storageReason = loaded.reason;
-    }
+    if (!initialState) return;
+    const {
+      plan: saved,
+      urlSucceeded,
+      urlFailed,
+      droppedInvalidMarathonParam,
+    } = initialState;
 
     if (saved) {
-      setPlan(saved);
-      setUnit(saved.input.unit);
+      if (urlSucceeded && !isTrueLabsPreview()) {
+        savePlan(saved);
+      }
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
       syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
-      if (urlFailed) {
-        setRecoveryReason('invalid-link-fallback');
-      }
-    } else {
-      if (urlFailed) {
-        window.history.replaceState(
-          null,
-          '',
-          window.location.pathname + window.location.hash,
-        );
-        setRecoveryReason('invalid-link');
-      } else if (storageReason === 'corrupt-storage') {
-        setRecoveryReason('corrupt-storage');
-      }
+    } else if (urlFailed) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.hash,
+      );
     }
-    setLoading(false);
-  }, []);
+  }, [initialState]);
 
   const syncPlanInput = (nextInput: SavedPlan['input']) => {
     if (!plan) return;
@@ -2850,8 +2900,9 @@ function mbSessionLabel(
   day: MarathonBuildDay,
   unit: 'km' | 'mile',
   locale: Locale,
+  t: ReturnType<typeof useTranslations>,
 ): string {
-  if (day.kind === 'rest') return useTranslations(locale)('session.rest');
+  if (day.kind === 'rest') return t('session.rest');
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
@@ -2875,8 +2926,8 @@ function mbSessionDetail(
   unitLabel: string,
   displayMode: DisplayMode,
   locale: Locale,
+  t: ReturnType<typeof useTranslations>,
 ): React.ReactNode {
-  const t = useTranslations(locale);
   const ranges = getTrainingPaceRanges(paces);
   const fmtTarget = (range: PaceRange) =>
     displayMode === 'treadmill'
@@ -3299,7 +3350,7 @@ function MarathonBuildTab({
                         style={{ background: mbSessionColor(day) }}
                       />
                       <span className="mb-strip-label">
-                        {mbSessionLabel(day, unit, locale)}
+                        {mbSessionLabel(day, unit, locale, t)}
                       </span>
                     </div>
                   );
@@ -3337,6 +3388,7 @@ function MarathonBuildTab({
                           unitLabel,
                           displayMode,
                           locale,
+                          t,
                         )}
                       </div>
                     </div>

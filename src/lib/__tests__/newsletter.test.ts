@@ -479,7 +479,7 @@ describe('nginx newsletter proxy configuration', () => {
     expect(nginxConf).toContain('limit_req zone=newsletter_subscribe');
     expect(nginxConf).toContain('limit_req_status 429;');
     const proxyBlock = nginxConf.match(
-      /location = \/api\/newsletter\/subscribe \{[\s\S]*?\n    \}/,
+      /location = \/api\/newsletter\/subscribe \{[\s\S]*?\n {4}\}/,
     )?.[0];
     expect(proxyBlock).toBeDefined();
     expect(proxyBlock).toContain('include /etc/nginx/security-headers.conf;');

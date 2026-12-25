@@ -48,6 +48,9 @@ jobs:
       - name: Run format:check
         run: pnpm run format:check
 
+      - name: Run lint
+        run: pnpm run lint
+
       - name: Run check
         run: pnpm run check
 

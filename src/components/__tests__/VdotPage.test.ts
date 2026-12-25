@@ -48,7 +48,7 @@ function createMockElement() {
     scrollTop: 0,
     getBoundingClientRect: vi.fn(() => ({ top: 0 })),
     scrollIntoView: vi.fn(),
-    querySelector: vi.fn((_selector: string): unknown => null),
+    querySelector: vi.fn<(selector: string) => unknown>(() => null),
     getAttribute(name: string) {
       return attributes.get(name) ?? null;
     },

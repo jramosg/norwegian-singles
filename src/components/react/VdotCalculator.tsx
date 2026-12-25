@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
 import { convertPaceString, formatTimeInput } from '../../lib/paces';
@@ -37,6 +44,50 @@ interface Props {
 }
 
 const METERS_PER_MILE = 1609.344;
+const subscribeNoop = () => () => {};
+
+interface VdotFormEdits {
+  mode?: VdotInputMode;
+  distance?: RaceDistance;
+  customDistance?: string;
+  customUnit?: Unit;
+  time?: string;
+  paceInput?: string;
+  vdotInput?: string;
+  unit?: Unit;
+}
+
+function computeCurrentReport(params: {
+  mode: VdotInputMode;
+  distance: RaceDistance;
+  time: string;
+  paceInput: string;
+  vdotInput: string;
+  unit: Unit;
+  customDistance: string;
+  customUnit: Unit;
+}) {
+  const parsedCustom = parseCustomDistance(params.customDistance);
+  if (params.mode === 'vdot') {
+    const parsed = parseVdotInput(params.vdotInput);
+    return parsed !== null ? computeVdotReportFromVdot(parsed) : null;
+  }
+  if (params.mode === 'pace') {
+    return computeVdotReportFromPace(
+      params.distance,
+      params.paceInput,
+      params.unit,
+      parsedCustom,
+      params.customUnit,
+    );
+  }
+  return computeVdotReportFromTime(
+    params.distance,
+    params.time,
+    parsedCustom,
+    params.customUnit,
+  );
+}
 
 export const VDOT_CALCULATE_DEBOUNCE_MS = 600;
 
@@ -72,47 +123,45 @@ export default function VdotCalculator({
   defaultTime = '20:00',
 }: Props) {
   const id = useId();
-  const [mode, setMode] = useState<VdotInputMode>('time');
-  const [distance, setDistance] = useState<RaceDistance>(defaultDistance);
-  const [customDistance, setCustomDistance] = useState('8');
-  const [customUnit, setCustomUnit] = useState<Unit>('km');
-  const [time, setTime] = useState(defaultTime);
-  const [paceInput, setPaceInput] = useState('4:00');
-  const [vdotInput, setVdotInput] = useState('49.8');
-  const [unit, setUnit] = useState<Unit>('km');
-  const [pacesTab, setPacesTab] = useState<'paces' | 'splits'>('paces');
-  const [expandedDistance, setExpandedDistance] = useState<VdotDistance | null>(
-    defaultDistance,
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
   );
+  const decodedFromUrl = useMemo(
+    () =>
+      hydrated
+        ? decodeVdotQuery(new URLSearchParams(window.location.search))
+        : null,
+    [hydrated],
+  );
+  const [edits, setEdits] = useState<VdotFormEdits>({});
+  const mode = edits.mode ?? decodedFromUrl?.mode ?? 'time';
+  const distance =
+    edits.distance ?? decodedFromUrl?.distance ?? defaultDistance;
+  const customDistance =
+    edits.customDistance ?? (decodedFromUrl?.customDistance || '8');
+  const customUnit = edits.customUnit ?? decodedFromUrl?.customUnit ?? 'km';
+  const time = edits.time ?? decodedFromUrl?.time ?? defaultTime;
+  const paceInput = edits.paceInput ?? decodedFromUrl?.pace ?? '4:00';
+  const vdotInput = edits.vdotInput ?? decodedFromUrl?.vdot ?? '49.8';
+  const unit = edits.unit ?? decodedFromUrl?.unit ?? 'km';
+  const userEdited = Object.keys(edits).length > 0 || decodedFromUrl !== null;
+
+  const [pacesTab, setPacesTab] = useState<'paces' | 'splits'>('paces');
+  const [expandedDistanceOverride, setExpandedDistanceOverride] = useState<
+    VdotDistance | null | undefined
+  >(undefined);
+  const expandedDistance =
+    expandedDistanceOverride !== undefined
+      ? expandedDistanceOverride
+      : decodedFromUrl && decodedFromUrl.distance !== 'custom'
+        ? decodedFromUrl.distance
+        : defaultDistance;
   const [copied, setCopied] = useState(false);
 
-  const hasHydrated = useRef(false);
-  const userEdited = useRef(false);
   const hasInteracted = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Hydrate calculator state from URL query params on mount (SSR-safe).
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const decoded = decodeVdotQuery(
-      new URLSearchParams(window.location.search),
-    );
-    if (decoded) {
-      setMode(decoded.mode);
-      setDistance(decoded.distance);
-      if (decoded.customDistance) setCustomDistance(decoded.customDistance);
-      setCustomUnit(decoded.customUnit);
-      setTime(decoded.time);
-      setPaceInput(decoded.pace);
-      setVdotInput(decoded.vdot);
-      setUnit(decoded.unit);
-      if (decoded.distance !== 'custom') {
-        setExpandedDistance(decoded.distance);
-      }
-      userEdited.current = true;
-    }
-    hasHydrated.current = true;
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -126,45 +175,64 @@ export default function VdotCalculator({
     [distance, parsedCustom, customUnit],
   );
 
-  const report = useMemo(() => {
-    if (mode === 'vdot') {
-      const parsed = parseVdotInput(vdotInput);
-      return parsed !== null ? computeVdotReportFromVdot(parsed) : null;
-    }
-    if (mode === 'pace') {
-      return computeVdotReportFromPace(
+  const report = useMemo(
+    () =>
+      computeCurrentReport({
+        mode,
         distance,
+        time,
         paceInput,
+        vdotInput,
         unit,
-        parsedCustom,
+        customDistance,
         customUnit,
-      );
-    }
-    return computeVdotReportFromTime(distance, time, parsedCustom, customUnit);
-  }, [
-    mode,
-    distance,
-    time,
-    paceInput,
-    vdotInput,
-    unit,
-    parsedCustom,
-    customUnit,
-  ]);
+      }),
+    [
+      mode,
+      distance,
+      time,
+      paceInput,
+      vdotInput,
+      unit,
+      customDistance,
+      customUnit,
+    ],
+  );
+
+  const defaultReport = useMemo(
+    () =>
+      computeVdotReportFromTime(defaultDistance, defaultTime, undefined, 'km'),
+    [defaultDistance, defaultTime],
+  );
 
   // Keep the last valid result on screen while the visitor is mid-typing.
-  const lastValid = useRef(report);
-  if (report) lastValid.current = report;
-  const shown = report ?? lastValid.current;
+  const [lastValid, setLastValid] = useState<typeof report>(null);
+  const shown = report ?? lastValid ?? defaultReport;
+
+  const applyEdits = (patch: VdotFormEdits, markInteracted = true) => {
+    if (markInteracted) {
+      hasInteracted.current = true;
+    }
+    const nextState = {
+      mode: patch.mode ?? mode,
+      distance: patch.distance ?? distance,
+      customDistance: patch.customDistance ?? customDistance,
+      customUnit: patch.customUnit ?? customUnit,
+      time: patch.time ?? time,
+      paceInput: patch.paceInput ?? paceInput,
+      vdotInput: patch.vdotInput ?? vdotInput,
+      unit: patch.unit ?? unit,
+    };
+    setEdits((prev) => ({ ...prev, ...patch }));
+    const nextReport = computeCurrentReport(nextState);
+    if (nextReport) {
+      setLastValid(nextReport);
+    }
+  };
 
   // Sync valid edits back to the URL query string without creating history spam.
   useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      !hasHydrated.current ||
-      !userEdited.current ||
-      !report
-    ) {
+    if (typeof window === 'undefined' || !hydrated || !userEdited || !report) {
       return;
     }
     const query = encodeVdotQuery({
@@ -183,6 +251,8 @@ export default function VdotCalculator({
       window.history.replaceState(null, '', nextUrl);
     }
   }, [
+    hydrated,
+    userEdited,
     report,
     mode,
     distance,
@@ -222,48 +292,45 @@ export default function VdotCalculator({
 
   const handleModeChange = (nextMode: VdotInputMode) => {
     if (nextMode === mode) return;
-    userEdited.current = true;
-    hasInteracted.current = true;
+    const patch: VdotFormEdits = { mode: nextMode };
     if (shown) {
       const targetMeters = resolvedMeters ?? DISTANCE_METERS['5K'];
       if (nextMode === 'vdot') {
-        setVdotInput(shown.vdot.toFixed(1));
+        patch.vdotInput = shown.vdot.toFixed(1);
       } else if (nextMode === 'pace') {
         const predictedSeconds = calculateTimeFromVDOT(
           shown.vdot,
           targetMeters,
         );
-        setPaceInput(
-          formatPace(predictedSeconds / (targetMeters / 1000), unit),
+        patch.paceInput = formatPace(
+          predictedSeconds / (targetMeters / 1000),
+          unit,
         );
       } else if (nextMode === 'time') {
         const predictedSeconds = calculateTimeFromVDOT(
           shown.vdot,
           targetMeters,
         );
-        setTime(formatTime(predictedSeconds));
+        patch.time = formatTime(predictedSeconds);
       }
     }
-    setMode(nextMode);
+    applyEdits(patch);
   };
 
   const handleDistanceChange = (nextDistance: RaceDistance) => {
-    userEdited.current = true;
-    hasInteracted.current = true;
-    setDistance(nextDistance);
+    applyEdits({ distance: nextDistance });
     if (nextDistance !== 'custom') {
-      setExpandedDistance(nextDistance);
+      setExpandedDistanceOverride(nextDistance);
     }
   };
 
   const handleUnitChange = (nextUnit: Unit) => {
     if (nextUnit === unit) return;
-    userEdited.current = true;
-    hasInteracted.current = true;
+    const patch: VdotFormEdits = { unit: nextUnit };
     if (mode === 'pace') {
-      setPaceInput(convertVdotPaceInput(paceInput, mode, unit, nextUnit));
+      patch.paceInput = convertVdotPaceInput(paceInput, mode, unit, nextUnit);
     }
-    setUnit(nextUnit);
+    applyEdits(patch);
   };
 
   const handleCopyLink = async () => {
@@ -479,9 +546,9 @@ export default function VdotCalculator({
                 aria-invalid={showError}
                 aria-describedby={`${id}-hint`}
                 onChange={(e) => {
-                  userEdited.current = true;
-                  hasInteracted.current = true;
-                  setVdotInput(e.target.value.replace(/[^\d.,]/g, ''));
+                  applyEdits({
+                    vdotInput: e.target.value.replace(/[^\d.,]/g, ''),
+                  });
                 }}
               />
             </div>
@@ -528,9 +595,9 @@ export default function VdotCalculator({
                     aria-invalid={showError && !invalidCustom}
                     aria-describedby={`${id}-hint`}
                     onChange={(e) => {
-                      userEdited.current = true;
-                      hasInteracted.current = true;
-                      setTime(formatTimeInput(e.target.value, true));
+                      applyEdits({
+                        time: formatTimeInput(e.target.value, true),
+                      });
                     }}
                   />
                 </div>
@@ -549,9 +616,9 @@ export default function VdotCalculator({
                     aria-invalid={showError && !invalidCustom}
                     aria-describedby={`${id}-hint`}
                     onChange={(e) => {
-                      userEdited.current = true;
-                      hasInteracted.current = true;
-                      setPaceInput(formatTimeInput(e.target.value, false));
+                      applyEdits({
+                        paceInput: formatTimeInput(e.target.value, false),
+                      });
                     }}
                   />
                 </div>
@@ -578,9 +645,14 @@ export default function VdotCalculator({
                       aria-invalid={invalidCustom}
                       aria-describedby={`${id}-hint`}
                       onChange={(e) => {
-                        userEdited.current = true;
-                        setCustomDistance(
-                          e.target.value.replace(/[^\d.,]/g, ''),
+                        applyEdits(
+                          {
+                            customDistance: e.target.value.replace(
+                              /[^\d.,]/g,
+                              '',
+                            ),
+                          },
+                          false,
                         );
                       }}
                     />
@@ -596,8 +668,7 @@ export default function VdotCalculator({
                           className={`vc-segmented-btn ${customUnit === u ? 'is-active' : ''}`}
                           aria-pressed={customUnit === u}
                           onClick={() => {
-                            userEdited.current = true;
-                            setCustomUnit(u);
+                            applyEdits({ customUnit: u }, false);
                           }}
                         >
                           {u === 'km' ? 'km' : 'mi'}
@@ -794,7 +865,7 @@ export default function VdotCalculator({
                   aria-expanded={isExpanded}
                   aria-label={`${copy.distances[e.distance]} — ${isExpanded ? copy.hideSplits : copy.showSplits}`}
                   onClick={() =>
-                    setExpandedDistance(isExpanded ? null : e.distance)
+                    setExpandedDistanceOverride(isExpanded ? null : e.distance)
                   }
                 >
                   <span className="vc-equiv-name">
