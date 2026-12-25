@@ -115,11 +115,14 @@ function createRetestFixture(
     ...datasetOverrides,
   };
 
+  const supportCue = { hidden: true };
+
   const root = {
     dataset,
     querySelector(selector: string) {
       if (selector === 'form') return form;
       if (selector === '.retest-status') return status;
+      if (selector === '[data-retest-confirmed-support]') return supportCue;
       return null;
     },
   } as unknown as HTMLElement;
@@ -132,7 +135,7 @@ function createRetestFixture(
     expect(preventDefault).toHaveBeenCalledOnce();
   };
 
-  return { root, form, email, consent, button, status, submit };
+  return { root, form, email, consent, button, status, supportCue, submit };
 }
 
 afterEach(() => {
@@ -152,12 +155,20 @@ describe('newsletter helpers', () => {
     }
   });
 
-  it('defines localized submitError copy for all 7 locales', () => {
+  it('defines localized submitError and confirmedSupport copy for all 7 locales', () => {
     const locales = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'] as const;
     for (const locale of locales) {
       const reminder = engagementCopy[locale].reminder;
       expect(reminder.submitError.trim().length, locale).toBeGreaterThan(0);
       expect(reminder.submitError, locale).not.toBe(reminder.invalidEmail);
+      expect(reminder.confirmedSupport.trim().length, locale).toBeGreaterThan(
+        0,
+      );
+      if (locale !== 'en') {
+        expect(reminder.confirmedSupport, locale).not.toBe(
+          engagementCopy.en.reminder.confirmedSupport,
+        );
+      }
     }
   });
 
@@ -235,6 +246,38 @@ describe('resolvePlanUrl', () => {
       }),
     ).toBe(fallbackUrl);
   });
+
+  it('resolves data-live-preview-plan-link attribute on landing and SEO pages', () => {
+    expect(
+      resolvePlanUrl({
+        planUrlSelector: '[data-live-preview-plan-link]',
+        planUrl: '/en/plan?d=5K&rt=20%3A00&h=6&u=km',
+        fallbackUrl: 'https://norwegian-singles.app/en/',
+        origin,
+        querySelector: (selector) =>
+          selector === '[data-live-preview-plan-link]'
+            ? {
+                getAttribute: (name: string) =>
+                  name === 'data-live-preview-plan-link'
+                    ? '/en/plan?d=10K&rt=41%3A30&h=7&u=km'
+                    : null,
+              }
+            : null,
+      }),
+    ).toBe('https://norwegian-singles.app/en/plan?d=10K&rt=41%3A30&h=7&u=km');
+  });
+
+  it('falls back to static default planUrl when data-live-preview-plan-link is absent', () => {
+    expect(
+      resolvePlanUrl({
+        planUrlSelector: '[data-live-preview-plan-link]',
+        planUrl: '/en/plan?d=5K&rt=20%3A00&h=6&u=km',
+        fallbackUrl: 'https://norwegian-singles.app/en/',
+        origin,
+        querySelector: () => null,
+      }),
+    ).toBe('https://norwegian-singles.app/en/plan?d=5K&rt=20%3A00&h=6&u=km');
+  });
 });
 
 describe('bindRetestSignup', () => {
@@ -264,6 +307,7 @@ describe('bindRetestSignup', () => {
       options?.fetch ??
       vi.fn().mockResolvedValue(createJsonResponse({ success: true }));
     const sendBeaconMock = options?.sendBeacon ?? vi.fn().mockReturnValue(true);
+    const dispatchEventMock = vi.fn<(event: Event) => boolean>(() => true);
 
     vi.stubGlobal('window', {
       location: {
@@ -273,6 +317,7 @@ describe('bindRetestSignup', () => {
         origin: options?.origin ?? 'https://norwegian-singles.app',
         pathname: options?.pathname ?? '/en/plan',
       },
+      dispatchEvent: dispatchEventMock,
     });
     vi.stubGlobal('document', {
       querySelector: options?.querySelector ?? vi.fn().mockReturnValue(null),
@@ -280,7 +325,7 @@ describe('bindRetestSignup', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('navigator', { sendBeacon: sendBeaconMock });
 
-    return { fetchMock, sendBeaconMock };
+    return { fetchMock, sendBeaconMock, dispatchEventMock };
   }
 
   it('toggles aria-invalid on validation errors and clears on edit or valid submit', async () => {
@@ -509,6 +554,44 @@ describe('bindRetestSignup', () => {
     expect(body.get(NEWSLETTER.fields.planUrl)).toBe(
       'https://norwegian-singles.app/en/plan?d=5K&t=19:15&h=6&u=km',
     );
+  });
+
+  it('reveals post-confirmation Buy Me a Coffee cue and dispatches nsm:monetization-refresh on acceptance, and hides it on errors', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(createJsonResponse({ success: true }))
+      .mockResolvedValueOnce(createJsonResponse({ success: false }));
+    const { dispatchEventMock } = stubBrowser({ fetch: fetchMock });
+    const { email, consent, supportCue, submit } = createRetestFixture({
+      placement: 'homepage',
+      planUrl: '/en/plan?d=5K&rt=20%3A00&h=6&u=km',
+      planUrlSelector: '[data-live-preview-plan-link]',
+    });
+
+    expect(supportCue.hidden).toBe(true);
+
+    // Invalid email keeps cue hidden and does not dispatch refresh.
+    email.value = 'invalid';
+    await submit();
+    expect(supportCue.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
+
+    // Valid submission reveals cue and dispatches nsm:monetization-refresh.
+    email.value = 'runner@example.com';
+    consent.checked = true;
+    await submit();
+    expect(supportCue.hidden).toBe(false);
+    expect(dispatchEventMock).toHaveBeenCalledOnce();
+    expect(dispatchEventMock.mock.calls[0][0].type).toBe(
+      'nsm:monetization-refresh',
+    );
+
+    // Subsequent failed submission hides cue again and does not dispatch refresh.
+    email.value = 'runner2@example.com';
+    consent.checked = true;
+    await submit();
+    expect(supportCue.hidden).toBe(true);
+    expect(dispatchEventMock).toHaveBeenCalledOnce();
   });
 });
 

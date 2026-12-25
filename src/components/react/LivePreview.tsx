@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
+import { encodePlanInput } from '../../lib/plan-url';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import type { Locale, SubTMode, Unit, UserInput } from '../../types';
@@ -115,6 +116,24 @@ export default function LivePreview({
       ),
     [activeSubTMode, input, validHours],
   );
+  const livePlanHref = useMemo(() => {
+    const planInput: UserInput = livePreview.isSample
+      ? {
+          raceDistance: livePreview.effectiveRaceDistance,
+          raceTime: livePreview.effectiveRaceTime,
+          weeklyHours: livePreview.weeklyPlan.hours,
+          unit: livePreview.unit,
+          subTMode: activeSubTMode,
+        }
+      : {
+          ...input,
+          weeklyHours: validHours
+            ? input.weeklyHours
+            : livePreview.weeklyPlan.hours,
+          subTMode: activeSubTMode,
+        };
+    return `/${locale}/plan?${encodePlanInput(planInput)}`;
+  }, [activeSubTMode, input, livePreview, locale, validHours]);
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
   const displayUnitLabelId = useId();
@@ -649,6 +668,7 @@ export default function LivePreview({
           <button
             type="button"
             className="tf-output-cta-btn"
+            data-live-preview-plan-link={livePlanHref}
             disabled={submitting}
             onClick={handleOpenFullPlanClick}
           >
