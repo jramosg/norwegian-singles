@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { computeLivePreview } from '../live-preview';
 
@@ -236,4 +237,13 @@ it('computes live NSA sessions and VDOT zones from threshold pace in km and mile
     unit: 'km',
   });
   expect(invalidPreview.isSample).toBe(true);
+});
+
+it('does not statically import workout-export from live-preview.ts', () => {
+  const source = readFileSync(
+    new URL('../live-preview.ts', import.meta.url),
+    'utf8',
+  );
+  expect(source).not.toMatch(/from\s+['"][^'"]*workout-export['"]/);
+  expect(source).toMatch(/from\s+['"]\.\/distance-format['"]/);
 });
