@@ -3,6 +3,16 @@ import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
 import { convertPaceString, formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
+import {
+  appendReferralParam,
+  getSessionReferral,
+  parseReferralSource,
+  saveSessionReferral,
+  stripReferralParam,
+  type ReferralSource,
+} from '../../lib/referral';
+import { sharePlanLink } from '../../lib/share-card';
+import { loadPlan } from '../../lib/storage';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
 import {
   computeRaceSplits,
@@ -85,18 +95,51 @@ export default function VdotCalculator({
     defaultDistance,
   );
   const [copied, setCopied] = useState(false);
+  const [sharedVdotStrip, setSharedVdotStrip] = useState(false);
+  const [sessionReferral, setSessionReferral] = useState<ReferralSource | null>(
+    null,
+  );
 
   const hasHydrated = useRef(false);
   const userEdited = useRef(false);
   const hasInteracted = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const primaryInputRef = useRef<HTMLInputElement | null>(null);
 
   // Hydrate calculator state from URL query params on mount (SSR-safe).
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const decoded = decodeVdotQuery(
-      new URLSearchParams(window.location.search),
-    );
+    const params = new URLSearchParams(window.location.search);
+    const refSource = parseReferralSource(params.get('ref'));
+    const hasRefParam = params.has('ref');
+    const decoded = decodeVdotQuery(params);
+
+    if (refSource) {
+      saveSessionReferral(refSource);
+      setSessionReferral(refSource);
+      trackEvent('shared_link_arrival', {
+        locale,
+        source: refSource,
+        hasSavedPlan: Boolean(loadPlan()),
+      });
+      if (refSource === 'vdot-link') {
+        setSharedVdotStrip(true);
+      }
+    } else {
+      const existingSessionRef = getSessionReferral();
+      if (existingSessionRef) {
+        setSessionReferral(existingSessionRef);
+      }
+    }
+
+    if (hasRefParam) {
+      window.history.replaceState(
+        null,
+        '',
+        stripReferralParam(window.location.href),
+      );
+    }
+
     if (decoded) {
       setMode(decoded.mode);
       setDistance(decoded.distance);
@@ -112,7 +155,7 @@ export default function VdotCalculator({
       userEdited.current = true;
     }
     hasHydrated.current = true;
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     return () => {
@@ -278,7 +321,8 @@ export default function VdotCalculator({
       vdot: vdotInput,
       unit,
     });
-    const shareUrl = `${window.location.origin}${window.location.pathname}?${query}`;
+    const cleanUrl = `${window.location.origin}${window.location.pathname}?${query}`;
+    const shareUrl = appendReferralParam(cleanUrl, 'vdot-link');
     if (report) {
       window.history.replaceState(
         null,
@@ -288,24 +332,15 @@ export default function VdotCalculator({
     }
 
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-      } else {
-        const input = document.createElement('textarea');
-        input.value = shareUrl;
-        input.setAttribute('readonly', '');
-        input.style.position = 'absolute';
-        input.style.left = '-9999px';
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-      }
+      const method = await sharePlanLink(shareUrl);
+      if (method === 'cancelled') return;
+      trackEvent('vdot_share', { locale, method });
+      if (method === 'native') return;
       setCopied(true);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Ignore clipboard permission failures gracefully.
+      // Ignore share/clipboard permission failures gracefully.
     }
   };
 
@@ -317,9 +352,10 @@ export default function VdotCalculator({
     const fiveKFallback =
       shown?.equivalents.find((e) => e.distance === '5K')?.seconds ?? 1200;
 
+    let baseHref: string;
     if (mode === 'time' && report) {
       const seconds = parseRaceTime(time);
-      return `/${locale}/plan?${encodePlanInput({
+      baseHref = `/${locale}/plan?${encodePlanInput({
         raceDistance: distance,
         raceTime: seconds ? formatTime(seconds) : defaultTime,
         ...(distance === 'custom' && parsedCustom
@@ -328,15 +364,13 @@ export default function VdotCalculator({
         weeklyHours: 6,
         unit,
       })}`;
-    }
-
-    if (mode === 'pace' && report && resolvedMeters) {
+    } else if (mode === 'pace' && report && resolvedMeters) {
       const secondsPerUnit = parsePaceTime(paceInput);
       const unitMeters = unit === 'mile' ? METERS_PER_MILE : 1000;
       const totalSeconds = secondsPerUnit
         ? (resolvedMeters / unitMeters) * secondsPerUnit
         : fiveKFallback;
-      return `/${locale}/plan?${encodePlanInput({
+      baseHref = `/${locale}/plan?${encodePlanInput({
         raceDistance: distance,
         raceTime: formatTime(totalSeconds),
         ...(distance === 'custom' && parsedCustom
@@ -345,14 +379,18 @@ export default function VdotCalculator({
         weeklyHours: 6,
         unit,
       })}`;
+    } else {
+      baseHref = `/${locale}/plan?${encodePlanInput({
+        raceDistance: '5K',
+        raceTime: formatTime(fiveKFallback),
+        weeklyHours: 6,
+        unit,
+      })}`;
     }
 
-    return `/${locale}/plan?${encodePlanInput({
-      raceDistance: '5K',
-      raceTime: formatTime(fiveKFallback),
-      weeklyHours: 6,
-      unit,
-    })}`;
+    return sessionReferral
+      ? appendReferralParam(baseHref, sessionReferral)
+      : baseHref;
   }, [
     shown,
     mode,
@@ -366,6 +404,7 @@ export default function VdotCalculator({
     resolvedMeters,
     paceInput,
     locale,
+    sessionReferral,
   ]);
 
   useEffect(() => {
@@ -442,6 +481,46 @@ export default function VdotCalculator({
 
   return (
     <div className="vc">
+      {sharedVdotStrip && (
+        <aside
+          className="vc-shared-strip"
+          aria-label={copy.sharedStripRegionLabel}
+          data-vdot-shared-strip
+        >
+          <div className="vc-shared-strip-copy">
+            <strong className="vc-shared-strip-title">
+              {copy.sharedStripTitle}
+            </strong>
+            <span className="vc-shared-strip-body">{copy.sharedStripBody}</span>
+          </div>
+          <div className="vc-shared-strip-actions">
+            <button
+              type="button"
+              className="vc-shared-strip-btn vc-shared-strip-btn--primary"
+              onClick={() => {
+                primaryInputRef.current?.focus();
+                primaryInputRef.current?.select();
+              }}
+            >
+              {copy.sharedStripEnterOwn}
+            </button>
+            <a
+              className="vc-shared-strip-btn vc-shared-strip-btn--secondary"
+              href={planHref}
+              onClick={() =>
+                trackEvent('vdot_plan_click', {
+                  locale,
+                  raceDistance: distance,
+                  unit,
+                  placement: 'vdot-shared-strip',
+                })
+              }
+            >
+              {copy.ctaButton}
+            </a>
+          </div>
+        </aside>
+      )}
       <form className="vc-input" onSubmit={(e) => e.preventDefault()}>
         <h2 className="vc-input-title">{copy.calcTitle}</h2>
         <div
@@ -470,6 +549,7 @@ export default function VdotCalculator({
                 {copy.vdotInput}
               </label>
               <input
+                ref={primaryInputRef}
                 id={`${id}-vdot`}
                 className="form-input vc-time"
                 inputMode="decimal"
@@ -519,6 +599,7 @@ export default function VdotCalculator({
                     {copy.time}
                   </label>
                   <input
+                    ref={primaryInputRef}
                     id={`${id}-time`}
                     className="form-input vc-time"
                     inputMode="numeric"
@@ -540,6 +621,7 @@ export default function VdotCalculator({
                     {copy.pace} ({unitLabel})
                   </label>
                   <input
+                    ref={primaryInputRef}
                     id={`${id}-pace`}
                     className="form-input vc-time"
                     inputMode="numeric"
@@ -835,7 +917,7 @@ export default function VdotCalculator({
                     className="vc-race-splits"
                     role="region"
                     tabIndex={0}
-                    aria-label={`${copy.distances[e.distance]} — ${copy.raceSplitsLabel}`}
+                    aria-label={`${copy.distances[e.distance]} - ${copy.raceSplitsLabel}`}
                   >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">

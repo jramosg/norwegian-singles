@@ -14,6 +14,9 @@ export type AnalyticsEvent =
   | 'vdot_calculate'
   | 'vdot_chart_expand'
   | 'vdot_plan_click'
+  | 'vdot_share'
+  | 'shared_link_arrival'
+  | 'shared_plan_action'
   | 'affiliate_click'
   | 'support_click'
   | 'truelabs_click';
@@ -46,6 +49,9 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['vdot_calculate', ['raceDistance', 'unit', 'vdot']],
   ['vdot_chart_expand', ['unit']],
   ['vdot_plan_click', ['raceDistance', 'unit', 'placement']],
+  ['vdot_share', ['method']],
+  ['shared_link_arrival', ['source', 'hasSavedPlan']],
+  ['shared_plan_action', ['action', 'source']],
 ]);
 
 export const MONETIZATION_IMPRESSION_THRESHOLDS = [

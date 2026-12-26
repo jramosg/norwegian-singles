@@ -46,7 +46,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(enHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} - ${vdotCopy.en.raceSplitsLabel}">`,
     );
 
     const esHtml = renderToStaticMarkup(
@@ -59,7 +59,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(esHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} - ${vdotCopy.es.raceSplitsLabel}">`,
     );
   });
 
@@ -75,15 +75,38 @@ describe('VdotCalculator', () => {
     );
   });
 
-  it('provides non-empty localized raceSplitsLabel across all 7 locales', () => {
+  it('provides non-empty localized raceSplitsLabel and shared strip copy across all 7 locales', () => {
     const english = vdotCopy.en.raceSplitsLabel;
     expect(english.trim()).not.toBe('');
 
     for (const locale of locales) {
-      const value = vdotCopy[locale].raceSplitsLabel;
+      const copy = vdotCopy[locale];
+      const value = copy.raceSplitsLabel;
       expect(value.trim(), `${locale}.raceSplitsLabel`).not.toBe('');
+      expect(
+        copy.sharedStripTitle.trim(),
+        `${locale}.sharedStripTitle`,
+      ).not.toBe('');
+      expect(copy.sharedStripBody.trim(), `${locale}.sharedStripBody`).not.toBe(
+        '',
+      );
+      expect(
+        copy.sharedStripEnterOwn.trim(),
+        `${locale}.sharedStripEnterOwn`,
+      ).not.toBe('');
+      expect(
+        copy.sharedStripRegionLabel.trim(),
+        `${locale}.sharedStripRegionLabel`,
+      ).not.toBe('');
       if (locale !== 'en') {
         expect(value, `${locale}.raceSplitsLabel`).not.toBe(english);
+        expect(copy.sharedStripTitle, `${locale}.sharedStripTitle`).not.toBe(
+          vdotCopy.en.sharedStripTitle,
+        );
+        expect(
+          copy.sharedStripEnterOwn,
+          `${locale}.sharedStripEnterOwn`,
+        ).not.toBe(vdotCopy.en.sharedStripEnterOwn);
       }
     }
   });

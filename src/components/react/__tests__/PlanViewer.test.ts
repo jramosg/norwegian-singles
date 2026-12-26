@@ -9,7 +9,11 @@ import {
   formatVolumePercent,
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
-import PlanViewer, { WeeklySummaryBar } from '../PlanViewer';
+import PlanViewer, {
+  SHARED_PREVIEW_COPY,
+  SharedPreviewBanner,
+  WeeklySummaryBar,
+} from '../PlanViewer';
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
 
@@ -105,5 +109,54 @@ describe('PlanViewer summary bar', () => {
       'class="pv-summary-bar-subt" aria-hidden="true" style="flex:100 1 0%"',
     );
     expect(html).not.toContain('pv-summary-bar-easy');
+  });
+});
+
+describe('PlanViewer SharedPreviewBanner', () => {
+  it.each(ALL_LOCALES)(
+    'renders localized preview banner with both actions when a saved plan exists for %s',
+    (locale) => {
+      const copy = SHARED_PREVIEW_COPY[locale];
+      const html = renderToStaticMarkup(
+        createElement(SharedPreviewBanner, {
+          locale,
+          hasSavedPlan: true,
+          onPersonalize: () => {},
+          onRestoreSaved: () => {},
+        }),
+      );
+
+      const decodedHtml = html.replaceAll('&#x27;', "'");
+      expect(decodedHtml).toContain('data-shared-preview-banner');
+      expect(decodedHtml).toContain(copy.title);
+      expect(decodedHtml).toContain(copy.bodyWithSaved);
+      expect(decodedHtml).toContain(copy.personalizeCta);
+      expect(decodedHtml).toContain(copy.keepSavedCta);
+      expect(decodedHtml).toContain('data-shared-personalize');
+      expect(decodedHtml).toContain('data-shared-restore');
+      if (locale !== 'en') {
+        expect(copy.title).not.toBe(SHARED_PREVIEW_COPY.en.title);
+        expect(copy.personalizeCta).not.toBe(
+          SHARED_PREVIEW_COPY.en.personalizeCta,
+        );
+        expect(copy.keepSavedCta).not.toBe(SHARED_PREVIEW_COPY.en.keepSavedCta);
+      }
+    },
+  );
+
+  it('omits the restore button when no saved plan exists', () => {
+    const html = renderToStaticMarkup(
+      createElement(SharedPreviewBanner, {
+        locale: 'en',
+        hasSavedPlan: false,
+        onPersonalize: () => {},
+      }),
+    );
+
+    expect(html).toContain(SHARED_PREVIEW_COPY.en.title);
+    expect(html).toContain(SHARED_PREVIEW_COPY.en.bodyNew);
+    expect(html).toContain(SHARED_PREVIEW_COPY.en.personalizeCta);
+    expect(html).not.toContain(SHARED_PREVIEW_COPY.en.keepSavedCta);
+    expect(html).not.toContain('data-shared-restore');
   });
 });

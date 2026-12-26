@@ -28,6 +28,10 @@ export interface VdotCopy {
   unit: string;
   copyLink: string;
   linkCopied: string;
+  sharedStripRegionLabel: string;
+  sharedStripTitle: string;
+  sharedStripBody: string;
+  sharedStripEnterOwn: string;
   vdotLabel: string;
   vdotNote: string;
   invalidTime: string;
@@ -117,6 +121,11 @@ const en: VdotCopy = {
   unit: 'Pace unit',
   copyLink: 'Copy link',
   linkCopied: 'Link copied',
+  sharedStripRegionLabel: 'Shared VDOT notice',
+  sharedStripTitle: 'Viewing a shared VDOT result',
+  sharedStripBody:
+    'Enter your own race time below or build a personalized training plan.',
+  sharedStripEnterOwn: 'Enter my race time',
   vdotLabel: 'Your VDOT',
   vdotNote:
     'A fitness score from one race. Higher means faster at every distance.',
@@ -259,6 +268,11 @@ const es: VdotCopy = {
   unit: 'Unidad de ritmo',
   copyLink: 'Copiar enlace',
   linkCopied: 'Enlace copiado',
+  sharedStripRegionLabel: 'Aviso de VDOT compartido',
+  sharedStripTitle: 'Viendo un resultado VDOT compartido',
+  sharedStripBody:
+    'Introduce tu propio tiempo de carrera abajo o crea un plan personalizado.',
+  sharedStripEnterOwn: 'Poner mi marca',
   vdotLabel: 'Tu VDOT',
   vdotNote:
     'Un índice de forma física a partir de una carrera. Cuanto más alto, más rápido en todas las distancias.',
@@ -410,6 +424,11 @@ const ko: VdotCopy = {
   unit: '페이스 단위',
   copyLink: '링크 복사',
   linkCopied: '복사됨',
+  sharedStripRegionLabel: '공유된 VDOT 안내',
+  sharedStripTitle: '공유된 VDOT 결과를 보는 중입니다',
+  sharedStripBody:
+    '아래에 내 레이스 기록을 입력하거나 맞춤 훈련 플랜을 만들어 보세요.',
+  sharedStripEnterOwn: '내 기록 입력하기',
   vdotLabel: '내 VDOT',
   vdotNote:
     '대회 한 번의 기록으로 구한 체력 지수예요. 높을수록 모든 거리에서 더 빠릅니다.',
@@ -557,6 +576,11 @@ const de: VdotCopy = {
   unit: 'Tempo-Einheit',
   copyLink: 'Link kopieren',
   linkCopied: 'Link kopiert',
+  sharedStripRegionLabel: 'Hinweis zum geteilten VDOT-Ergebnis',
+  sharedStripTitle: 'Geteiltes VDOT-Ergebnis in der Vorschau',
+  sharedStripBody:
+    'Gib unten deine eigene Wettkampfzeit ein oder erstelle deinen persönlichen Plan.',
+  sharedStripEnterOwn: 'Meine Zeit eingeben',
   vdotLabel: 'Dein VDOT',
   vdotNote:
     'Ein Fitnesswert aus einem einzigen Wettkampf. Je höher, desto schneller auf jeder Distanz.',
@@ -708,6 +732,11 @@ const fr: VdotCopy = {
   unit: "Unité d'allure",
   copyLink: 'Copier le lien',
   linkCopied: 'Lien copié',
+  sharedStripRegionLabel: 'Avis de résultat VDOT partagé',
+  sharedStripTitle: "Aperçu d'un résultat VDOT partagé",
+  sharedStripBody:
+    'Saisis ton propre temps ci-dessous ou crée un plan personnalisé.',
+  sharedStripEnterOwn: 'Entrer mon temps',
   vdotLabel: 'Ton VDOT',
   vdotNote:
     "Un score de forme issu d'une seule course. Plus il est élevé, plus tu es rapide sur toutes les distances.",
@@ -859,6 +888,11 @@ const it: VdotCopy = {
   unit: 'Unità di passo',
   copyLink: 'Copia link',
   linkCopied: 'Link copiato',
+  sharedStripRegionLabel: 'Avviso risultato VDOT condiviso',
+  sharedStripTitle: 'Stai visualizzando un risultato VDOT condiviso',
+  sharedStripBody:
+    'Inserisci il tuo tempo di gara qui sotto oppure crea un piano personalizzato.',
+  sharedStripEnterOwn: 'Inserisci il mio tempo',
   vdotLabel: 'Il tuo VDOT',
   vdotNote:
     'Un punteggio di forma ricavato da una sola gara. Più è alto, più sei veloce su ogni distanza.',
@@ -1011,6 +1045,11 @@ const ptBR: VdotCopy = {
   unit: 'Unidade de pace',
   copyLink: 'Copiar link',
   linkCopied: 'Link copiado',
+  sharedStripRegionLabel: 'Aviso de resultado VDOT compartilhado',
+  sharedStripTitle: 'Visualizando um resultado VDOT compartilhado',
+  sharedStripBody:
+    'Informe seu tempo de prova abaixo ou monte um plano personalizado.',
+  sharedStripEnterOwn: 'Inserir meu tempo',
   vdotLabel: 'Seu VDOT',
   vdotNote:
     'Um índice de condicionamento a partir de uma prova. Quanto maior, mais rápido em todas as distâncias.',
