@@ -31,7 +31,7 @@ import {
   getPlanByHours,
   type WeeklyPlan,
 } from './training-plans';
-import { formatDistanceForUnit } from './workout-export';
+import { formatDistanceForUnit } from './distance-format';
 import {
   calculateVDOT,
   calculateVDOTFromThresholdPace,

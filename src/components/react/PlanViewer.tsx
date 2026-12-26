@@ -73,7 +73,7 @@ import {
   isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
-import { formatDistanceForUnit } from '../../lib/workout-export';
+import { formatDistanceForUnit } from '../../lib/distance-format';
 import type {
   DaySession,
   SubTSession,
