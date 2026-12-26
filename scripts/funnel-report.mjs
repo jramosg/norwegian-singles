@@ -244,6 +244,11 @@ export function summarize(records) {
   const vdotPlanPlacement = new Map();
   const shareMethod = new Map();
   const shareImageHours = new Map();
+  const vdotShareMethod = new Map();
+  const sharedArrivalBySource = new Map();
+  const sharedArrivalHasSaved = new Map();
+  const sharedPlanActionByAction = new Map();
+  const sharedPlanActionBySourceAction = new Map();
   const exportFormat = new Map();
   const exportScope = new Map();
   const exportUnit = new Map();
@@ -362,6 +367,16 @@ export function summarize(records) {
       } else if (ev === 'plan_share_image') {
         shareImageTotal += 1;
         inc(shareImageHours, d.get('weeklyHours') || 'unknown');
+      } else if (ev === 'vdot_share') {
+        inc(vdotShareMethod, d.get('method'));
+      } else if (ev === 'shared_link_arrival') {
+        inc(sharedArrivalBySource, d.get('source') || 'unknown');
+        inc(sharedArrivalHasSaved, d.get('hasSavedPlan') || 'unknown');
+      } else if (ev === 'shared_plan_action') {
+        const action = d.get('action') || 'unknown';
+        const source = d.get('source') || 'unknown';
+        inc(sharedPlanActionByAction, action);
+        inc(sharedPlanActionBySourceAction, `${source}|${action}`);
       } else if (ev === 'plan_export') {
         inc(exportFormat, d.get('format'));
         inc(exportScope, d.get('scope'));
@@ -455,6 +470,11 @@ export function summarize(records) {
     vdotPlanPlacement,
     shareMethod,
     shareImageHours,
+    vdotShareMethod,
+    sharedArrivalBySource,
+    sharedArrivalHasSaved,
+    sharedPlanActionByAction,
+    sharedPlanActionBySourceAction,
     exportFormat,
     exportScope,
     exportUnit,
@@ -578,6 +598,13 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
       events: mapToObj(cur.events),
       planShareImageByWeeklyHours: mapToObj(cur.shareImageHours),
+      vdotShareMethod: mapToObj(cur.vdotShareMethod),
+      sharedArrivalBySource: mapToObj(cur.sharedArrivalBySource),
+      sharedArrivalHasSaved: mapToObj(cur.sharedArrivalHasSaved),
+      sharedPlanActionByAction: mapToObj(cur.sharedPlanActionByAction),
+      sharedPlanActionBySourceAction: mapToObj(
+        cur.sharedPlanActionBySourceAction,
+      ),
       outboundClicksByType: mapToObj(cur.outboundClicksByType),
       outboundClicksByPlacement: mapToObj(cur.outboundClicksByPlacement),
       outboundClicksByChannelPlacement: mapToObj(
@@ -861,6 +888,65 @@ function main() {
   printTable(
     ['Plan image share (`weeklyHours`)', 'Count'],
     sortedEntries(cur.shareImageHours).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['VDOT share method', 'Count'],
+    sortedEntries(cur.vdotShareMethod).map(([k, v]) => [`\`${k}\``, v]),
+  );
+
+  console.log(`### Referral loop summary\n`);
+  const referralSources = [
+    ...new Set([
+      'plan-link',
+      'plan-card',
+      'vdot-link',
+      ...cur.sharedArrivalBySource.keys(),
+      ...[...cur.sharedPlanActionBySourceAction.keys()].map(
+        (k) => k.split('|')[0],
+      ),
+    ]),
+  ];
+  const outgoingSharesBySource = new Map([
+    ['plan-link', cur.events.get('plan_share') || 0],
+    ['plan-card', cur.events.get('plan_share_image') || 0],
+    ['vdot-link', cur.events.get('vdot_share') || 0],
+  ]);
+  printTable(
+    [
+      'Source',
+      'Shares',
+      'Arrivals',
+      'Personalized',
+      'Restored saved',
+      'Personalize / Arrival',
+    ],
+    referralSources.map((source) => {
+      const shares = outgoingSharesBySource.get(source) ?? 0;
+      const arrivals = cur.sharedArrivalBySource.get(source) || 0;
+      const personalized =
+        cur.sharedPlanActionBySourceAction.get(`${source}|personalize`) || 0;
+      const restored =
+        cur.sharedPlanActionBySourceAction.get(`${source}|restore_saved`) || 0;
+      return [
+        `\`${source}\``,
+        shares,
+        arrivals,
+        personalized,
+        restored,
+        pct(personalized, arrivals),
+      ];
+    }),
+  );
+  printTable(
+    ['Shared link arrival (`hasSavedPlan`)', 'Count'],
+    sortedEntries(cur.sharedArrivalHasSaved).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Shared plan action', 'Count'],
+    sortedEntries(cur.sharedPlanActionByAction).map(([k, v]) => [
+      `\`${k}\``,
+      v,
+    ]),
   );
   printTable(
     ['Export format', 'Count'],
