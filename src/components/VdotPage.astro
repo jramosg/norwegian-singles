@@ -281,6 +281,7 @@ const pageData = [
 
 <script>
   import { trackEvent } from '../lib/analytics';
+  import { createScrollCueController } from '../lib/vdot-scroll-cues';
 
   const card = document.querySelector(
     '[data-vdot-chart-card]',
@@ -316,33 +317,24 @@ const pageData = [
   });
 
   if (card && scroller) {
-    const updateScrollCues = () => {
-      const maxScrollX = scroller.scrollWidth - scroller.clientWidth;
-      const hasScrollX = maxScrollX > 2;
-      const isScrolledX = scroller.scrollLeft > 2;
-      const hasScrollRight = hasScrollX && scroller.scrollLeft < maxScrollX - 2;
-
-      const maxScrollY = scroller.scrollHeight - scroller.clientHeight;
-      const isAtBottom =
-        maxScrollY <= 2 || scroller.scrollTop >= maxScrollY - 4;
-
-      card.classList.toggle('has-scroll-x', hasScrollX);
-      card.classList.toggle('is-scrolled-x', isScrolledX);
-      card.classList.toggle('has-scroll-right', hasScrollRight);
-      card.classList.toggle('is-at-bottom', isAtBottom);
-
-      if (hint) {
-        hint.hidden = !hasScrollX;
-      }
-    };
+    const { update: updateScrollCues, schedule: scheduleScrollCues } =
+      createScrollCueController({
+        card,
+        scroller,
+        hint,
+        scheduleFrame:
+          typeof requestAnimationFrame === 'function'
+            ? (cb) => requestAnimationFrame(cb)
+            : undefined,
+      });
 
     updateScrollCues();
-    scroller.addEventListener('scroll', updateScrollCues, { passive: true });
-    window.addEventListener('resize', updateScrollCues, { passive: true });
-    document.fonts?.ready?.then(updateScrollCues);
+    scroller.addEventListener('scroll', scheduleScrollCues, { passive: true });
+    window.addEventListener('resize', scheduleScrollCues, { passive: true });
+    document.fonts?.ready?.then(scheduleScrollCues);
 
     if (typeof ResizeObserver !== 'undefined') {
-      const resizeObserver = new ResizeObserver(updateScrollCues);
+      const resizeObserver = new ResizeObserver(scheduleScrollCues);
       resizeObserver.observe(scroller);
       const table = scroller.querySelector('table');
       if (table) resizeObserver.observe(table);
@@ -381,7 +373,7 @@ const pageData = [
         });
       }
 
-      requestAnimationFrame(updateScrollCues);
+      scheduleScrollCues();
     });
   }
 </script>
