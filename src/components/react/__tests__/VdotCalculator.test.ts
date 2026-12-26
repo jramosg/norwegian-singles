@@ -46,7 +46,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(enHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} — ${vdotCopy.en.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.en.distances['21K']} - ${vdotCopy.en.raceSplitsLabel}">`,
     );
 
     const esHtml = renderToStaticMarkup(
@@ -59,7 +59,7 @@ describe('VdotCalculator', () => {
     );
 
     expect(esHtml).toContain(
-      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} — ${vdotCopy.es.raceSplitsLabel}">`,
+      `class="vc-race-splits" role="region" tabindex="0" aria-label="${vdotCopy.es.distances['42K']} - ${vdotCopy.es.raceSplitsLabel}">`,
     );
   });
 
