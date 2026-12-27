@@ -5,9 +5,7 @@
 
 import {
   DISTANCE_METERS,
-  type FitnessInputMode,
   type LongRunDay,
-  type RaceDistance,
   type RunDays,
   type SubTMode,
   type Unit,
@@ -24,6 +22,46 @@ import {
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
+export const PLAN_QUERY_KEYS = [
+  't5',
+  't10',
+  'd',
+  'rt',
+  'cd',
+  'cu',
+  'tp',
+  'tpu',
+  'h',
+  'u',
+  'm',
+  'mw',
+  'rd',
+  'lr',
+  'ws',
+  'o',
+  'st',
+] as const;
+
+/**
+ * Extract only recognized plan query parameters from a search string or
+ * URLSearchParams. Returns a query string without a leading "?", or ""
+ * when no recognized plan parameters are present.
+ */
+export function extractPlanQueryParams(
+  search: string | URLSearchParams,
+): string {
+  const source =
+    typeof search === 'string' ? new URLSearchParams(search) : search;
+  const filtered = new URLSearchParams();
+  for (const key of PLAN_QUERY_KEYS) {
+    const value = source.get(key);
+    if (value !== null) {
+      filtered.set(key, value);
+    }
+  }
+  return filtered.toString();
+}
+
 function parseDayOrderParam(raw: string | null): number[] | undefined {
   if (!raw) return undefined;
   const parts = raw.includes(',') ? raw.split(',') : raw.split('');
@@ -32,86 +70,6 @@ function parseDayOrderParam(raw: string | null): number[] | undefined {
   const parsed = parts.map((p) => Number(p));
   if (!isValidDayOrder(parsed) || isDefaultDayOrder(parsed)) return undefined;
   return parsed;
-}
-
-export interface HydratedFormValues {
-  inputMode?: FitnessInputMode;
-  thresholdPace?: string;
-  thresholdPaceUnit?: Unit;
-  raceDistance: RaceDistance;
-  raceTime: string;
-  customDistanceRaw: string;
-  customDistanceUnit: Unit;
-  weeklyHoursRaw: string;
-  unit: Unit;
-  marathonDate: string;
-}
-
-/**
- * Normalize a decoded or stored UserInput (including legacy t5/t10 and
- * customDistanceKm shapes) into controlled form field values.
- */
-export function normalizePlanInputForForm(
-  input: UserInput,
-): HydratedFormValues {
-  let raceDistance: RaceDistance = '5K';
-  let raceTime = '';
-
-  if (input.raceDistance && input.raceTime) {
-    raceDistance = input.raceDistance;
-    raceTime = input.raceTime;
-  } else if (input.time5K) {
-    raceDistance = '5K';
-    raceTime = input.time5K;
-  } else if (input.time10K) {
-    raceDistance = '10K';
-    raceTime = input.time10K;
-  } else if (input.raceTime) {
-    raceDistance = input.raceDistance ?? '5K';
-    raceTime = input.raceTime;
-  }
-
-  const customDistanceVal =
-    raceDistance === 'custom'
-      ? (input.customDistance ?? input.customDistanceKm)
-      : undefined;
-  const customDistanceRaw =
-    typeof customDistanceVal === 'number' && Number.isFinite(customDistanceVal)
-      ? String(customDistanceVal)
-      : '';
-  const customDistanceUnit: Unit =
-    input.customDistanceUnit === 'mile' ? 'mile' : 'km';
-
-  const weeklyHoursRaw =
-    Number.isFinite(input.weeklyHours) && input.weeklyHours > 0
-      ? String(input.weeklyHours)
-      : '6';
-  const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
-  const marathonDate = input.marathonDate ?? '';
-
-  const isThresholdMode =
-    input.inputMode === 'threshold' ||
-    (Boolean(input.thresholdPace) &&
-      !input.raceTime &&
-      !input.time5K &&
-      !input.time10K);
-
-  return {
-    ...(isThresholdMode
-      ? {
-          inputMode: 'threshold' as const,
-          thresholdPace: input.thresholdPace ?? '',
-          thresholdPaceUnit: input.thresholdPaceUnit ?? unit,
-        }
-      : {}),
-    raceDistance,
-    raceTime,
-    customDistanceRaw,
-    customDistanceUnit,
-    weeklyHoursRaw,
-    unit,
-    marathonDate,
-  };
 }
 
 /** Build a query string (without leading "?") from the user's plan input. */

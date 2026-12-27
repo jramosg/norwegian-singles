@@ -11,6 +11,7 @@ import {
   getSeoPageByEnglishSlug,
   isVdotPage,
 } from '../lib/seo-pages';
+import { extractPlanQueryParams } from '../lib/plan-url';
 import Logo from './Logo.astro';
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 const currentPath = Astro.url.pathname;
-const currentSearch = Astro.url.search;
+const planSearch = extractPlanQueryParams(Astro.url.search);
 
 const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
 const normalizedPath = normalizePath(currentPath);
@@ -74,7 +75,7 @@ const localizedPath = (lang: Locale) => {
   const path =
     getAlternateSeoPath(currentPath, locale, lang) ||
     getPathInLocale(currentPath, lang);
-  return `${path}${currentSearch}`;
+  return planSearch ? `${path}?${planSearch}` : path;
 };
 const currentLanguage = languageLabels[locale];
 const languageMenuLabel = {
@@ -835,6 +836,7 @@ const languageMenuLabel = {
 
 <script>
   import { trackEvent } from '../lib/analytics';
+  import { extractPlanQueryParams } from '../lib/plan-url';
 
   const menuToggle = document.getElementById(
     'mobile-menu-toggle',
@@ -897,8 +899,11 @@ const languageMenuLabel = {
       link.addEventListener('click', () => {
         const url = new URL(link.href, window.location.origin);
         if (!url.search && window.location.search) {
-          url.search = window.location.search;
-          link.href = `${url.pathname}${url.search}${url.hash}`;
+          const planSearch = extractPlanQueryParams(window.location.search);
+          if (planSearch) {
+            url.search = `?${planSearch}`;
+            link.href = `${url.pathname}${url.search}${url.hash}`;
+          }
         }
 
         const target = link.getAttribute('data-lang-target');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodePlanInput,
   encodePlanInput,
-  normalizePlanInputForForm,
+  extractPlanQueryParams,
 } from '../plan-url';
 import type { UserInput } from '../../types';
 
@@ -240,113 +240,32 @@ describe('plan-url', () => {
     expect(noTpu?.thresholdPaceUnit).toBeUndefined();
   });
 
-  describe('normalizePlanInputForForm', () => {
-    it('normalizes a standard race input', () => {
-      const normalized = normalizePlanInputForForm({
-        raceDistance: '21K',
-        raceTime: '1:28:30',
-        weeklyHours: 7.5,
-        unit: 'mile',
-        marathonDate: '2027-04-18',
-      });
-
-      expect(normalized).toEqual({
-        raceDistance: '21K',
-        raceTime: '1:28:30',
-        customDistanceRaw: '',
-        customDistanceUnit: 'km',
-        weeklyHoursRaw: '7.5',
-        unit: 'mile',
-        marathonDate: '2027-04-18',
-      });
+  describe('extractPlanQueryParams', () => {
+    it('copies only recognized plan query keys and strips arbitrary params', () => {
+      const result = extractPlanQueryParams(
+        '?d=10K&rt=41%3A30&h=7&u=mile&st=dist&rd=5&lr=sat&ws=sun&o=1023456&m=2027-04-18&mw=12&utm_source=x&other=secret',
+      );
+      const parsed = new URLSearchParams(result);
+      expect(parsed.get('d')).toBe('10K');
+      expect(parsed.get('rt')).toBe('41:30');
+      expect(parsed.get('h')).toBe('7');
+      expect(parsed.get('u')).toBe('mile');
+      expect(parsed.get('st')).toBe('dist');
+      expect(parsed.get('rd')).toBe('5');
+      expect(parsed.get('lr')).toBe('sat');
+      expect(parsed.get('ws')).toBe('sun');
+      expect(parsed.get('o')).toBe('1023456');
+      expect(parsed.get('m')).toBe('2027-04-18');
+      expect(parsed.get('mw')).toBe('12');
+      expect(parsed.has('utm_source')).toBe(false);
+      expect(parsed.has('other')).toBe(false);
     });
 
-    it('normalizes custom distance inputs including legacy customDistanceKm', () => {
+    it('returns empty string when only unrecognized query params are present', () => {
       expect(
-        normalizePlanInputForForm({
-          raceDistance: 'custom',
-          raceTime: '1:02:00',
-          customDistance: 10,
-          customDistanceUnit: 'mile',
-          weeklyHours: 6.5,
-          unit: 'mile',
-        }),
-      ).toEqual({
-        raceDistance: 'custom',
-        raceTime: '1:02:00',
-        customDistanceRaw: '10',
-        customDistanceUnit: 'mile',
-        weeklyHoursRaw: '6.5',
-        unit: 'mile',
-        marathonDate: '',
-      });
-
-      expect(
-        normalizePlanInputForForm({
-          raceDistance: 'custom',
-          raceTime: '58:00',
-          customDistanceKm: 12,
-          weeklyHours: 6,
-          unit: 'km',
-        }),
-      ).toEqual({
-        raceDistance: 'custom',
-        raceTime: '58:00',
-        customDistanceRaw: '12',
-        customDistanceUnit: 'km',
-        weeklyHoursRaw: '6',
-        unit: 'km',
-        marathonDate: '',
-      });
-    });
-
-    it('normalizes legacy t5 and t10 URL inputs', () => {
-      const legacy5k = decodePlanInput(
-        new URLSearchParams('t5=19%3A45&h=6.5&u=km'),
-      );
-      expect(legacy5k).not.toBeNull();
-      expect(normalizePlanInputForForm(legacy5k!)).toEqual({
-        raceDistance: '5K',
-        raceTime: '19:45',
-        customDistanceRaw: '',
-        customDistanceUnit: 'km',
-        weeklyHoursRaw: '6.5',
-        unit: 'km',
-        marathonDate: '',
-      });
-
-      const legacy10k = decodePlanInput(
-        new URLSearchParams('t10=42%3A10&h=5&u=mile'),
-      );
-      expect(legacy10k).not.toBeNull();
-      expect(normalizePlanInputForForm(legacy10k!)).toEqual({
-        raceDistance: '10K',
-        raceTime: '42:10',
-        customDistanceRaw: '',
-        customDistanceUnit: 'km',
-        weeklyHoursRaw: '5',
-        unit: 'mile',
-        marathonDate: '',
-      });
-    });
-
-    it('normalizes threshold pace inputs', () => {
-      const decoded = decodePlanInput(
-        new URLSearchParams('tp=4%3A15&tpu=km&h=6.5&u=mile'),
-      );
-      expect(decoded).not.toBeNull();
-      expect(normalizePlanInputForForm(decoded!)).toEqual({
-        inputMode: 'threshold',
-        thresholdPace: '4:15',
-        thresholdPaceUnit: 'km',
-        raceDistance: '5K',
-        raceTime: '',
-        customDistanceRaw: '',
-        customDistanceUnit: 'km',
-        weeklyHoursRaw: '6.5',
-        unit: 'mile',
-        marathonDate: '',
-      });
+        extractPlanQueryParams('?utm_source=newsletter&other=secret'),
+      ).toBe('');
+      expect(extractPlanQueryParams('')).toBe('');
     });
   });
 });
