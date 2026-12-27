@@ -257,7 +257,14 @@ it('provides localized marathon.print labels for all seven locales', () => {
 });
 
 describe('untranslated English fallback guard', () => {
-  const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
+  const completeNonEnglishLocales = [
+    'es',
+    'ko',
+    'de',
+    'fr',
+    'it',
+    'pt-BR',
+  ] as const;
 
   // Proper names, acronyms, and universal tokens legitimately identical to English across scripts.
   const universalEnglishAllowlist = new Set([
@@ -282,6 +289,17 @@ describe('untranslated English fallback guard', () => {
     (typeof completeNonEnglishLocales)[number],
     ReadonlySet<string>
   > = {
+    es: new Set([
+      'plan.morning',
+      'plan.afternoon',
+      'plan.summaryMinutes',
+      'schedule.daysShort',
+      'export.horizon',
+      'session.test',
+      'pace.unit',
+      'taper.tab',
+      'error',
+    ]),
     ko: new Set(),
     de: new Set([
       'plan.summaryMinutes',
@@ -347,16 +365,20 @@ describe('untranslated English fallback guard', () => {
     },
   );
 
-  it('defines appUiKo explicitly without spreading appUiEn', () => {
+  it('defines appUiEs and appUiKo explicitly without spreading appUiEn', () => {
     const appUiSource = readFileSync(
       new URL('../app-ui.ts', import.meta.url),
       'utf8',
     );
-    const appUiKoBlock = appUiSource.match(
-      /export const appUiKo\s*=\s*\{([\s\S]*?)\}\s*satisfies AppUi;/,
-    );
-    expect(appUiKoBlock).not.toBeNull();
-    expect(appUiKoBlock![1]).not.toContain('...appUiEn');
+    for (const exportName of ['appUiEs', 'appUiKo'] as const) {
+      const block = appUiSource.match(
+        new RegExp(
+          `export const ${exportName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*satisfies AppUi;`,
+        ),
+      );
+      expect(block, exportName).not.toBeNull();
+      expect(block![1], exportName).not.toContain('...appUiEn');
+    }
   });
 });
 

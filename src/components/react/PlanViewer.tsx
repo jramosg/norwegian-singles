@@ -48,7 +48,6 @@ import {
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
 import {
-  formatDistance,
   formatPaceRange,
   formatSpeedRange,
   getTrainingPaceRanges,
@@ -2910,7 +2909,7 @@ function mbSessionDetail(
 
   if (day.kind === 'subT') {
     const pace = fmtTarget(ranges[day.paceColumn]);
-    const dist = formatDistance(day.distanceM, unit);
+    const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
     const breakdown = getSessionStepBreakdown(
       { kind: 'marathon_subT', day },
@@ -2951,7 +2950,7 @@ function mbSessionDetail(
       day,
       paces.marathonPace,
     );
-    const dist = formatDistance(day.distanceM, unit);
+    const dist = formatBuildDistance(day.distanceM, unit, false);
     const mpShort = t('plan.mpShort');
     const repLabel =
       day.reps === 1
