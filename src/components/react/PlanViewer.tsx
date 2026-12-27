@@ -399,13 +399,19 @@ const PLAN_QUERY_KEYS = [
   'cu',
   't5',
   't10',
+  'tp',
+  'tpu',
   'h',
   'u',
   'm',
+  'mw',
+  'mhr',
+  'lthr',
   'rd',
   'lr',
   'ws',
   'o',
+  'st',
 ];
 
 const RECOVERY_COPY: Record<
@@ -724,12 +730,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     nextBpm: number | undefined,
   ) => {
     if (!plan) return;
-    syncPlanInput({
+    const nextInput: SavedPlan['input'] = {
       ...plan.input,
       unit,
-      maxHr: nextMode === 'maxHr' ? nextBpm : undefined,
-      lthr: nextMode === 'lthr' ? nextBpm : undefined,
-    });
+    };
+    if (nextMode === 'maxHr' && nextBpm !== undefined) {
+      nextInput.maxHr = nextBpm;
+    } else {
+      delete nextInput.maxHr;
+    }
+    if (nextMode === 'lthr' && nextBpm !== undefined) {
+      nextInput.lthr = nextBpm;
+    } else {
+      delete nextInput.lthr;
+    }
+    syncPlanInput(nextInput);
   };
 
   const handleHrInputChange = (raw: string) => {
@@ -827,8 +842,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ...edited,
       input: {
         ...edited.input,
-        maxHr,
-        lthr,
+        ...(maxHr !== undefined ? { maxHr } : {}),
+        ...(lthr !== undefined ? { lthr } : {}),
         runDays,
         longRunDay,
         weekStart,
@@ -2268,6 +2283,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              effortCueFor={effortCueFor}
               locale={locale}
             />
           )}
@@ -3364,6 +3380,7 @@ function mbSessionDetail(
   unit: 'km' | 'mile',
   unitLabel: string,
   displayMode: DisplayMode,
+  effortCueFor: (zone: EffortZoneKey) => string,
   locale: Locale,
 ): React.ReactNode {
   const t = useTranslations(locale);
@@ -3385,6 +3402,7 @@ function mbSessionDetail(
           {fmtTarget(ranges.easy)}{' '}
           <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor('easy')}</div>
       </>
     );
   }
@@ -3419,6 +3437,7 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor(day.paceColumn)}</div>
         <div className="mb-day-meta">
           {t('plan.totalMinutes').replace(
             '{minutes}',
@@ -3457,6 +3476,7 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor('marathonPace')}</div>
         {paceNote && <div className="mb-day-meta">{paceNote}</div>}
         <div className="mb-day-meta">
           {day.warmupCooldownMin !== undefined ? '~' : ''}
@@ -3489,6 +3509,7 @@ function MarathonBuildTab({
   unit,
   unitLabel,
   displayMode,
+  effortCueFor,
   locale,
 }: {
   marathonDate: string;
@@ -3502,6 +3523,7 @@ function MarathonBuildTab({
   unit: 'km' | 'mile';
   unitLabel: string;
   displayMode: DisplayMode;
+  effortCueFor: (zone: EffortZoneKey) => string;
   locale: Locale;
 }) {
   const t = useTranslations(locale);
@@ -3826,6 +3848,7 @@ function MarathonBuildTab({
                           unit,
                           unitLabel,
                           displayMode,
+                          effortCueFor,
                           locale,
                         )}
                       </div>
@@ -4118,6 +4141,12 @@ function MarathonBuildTab({
           color: var(--color-text-muted);
           line-height: 1.3;
         }
+        .mb-day-effort {
+          font-size: 9px;
+          color: var(--color-text-secondary);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+        }
         .mb-day-steps {
           font-size: 9px;
           color: var(--color-easy);
@@ -4134,7 +4163,7 @@ function MarathonBuildTab({
           .mb-day-card:nth-child(even) { border-right: none; }
           .mb-day-card:nth-child(-n+2) { border-top: none; }
           .mb-day-main { font-size: var(--text-sm); }
-          .mb-day-pace, .mb-day-meta, .mb-day-steps { font-size: var(--text-xs); }
+          .mb-day-pace, .mb-day-meta, .mb-day-effort, .mb-day-steps { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
         }
         @media print {
@@ -4169,6 +4198,7 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-xs); }
           .mb-day-pace { font-size: 10px; }
           .mb-day-meta,
+          .mb-day-effort,
           .mb-day-steps {
             font-size: 9px;
             print-color-adjust: exact;

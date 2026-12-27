@@ -229,3 +229,69 @@ it('accepts only valid saved weekly schedule settings', () => {
     expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
   }
 });
+
+describe('heart rate BPM bounds validation in storage', () => {
+  const originalStorage = globalThis.localStorage;
+
+  beforeEach(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: originalStorage,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('accepts integer maxHr and lthr within 100-230 BPM', () => {
+    expect(isValidUserInput({ ...validInput, maxHr: 100 })).toBe(true);
+    expect(isValidUserInput({ ...validInput, maxHr: 190 })).toBe(true);
+    expect(isValidUserInput({ ...validInput, maxHr: 230 })).toBe(true);
+    expect(isValidUserInput({ ...validInput, lthr: 100 })).toBe(true);
+    expect(isValidUserInput({ ...validInput, lthr: 172 })).toBe(true);
+    expect(isValidUserInput({ ...validInput, lthr: 230 })).toBe(true);
+  });
+
+  it('rejects out-of-range, non-integer, and non-numeric maxHr or lthr', () => {
+    for (const invalid of [
+      { maxHr: 99 },
+      { maxHr: 231 },
+      { maxHr: 0 },
+      { maxHr: -180 },
+      { maxHr: 189.5 },
+      { maxHr: Number.NaN },
+      { maxHr: Number.POSITIVE_INFINITY },
+      { maxHr: '190' },
+      { maxHr: null },
+      { lthr: 99 },
+      { lthr: 231 },
+      { lthr: 171.2 },
+      { lthr: Number.NaN },
+      { lthr: '172' },
+      { lthr: null },
+    ]) {
+      expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
+    }
+  });
+
+  it('clears saved plan when stored HR calibration is out of bounds', () => {
+    localStorage.setItem(
+      'nsm-plan-v2',
+      JSON.stringify({
+        ...validPlan,
+        input: { ...validInput, maxHr: 260 },
+      }),
+    );
+    expect(loadPlanWithStatus()).toEqual({
+      plan: null,
+      reason: 'corrupt-storage',
+    });
+    expect(localStorage.getItem('nsm-plan-v2')).toBeNull();
+  });
+});

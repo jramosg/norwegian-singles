@@ -175,6 +175,37 @@ describe('plan-url', () => {
     );
     expect(nonNumeric?.maxHr).toBeUndefined();
     expect(nonNumeric?.lthr).toBeUndefined();
+    expect(nonNumeric && 'maxHr' in nonNumeric).toBe(false);
+    expect(nonNumeric && 'lthr' in nonNumeric).toBe(false);
+  });
+
+  it('does not write empty HR keys onto decoded plans without HR params', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km'),
+    );
+    expect(decoded).not.toBeNull();
+    expect(decoded && 'maxHr' in decoded).toBe(false);
+    expect(decoded && 'lthr' in decoded).toBe(false);
+  });
+
+  it('round-trips HR params alongside threshold pace (tp/tpu) and distance Sub-T mode (st=dist)', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6.5,
+      unit: 'km',
+      maxHr: 190,
+      subTMode: 'distance',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('tp=4%3A15');
+    expect(encoded).toContain('tpu=km');
+    expect(encoded).toContain('mhr=190');
+    expect(encoded).toContain('st=dist');
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+    expect(decoded && 'lthr' in decoded).toBe(false);
   });
 
   it('drops malformed or impossible ?m= marathon dates', () => {
