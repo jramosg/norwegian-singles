@@ -4,7 +4,6 @@ import {
   isValidSavedPlan,
   isValidTrainingPaces,
   isValidUserInput,
-  loadPlan,
   loadPlanWithStatus,
   savePlan,
 } from '../storage';
@@ -145,7 +144,7 @@ describe('storage runtime validators', () => {
   });
 });
 
-describe('loadPlan and loadPlanWithStatus', () => {
+describe('loadPlanWithStatus', () => {
   const originalStorage = globalThis.localStorage;
 
   beforeEach(() => {
@@ -174,7 +173,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
       createdAt: validPlan.createdAt,
     });
     expect(result.plan?.paces.ranges).toBeUndefined();
-    expect(loadPlan()).not.toBeNull();
+    expect(loadPlanWithStatus().plan).not.toBeNull();
   });
 
   it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {
@@ -197,7 +196,7 @@ describe('loadPlan and loadPlanWithStatus', () => {
 
   it('returns null with no recovery reason when storage is empty', () => {
     expect(loadPlanWithStatus()).toEqual({ plan: null, reason: null });
-    expect(loadPlan()).toBeNull();
+    expect(loadPlanWithStatus().plan).toBeNull();
   });
 });
 

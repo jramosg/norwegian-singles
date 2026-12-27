@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   WEEKLY_PLANS,
   getPlanByHours,
-  getNextPlan,
   PLAN_HOURS,
   DAYS_OF_WEEK,
   SUB_T_REP_DISTANCES_M,
@@ -14,7 +13,6 @@ import {
   getSubTVolumeRatio,
   getSubTWorkMinutes,
   getSessionMinutes,
-  hasAdjacentSubT,
   isDefaultDayOrder,
   isValidDayOrder,
 } from '../training-plans';
@@ -129,18 +127,6 @@ describe('getPlanByHours', () => {
   });
 });
 
-describe('getNextPlan', () => {
-  it('returns next tier for all but the last', () => {
-    expect(getNextPlan(4.5)?.hours).toBe(5.5);
-    expect(getNextPlan(7.5)?.hours).toBe(8);
-    expect(getNextPlan(8)?.hours).toBe(9);
-  });
-
-  it('returns null for the highest tier', () => {
-    expect(getNextPlan(9)).toBeNull();
-  });
-});
-
 describe('DAYS_OF_WEEK', () => {
   it('has 7 entries starting with monday', () => {
     expect(DAYS_OF_WEEK).toHaveLength(7);
@@ -165,7 +151,7 @@ describe('buildAdaptedWeeklyPlan', () => {
       expect(runDayCount).toBe(4);
       expect(ratio).toBeGreaterThanOrEqual(0.2);
       expect(ratio).toBeLessThanOrEqual(0.25);
-      expect(hasAdjacentSubT(adapted.days)).toBe(false);
+      expect(findAdjacentSubTDays(adapted.days)).toEqual([]);
     }
   });
 
@@ -177,7 +163,7 @@ describe('buildAdaptedWeeklyPlan', () => {
       expect(runDayCount).toBe(5);
       expect(ratio).toBeGreaterThanOrEqual(0.2);
       expect(ratio).toBeLessThanOrEqual(0.25);
-      expect(hasAdjacentSubT(adapted.days)).toBe(false);
+      expect(findAdjacentSubTDays(adapted.days)).toEqual([]);
     }
   });
 
@@ -204,7 +190,7 @@ describe('buildAdaptedWeeklyPlan', () => {
         });
         expect(satLong.days[5]).toEqual(sunLong.days[6]);
         expect(satLong.days[6]).toEqual(sunLong.days[5]);
-        expect(hasAdjacentSubT(satLong.days)).toBe(false);
+        expect(findAdjacentSubTDays(satLong.days)).toEqual([]);
       }
     }
   });
@@ -233,7 +219,6 @@ describe('adjacent Sub-T detection and day ordering helpers', () => {
     const swapped = buildAdaptedWeeklyPlan(6, {
       dayOrder: [0, 1, 3, 2, 4, 5, 6],
     });
-    expect(hasAdjacentSubT(swapped.days)).toBe(true);
     expect(findAdjacentSubTDays(swapped.days)).toEqual([[1, 2]]);
   });
 
@@ -242,7 +227,6 @@ describe('adjacent Sub-T detection and day ordering helpers', () => {
     const swapped = buildAdaptedWeeklyPlan(6, {
       dayOrder: [1, 0, 2, 3, 4, 6, 5],
     });
-    expect(hasAdjacentSubT(swapped.days)).toBe(true);
     expect(findAdjacentSubTDays(swapped.days)).toContainEqual([6, 0]);
   });
 

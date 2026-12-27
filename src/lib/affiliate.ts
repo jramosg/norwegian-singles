@@ -19,7 +19,6 @@ export interface GearItem {
     | 'garmin-hrm'
     | 'garmin-fr165';
   title: string;
-  description: string;
   icon: IconName;
   /** Product photo in src/assets; items without one show their icon. */
   cover?: string;
@@ -39,8 +38,6 @@ export const gear: GearItem[] = [
   {
     key: 'polar-h10',
     title: 'Polar H10',
-    description:
-      'Reference chest strap for heart rate accuracy. Bluetooth + ANT+.',
     icon: 'heart-pulse',
     // amazon.es/dp/B07PM54P4N, verified 2026-11-05
     cover: '/polar-h10.jpg',
@@ -49,8 +46,6 @@ export const gear: GearItem[] = [
   {
     key: 'coros-pace4',
     title: 'COROS PACE 4',
-    description:
-      'Ultralight GPS watch with AMOLED screen and long battery life.',
     icon: 'watch',
     // amazon.es/dp/B0FYGTCX83, verified 2026-11-05
     cover: '/coros-pace4.jpg',
@@ -59,8 +54,6 @@ export const gear: GearItem[] = [
   {
     key: 'garmin-fr265',
     title: 'Garmin Forerunner 265',
-    description:
-      'AMOLED GPS running watch with training readiness and structured workouts.',
     icon: 'watch',
     // amazon.es/dp/B0BS1T9J4Y, verified 2026-11-05
     cover: '/garmin-fr265.jpg',
@@ -69,8 +62,6 @@ export const gear: GearItem[] = [
   {
     key: 'coospo',
     title: 'COOSPO HR Monitor',
-    description:
-      'Chest strap with Bluetooth + ANT+. Budget-friendly, accurate heart rate data for every session.',
     icon: 'heart-pulse',
     cover: '/coospo-hrm.jpg',
     link: 'https://link.amazon/B00o9vUjk',
@@ -78,8 +69,6 @@ export const gear: GearItem[] = [
   {
     key: 'coros',
     title: 'COROS Heart Rate Monitor',
-    description:
-      'Advanced optical sensor, 80-day battery, auto-wear detection. Premium arm-band HR monitor.',
     icon: 'heart-pulse',
     cover: '/coros-hrm.jpg',
     link: 'https://link.amazon/B0f3Zd8yq',
@@ -87,8 +76,6 @@ export const gear: GearItem[] = [
   {
     key: 'garmin-hrm',
     title: 'Garmin HRM-200',
-    description:
-      'Chest strap, water-resistant, washable band, up to 1 year battery. Precise HR for NSM training.',
     icon: 'heart-pulse',
     cover: '/garmin-hrm200.jpg',
     link: 'https://link.amazon/B0acBWizW',
@@ -96,8 +83,6 @@ export const gear: GearItem[] = [
   {
     key: 'garmin-fr165',
     title: 'Garmin Forerunner 165',
-    description:
-      'Lightweight GPS running watch with AMOLED display, real-time pace, distance and HR data.',
     icon: 'watch',
     cover: '/garmin-fr165.jpg',
     link: 'https://link.amazon/B0dKyKxck',

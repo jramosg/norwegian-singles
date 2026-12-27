@@ -213,10 +213,6 @@ export function loadPlanWithStatus(): LoadPlanResult {
   return { plan: null, reason: 'corrupt-storage' };
 }
 
-export function loadPlan(): SavedPlan | null {
-  return loadPlanWithStatus().plan;
-}
-
 export function clearPlan(): void {
   try {
     localStorage.removeItem(KEY);
