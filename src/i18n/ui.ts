@@ -657,7 +657,7 @@ export const ui = {
       'Ritmo maratona (MP): il tuo ritmo maratona stimato, usato nelle sedute controllate di scarico e recupero.',
     'tooltip.reverseTaper.label': 'Dettagli sul reverse taper',
     'tooltip.reverseTaper.body':
-      'Reverse taper: ritorno graduale al volume e all’intensità abituali dopo una gara per recuperare senza perdere condizione.',
+      "Reverse taper: ritorno graduale al volume e all'intensità abituali dopo una gara per recuperare senza perdere condizione.",
 
     // Tapering
     'taper.tab': 'Scarico pre-gara',
@@ -1626,10 +1626,10 @@ export const ui = {
       'Sous-seuil (Sub-T) : intervalles contrôlés juste sous le seuil lactique pour finir avec de la réserve et récupérer vite.',
     'tooltip.mp.label': "Détails de l'allure marathon (MP / AM)",
     'tooltip.mp.body':
-      'Allure marathon (MP / AM) : ton allure marathon estimée, utilisée pour les séances contrôlées d’affûtage et de récupération.',
+      "Allure marathon (MP / AM) : ton allure marathon estimée, utilisée pour les séances contrôlées d'affûtage et de récupération.",
     'tooltip.reverseTaper.label': "Détails de l'affûtage inversé",
     'tooltip.reverseTaper.body':
-      'Affûtage inversé (reverse taper) : retour progressif au volume et à l’intensité habituels après une course pour récupérer sans perdre la forme.',
+      "Affûtage inversé (reverse taper) : retour progressif au volume et à l'intensité habituels après une course pour récupérer sans perdre la forme.",
 
     // Tapering
     'taper.tab': 'Affûtage',
