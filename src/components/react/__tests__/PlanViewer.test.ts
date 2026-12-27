@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +13,12 @@ import {
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
 import PlanViewer, { WeeklySummaryBar } from '../PlanViewer';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const planViewerCss = readFileSync(
+  resolve(__dirname, '../PlanViewer.css'),
+  'utf8',
+);
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
 
@@ -61,15 +70,25 @@ describe('PlanViewer summary bar', () => {
       expect(html).toContain(
         `<div class="pv-summary-bar-labels"><span>${subTShare}</span><span>${easyShare}</span></div>`,
       );
+      expect(html).not.toContain('<style');
 
-      expect(html).toMatch(
+      expect(planViewerCss).toMatch(
         /\.pv-summary-bar\s*\{[^}]*gap:\s*2px;[^}]*background:\s*var\(--paper\);/s,
       );
-      expect(html).toMatch(
+      expect(planViewerCss).toMatch(
         /@media\s*\(forced-colors:\s*active\)\s*\{\s*\.pv-summary-bar\s*\{\s*border:\s*1px solid CanvasText;\s*\}\s*\}/s,
       );
     },
   );
+
+  it('keeps empty-state recovery banner scoped as block layout without colliding with loaded-plan flex layout', () => {
+    expect(planViewerCss).toMatch(
+      /\.pv-empty\s+\.pv-recovery-banner\s*\{[^}]*display:\s*block;[^}]*margin-bottom:\s*var\(--space-8\);/s,
+    );
+    expect(planViewerCss).toMatch(
+      /(?<!\.pv-empty\s)\.pv-recovery-banner\s*\{[^}]*display:\s*flex;/s,
+    );
+  });
 
   it('omits the Sub-T segment when subTPct is 0 so no stray gap appears', () => {
     const html = renderToStaticMarkup(
