@@ -22,7 +22,7 @@ const copy: Record<Locale, TrueLabsCopy> = {
   en: {
     title:
       'Two free Garmin apps from TrueLabs, the developer of Norwegian Singles',
-    hrv: 'Track your morning heart rate variability (HRV) against your usual range. Together with how you feel, the trend helps you judge how well you’re recovering between NSM sub-threshold sessions. Measure on your Garmin with a chest strap, phone-free. You can also import past readings.',
+    hrv: "Track your morning heart rate variability (HRV) against your usual range. Together with how you feel, the trend helps you judge how well you're recovering between NSM sub-threshold sessions. Measure on your Garmin with a chest strap, phone-free. You can also import past readings.",
     recovery: 'Track recovery between sessions',
     easy: 'Keep easy runs easy',
     more: 'How they fit your NSM week',
@@ -44,9 +44,9 @@ const copy: Record<Locale, TrueLabsCopy> = {
   it: {
     title:
       'Due app gratuite per Garmin di TrueLabs, lo sviluppatore di Norwegian Singles',
-    hrv: 'Confronta l’andamento dell’HRV al risveglio con i tuoi valori abituali e le tue sensazioni per valutare il recupero tra le sessioni NSM. Misurala sul Garmin con fascia toracica, senza telefono. Puoi anche importare lo storico.',
+    hrv: "Confronta l'andamento dell'HRV al risveglio con i tuoi valori abituali e le tue sensazioni per valutare il recupero tra le sessioni NSM. Misurala sul Garmin con fascia toracica, senza telefono. Puoi anche importare lo storico.",
     recovery: 'Segui il recupero tra le sessioni',
-    easy: 'Controlla l’intensità delle corse facili',
+    easy: "Controlla l'intensità delle corse facili",
     more: 'Come usarle nella settimana NSM',
     alpha:
       'Il DFA α1 in tempo reale aiuta a stimare la prima soglia del lattato (LT1). Usala come riferimento per restare sotto soglia nelle corse facili del metodo NSM. Analizza i file FIT sul web.',
@@ -70,7 +70,7 @@ const copy: Record<Locale, TrueLabsCopy> = {
       'Deux applis Garmin gratuites de TrueLabs, créateur de Norwegian Singles',
     hrv: 'Comparez la tendance de votre VFC au réveil à vos valeurs habituelles et à vos sensations pour évaluer votre récupération entre les séances NSM. Mesurez-la sur votre Garmin avec une ceinture cardio, sans téléphone. Vous pouvez aussi importer votre historique.',
     recovery: 'Suivez votre récupération entre les séances',
-    easy: 'Gérez l’effort en footing',
+    easy: "Gérez l'effort en footing",
     more: 'Comment les utiliser dans votre semaine NSM',
     alpha:
       'Le DFA α1 en direct aide à estimer le premier seuil lactique (LT1). Ce repère vous aide à rester sous ce seuil lors des footings faciles du NSM. Analysez vos fichiers FIT en ligne.',
