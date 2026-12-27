@@ -195,7 +195,6 @@ h5,
 h6 {
   font-family: var(--font-display);
   font-weight: 500;
-  font-optical-sizing: auto;
   line-height: 1.1;
   letter-spacing: -0.015em;
   text-wrap: balance;
