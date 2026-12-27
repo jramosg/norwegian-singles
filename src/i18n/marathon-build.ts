@@ -3,6 +3,7 @@ import {
   formatBuildDistance,
   type MBMarathonSpecificDay,
 } from '../lib/marathon-build';
+import type { MarathonBuildClientCopy } from './island-copy-client';
 
 /** Localized labels for the marathon build across all seven supported locales. */
 const marathonBuildEn: Record<string, string> = {
@@ -394,4 +395,151 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
     },
   };
   return map[locale];
+}
+
+const MARATHON_BUILD_CLIENT_TEMPLATES: Record<
+  Locale,
+  Omit<MarathonBuildClientCopy, 'labels'>
+> = {
+  en: {
+    mpSteadyTemplate: '{wuCd} min WU + {dist} @ current MP + {wuCd} min CD',
+    title: 'Marathon Build',
+    weeks: 'wks',
+    subtitleTemplate: 'Scaled to {tier} plan · {weeks}-week build',
+    originalSubtitleTemplate: 'Original {tier} plan · {weeks}-week build',
+    startsScaledTemplate:
+      'Build starts {date}. Easy and long runs are scaled to match your {tier} tier.',
+    volumeNoteTemplate:
+      'Marathon training may require more weekly volume than {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Showing the original {originalTier} marathon plan. Marathon training may require more time than your {tier} tier.',
+    viewOriginalPlanTemplate: 'View original {tier} plan',
+    backToScaledPlanTemplate: 'Back to {tier} plan',
+    shortenedBuildLabel: 'Shortened build',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  it: {
+    mpSteadyTemplate:
+      '{wuCd} min di riscaldamento + {dist} al ritmo maratona attuale + {wuCd} min di defaticamento',
+    title: 'Preparazione alla maratona',
+    weeks: 'sett.',
+    subtitleTemplate: 'Adattato al piano {tier} · {weeks} settimane',
+    originalSubtitleTemplate: 'Piano originale {tier} · {weeks} settimane',
+    startsScaledTemplate:
+      'La preparazione inizia il {date}. Corse lente e lunghi sono adattati al tuo livello {tier}.',
+    volumeNoteTemplate:
+      'Preparare una maratona può richiedere più volume settimanale di {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Stai vedendo il piano maratona originale da {originalTier}. Una maratona può richiedere più tempo del tuo livello {tier}.',
+    viewOriginalPlanTemplate: 'Vedi piano originale {tier}',
+    backToScaledPlanTemplate: 'Torna al piano {tier}',
+    shortenedBuildLabel: 'Preparazione ridotta',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  'pt-BR': {
+    mpSteadyTemplate:
+      '{wuCd} min de aquecimento + {dist} no ritmo atual de maratona + {wuCd} min de desaquecimento',
+    title: 'Preparação para maratona',
+    weeks: 'sem.',
+    subtitleTemplate: 'Escalado para o plano {tier} · {weeks} semanas',
+    originalSubtitleTemplate: 'Plano original {tier} · {weeks} semanas',
+    startsScaledTemplate:
+      'A preparação começa em {date}. Corridas leves e longões ajustados ao seu nível {tier}.',
+    volumeNoteTemplate:
+      'A preparação para maratona pode exigir mais volume semanal do que {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Mostrando o plano original de maratona de {originalTier}. Uma maratona pode exigir mais tempo do que o seu nível {tier}.',
+    viewOriginalPlanTemplate: 'Ver plano original {tier}',
+    backToScaledPlanTemplate: 'Voltar ao plano {tier}',
+    shortenedBuildLabel: 'Preparação reduzida',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  es: {
+    mpSteadyTemplate:
+      '{wuCd} min calentamiento + {dist} a ritmo maratón actual + {wuCd} min enfriamiento',
+    title: 'Preparación Maratón',
+    weeks: 'sem.',
+    subtitleTemplate: 'Escalado al plan {tier} · {weeks} semanas',
+    originalSubtitleTemplate: 'Plan original {tier} · {weeks} semanas',
+    startsScaledTemplate:
+      'La preparación empieza el {date}. Rodajes suaves y tiradas largas escalados a tu nivel {tier}.',
+    volumeNoteTemplate:
+      'Preparar un maratón puede requerir más volumen semanal que {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Mostrando el plan de maratón original de {originalTier}. Un maratón puede requerir más tiempo que tu nivel {tier}.',
+    viewOriginalPlanTemplate: 'Ver plan original {tier}',
+    backToScaledPlanTemplate: 'Volver al plan {tier}',
+    shortenedBuildLabel: 'Plan abreviado',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  ko: {
+    mpSteadyTemplate: '{wuCd}분 워밍업 + 현재 MP로 {dist} + {wuCd}분 쿨다운',
+    title: '마라톤 빌드업',
+    weeks: '주',
+    subtitleTemplate: '{tier} 플랜 맞춤 · {weeks}주 빌드업',
+    originalSubtitleTemplate: '원본 {tier} 플랜 · {weeks}주 빌드업',
+    startsScaledTemplate:
+      '빌드업은 {date}에 시작합니다. 이지런과 장거리주가 {tier} 볼륨에 맞춰 조정되었습니다.',
+    volumeNoteTemplate:
+      '마라톤 준비에는 {tier}보다 더 많은 주간 훈련 시간이 필요할 수 있습니다.',
+    viewingOriginalNoticeTemplate:
+      '원본 {originalTier} 마라톤 플랜을 표시 중입니다. 마라톤은 {tier} 볼륨보다 더 많은 시간이 필요할 수 있습니다.',
+    viewOriginalPlanTemplate: '원본 {tier} 플랜 보기',
+    backToScaledPlanTemplate: '{tier} 플랜으로 돌아가기',
+    shortenedBuildLabel: '단축 훈련 계획',
+    weekHoursPillTemplate: '~{hours}시간',
+  },
+  de: {
+    mpSteadyTemplate:
+      '{wuCd} min Einlaufen + {dist} im aktuellen Marathontempo + {wuCd} min Auslaufen',
+    title: 'Marathon-Aufbau',
+    weeks: 'Wo.',
+    subtitleTemplate: 'Skaliert auf {tier} · {weeks}-Wochen-Aufbau',
+    originalSubtitleTemplate: 'Originalplan {tier} · {weeks}-Wochen-Aufbau',
+    startsScaledTemplate:
+      'Aufbau startet am {date}. Lockere und lange Läufe sind auf dein {tier}-Volumen skaliert.',
+    volumeNoteTemplate:
+      'Ein Marathon erfordert unter Umständen mehr Wochenumfang als {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Angezeigt wird der originale {originalTier}-Marathonplan. Ein Marathon kann mehr Zeit erfordern als dein {tier}-Volumen.',
+    viewOriginalPlanTemplate: 'Originalplan ({tier}) ansehen',
+    backToScaledPlanTemplate: 'Zurück zum {tier}-Plan',
+    shortenedBuildLabel: 'Verkürzter Plan',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  fr: {
+    mpSteadyTemplate:
+      '{wuCd} min échauffement + {dist} à allure marathon actuelle + {wuCd} min retour au calme',
+    title: 'Plan marathon',
+    weeks: 'sem.',
+    subtitleTemplate: 'Adapté au plan {tier} · {weeks} semaines',
+    originalSubtitleTemplate: 'Plan original {tier} · {weeks} semaines',
+    startsScaledTemplate:
+      'Le plan commence le {date}. Les sorties faciles et longues sont adaptées à ton volume {tier}.',
+    volumeNoteTemplate:
+      'La préparation marathon peut demander plus de volume hebdomadaire que {tier}.',
+    viewingOriginalNoticeTemplate:
+      'Affichage du plan marathon original {originalTier}. Un marathon peut demander plus de temps que ton volume {tier}.',
+    viewOriginalPlanTemplate: 'Voir le plan original {tier}',
+    backToScaledPlanTemplate: 'Revenir au plan {tier}',
+    shortenedBuildLabel: 'Plan raccourci',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+};
+
+export function getMarathonBuildClientCopy(
+  locale: Locale,
+): MarathonBuildClientCopy {
+  const templates = {
+    ...MARATHON_BUILD_CLIENT_TEMPLATES.en,
+    ...MARATHON_BUILD_CLIENT_TEMPLATES[locale],
+  };
+  const labels: Record<string, string> = {
+    ...marathonBuildEn,
+    ...marathonBuildCopy[locale],
+  };
+  return {
+    ...templates,
+    labels,
+  };
 }

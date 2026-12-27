@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import LivePreview from '../LivePreview';
 import TrainingForm from '../TrainingForm';
 import { locales, useTranslations } from '../../../i18n/ui';
+import {
+  getLivePreviewCopy,
+  getTrainingFormCopy,
+} from '../../../i18n/island-copy';
 import type { Locale } from '../../../types';
 
 const EXPECTED_CTA_LABELS: Record<Locale, string> = {
@@ -34,6 +38,7 @@ describe('LivePreview footer CTA and support cue', () => {
       const html = renderToStaticMarkup(
         createElement(LivePreview, {
           locale,
+          copy: getLivePreviewCopy(locale),
           input: {
             raceDistance: '5K',
             raceTime: '19:30',
@@ -68,6 +73,7 @@ describe('LivePreview footer CTA and support cue', () => {
       const html = renderToStaticMarkup(
         createElement(LivePreview, {
           locale,
+          copy: getLivePreviewCopy(locale),
           input: {
             raceDistance: '5K',
             raceTime: '19:30',
@@ -100,6 +106,7 @@ describe('LivePreview footer CTA and support cue', () => {
     const fullHtml = renderToStaticMarkup(
       createElement(TrainingForm, {
         locale: 'en',
+        copy: getTrainingFormCopy('en'),
         compact: false,
         initialValues: {
           raceDistance: '5K',
@@ -118,6 +125,7 @@ describe('LivePreview footer CTA and support cue', () => {
     const compactHtml = renderToStaticMarkup(
       createElement(TrainingForm, {
         locale: 'en',
+        copy: getTrainingFormCopy('en', { compact: true }),
         compact: true,
         initialValues: {
           raceDistance: '5K',

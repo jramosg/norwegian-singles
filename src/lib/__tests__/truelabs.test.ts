@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import TrueLabsCard from '../../components/react/TrueLabsCard';
+import { getTrueLabsCopy } from '../../i18n/island-copy';
 import { MONETIZATION_IMPRESSION_THRESHOLDS } from '../analytics';
 import { dismissTrueLabs, observeLinks, shouldShowTrueLabs } from '../truelabs';
 
@@ -42,7 +43,11 @@ for (const locale of ['en', 'es', 'fr', 'it', 'pt-BR', 'de', 'ko'] as const) {
   for (const placement of ['home', 'plan'] as const) {
     it(`renders distinct outbound links on ${placement} in ${locale}`, () => {
       const html = renderToStaticMarkup(
-        createElement(TrueLabsCard, { locale, placement }),
+        createElement(TrueLabsCard, {
+          locale,
+          copy: getTrueLabsCopy(locale),
+          placement,
+        }),
       );
       const lang = locale === 'es' ? 'es' : 'en';
       expect(html).not.toMatch(/<aside\b[^>]*\bhidden\b/);
@@ -81,6 +86,7 @@ it('marks preview cards with data-preview="1" to override pre-paint hiding', () 
   const html = renderToStaticMarkup(
     createElement(TrueLabsCard, {
       locale: 'en',
+      copy: getTrueLabsCopy('en'),
       placement: 'plan',
       preview: true,
     }),

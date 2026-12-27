@@ -5,6 +5,7 @@ import {
   sharePlanCard,
   type PlanCardData,
 } from '../share-card';
+import { getShareCardCopy } from '../../i18n/island-copy';
 
 interface FillTextCall {
   text: string;
@@ -139,7 +140,7 @@ afterEach(() => {
 describe('renderPlanCard', () => {
   it('uses the Nordic light palette and never legacy dark palette fills', () => {
     const mock = createMockCanvas();
-    renderPlanCard(mock.canvas, SAMPLE_CARD, 'en');
+    renderPlanCard(mock.canvas, SAMPLE_CARD, getShareCardCopy('en'));
 
     expect(mock.gradientStops).toContain('#f2f5f8');
     expect(mock.gradientStops).toContain('#e7eef4');
@@ -159,7 +160,7 @@ describe('renderPlanCard', () => {
 
   it('uses loaded Schibsted Grotesk Variable with Korean fallbacks and no unloaded fonts', () => {
     const mock = createMockCanvas();
-    renderPlanCard(mock.canvas, SAMPLE_CARD, 'ko');
+    renderPlanCard(mock.canvas, SAMPLE_CARD, getShareCardCopy('ko'));
 
     expect(mock.fontsUsed.size).toBeGreaterThan(0);
     for (const font of mock.fontsUsed) {
@@ -174,7 +175,7 @@ describe('renderPlanCard', () => {
 
   it('draws a vector Nordic flag badge without rendering the raw flag emoji', () => {
     const mock = createMockCanvas();
-    renderPlanCard(mock.canvas, SAMPLE_CARD, 'en');
+    renderPlanCard(mock.canvas, SAMPLE_CARD, getShareCardCopy('en'));
 
     expect(mock.fillTexts.some((call) => call.text.includes('🇳🇴'))).toBe(false);
 
@@ -203,7 +204,7 @@ describe('renderPlanCard', () => {
       ],
     };
 
-    renderPlanCard(mock.canvas, localizedCard, 'de');
+    renderPlanCard(mock.canvas, localizedCard, getShareCardCopy('de'));
 
     const rowLabelCalls = mock.fillTexts.filter((call) => call.x === 190);
     expect(rowLabelCalls).toHaveLength(3);
@@ -267,7 +268,7 @@ describe('sharePlanCard', () => {
 
     const result = await sharePlanCard(
       SAMPLE_CARD,
-      'en',
+      getShareCardCopy('en'),
       'https://norwegian-singles.app/en/plan/',
     );
 
@@ -282,7 +283,7 @@ describe('sharePlanCard', () => {
 
     const result = await sharePlanCard(
       SAMPLE_CARD,
-      'en',
+      getShareCardCopy('en'),
       'https://norwegian-singles.app/en/plan/',
     );
 
@@ -299,7 +300,7 @@ describe('sharePlanCard', () => {
 
     const result = await sharePlanCard(
       SAMPLE_CARD,
-      'en',
+      getShareCardCopy('en'),
       'https://norwegian-singles.app/en/plan/',
     );
 
@@ -314,7 +315,7 @@ describe('sharePlanCard', () => {
 
     const result = await sharePlanCard(
       SAMPLE_CARD,
-      'en',
+      getShareCardCopy('en'),
       'https://norwegian-singles.app/en/plan/',
     );
 
@@ -337,6 +338,8 @@ describe('sharePlanCard', () => {
     expect(await sharePlanLink('/plan')).toBe('cancelled');
     expect(writeText).not.toHaveBeenCalled();
     stubBrowserEnvironment({ canShare: true, shareImpl: share });
-    expect(await sharePlanCard(SAMPLE_CARD, 'en', '/plan')).toBe('cancelled');
+    expect(
+      await sharePlanCard(SAMPLE_CARD, getShareCardCopy('en'), '/plan'),
+    ).toBe('cancelled');
   });
 });

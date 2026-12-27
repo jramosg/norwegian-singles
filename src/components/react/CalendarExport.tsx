@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { useTranslations } from '../../i18n/ui';
+import type {
+  CalendarExportCopy,
+  CalendarExportUiKey,
+} from '../../i18n/island-copy-client';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
@@ -28,6 +31,7 @@ import './CalendarExport.css';
 
 interface Props {
   locale: Locale;
+  copy: CalendarExportCopy;
   weekly: WeeklyPlan;
   paces: TrainingPaces;
   unit: Unit;
@@ -37,7 +41,7 @@ interface Props {
 
 export default function CalendarExport(props: Props) {
   const [open, setOpen] = useState(false);
-  const t = useTranslations(props.locale);
+  const t = (key: CalendarExportUiKey) => props.copy.ui[key];
   return (
     <details
       className="calendar-export"
@@ -67,8 +71,8 @@ export default function CalendarExport(props: Props) {
   );
 }
 
-function Options({ locale, weekly, paces, unit, input, tab }: Props) {
-  const t = useTranslations(locale);
+function Options({ locale, copy, weekly, paces, unit, input, tab }: Props) {
+  const t = (key: CalendarExportUiKey) => copy.ui[key];
   const [scope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
   );
@@ -92,7 +96,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate };
+  const options = { locale, unit, startDate, copy };
   const valid =
     marathon ||
     (startDate &&
@@ -101,8 +105,8 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
     ? []
     : marathon
       ? buildMarathonSchedule(paces, {
-          locale,
           unit,
+          copy,
           weeklyHours: input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
@@ -114,7 +118,9 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
             weekly,
             paces,
             {
-              ...options,
+              startDate,
+              unit,
+              copy,
               scheduleOptions,
             },
           )
@@ -136,18 +142,18 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
     if (format === 'ics') {
       downloadTextFile(
         file + '.ics',
-        generateIcs(sessions, { scope, unit, locale }),
+        generateIcs(sessions, { scope, unit, copy }),
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
     } else if (format === 'csv') {
       downloadTextFile(
         file + '.csv',
-        generateCsv(sessions, locale),
+        generateCsv(sessions, copy),
         'text/csv;charset=utf-8',
       );
     } else if (format === 'intervals_icu_all') {
-      const text = generateIntervalsIcuSchedule(sessions, unit, locale);
+      const text = generateIntervalsIcuSchedule(sessions, unit, copy);
       try {
         await navigator.clipboard.writeText(text);
         setStatus(t('export.copied'));

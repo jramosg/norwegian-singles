@@ -4,6 +4,7 @@ import Recommendations from './Recommendations.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
+import { getTrainingFormCopy } from '../i18n/island-copy';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
 import { getPlanByHours, type DaySession } from '../lib/training-plans';
@@ -400,6 +401,7 @@ const sessionDetail = (session: DaySession): string => {
           </div>
           <TrainingForm
             locale={locale}
+            copy={getTrainingFormCopy(locale)}
             initialValues={{
               raceDistance: page.raceDistance,
               raceTime: page.raceTime,

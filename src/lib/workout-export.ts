@@ -12,8 +12,12 @@ import type {
   TrainingPaces,
   Unit,
 } from '../types';
-import { formatWeeklyPlanLabel, t, type TranslationKey } from '../i18n/ui';
-import { localizeMarathonBuildText } from '../i18n/marathon-build';
+import {
+  formatWeeklyPlanLabelWithUnit,
+  localizeMarathonTextWithCopy,
+  type WorkoutExportCopy,
+  type WorkoutExportUiKey,
+} from '../i18n/island-copy-client';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -203,19 +207,23 @@ export function formatDistanceForUnit(
   return compact ? `${miles}mi` : `${miles} mi`;
 }
 
-function localizedDayName(day: DayOfWeek, locale: Locale): string {
-  return t(locale, `day.${day}` as TranslationKey);
+function tr(copy: WorkoutExportCopy, key: string): string {
+  return copy.ui[key as WorkoutExportUiKey] ?? key;
+}
+
+function localizedDayName(day: DayOfWeek, copy: WorkoutExportCopy): string {
+  return tr(copy, `day.${day}`);
 }
 
 function localizedKindLabel(
   kind: ScheduledSession['kind'],
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): string {
-  if (kind === 'easy') return t(locale, 'session.easy');
+  if (kind === 'easy') return tr(copy, 'session.easy');
   if (kind === 'subT' || kind === 'marathon_specific')
-    return t(locale, 'session.threshold');
-  if (kind === 'race') return t(locale, 'session.race');
-  return t(locale, 'session.rest');
+    return tr(copy, 'session.threshold');
+  if (kind === 'race') return tr(copy, 'session.race');
+  return tr(copy, 'session.rest');
 }
 
 export function splitWarmupCooldownSec(
@@ -297,7 +305,7 @@ export function buildSubTStructuredWorkout(
   session: SubTSession,
   paces: TrainingPaces,
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces[session.paceColumn];
@@ -322,14 +330,14 @@ export function buildSubTStructuredWorkout(
     ? `${formatSecMinSec(session.recoverySeconds)}–${formatSecMinSec(session.recoverySecondsMax)}`
     : formatSecMinSec(session.recoverySeconds);
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
-  const totalStr = t(locale, 'plan.totalMinutes').replace(
+  const totalStr = tr(copy, 'plan.totalMinutes').replace(
     '{minutes}',
     String(session.totalDurationMin),
   );
   const noteExtra = session.intensityNote
     ? ` · ${
         session.intensityNote === '~95% of marathon pace (gateway intensity)'
-          ? t(locale, 'plan.gatewayIntensity')
+          ? tr(copy, 'plan.gatewayIntensity')
           : session.intensityNote
       }`
     : '';
@@ -405,7 +413,7 @@ function buildMarathonSubTWorkout(
   day: MBSubTDay,
   paces: TrainingPaces,
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces[day.paceColumn];
@@ -421,7 +429,7 @@ function buildMarathonSubTWorkout(
   const distLabel = formatDistanceForUnit(day.distanceM, unit);
   const title = day.reps === 1 ? distLabel : `${day.reps} × ${distLabel}`;
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
-  const totalStr = t(locale, 'plan.totalMinutes').replace(
+  const totalStr = tr(copy, 'plan.totalMinutes').replace(
     '{minutes}',
     String(totalDurationMin),
   );
@@ -460,7 +468,7 @@ function buildMarathonSpecificWorkout(
   day: MBMarathonSpecificDay,
   paces: TrainingPaces,
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces.marathonPace;
@@ -478,12 +486,12 @@ function buildMarathonSpecificWorkout(
   const title =
     day.reps === 1 ? `${distLabel} @ MP` : `${day.reps} × ${distLabel} @ MP`;
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
-  const totalStr = t(locale, 'plan.totalMinutes').replace(
+  const totalStr = tr(copy, 'plan.totalMinutes').replace(
     '{minutes}',
     String(totalDurationMin),
   );
   const localizedNote = day.paceNote
-    ? ` · ${localizeMarathonBuildText(day.paceNote, locale)}`
+    ? ` · ${localizeMarathonTextWithCopy(day.paceNote, copy.marathonLabels)}`
     : '';
 
   return {
@@ -516,13 +524,13 @@ function buildModifiedTaperWorkout(
   day: TaperDay,
   paces: TrainingPaces,
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const mpLabel = formatPaceAndSpeedNote(ranges.marathonPace, unit);
-  const localizedDesc = t(locale, day.description as TranslationKey).replace(
+  const localizedDesc = tr(copy, day.description).replace(
     /@ (?:MP|AM)/,
-    `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
+    `@ ${copy.mpAbbr} (${mpLabel})`,
   );
 
   let reps = 3;
@@ -614,22 +622,22 @@ export function getSessionStepBreakdown(
   source: StepBreakdownSource,
   paces: TrainingPaces,
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
   displayMode: DisplayMode = 'road',
 ): SessionStepBreakdown {
   let workout: StructuredWorkout;
   switch (source.kind) {
     case 'weekly_subT':
-      workout = buildSubTStructuredWorkout(source.session, paces, unit, locale);
+      workout = buildSubTStructuredWorkout(source.session, paces, unit, copy);
       break;
     case 'marathon_subT':
-      workout = buildMarathonSubTWorkout(source.day, paces, unit, locale);
+      workout = buildMarathonSubTWorkout(source.day, paces, unit, copy);
       break;
     case 'marathon_specific':
-      workout = buildMarathonSpecificWorkout(source.day, paces, unit, locale);
+      workout = buildMarathonSpecificWorkout(source.day, paces, unit, copy);
       break;
     case 'taper_modified':
-      workout = buildModifiedTaperWorkout(source.day, paces, unit, locale);
+      workout = buildModifiedTaperWorkout(source.day, paces, unit, copy);
       break;
   }
 
@@ -672,13 +680,18 @@ export function buildWeeklySchedule(
     weeks: number;
     unit: Unit;
     locale: Locale;
+    copy: WorkoutExportCopy;
   },
 ): ScheduledSession[] {
-  const { unit, locale } = options;
+  const { unit, locale, copy } = options;
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
   const weeks = Math.max(1, Math.round(options.weeks));
   const firstDay = (new Date(start + 'T12:00:00').getDay() + 6) % 7;
-  const phase = formatWeeklyPlanLabel(weekly.label, locale);
+  const phase = formatWeeklyPlanLabelWithUnit(
+    weekly.label,
+    locale,
+    tr(copy, 'plan.hoursPerWeek'),
+  );
   const sessions: ScheduledSession[] = [];
 
   for (let w = 0; w < weeks; w++) {
@@ -695,12 +708,12 @@ export function buildWeeklySchedule(
           phase,
           dayOfWeek,
           kind: 'rest',
-          title: t(locale, 'session.rest'),
+          title: tr(copy, 'session.rest'),
           notes: '',
           durationMin: 0,
         });
       } else if (session.kind === 'easy') {
-        const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
+        const title = `${tr(copy, 'plan.easyRun')} · ${session.durationMin} min`;
         const workout = buildEasyStructuredWorkout(
           title,
           session.durationMin,
@@ -720,10 +733,10 @@ export function buildWeeklySchedule(
         });
       } else if (session.kind === 'double') {
         const dbl = session as DoubleDaySession;
-        const amLabel = t(locale, 'plan.morning');
-        const pmLabel = t(locale, 'plan.afternoon');
-        const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
-        const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
+        const amLabel = tr(copy, 'plan.morning');
+        const pmLabel = tr(copy, 'plan.afternoon');
+        const amTitle = `${amLabel} ${tr(copy, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
+        const pmTitle = `${pmLabel} ${tr(copy, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
         const amWorkout = buildEasyStructuredWorkout(
           amTitle,
           dbl.morning.durationMin,
@@ -763,12 +776,7 @@ export function buildWeeklySchedule(
           },
         );
       } else {
-        const workout = buildSubTStructuredWorkout(
-          session,
-          paces,
-          unit,
-          locale,
-        );
+        const workout = buildSubTStructuredWorkout(session, paces, unit, copy);
         sessions.push({
           date,
           week: w + 1,
@@ -795,16 +803,16 @@ export function buildTaperSchedule(
   options: {
     startDate: string;
     unit: Unit;
-    locale: Locale;
+    copy: WorkoutExportCopy;
     scheduleOptions?: ScheduleOptions;
   },
 ): ScheduledSession[] {
-  const { unit, locale } = options;
+  const { unit, copy } = options;
   const adapted = adaptTaperPlan(taperPlan, weekly, options.scheduleOptions);
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
   const firstDay = (new Date(start + 'T12:00:00').getDay() + 6) % 7;
-  const phase = t(
-    locale,
+  const phase = tr(
+    copy,
     taperPlan.race === '10k' ? 'export.scopeTaper10k' : 'export.scopeTaperHalf',
   );
 
@@ -821,7 +829,7 @@ export function buildTaperSchedule(
         phase,
         dayOfWeek,
         kind: 'rest',
-        title: t(locale, 'session.rest'),
+        title: tr(copy, 'session.rest'),
         notes: '',
         durationMin: 0,
       };
@@ -829,8 +837,8 @@ export function buildTaperSchedule(
 
     if (d.resolvedKind === 'easy_normal' || d.resolvedKind === 'easy_shorter') {
       const durationMin = d.durationMin ?? 0;
-      const title = `${t(locale, 'plan.easyRun')} · ${durationMin} min`;
-      const extraNote = t(locale, d.description as TranslationKey);
+      const title = `${tr(copy, 'plan.easyRun')} · ${durationMin} min`;
+      const extraNote = tr(copy, d.description);
       const workout = buildEasyStructuredWorkout(
         title,
         durationMin,
@@ -856,7 +864,7 @@ export function buildTaperSchedule(
         d.subTSession,
         paces,
         unit,
-        locale,
+        copy,
       );
       return {
         date,
@@ -872,7 +880,7 @@ export function buildTaperSchedule(
     }
 
     if (d.resolvedKind === 'subt_modified') {
-      const workout = buildModifiedTaperWorkout(d, paces, unit, locale);
+      const workout = buildModifiedTaperWorkout(d, paces, unit, copy);
       return {
         date,
         week: 1,
@@ -889,18 +897,18 @@ export function buildTaperSchedule(
     // Race day
     const raceTitle =
       taperPlan.race === '10k'
-        ? t(locale, 'distance.10K')
+        ? tr(copy, 'distance.10K')
         : taperPlan.race === 'half'
-          ? t(locale, 'distance.21K')
-          : t(locale, 'distance.42K');
+          ? tr(copy, 'distance.21K')
+          : tr(copy, 'distance.42K');
     return {
       date,
       week: 1,
       phase,
       dayOfWeek,
       kind: 'race',
-      title: `${t(locale, 'session.race')}: ${raceTitle}`,
-      notes: t(locale, 'taper.desc.race'),
+      title: `${tr(copy, 'session.race')}: ${raceTitle}`,
+      notes: tr(copy, 'taper.desc.race'),
       durationMin: 0,
     };
   });
@@ -915,10 +923,10 @@ export function buildMarathonSchedule(
     marathonWeeks?: number;
     scheduleOptions?: ScheduleOptions;
     unit: Unit;
-    locale: Locale;
+    copy: WorkoutExportCopy;
   },
 ): ScheduledSession[] {
-  const { unit, locale } = options;
+  const { unit, copy } = options;
   const weeks = buildMarathonPlan(
     options.weeklyHours ?? 8,
     options.marathonWeeks,
@@ -932,7 +940,7 @@ export function buildMarathonSchedule(
   const sessions: ScheduledSession[] = [];
 
   for (const week of weeks) {
-    const phase = localizeMarathonBuildText(week.label, locale);
+    const phase = localizeMarathonTextWithCopy(week.label, copy.marathonLabels);
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, (week.weekNumber - 1) * 7 + d);
       const dayOfWeek =
@@ -946,12 +954,12 @@ export function buildMarathonSchedule(
           phase,
           dayOfWeek,
           kind: 'rest',
-          title: t(locale, 'session.rest'),
+          title: tr(copy, 'session.rest'),
           notes: '',
           durationMin: 0,
         });
       } else if (day.kind === 'easy') {
-        const title = `${t(locale, 'plan.easyRun')} · ${day.durationMin} min`;
+        const title = `${tr(copy, 'plan.easyRun')} · ${day.durationMin} min`;
         const workout = buildEasyStructuredWorkout(
           title,
           day.durationMin,
@@ -971,7 +979,7 @@ export function buildMarathonSchedule(
           workout,
         });
       } else if (day.kind === 'subT') {
-        const workout = buildMarathonSubTWorkout(day, paces, unit, locale);
+        const workout = buildMarathonSubTWorkout(day, paces, unit, copy);
         sessions.push({
           date,
           week: week.weekNumber,
@@ -984,7 +992,7 @@ export function buildMarathonSchedule(
           workout,
         });
       } else if (day.kind === 'marathon_specific') {
-        const workout = buildMarathonSpecificWorkout(day, paces, unit, locale);
+        const workout = buildMarathonSpecificWorkout(day, paces, unit, copy);
         sessions.push({
           date,
           week: week.weekNumber,
@@ -998,9 +1006,15 @@ export function buildMarathonSchedule(
         });
       } else {
         const distLabel = formatDistanceForUnit(day.distanceM, unit);
-        const raceName = localizeMarathonBuildText(day.raceName, locale);
+        const raceName = localizeMarathonTextWithCopy(
+          day.raceName,
+          copy.marathonLabels,
+        );
         const altNote = day.alternativeNote
-          ? localizeMarathonBuildText(day.alternativeNote, locale)
+          ? localizeMarathonTextWithCopy(
+              day.alternativeNote,
+              copy.marathonLabels,
+            )
           : '';
         sessions.push({
           date,
@@ -1083,13 +1097,13 @@ export function generateIntervalsIcuWorkout(
 export function generateIntervalsIcuSchedule(
   sessions: ScheduledSession[],
   unit: Unit,
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): string {
   const blocks: string[] = [];
 
   for (const session of sessions) {
     if (session.kind === 'rest') continue;
-    const dayName = localizedDayName(session.dayOfWeek, locale);
+    const dayName = localizedDayName(session.dayOfWeek, copy);
     const header = `# ${session.date} — ${dayName}: ${session.title}`;
     if (session.workout) {
       blocks.push(
@@ -1160,16 +1174,16 @@ export function generateIcs(
   options: {
     scope: ExportScope;
     unit: Unit;
-    locale: Locale;
+    copy: WorkoutExportCopy;
     calendarName?: string;
   },
 ): string {
-  const { scope, unit, locale } = options;
+  const { scope, unit, copy } = options;
   const calName =
     options.calendarName ??
     (scope === 'marathon_15w'
-      ? t(locale, 'marathon.calendarName')
-      : t(locale, 'export.calendarName'));
+      ? tr(copy, 'marathon.calendarName')
+      : tr(copy, 'export.calendarName'));
 
   const dtstamp =
     new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
@@ -1207,7 +1221,7 @@ export function generateIcs(
     const descParts: string[] = [];
     if (session.phase) {
       descParts.push(
-        `${t(locale, 'plan.week')} ${session.week} — ${session.phase}`,
+        `${tr(copy, 'plan.week')} ${session.week} — ${session.phase}`,
       );
     }
     if (session.notes) {
@@ -1360,16 +1374,16 @@ function escapeCsvField(value: string): string {
  */
 export function generateCsv(
   sessions: ScheduledSession[],
-  locale: Locale,
+  copy: WorkoutExportCopy,
 ): string {
   const headers = [
-    t(locale, 'export.week'),
-    t(locale, 'export.phase'),
-    t(locale, 'export.date'),
-    t(locale, 'export.day'),
-    t(locale, 'export.kind'),
-    t(locale, 'export.session'),
-    t(locale, 'export.notes'),
+    tr(copy, 'export.week'),
+    tr(copy, 'export.phase'),
+    tr(copy, 'export.date'),
+    tr(copy, 'export.day'),
+    tr(copy, 'export.kind'),
+    tr(copy, 'export.session'),
+    tr(copy, 'export.notes'),
   ];
 
   const rows: string[][] = [headers];
@@ -1379,8 +1393,8 @@ export function generateCsv(
       String(session.week),
       session.phase,
       session.date,
-      localizedDayName(session.dayOfWeek, locale),
-      localizedKindLabel(session.kind, locale),
+      localizedDayName(session.dayOfWeek, copy),
+      localizedKindLabel(session.kind, copy),
       session.title,
       session.notes,
     ]);
