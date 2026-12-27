@@ -733,7 +733,12 @@ export default function VdotCalculator({
             </tbody>
           </table>
         ) : (
-          <div className="vc-table-scroll">
+          <div
+            className="vc-table-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={copy.trackSplitsTab}
+          >
             <table className="vc-table vc-splits-table">
               <thead>
                 <tr>
@@ -782,6 +787,7 @@ export default function VdotCalculator({
             const splits = isExpanded
               ? computeRaceSplits(DISTANCE_METERS[e.distance], e.seconds, unit)
               : [];
+            const splitsId = `${id}-splits-${e.distance}`;
 
             return (
               <div
@@ -792,7 +798,9 @@ export default function VdotCalculator({
                   type="button"
                   className="vc-equiv-row"
                   aria-expanded={isExpanded}
-                  aria-label={`${copy.distances[e.distance]} — ${isExpanded ? copy.hideSplits : copy.showSplits}`}
+                  aria-controls={
+                    isExpanded && splits.length > 0 ? splitsId : undefined
+                  }
                   onClick={() =>
                     setExpandedDistance(isExpanded ? null : e.distance)
                   }
@@ -816,10 +824,19 @@ export default function VdotCalculator({
                       {formatTime(e.seconds)}
                     </span>
                   </span>
+                  <span className="sr-only">
+                    {` ${isExpanded ? copy.hideSplits : copy.showSplits}`}
+                  </span>
                 </button>
 
                 {isExpanded && splits.length > 0 && (
-                  <div className="vc-race-splits">
+                  <div
+                    id={splitsId}
+                    className="vc-race-splits"
+                    role="region"
+                    tabIndex={0}
+                    aria-label={`${copy.distances[e.distance]} — ${copy.raceSplitsLabel}`}
+                  >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
                         <span className="vc-split-chip-dist">
