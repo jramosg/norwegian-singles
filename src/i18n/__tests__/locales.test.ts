@@ -21,6 +21,20 @@ import {
 } from '../../lib/seo-pages';
 import { getRacePages } from '../../lib/race-seo-pages';
 import { vdotCopy } from '../vdot-page';
+import { gearStripCopy } from '../gear-strip';
+import {
+  getLandingEducationActions,
+  getLandingRelatedGroups,
+  LANDING_GUIDE_SLUGS,
+  landingPageCopy,
+} from '../landing-page';
+import {
+  getMethodologyGuideLink,
+  METHODOLOGY_GUIDE_SLUG,
+  methodologySectionCopy,
+} from '../methodology-section';
+import { raceInputPageCopy } from '../race-input-page';
+import { recommendationsCopy } from '../recommendations';
 
 const addedLocales = ['it', 'pt-BR'] as const;
 
@@ -687,5 +701,273 @@ describe('copy punctuation guard', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+});
+
+function assertShapeParityAndFlatten(
+  locale: string,
+  moduleName: string,
+  englishValue: unknown,
+  localizedValue: unknown,
+  path: string,
+  out: Array<{ path: string; english: string; localized: string }>,
+): void {
+  if (typeof englishValue === 'string') {
+    expect(typeof localizedValue, `${locale}:${moduleName}.${path}`).toBe(
+      'string',
+    );
+    out.push({
+      path,
+      english: englishValue,
+      localized: localizedValue as string,
+    });
+    return;
+  }
+
+  if (Array.isArray(englishValue)) {
+    expect(
+      Array.isArray(localizedValue),
+      `${locale}:${moduleName}.${path} should be an array`,
+    ).toBe(true);
+    const locArr = localizedValue as unknown[];
+    expect(locArr.length, `${locale}:${moduleName}.${path} array length`).toBe(
+      englishValue.length,
+    );
+    englishValue.forEach((item, index) => {
+      assertShapeParityAndFlatten(
+        locale,
+        moduleName,
+        item,
+        locArr[index],
+        `${path}[${index}]`,
+        out,
+      );
+    });
+    return;
+  }
+
+  if (englishValue && typeof englishValue === 'object') {
+    expect(
+      localizedValue &&
+        typeof localizedValue === 'object' &&
+        !Array.isArray(localizedValue),
+      `${locale}:${moduleName}.${path} should be an object`,
+    ).toBe(true);
+    const engObj = englishValue as Record<string, unknown>;
+    const locObj = localizedValue as Record<string, unknown>;
+    expect(
+      Object.keys(locObj).sort(),
+      `${locale}:${moduleName}.${path} keys`,
+    ).toEqual(Object.keys(engObj).sort());
+    for (const key of Object.keys(engObj)) {
+      const nextPath = path ? `${path}.${key}` : key;
+      assertShapeParityAndFlatten(
+        locale,
+        moduleName,
+        engObj[key],
+        locObj[key],
+        nextPath,
+        out,
+      );
+    }
+  }
+}
+
+describe('extracted Astro i18n feature modules', () => {
+  const extractedModules = {
+    landingPage: landingPageCopy,
+    recommendations: recommendationsCopy,
+    raceInputPage: raceInputPageCopy,
+    methodologySection: methodologySectionCopy,
+    gearStrip: gearStripCopy,
+  } as const;
+
+  // Genuine cross-language cognates / acronyms legitimately identical to English.
+  const cognateAllowlist: Record<string, ReadonlySet<string>> = {
+    es: new Set(['raceInputPage.total']),
+    ko: new Set(),
+    de: new Set([
+      'landingPage.landing.faqTitle',
+      'landingPage.education.actions.marathon.eyebrow',
+    ]),
+    fr: new Set([
+      'landingPage.landing.faqTitle',
+      'landingPage.education.actions.marathon.eyebrow',
+      'landingPage.relatedGroupTitles.plans',
+      'raceInputPage.total',
+    ]),
+    it: new Set(['landingPage.landing.faqTitle']),
+    'pt-BR': new Set([
+      'landingPage.landing.faqTitle',
+      'landingPage.education.actions.method.eyebrow',
+    ]),
+  };
+
+  it.each(locales)(
+    'verifies key parity, array length, non-empty strings, placeholders, and translations for %s',
+    (locale) => {
+      for (const [moduleName, dict] of Object.entries(extractedModules)) {
+        const entries: Array<{
+          path: string;
+          english: string;
+          localized: string;
+        }> = [];
+        assertShapeParityAndFlatten(
+          locale,
+          moduleName,
+          dict.en,
+          dict[locale],
+          '',
+          entries,
+        );
+        expect(entries.length, `${locale}:${moduleName}`).toBeGreaterThan(0);
+
+        const untranslated: string[] = [];
+        const allowlist = cognateAllowlist[locale] ?? new Set<string>();
+        for (const { path, english, localized } of entries) {
+          const fullKey = `${moduleName}.${path}`;
+          expect(localized.trim(), `${locale}:${fullKey}`).not.toBe('');
+          expect(placeholders(localized), `${locale}:${fullKey}`).toEqual(
+            placeholders(english),
+          );
+          if (
+            locale !== 'en' &&
+            localized === english &&
+            !allowlist.has(fullKey)
+          ) {
+            untranslated.push(fullKey);
+          }
+        }
+        expect(
+          untranslated,
+          `Unexpected untranslated English strings in ${locale}:${moduleName}`,
+        ).toEqual([]);
+      }
+    },
+  );
+
+  it('uses ASCII hyphens in methodologySectionCopy 20-25% notes across all locales', () => {
+    for (const locale of locales) {
+      for (const note of methodologySectionCopy[locale].notesList) {
+        expect(note, locale).not.toContain('\u2013');
+      }
+      expect(
+        methodologySectionCopy[locale].notesList.some((note) =>
+          note.includes('20-25'),
+        ),
+        locale,
+      ).toBe(true);
+    }
+  });
+
+  it.each(locales)(
+    'resolves every canonical English guide slug in landing and methodology modules for %s',
+    (locale) => {
+      for (const slug of LANDING_GUIDE_SLUGS) {
+        const page = getSeoPageByEnglishSlug(locale, slug);
+        expect(page, `${locale}:${slug}`).toBeDefined();
+        expect(page!.slug.trim(), `${locale}:${slug}:slug`).toBeTruthy();
+        expect(page!.h1.trim(), `${locale}:${slug}:h1`).toBeTruthy();
+      }
+
+      const methodPage = getSeoPageByEnglishSlug(
+        locale,
+        METHODOLOGY_GUIDE_SLUG,
+      );
+      expect(methodPage, `${locale}:${METHODOLOGY_GUIDE_SLUG}`).toBeDefined();
+      const methodLink = getMethodologyGuideLink(locale);
+      expect(methodLink.href).toBe(`/${locale}/${methodPage!.slug}/`);
+      expect(methodLink.label.trim()).toBeTruthy();
+
+      const educationActions = getLandingEducationActions(locale);
+      expect(educationActions).toHaveLength(4);
+      for (const action of educationActions) {
+        expect(action.href.startsWith(`/${locale}/`)).toBe(true);
+        expect(action.label.trim()).toBeTruthy();
+        expect(action.eyebrow.trim()).toBeTruthy();
+        expect(action.text.trim()).toBeTruthy();
+      }
+
+      const relatedGroups = getLandingRelatedGroups(locale);
+      expect(relatedGroups).toHaveLength(3);
+      const allRelated = relatedGroups.flatMap((group) => group.pages);
+      expect(allRelated).toHaveLength(11);
+      for (const page of allRelated) {
+        expect(page.slug.trim()).toBeTruthy();
+        expect(page.h1.trim()).toBeTruthy();
+        expect(page.summary.trim()).toBeTruthy();
+      }
+    },
+  );
+
+  it('includes the localized calculator comparison guide for German and French landing pages', () => {
+    const deSlugs = getLandingRelatedGroups('de').flatMap((g) =>
+      g.pages.map((p) => p.slug),
+    );
+    const frSlugs = getLandingRelatedGroups('fr').flatMap((g) =>
+      g.pages.map((p) => p.slug),
+    );
+    expect(deSlugs).toContain('norwegian-singles-rechner-vergleich');
+    expect(frSlugs).toContain('comparatif-calculateur-norwegian-singles');
+  });
+
+  it('keeps the six target Astro components free of inline 7-locale copy maps and hardcoded guide URLs', () => {
+    const componentsRoot = fileURLToPath(
+      new URL('../../components', import.meta.url),
+    );
+    const targetComponents = [
+      'Header.astro',
+      'LandingPage.astro',
+      'Recommendations.astro',
+      'RaceInputPage.astro',
+      'MethodologySection.astro',
+      'GearStrip.astro',
+    ];
+
+    const localeMapPattern =
+      /\{\s*[\s\S]*?\ben\s*:[\s\S]*?\bit\s*:[\s\S]*?['"]pt-BR['"]\s*:[\s\S]*?\bes\s*:[\s\S]*?\bko\s*:[\s\S]*?\bde\s*:[\s\S]*?\bfr\s*:/;
+    const hardcodedGuideUrlPattern =
+      /['"]\/(?:en|it|pt-BR|es|ko|de|fr)\/[a-z0-9-]+\/(?:#[a-z0-9-]+)?['"]/;
+
+    for (const file of targetComponents) {
+      const source = readFileSync(join(componentsRoot, file), 'utf8');
+      const frontmatter = source.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+      // RaceInputPage.astro intentionally retains dayLabels (out of scope).
+      const sanitizedFrontmatter =
+        file === 'RaceInputPage.astro'
+          ? frontmatter.replace(/const dayLabels = \{[\s\S]*?\}\[locale\];/, '')
+          : frontmatter;
+
+      expect(
+        localeMapPattern.test(sanitizedFrontmatter),
+        `${file} should not embed 7-locale copy maps`,
+      ).toBe(false);
+
+      if (file === 'LandingPage.astro' || file === 'MethodologySection.astro') {
+        expect(
+          hardcodedGuideUrlPattern.test(sanitizedFrontmatter),
+          `${file} should not hardcode localized guide URLs`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('does not import Astro-only i18n modules into src/i18n/ui.ts or React islands', () => {
+    const srcRoot = fileURLToPath(new URL('../..', import.meta.url));
+    const astroOnlyModulePattern =
+      /['"][^'"]*\/(?:landing-page|recommendations|race-input-page|methodology-section|gear-strip)['"]/;
+
+    const uiSource = readFileSync(join(srcRoot, 'i18n/ui.ts'), 'utf8');
+    expect(astroOnlyModulePattern.test(uiSource)).toBe(false);
+
+    const reactFiles = listSourceFiles(join(srcRoot, 'components/react'));
+    expect(reactFiles.length).toBeGreaterThan(0);
+    for (const filePath of reactFiles) {
+      const content = readFileSync(filePath, 'utf8');
+      expect(
+        astroOnlyModulePattern.test(content),
+        `${relative(srcRoot, filePath)} must not import Astro-only i18n modules`,
+      ).toBe(false);
+    }
   });
 });
