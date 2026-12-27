@@ -618,7 +618,7 @@ export const appUiFr = {
   'export.supportSub': 'Outil gratuit conçu pour les coureurs.',
   'export.gearTitle': 'Matériel pour ces séances',
   'export.gearPaid': 'Liens rémunérés',
-  'export.gearWatchRole': 'Montre GPS pour tenir l’allure des séries Sub-T',
+  'export.gearWatchRole': "Montre GPS pour tenir l'allure des séries Sub-T",
   'export.gearStrapRole':
     'Ceinture cardio pour garder les jours faciles vraiment faciles',
   'export.scope1w': '1 semaine',

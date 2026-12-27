@@ -835,7 +835,7 @@ export default function VdotCalculator({
                     className="vc-race-splits"
                     role="region"
                     tabIndex={0}
-                    aria-label={`${copy.distances[e.distance]} — ${copy.raceSplitsLabel}`}
+                    aria-label={`${copy.distances[e.distance]} - ${copy.raceSplitsLabel}`}
                   >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
