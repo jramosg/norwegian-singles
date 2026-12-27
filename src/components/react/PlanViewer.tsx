@@ -3215,7 +3215,7 @@ function TaperTable({
     DAY_LABELS[dayKey.toLowerCase()]?.[locale] ?? dayKey;
 
   const heading = anchored
-    ? `${title} (${formatShortCalendarDate(anchored.startIsoDate, dateLocaleCode)} – ${formatShortCalendarDate(anchored.endIsoDate, dateLocaleCode)})`
+    ? `${title} (${formatShortCalendarDate(anchored.startIsoDate, dateLocaleCode)} - ${formatShortCalendarDate(anchored.endIsoDate, dateLocaleCode)})`
     : title;
 
   const formatRow = (
