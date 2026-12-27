@@ -38,7 +38,7 @@ export const seoPagesIt: SeoLandingPage[] = [
       'Scopri le basi del NSM e calcola i ritmi del Norwegian Singles Method per settimane ripetibili di allenamento sotto soglia.',
     h1: 'Guida al NSM nella corsa e calcolatore dei ritmi',
     intro:
-      'Il <strong>NSM nella corsa</strong> rende sostenibile l’allenamento di soglia di ispirazione norvegese: una sola seduta di qualità controllata al giorno, recuperi brevi, corse lente tra le sedute e ritmi basati sulla forma attuale in gara.',
+      "Il <strong>NSM nella corsa</strong> rende sostenibile l'allenamento di soglia di ispirazione norvegese: una sola seduta di qualità controllata al giorno, recuperi brevi, corse lente tra le sedute e ritmi basati sulla forma attuale in gara.",
     howToName: 'Iniziare a correre con il NSM',
   },
   {
@@ -48,7 +48,7 @@ export const seoPagesIt: SeoLandingPage[] = [
       'Applica il metodo di allenamento NSM con ripetute sotto soglia di 3, 6 e 10 minuti, corse lente e piani settimanali.',
     h1: 'Metodo di allenamento NSM per corridori amatoriali',
     intro:
-      'Il <strong>metodo di allenamento NSM</strong> organizza la settimana intorno a tre sedute controllate sotto soglia: ripetute lunghe di 10 minuti, medie di 6 minuti e brevi di 3 minuti. L’obiettivo è uno sviluppo aerobico sostenibile, senza cercare lo sforzo massimo nelle ripetute.',
+      "Il <strong>metodo di allenamento NSM</strong> organizza la settimana intorno a tre sedute controllate sotto soglia: ripetute lunghe di 10 minuti, medie di 6 minuti e brevi di 3 minuti. L'obiettivo è uno sviluppo aerobico sostenibile, senza cercare lo sforzo massimo nelle ripetute.",
     howToName: 'Applicare il metodo di allenamento NSM',
   },
   {
@@ -88,7 +88,7 @@ export const seoPagesIt: SeoLandingPage[] = [
       'Stima ritmi sotto soglia ispirati ai principi di Marius Bakken, adattati a settimane NSA / NSM con una sola seduta al giorno.',
     h1: 'Calcolatore ritmi Marius Bakken per sedute singole',
     intro:
-      'Le indicazioni del <strong>calcolatore dei ritmi ispirato a Marius Bakken</strong> collegano l’allenamento di soglia norvegese alle settimane NSA / NSM con sedute singole. Inserisci un risultato di gara per ottenere ritmi sotto soglia controllati, basati sulla tua forma attuale.',
+      "Le indicazioni del <strong>calcolatore dei ritmi ispirato a Marius Bakken</strong> collegano l'allenamento di soglia norvegese alle settimane NSA / NSM con sedute singole. Inserisci un risultato di gara per ottenere ritmi sotto soglia controllati, basati sulla tua forma attuale.",
     howToName: 'Stimare i ritmi di allenamento di ispirazione norvegese',
   },
   {
@@ -98,7 +98,7 @@ export const seoPagesIt: SeoLandingPage[] = [
       'Scopri i riferimenti del libro Norwegian Singles Method e usa il calcolatore gratuito per trasformare i principi NSM in ritmi e piani.',
     h1: 'Libro Norwegian Singles Method e calcolatore',
     intro:
-      'Il <strong>libro Norwegian Singles Method</strong> spiega l’idea di allenamento. Questo calcolatore trasforma un risultato di gara recente in ritmi, sedute settimanali e preparazione alla maratona.',
+      "Il <strong>libro Norwegian Singles Method</strong> spiega l'idea di allenamento. Questo calcolatore trasforma un risultato di gara recente in ritmi, sedute settimanali e preparazione alla maratona.",
     howToName: 'Applicare le idee del libro Norwegian Singles Method',
   },
   {
@@ -128,18 +128,18 @@ export const seoPagesIt: SeoLandingPage[] = [
       'Calcola i ritmi di corsa sotto soglia per ripetute brevi, medie e lunghe usando una prestazione recente sui 5 o 10 km.',
     h1: 'Calcolatore per la corsa sotto soglia',
     intro:
-      'Questo <strong>calcolatore per la corsa sotto soglia</strong> stima ritmi controllati per chi segue il NSA, il NSM o l’allenamento di soglia norvegese. Inserisci un risultato di gara per ottenere i ritmi delle ripetute e un intervallo di ritmo lento per settimane ripetibili.',
+      "Questo <strong>calcolatore per la corsa sotto soglia</strong> stima ritmi controllati per chi segue il NSA, il NSM o l'allenamento di soglia norvegese. Inserisci un risultato di gara per ottenere i ritmi delle ripetute e un intervallo di ritmo lento per settimane ripetibili.",
     howToName: 'Calcolare i ritmi di corsa sotto soglia',
   },
   {
     slug: 'metodo-norvegese-amatori',
     title: 'Metodo norvegese per amatori: sedute singole',
     description:
-      'Applica l’allenamento di soglia norvegese da amatore, con settimane NSA / NSM a seduta singola, ritmi prudenti e corse lente.',
+      "Applica l'allenamento di soglia norvegese da amatore, con settimane NSA / NSM a seduta singola, ritmi prudenti e corse lente.",
     h1: 'Metodo norvegese per corridori amatoriali',
     intro:
       'Il <strong>metodo norvegese per corridori amatoriali</strong> usa settimane NSA / NSM con sedute singole: ripetute controllate sotto soglia, corse lente e una progressione costante.',
-    howToName: 'Iniziare l’allenamento norvegese da corridore amatoriale',
+    howToName: "Iniziare l'allenamento norvegese da corridore amatoriale",
   },
   {
     slug: 'alternativa-calcolatore-subthreshold',
@@ -155,7 +155,7 @@ export const seoPagesIt: SeoLandingPage[] = [
     slug: 'alternativa-lactrace-norwegian-singles',
     title: 'Alternativa a LacTrace per Norwegian Singles: NSA / NSM',
     description:
-      'Un’alternativa leggera a LacTrace per ottenere ritmi Norwegian Singles, piani settimanali e preparazione alla maratona da un risultato recente.',
+      "Un'alternativa leggera a LacTrace per ottenere ritmi Norwegian Singles, piani settimanali e preparazione alla maratona da un risultato recente.",
     h1: 'Alternativa a LacTrace per chi segue il Norwegian Singles',
     intro:
       'Usa questa <strong>alternativa a LacTrace</strong> per inserire un risultato recente, ottenere i ritmi sotto soglia, consultare le sedute principali e salvare o condividere il piano generato.',
@@ -219,13 +219,13 @@ export const seoPagesIt: SeoLandingPage[] = [
     h1: 'App Norwegian Singles',
     intro:
       'Questa <strong>app Norwegian Singles</strong> gratuita funziona in qualsiasi browser, senza installazione né account. Inserisci un risultato recente sui 5 o 10 km per ottenere i ritmi sotto soglia NSA / NSM, un piano settimanale ripetibile e una preparazione alla maratona di 15 settimane da salvare e condividere.',
-    howToName: 'Usare l’app Norwegian Singles',
+    howToName: "Usare l'app Norwegian Singles",
   },
   {
     slug: 'james-copeland-norwegian-singles',
     title: 'James Copeland e Norwegian Singles: calcolatore del metodo',
     description:
-      'Trasforma il Norwegian Singles Method di James Copeland in ritmi e piani concreti. Calcolatore gratuito per l’approccio sotto soglia a seduta singola.',
+      "Trasforma il Norwegian Singles Method di James Copeland in ritmi e piani concreti. Calcolatore gratuito per l'approccio sotto soglia a seduta singola.",
     h1: 'Calcolatore del Norwegian Singles Method di James Copeland',
     intro:
       '<strong>James Copeland</strong>, noto online come sirpoc, ha documentato il <strong>Norwegian Singles Method</strong>: sedute singole sotto soglia, ripetibili e adatte ai corridori amatoriali. Questo calcolatore indipendente trasforma un risultato recente nei ritmi per ripetute di 3, 6 e 10 minuti e nella struttura settimanale descritti nel suo lavoro.',
@@ -248,14 +248,14 @@ export const seoFaqsIt: SeoFaq[] = [
   },
   {
     q: 'Posso usarla per preparare una maratona?',
-    a: 'Sì. Aggiungendo la data della maratona, l’app genera un programma di 15 settimane con sedute sotto soglia, lavoro al ritmo maratona, lunghi e scarico pre-gara.',
+    a: "Sì. Aggiungendo la data della maratona, l'app genera un programma di 15 settimane con sedute sotto soglia, lavoro al ritmo maratona, lunghi e scarico pre-gara.",
   },
   {
     q: 'Qual è il legame con James Copeland?',
-    a: 'James Copeland è l’autore di Norwegian Singles Method. Questo calcolatore indipendente trasforma la forma attuale in gara in ritmi e strutture settimanali compatibili con il NSM.',
+    a: "James Copeland è l'autore di Norwegian Singles Method. Questo calcolatore indipendente trasforma la forma attuale in gara in ritmi e strutture settimanali compatibili con il NSM.",
   },
   {
     q: 'È un calcolatore ufficiale di Marius Bakken?',
-    a: 'No. Non è uno strumento ufficiale di Marius Bakken. Adatta i principi norvegesi dell’allenamento di soglia a settimane con una sola seduta al giorno per corridori amatoriali.',
+    a: "No. Non è uno strumento ufficiale di Marius Bakken. Adatta i principi norvegesi dell'allenamento di soglia a settimane con una sola seduta al giorno per corridori amatoriali.",
   },
 ];
