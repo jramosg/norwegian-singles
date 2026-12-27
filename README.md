@@ -1,31 +1,35 @@
-# 🇳🇴 Norwegian Singles Training Planner
+# Norwegian Singles training planner
 
-A high-performance training plan generator based strictly on the **Norwegian Singles (NS)** methodology. Designed for runners who want to improve their aerobic threshold through science-backed, repeatable, and sustainable training blocks.
+A browser-based training plan generator and pace calculator built around the Norwegian Singles (NS) method. Enter a recent race result and weekly training hours to compute sub-threshold paces, a repeatable weekly schedule, or a 15-week marathon build.
 
-## 🏃‍♂️ What is Norwegian Singles?
+## What is Norwegian Singles?
 
-The Norwegian Singles method is a training philosophy centered around lactate threshold management. Unlike traditional systems that push athletes to failure, NS prioritizes staying just below the threshold to maximize recovery and volume.
+The Norwegian Singles method centers on lactate threshold management. Instead of pushing intervals to failure, sessions stay below lactate threshold to keep recovery short and weekly volume consistent.
 
-### Key Principles
-- **⚡ Threshold Rules**: Quality work represents 20-25% of weekly volume.
-- **🎯 Never to Failure**: Paces are conservative. You finish sessions knowing you could have done more.
-- **⏱️ Short Recoveries**: 60-second breaks between intervals to maintain a steady lactate state.
-- **🔄 Repeatable System**: 6-week blocks with a test on week 6 to recalibrate paces.
+### Key principles
 
-## 🚀 Target Distances
-The application intelligently adapts training volume and interval structure based on your goal:
-- **5K/10K**: Focus on race-pace specificity and short intervals.
-- **Half Marathon/Marathon**: Increased aerobic base and longer threshold blocks.
+- Quality work accounts for 20-25% of weekly volume.
+- Interval paces stay conservative so each workout ends with effort in reserve.
+- Short 60-second recoveries between intervals keep lactate steady.
+- Training runs in repeatable 6-week blocks with a week 6 test to recalibrate paces.
 
-## 🛠 Tech Stack
-- **Framework**: [Astro](https://astro.build/) (Static Site Generation + Islands Architecture)
-- **Frontend**: [React](https://reactjs.org/) (Form logic & interactive Plan Viewer)
-- **Styling**: Modern CSS variables, mobile-first design.
-- **i18n**: Native Astro internationalization (English, Spanish, Korean,
-  German, French, Italian, and Brazilian Portuguese).
-- **Architecture**: Clean separation between calculation logic (`lib`) and UI (`components`).
+## Target distances
 
-## 📁 Project Structure
+The planner sets weekly volume and interval structure from your race goal:
+
+- 5K and 10K plans emphasize race-pace specificity and shorter intervals.
+- Half marathon and marathon plans increase aerobic base volume and longer threshold blocks.
+
+## Tech stack
+
+- [Astro](https://astro.build/) for static site generation and islands architecture.
+- [React](https://reactjs.org/) for form state and the interactive plan viewer.
+- CSS variables with a mobile-first layout.
+- Native Astro internationalization for English, Spanish, Korean, German, French, Italian, and Brazilian Portuguese.
+- Training calculations live in `src/lib/` and UI components live in `src/components/`.
+
+## Project structure
+
 ```text
 /src
   ├── components/     # Astro & React components
@@ -53,7 +57,7 @@ discovery files return HTTP 404 rather than the language chooser's HTML.
 There is no agent resource catalog because the site does not expose an API,
 MCP server, or agent skill.
 
-## 🧞 Commands
+## Commands
 
 | Command | Action |
 | :--- | :--- |
@@ -63,7 +67,7 @@ MCP server, or agent skill.
 | `pnpm preview` | Preview your build locally |
 | `docker build .` | Build the production Docker image and validate nginx configuration (`nginx -t`) |
 
-## 💶 Monetization
+## Monetization
 
 Amazon links are stored in `src/lib/affiliate.ts`. Generate them with Amazon
 SiteStripe ("Obtener enlace"), selecting `jramosg-20` for both the store ID and
@@ -89,14 +93,10 @@ These counts measure clicks only. They do not indicate beta signups.
 Amazon Associates remains the source of truth for ordered items, dispatched
 items, conversion rate, and commission income.
 
-## 🧪 Methodology Details
-- **VDOT Calculations**: Based on Jack Daniels' oxygen power formula.
-- **Interval Structures**: 
-  - **Short**: 3–4' (15K pace)
-  - **Medium**: 6–8' (Half Marathon pace)
-  - **Long**: 10–12' (≈30K pace)
-- **Tapering**: Automatic adjustment for Race A (7-10 days) and Race B (3-4 days).
+## Methodology details
 
----
-
-*Based on the Norwegian training philosophy. Train smarter, not harder.*
+- VDOT calculations use Jack Daniels' oxygen power formula.
+- Short intervals run 3-4 minutes at 15K pace.
+- Medium intervals run 6-8 minutes at half marathon pace.
+- Long intervals run 10-12 minutes at approximately 30K pace.
+- Automatic tapering adjusts volume for Race A (7-10 days) and Race B (3-4 days).

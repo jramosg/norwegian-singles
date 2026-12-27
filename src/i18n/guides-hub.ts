@@ -76,12 +76,12 @@ const HOME_LABELS: Record<Locale, string> = {
 
 export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
   en: {
-    title: 'Guides & Calculators — Norwegian Singles',
+    title: 'Guides & Calculators | Norwegian Singles',
     description:
       'Browse all Norwegian Singles Method (NSM / NSA) guides, VDOT and sub-threshold pace calculators, tool comparisons, and 37 race-time pace pages.',
     h1: 'Guides & Calculators',
     intro:
-      'Every NSM method guide, VDOT and sub-threshold pace calculator, tool comparison, and race-time pace lookup in one place—free in your browser with no account required.',
+      'Every NSM method guide, VDOT and sub-threshold pace calculator, tool comparison, and race-time pace lookup in one place, free in your browser with no account required.',
     jumpNavLabel: 'Jump to section',
     methodTitle: 'Method Guides',
     methodIntro:
@@ -98,7 +98,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     readGuideCta: 'Read the full guide',
     ctaTitle: 'Ready to calculate your week?',
     ctaText:
-      'Enter a recent race result and your weekly hours to generate sub-threshold paces, a repeatable week, or a 15-week marathon build—no account required.',
+      'Enter a recent race result and your weekly hours to generate sub-threshold paces, a repeatable week, or a 15-week marathon build, with no account required.',
     ctaPrimaryLabel: 'Open Pace Planner',
     ctaSecondaryLabel: 'Open VDOT Calculator',
     racePillSrSuffix: 'training paces',
@@ -116,9 +116,9 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'norwegian-method-marathon-plan':
         'See how a 15-week marathon build combines sub-threshold sessions, long runs, marathon-pace work, tune-up races, and a structured taper.',
       'james-copeland-norwegian-singles':
-        'Connect James Copeland’s (sirpoc) single-session sub-threshold framework directly to concrete 3, 6, and 10-minute pace targets and weekly volume.',
+        "Connect James Copeland's (sirpoc) single-session sub-threshold framework directly to concrete 3, 6, and 10-minute pace targets and weekly volume.",
       'norwegian-singles-method-book':
-        'Read a concise summary of James Copeland’s book NSM: Subthreshold Running Kept Simple and turn its ideas into actionable paces and plans.',
+        "Read a concise summary of James Copeland's book NSM: Subthreshold Running Kept Simple and turn its ideas into actionable paces and plans.",
       'vdot-calculator':
         'Compute your Jack Daniels VDOT score, all five training zones, equivalent race predictions, and inspect the full VDOT 30–85 chart in km or miles.',
       'nsm-calculator':
@@ -132,19 +132,19 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'norwegian-method-calculator':
         'Translate Norwegian double-threshold principles into sustainable single-session training paces suited to everyday weekly mileage.',
       'marius-bakken-pace-calculator':
-        'Estimate unofficial sub-threshold paces inspired by Marius Bakken’s Norwegian threshold model, adapted for single-session weeks.',
+        "Estimate unofficial sub-threshold paces inspired by Marius Bakken's Norwegian threshold model, adapted for single-session weeks.",
       'nsm-running':
-        'Learn the daily fundamentals of NSM running—one controlled quality session per day, brief recoveries, and truly easy mileage in between.',
+        'Learn the daily fundamentals of NSM running: one controlled quality session per day, brief recoveries, and truly easy mileage in between.',
       'subthreshold-calculator-alternative':
         'Compare features against SubThreshold Calculator, including visible weekly layouts, 15-week marathon planning, and account-free shareable URLs.',
       'lactrace-alternative-norwegian-singles':
         'Explore a lightweight, no-account alternative to LacTrace for calculating sub-threshold paces and exporting or sharing your weekly plan.',
       'norwegian-singles-calculator-comparison':
-        'Review the checklist of capabilities—pace cards, race-distance flexibility, marathon builds, and shareable links—before picking a planner.',
+        'Review the checklist of capabilities before picking a planner: pace cards, race-distance flexibility, marathon builds, and shareable links.',
     },
   },
   es: {
-    title: 'Guías y calculadoras — Norwegian Singles',
+    title: 'Guías y calculadoras | Norwegian Singles',
     description:
       'Explora todas las guías del método Norwegian Singles (NSM / NSA), calculadoras de VDOT y ritmos sub-umbral, comparativas y 37 páginas por marca.',
     h1: 'Guías y calculadoras',
@@ -212,7 +212,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     },
   },
   ko: {
-    title: '가이드 및 계산기 — Norwegian Singles',
+    title: '가이드 및 계산기 | Norwegian Singles',
     description:
       'Norwegian Singles Method(NSM / NSA) 가이드, VDOT 및 서브스레숄드 페이스 계산기, 도구 비교, 37개 레이스 기록별 페이스를 한곳에서 살펴보세요.',
     h1: '가이드 및 계산기',
@@ -280,12 +280,12 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     },
   },
   de: {
-    title: 'Guides & Rechner — Norwegian Singles',
+    title: 'Guides & Rechner | Norwegian Singles',
     description:
       'Alle Guides zur Norwegian Singles Method (NSM / NSA), VDOT- und Sub-Threshold-Rechner, Tool-Vergleiche und 37 Pace-Seiten nach Rennzeit.',
     h1: 'Guides & Rechner',
     intro:
-      'Alle NSM-Methoden-Guides, VDOT- und Sub-Threshold-Rechner, Tool-Vergleiche und Pace-Übersichten nach Rennzeit an einem Ort – kostenlos und ohne Account.',
+      'Alle NSM-Methoden-Guides, VDOT- und Sub-Threshold-Rechner, Tool-Vergleiche und Pace-Übersichten nach Rennzeit an einem Ort, kostenlos und ohne Account.',
     jumpNavLabel: 'Zum Abschnitt springen',
     methodTitle: 'Methoden-Guides',
     methodIntro:
@@ -302,7 +302,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     readGuideCta: 'Kompletten Guide lesen',
     ctaTitle: 'Bereit, deine Woche zu berechnen?',
     ctaText:
-      'Gib ein aktuelles Rennergebnis und deine Wochenstunden ein – für Sub-Threshold-Paces, eine wiederholbare Woche oder einen 15-Wochen-Marathonblock ohne Registrierung.',
+      'Gib ein aktuelles Rennergebnis und deine Wochenstunden ein, um Sub-Threshold-Paces, eine wiederholbare Woche oder einen 15-Wochen-Marathonblock ohne Registrierung zu erstellen.',
     ctaPrimaryLabel: 'Pace-Planer öffnen',
     ctaSecondaryLabel: 'VDOT-Rechner öffnen',
     racePillSrSuffix: 'Trainingspaces',
@@ -340,20 +340,20 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'nsm-running':
         'Lerne die täglichen Grundlagen von NSM Running: eine kontrollierte Qualitätseinheit pro Tag, kurze Pausen und wirklich lockere Dauerläufe dazwischen.',
       'subthreshold-calculator-alternative':
-        'Vergleiche Funktionen mit SubThreshold Calculator – inklusive sichtbarer Wochenstruktur, 15-Wochen-Marathonplan und teilbarer Links ohne Account.',
+        'Vergleiche Funktionen mit SubThreshold Calculator, inklusive sichtbarer Wochenstruktur, 15-Wochen-Marathonplan und teilbarer Links ohne Account.',
       'lactrace-alternative-norwegian-singles':
         'Entdecke eine schlanke Alternative zu LacTrace ohne Kontoerstellung für Sub-Threshold-Paces, Kerneinheiten und teilbare Wochenpläne.',
       'norwegian-singles-calculator-comparison':
-        'Prüfe die wichtigsten Kriterien – Pace-Karten, Distanz-Optionen, Marathonplanung und teilbare URLs – bevor du dich für einen Rechner entscheidest.',
+        'Prüfe vor der Wahl eines Rechners die wichtigsten Kriterien: Pace-Karten, Distanz-Optionen, Marathonplanung und teilbare URLs.',
     },
   },
   fr: {
-    title: 'Guides et calculateurs — Norwegian Singles',
+    title: 'Guides et calculateurs | Norwegian Singles',
     description:
-      'Retrouvez tous les guides Norwegian Singles Method (NSM / NSA), calculateurs VDOT et sous-seuil, comparatifs et 37 pages d’allures par temps de course.',
+      "Retrouvez tous les guides Norwegian Singles Method (NSM / NSA), calculateurs VDOT et sous-seuil, comparatifs et 37 pages d'allures par temps de course.",
     h1: 'Guides et calculateurs',
     intro:
-      'Tous les guides NSM, calculateurs VDOT et sous-seuil, comparatifs d’outils et tableaux d’allures par temps de course réunis au même endroit, gratuitement et sans compte.',
+      "Tous les guides NSM, calculateurs VDOT et sous-seuil, comparatifs d'outils et tableaux d'allures par temps de course réunis au même endroit, gratuitement et sans compte.",
     jumpNavLabel: 'Aller à la section',
     methodTitle: 'Guides de la méthode',
     methodIntro:
@@ -366,14 +366,14 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'Comparez ce planificateur dans le navigateur aux autres outils Norwegian Singles pour choisir vos allures, blocs marathon et liens partageables.',
     racePacesTitle: 'Allures par temps de course',
     racePacesIntro:
-      'Accédez directement aux répétitions sous-seuil de 3, 6 et 10 minutes et à l’allure facile précalculées pour 37 chronos sur 5K, 10K, semi-marathon et marathon.',
+      "Accédez directement aux répétitions sous-seuil de 3, 6 et 10 minutes et à l'allure facile précalculées pour 37 chronos sur 5K, 10K, semi-marathon et marathon.",
     readGuideCta: 'Lire le guide complet',
     ctaTitle: 'Prêt à calculer votre semaine ?',
     ctaText:
       'Saisissez un chrono récent et vos heures hebdomadaires pour générer vos allures sous-seuil, une semaine répétable ou un bloc marathon de 15 semaines, sans compte.',
     ctaPrimaryLabel: 'Ouvrir le planificateur',
     ctaSecondaryLabel: 'Ouvrir le calculateur VDOT',
-    racePillSrSuffix: 'allures d’entraînement',
+    racePillSrSuffix: "allures d'entraînement",
     raceGroupLabels: {
       '5K': '5K',
       '10K': '10K',
@@ -382,27 +382,27 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     },
     summaries: {
       'norwegian-method-recreational-runners':
-        'Comprenez la Norwegian Singles Method, l’équilibre entre trois séances sous-seuil et footings faciles, et le calcul des allures depuis un 5K.',
+        "Comprenez la Norwegian Singles Method, l'équilibre entre trois séances sous-seuil et footings faciles, et le calcul des allures depuis un 5K.",
       'nsm-training-method':
         'Détail des trois séances NSM (répétitions sous-seuil de 3, 6 et 10 minutes), des récupérations courtes, des jours faciles et de la progression.',
       'norwegian-method-marathon-plan':
         'Découvrez comment un compte à rebours marathon de 15 semaines associe séances sous-seuil, sorties longues, allure marathon, courses test et affûtage.',
       'james-copeland-norwegian-singles':
-        'Reliez l’approche en séance unique de James Copeland (sirpoc) à des allures concrètes de 3, 6 et 10 minutes et à votre structure hebdomadaire.',
+        "Reliez l'approche en séance unique de James Copeland (sirpoc) à des allures concrètes de 3, 6 et 10 minutes et à votre structure hebdomadaire.",
       'norwegian-singles-method-book':
         'Résumé clair du livre NSM: Subthreshold Running Kept Simple de James Copeland pour transformer ses principes en allures et plans applicables.',
       'vdot-calculator':
-        'Calculez votre score VDOT Jack Daniels, vos cinq zones d’entraînement, vos équivalences de course et consultez le tableau VDOT 30 à 85 en km ou miles.',
+        "Calculez votre score VDOT Jack Daniels, vos cinq zones d'entraînement, vos équivalences de course et consultez le tableau VDOT 30 à 85 en km ou miles.",
       'nsm-calculator':
-        'Transformez n’importe quel résultat récent en allures sous-seuil de 3, 6 et 10 minutes, allure facile et semaine d’entraînement équilibrée.',
+        "Transformez n'importe quel résultat récent en allures sous-seuil de 3, 6 et 10 minutes, allure facile et semaine d'entraînement équilibrée.",
       'sub-threshold-pace-calculator':
         'Réglez des cibles maîtrisées pour des intervalles sous-seuil courts, moyens et longs que vous pouvez répéter chaque semaine.',
       'norwegian-singles-training-plan':
         'Générez un planning NSA / NSM de 4,5 à 9 heures par semaine avec trois séances sous-seuil, footings faciles et lien de partage.',
       'norwegian-singles-app':
-        'Profitez de l’application web gratuite pour calculer vos allures sous-seuil, semaines types et plans marathon de 15 semaines sans téléchargement.',
+        "Profitez de l'application web gratuite pour calculer vos allures sous-seuil, semaines types et plans marathon de 15 semaines sans téléchargement.",
       'norwegian-method-calculator':
-        'Adaptez les principes norvégiens du double seuil à des allures tenables en séance unique pour un volume d’entraînement courant.',
+        "Adaptez les principes norvégiens du double seuil à des allures tenables en séance unique pour un volume d'entraînement courant.",
       'marius-bakken-pace-calculator':
         'Estimez des allures sous-seuil non officielles inspirées de Marius Bakken et adaptées aux semaines en séance unique.',
       'nsm-running':
@@ -412,20 +412,20 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'lactrace-alternative-norwegian-singles':
         'Découvrez une alternative légère à LacTrace, sans compte, pour obtenir vos allures sous-seuil, consulter les séances clés et partager votre plan.',
       'norwegian-singles-calculator-comparison':
-        'Passez en revue les critères essentiels — cartes d’allures, distances acceptées, plan marathon et liens partageables — avant de choisir un outil.',
+        "Passez en revue les critères essentiels avant de choisir un outil : cartes d'allures, distances acceptées, plan marathon et liens partageables.",
     },
   },
   it: {
-    title: 'Guide e calcolatori — Norwegian Singles',
+    title: 'Guide e calcolatori | Norwegian Singles',
     description:
       'Tutte le guide sul Norwegian Singles Method (NSM / NSA), i calcolatori VDOT e sotto soglia, i confronti tra strumenti e 37 pagine di ritmi per tempo di gara.',
     h1: 'Guide e calcolatori',
     intro:
-      'Tutte le guide sul metodo NSM, i calcolatori VDOT e sotto soglia, i confronti tra strumenti e i ritmi per tempo di gara in un unico posto—gratis nel browser e senza account.',
+      'Tutte le guide sul metodo NSM, i calcolatori VDOT e sotto soglia, i confronti tra strumenti e i ritmi per tempo di gara in un unico posto, gratis nel browser e senza account.',
     jumpNavLabel: 'Vai alla sezione',
     methodTitle: 'Guide al metodo',
     methodIntro:
-      'Parti da come funziona l’allenamento di soglia norvegese a seduta singola, poi approfondisci gli allenamenti settimanali, la maratona e il libro di riferimento.',
+      "Parti da come funziona l'allenamento di soglia norvegese a seduta singola, poi approfondisci gli allenamenti settimanali, la maratona e il libro di riferimento.",
     calculatorsTitle: 'Calcolatori e pianificatori',
     calculatorsIntro:
       'Trasforma un risultato di gara recente nelle zone VDOT di Jack Daniels, nei ritmi sotto soglia di 3, 6 e 10 minuti o in un piano ripetibile da 4,5 a 9 ore a settimana.',
@@ -438,7 +438,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     readGuideCta: 'Leggi la guida completa',
     ctaTitle: 'Pronto a calcolare la tua settimana?',
     ctaText:
-      'Inserisci un risultato recente e le tue ore settimanali per ottenere ritmi sotto soglia, una settimana ripetibile o una preparazione maratona di 15 settimane—senza registrazione.',
+      'Inserisci un risultato recente e le tue ore settimanali per ottenere ritmi sotto soglia, una settimana ripetibile o una preparazione maratona di 15 settimane, senza registrazione.',
     ctaPrimaryLabel: 'Apri il pianificatore',
     ctaSecondaryLabel: 'Apri il calcolatore VDOT',
     racePillSrSuffix: 'ritmi di allenamento',
@@ -450,13 +450,13 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     },
     summaries: {
       'norwegian-method-recreational-runners':
-        'Scopri cos’è il Norwegian Singles Method, come si integrano tre sedute sotto soglia tra le corse lente e come scalare i ritmi dai tuoi 5K.',
+        "Scopri cos'è il Norwegian Singles Method, come si integrano tre sedute sotto soglia tra le corse lente e come scalare i ritmi dai tuoi 5K.",
       'nsm-training-method':
         'Analizza le tre sedute chiave NSM (ripetute sotto soglia di 3, 6 e 10 minuti), i recuperi brevi, il controllo dei giorni lenti e la progressione.',
       'norwegian-method-marathon-plan':
         'Scopri come una preparazione di 15 settimane per la maratona combina sedute sotto soglia, lunghi, lavoro a ritmo maratona, gare test e scarico.',
       'james-copeland-norwegian-singles':
-        'Collega l’approccio a seduta singola di James Copeland (sirpoc) a obiettivi concreti per ripetute di 3, 6 e 10 minuti e al volume settimanale.',
+        "Collega l'approccio a seduta singola di James Copeland (sirpoc) a obiettivi concreti per ripetute di 3, 6 e 10 minuti e al volume settimanale.",
       'norwegian-singles-method-book':
         'Sintesi chiara del libro di James Copeland NSM: Subthreshold Running Kept Simple per tradurre i concetti in ritmi e piani pratici.',
       'vdot-calculator':
@@ -468,7 +468,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'norwegian-singles-training-plan':
         'Genera un programma settimanale NSA / NSM da 4,5 a 9 ore con tre sedute sotto soglia, corse lente e link condivisibili.',
       'norwegian-singles-app':
-        'Usa l’app gratuita nel browser per ritmi sotto soglia, piani settimanali e blocchi maratona di 15 settimane senza download né account.',
+        "Usa l'app gratuita nel browser per ritmi sotto soglia, piani settimanali e blocchi maratona di 15 settimane senza download né account.",
       'norwegian-method-calculator':
         'Adatta i principi norvegesi della doppia soglia a ritmi a seduta singola sostenibili per un normale chilometraggio settimanale.',
       'marius-bakken-pace-calculator':
@@ -478,18 +478,18 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'subthreshold-calculator-alternative':
         'Confronta le funzioni rispetto a SubThreshold Calculator: settimana visibile, preparazione maratona di 15 settimane e URL condivisibili senza account.',
       'lactrace-alternative-norwegian-singles':
-        'Esplora un’alternativa leggera a LacTrace senza registrazione per calcolare i ritmi sotto soglia, vedere le sedute chiave e condividere il piano.',
+        "Esplora un'alternativa leggera a LacTrace senza registrazione per calcolare i ritmi sotto soglia, vedere le sedute chiave e condividere il piano.",
       'norwegian-singles-calculator-comparison':
-        'Verifica gli elementi decisivi—schede dei ritmi, distanze supportate, pianificazione maratona e link condivisibili—prima di scegliere un calcolatore.',
+        'Verifica gli elementi decisivi prima di scegliere un calcolatore: schede dei ritmi, distanze supportate, pianificazione maratona e link condivisibili.',
     },
   },
   'pt-BR': {
-    title: 'Guias e calculadoras — Norwegian Singles',
+    title: 'Guias e calculadoras | Norwegian Singles',
     description:
       'Explore todos os guias do Norwegian Singles Method (NSM / NSA), calculadoras de VDOT e sub-limiar, comparações de ferramentas e 37 páginas por tempo de prova.',
     h1: 'Guias e calculadoras',
     intro:
-      'Todos os guias do método NSM, calculadoras de VDOT e sub-limiar, comparações de ferramentas e ritmos por tempo de prova em um só lugar—grátis no navegador e sem conta.',
+      'Todos os guias do método NSM, calculadoras de VDOT e sub-limiar, comparações de ferramentas e ritmos por tempo de prova em um só lugar, grátis no navegador e sem conta.',
     jumpNavLabel: 'Ir para a seção',
     methodTitle: 'Guias do método',
     methodIntro:
@@ -506,7 +506,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
     readGuideCta: 'Ler o guia completo',
     ctaTitle: 'Pronto para calcular sua semana?',
     ctaText:
-      'Informe um resultado recente e suas horas semanais para gerar ritmos sub-limiar, uma semana repetível ou uma preparação de maratona de 15 semanas—sem cadastro.',
+      'Informe um resultado recente e suas horas semanais para gerar ritmos sub-limiar, uma semana repetível ou uma preparação de maratona de 15 semanas, sem cadastro.',
     ctaPrimaryLabel: 'Abrir planejador',
     ctaSecondaryLabel: 'Abrir calculadora VDOT',
     racePillSrSuffix: 'ritmos de treino',
@@ -548,7 +548,7 @@ export const guidesHubCopy: Record<Locale, GuidesHubCopy> = {
       'lactrace-alternative-norwegian-singles':
         'Explore uma alternativa leve ao LacTrace, sem cadastro, para calcular ritmos sub-limiar, ver treinos principais e compartilhar o plano.',
       'norwegian-singles-calculator-comparison':
-        'Confira o checklist de recursos—cartões de ritmo, distâncias aceitas, planejamento de maratona e links compartilháveis—antes de escolher.',
+        'Confira o checklist de recursos antes de escolher: cartões de ritmo, distâncias aceitas, planejamento de maratona e links compartilháveis.',
     },
   },
 };
