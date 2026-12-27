@@ -1,6 +1,5 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
-import Recommendations from './Recommendations.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import {
@@ -242,8 +241,6 @@ const structuredData = createGuidesHubStructuredData(locale);
       <RetestSignup locale={locale} placement="guides-retest" />
     </div>
   </div>
-
-  <Recommendations locale={locale} placement="guides-recs" />
 </AppLayout>
 
 <script>

@@ -193,7 +193,7 @@ describe('Guides Hub', () => {
     );
   });
 
-  it('renders SupportCard, RetestSignup, Recommendations, and guides_cta_click tracking in GuidesPage.astro', () => {
+  it('renders SupportCard, RetestSignup, and guides_cta_click tracking in GuidesPage.astro without the full Recommendations stack', () => {
     const componentPath = resolve(
       process.cwd(),
       'src/components/GuidesPage.astro',
@@ -206,13 +206,35 @@ describe('Guides Hub', () => {
     expect(source).toMatch(
       /<RetestSignup[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides-retest"[\s\S]*?\/>/,
     );
-    expect(source).toMatch(
-      /<Recommendations[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides-recs"[\s\S]*?\/>/,
-    );
+    expect(source).not.toContain('<Recommendations');
     expect(source).toContain('data-guides-cta="planner"');
     expect(source).toContain('data-guides-cta="vdot"');
     expect(source).toContain("trackEvent('guides_cta_click'");
     expect(source).toContain("placement: 'guides-cta'");
-    expect(source).not.toContain('data-monetization');
+
+    const supportCardSource = readFileSync(
+      resolve(process.cwd(), 'src/components/SupportCard.astro'),
+      'utf8',
+    );
+    expect(supportCardSource).toContain(
+      'data-monetization-block="support-card"',
+    );
+    expect(supportCardSource).toContain('data-monetization="support"');
+    expect(supportCardSource).toContain('data-placement={placement}');
+
+    const retestSignupSource = readFileSync(
+      resolve(process.cwd(), 'src/components/RetestSignup.astro'),
+      'utf8',
+    );
+    expect(retestSignupSource).toContain(
+      'data-monetization-block="retest-signup"',
+    );
+    expect(retestSignupSource).toContain('data-placement={placement}');
+
+    const recommendationsSource = readFileSync(
+      resolve(process.cwd(), 'src/components/Recommendations.astro'),
+      'utf8',
+    );
+    expect(recommendationsSource).toContain("'guides-recs'");
   });
 });
