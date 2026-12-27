@@ -22,7 +22,14 @@ import {
   metersToFeet,
 } from '../environment';
 import { getSubTPaces } from '../nsa-pace-table';
-import { formatPace } from '../paces';
+import { formatPace, getTrainingPaceRanges } from '../paces';
+import { getPlanByHours } from '../training-plans';
+import {
+  buildWeeklySchedule,
+  generateFitWorkout,
+  generateFitZip,
+  generateIcs,
+} from '../workout-export';
 import { CONDITIONS_I18N } from '../../i18n/conditions';
 import { locales } from '../../i18n/ui';
 
@@ -151,6 +158,86 @@ describe('environment slowdown calculations', () => {
     const seaLevel = { fiveKSeconds: 1200, ...getSubTPaces(1200) };
     expect(adjustPace(269, 0)).toBe(269);
     expect(applyEnvironmentToPaces(seaLevel, 0)).toBe(seaLevel);
+  });
+
+  it('scales and preserves stored pace ranges in applyEnvironmentToPaces', () => {
+    const base = {
+      fiveKSeconds: 1200,
+      ...getSubTPaces(1200),
+      ranges: {
+        rep3min: { minSecPerKm: 245, maxSecPerKm: 255 },
+        rep6min: { minSecPerKm: 255, maxSecPerKm: 265 },
+        rep10min: { minSecPerKm: 264, maxSecPerKm: 274 },
+        easy: { minSecPerKm: 335, maxSecPerKm: 365 },
+        marathonPace: { minSecPerKm: 270, maxSecPerKm: 280 },
+      },
+    };
+    const slowdownPct = 4;
+    const adjusted = applyEnvironmentToPaces(base, slowdownPct);
+    expect(adjusted.ranges).toBeDefined();
+    expect(adjusted.ranges?.rep10min.minSecPerKm).toBeCloseTo(264 * 1.04, 6);
+    expect(adjusted.ranges?.rep10min.maxSecPerKm).toBeCloseTo(274 * 1.04, 6);
+    expect(adjusted.ranges?.easy.minSecPerKm).toBeCloseTo(335 * 1.04, 6);
+    expect(adjusted.ranges?.easy.maxSecPerKm).toBeCloseTo(365 * 1.04, 6);
+
+    // getTrainingPaceRanges should keep the scaled stored ranges instead of
+    // rebuilding +/-3 s/km or +20 s/km around the adjusted scalars.
+    const resolved = getTrainingPaceRanges(adjusted);
+    expect(resolved.rep10min).toEqual(adjusted.ranges?.rep10min);
+    expect(resolved.easy).toEqual(adjusted.ranges?.easy);
+
+    // Legacy plans without ranges stay undefined.
+    const { ranges: _ranges, ...legacyScalars } = getSubTPaces(1200);
+    const legacy = { fiveKSeconds: 1200, ...legacyScalars };
+    expect(applyEnvironmentToPaces(legacy, slowdownPct).ranges).toBeUndefined();
+  });
+
+  it('propagates adjusted paces and ranges into workout exports (ICS, FIT, FIT ZIP)', () => {
+    const seaLevelPaces = {
+      fiveKSeconds: 1200,
+      ...getSubTPaces(1200),
+    };
+    const baseWithRanges = {
+      ...seaLevelPaces,
+      ranges: getTrainingPaceRanges(seaLevelPaces),
+    };
+    const adjusted = applyEnvironmentToPaces(baseWithRanges, 5);
+    const weekly = getPlanByHours(6);
+    const baseSessions = buildWeeklySchedule(weekly, baseWithRanges, {
+      locale: 'en',
+      unit: 'km',
+      startDate: '2026-07-06',
+      weeks: 1,
+    });
+    const adjSessions = buildWeeklySchedule(weekly, adjusted, {
+      locale: 'en',
+      unit: 'km',
+      startDate: '2026-07-06',
+      weeks: 1,
+    });
+
+    const baseIcs = generateIcs(baseSessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    });
+    const adjIcs = generateIcs(adjSessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(adjIcs).not.toBe(baseIcs);
+
+    const baseWorkout = baseSessions.find((s) => s.workout)?.workout;
+    const adjWorkout = adjSessions.find((s) => s.workout)?.workout;
+    expect(baseWorkout).toBeDefined();
+    expect(adjWorkout).toBeDefined();
+    expect(generateFitWorkout(adjWorkout!)).not.toEqual(
+      generateFitWorkout(baseWorkout!),
+    );
+    expect(generateFitZip(adjSessions)).not.toEqual(
+      generateFitZip(baseSessions),
+    );
   });
 });
 

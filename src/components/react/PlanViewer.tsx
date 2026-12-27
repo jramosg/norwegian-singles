@@ -409,6 +409,10 @@ const PLAN_QUERY_KEYS = [
   'lr',
   'ws',
   'o',
+  'temp',
+  'hum',
+  'dew',
+  'alt',
 ];
 
 const RECOVERY_COPY: Record<

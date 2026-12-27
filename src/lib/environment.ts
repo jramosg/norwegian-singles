@@ -10,7 +10,12 @@
  * Neutral defaults (15 °C, 50% RH / ~5 °C dew point, 0 m) return strictly 0%.
  */
 
-import type { EnvironmentConditions, TrainingPaces, UserInput } from '../types';
+import type {
+  EnvironmentConditions,
+  PaceRange,
+  TrainingPaces,
+  UserInput,
+} from '../types';
 
 export const DEFAULT_TEMP_C = 15;
 export const DEFAULT_HUMIDITY_PCT = 50;
@@ -213,8 +218,16 @@ export function adjustPace(secondsPerKm: number, slowdownPct: number): number {
   return secondsPerKm * (1 + slowdownPct / 100);
 }
 
+function adjustPaceRange(range: PaceRange, slowdownPct: number): PaceRange {
+  return {
+    minSecPerKm: adjustPace(range.minSecPerKm, slowdownPct),
+    maxSecPerKm: adjustPace(range.maxSecPerKm, slowdownPct),
+  };
+}
+
 /**
- * Apply environmental slowdown to TrainingPaces while preserving sea-level fiveKSeconds.
+ * Apply environmental slowdown to TrainingPaces while preserving sea-level fiveKSeconds
+ * and scaling stored pace ranges when present.
  */
 export function applyEnvironmentToPaces(
   paces: TrainingPaces,
@@ -228,6 +241,20 @@ export function applyEnvironmentToPaces(
     rep10min: adjustPace(paces.rep10min, slowdownPct),
     easy: adjustPace(paces.easy, slowdownPct),
     marathonPace: adjustPace(paces.marathonPace, slowdownPct),
+    ...(paces.ranges
+      ? {
+          ranges: {
+            rep3min: adjustPaceRange(paces.ranges.rep3min, slowdownPct),
+            rep6min: adjustPaceRange(paces.ranges.rep6min, slowdownPct),
+            rep10min: adjustPaceRange(paces.ranges.rep10min, slowdownPct),
+            easy: adjustPaceRange(paces.ranges.easy, slowdownPct),
+            marathonPace: adjustPaceRange(
+              paces.ranges.marathonPace,
+              slowdownPct,
+            ),
+          },
+        }
+      : {}),
   };
 }
 

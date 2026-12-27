@@ -229,3 +229,41 @@ it('accepts only valid saved weekly schedule settings', () => {
     expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
   }
 });
+
+it('validates optional environmental conditions fields in UserInput', () => {
+  expect(
+    isValidUserInput({
+      ...validInput,
+      temp: 28,
+      dew: 21,
+      alt: 1800,
+    }),
+  ).toBe(true);
+  expect(
+    isValidUserInput({
+      ...validInput,
+      temp: -10,
+      hum: 65,
+      alt: 0,
+    }),
+  ).toBe(true);
+
+  for (const invalid of [
+    { temp: '28' },
+    { temp: Number.NaN },
+    { temp: -25 },
+    { temp: 60 },
+    { dew: '21' },
+    { dew: -35 },
+    { dew: 45 },
+    { hum: '70' },
+    { hum: -1 },
+    { hum: 101 },
+    { alt: '1800' },
+    { alt: -50 },
+    { alt: 7000 },
+    { alt: Number.POSITIVE_INFINITY },
+  ]) {
+    expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
+  }
+});
