@@ -589,6 +589,98 @@ export interface AdaptedTaperPlan extends Omit<TaperPlan, 'days'> {
   days: AdaptedTaperDay[];
 }
 
+function resolveAdaptedTaperDay(
+  day: TaperDay,
+  normalSession: DaySession,
+  weekdayIndex: number,
+): AdaptedTaperDay {
+  const base: TaperDay = {
+    ...day,
+    day: CANONICAL_DAY_NAMES[weekdayIndex] ?? day.day,
+    dayIndex: weekdayIndex,
+  };
+
+  if (day.kind === 'race') {
+    return { ...base, resolvedKind: 'race', durationMin: 0 };
+  }
+
+  if (day.kind === 'rest') {
+    return { ...base, resolvedKind: 'rest', durationMin: 0 };
+  }
+
+  if (day.kind === 'subt_modified') {
+    return { ...base, resolvedKind: 'subt_modified' };
+  }
+
+  if (normalSession.kind === 'rest') {
+    return { ...base, resolvedKind: 'rest', durationMin: 0 };
+  }
+
+  const normalMin = getSessionMinutes(normalSession);
+
+  if (day.kind === 'easy_normal') {
+    return {
+      ...base,
+      resolvedKind: 'easy_normal',
+      durationMin: normalMin,
+      ...(normalSession.kind === 'double'
+        ? {
+            doubleMin: {
+              morningMin: normalSession.morning.durationMin,
+              afternoonMin: normalSession.afternoon.durationMin,
+            },
+          }
+        : {}),
+    };
+  }
+
+  if (day.kind === 'easy_shorter') {
+    const factor = day.factor ?? 1;
+    return {
+      ...base,
+      resolvedKind: 'easy_shorter',
+      durationMin: Math.round(normalMin * factor),
+      ...(normalSession.kind === 'double'
+        ? {
+            doubleMin: {
+              morningMin: Math.round(
+                normalSession.morning.durationMin * factor,
+              ),
+              afternoonMin: Math.round(
+                normalSession.afternoon.durationMin * factor,
+              ),
+            },
+          }
+        : {}),
+    };
+  }
+
+  // day.kind === 'subt_normal'
+  if (normalSession.kind === 'subT') {
+    return {
+      ...base,
+      resolvedKind: 'subt_normal',
+      durationMin: normalSession.totalDurationMin,
+      subTSession: normalSession,
+    };
+  }
+
+  // Non-rest easy/double day on a subt_normal slot (e.g. 5-day Saturday easy run)
+  return {
+    ...base,
+    resolvedKind: 'easy_normal',
+    durationMin: normalMin,
+    ...(normalSession.kind === 'double'
+      ? {
+          doubleMin: {
+            morningMin: normalSession.morning.durationMin,
+            afternoonMin: normalSession.afternoon.durationMin,
+          },
+        }
+      : {}),
+  };
+}
+
 /**
  * Resolve a TaperPlan against the runner's adapted WeeklyPlan and ScheduleOptions.
  *
@@ -629,98 +721,50 @@ export function adaptTaperPlan(
     pinnedIndices,
   );
 
-  const adaptedDays: AdaptedTaperDay[] = orderedDays.map((day, idx) => {
-    const normalSession = weekly.days[idx];
-    const base: TaperDay = {
-      ...day,
-      day: CANONICAL_DAY_NAMES[idx] ?? day.day,
-      dayIndex: idx,
-    };
-
-    if (day.kind === 'race') {
-      return { ...base, resolvedKind: 'race', durationMin: 0 };
-    }
-
-    if (day.kind === 'rest') {
-      return { ...base, resolvedKind: 'rest', durationMin: 0 };
-    }
-
-    if (day.kind === 'subt_modified') {
-      return { ...base, resolvedKind: 'subt_modified' };
-    }
-
-    if (normalSession.kind === 'rest') {
-      return { ...base, resolvedKind: 'rest', durationMin: 0 };
-    }
-
-    const normalMin = getSessionMinutes(normalSession);
-
-    if (day.kind === 'easy_normal') {
-      return {
-        ...base,
-        resolvedKind: 'easy_normal',
-        durationMin: normalMin,
-        ...(normalSession.kind === 'double'
-          ? {
-              doubleMin: {
-                morningMin: normalSession.morning.durationMin,
-                afternoonMin: normalSession.afternoon.durationMin,
-              },
-            }
-          : {}),
-      };
-    }
-
-    if (day.kind === 'easy_shorter') {
-      const factor = day.factor ?? 1;
-      return {
-        ...base,
-        resolvedKind: 'easy_shorter',
-        durationMin: Math.round(normalMin * factor),
-        ...(normalSession.kind === 'double'
-          ? {
-              doubleMin: {
-                morningMin: Math.round(
-                  normalSession.morning.durationMin * factor,
-                ),
-                afternoonMin: Math.round(
-                  normalSession.afternoon.durationMin * factor,
-                ),
-              },
-            }
-          : {}),
-      };
-    }
-
-    // day.kind === 'subt_normal'
-    if (normalSession.kind === 'subT') {
-      return {
-        ...base,
-        resolvedKind: 'subt_normal',
-        durationMin: normalSession.totalDurationMin,
-        subTSession: normalSession,
-      };
-    }
-
-    // Non-rest easy/double day on a subt_normal slot (e.g. 5-day Saturday easy run)
-    return {
-      ...base,
-      resolvedKind: 'easy_normal',
-      durationMin: normalMin,
-      ...(normalSession.kind === 'double'
-        ? {
-            doubleMin: {
-              morningMin: normalSession.morning.durationMin,
-              afternoonMin: normalSession.afternoon.durationMin,
-            },
-          }
-        : {}),
-    };
-  });
+  const adaptedDays: AdaptedTaperDay[] = orderedDays.map((day, idx) =>
+    resolveAdaptedTaperDay(day, weekly.days[idx], idx),
+  );
 
   return {
     name: plan.name,
     race: plan.race,
+    days: adaptedDays,
+  };
+}
+
+/**
+ * Resolve an AnchoredTaperPlan against the runner's adapted WeeklyPlan.
+ *
+ * - When the anchored week is Monday–Sunday (Sunday race), delegates to
+ *   `adaptTaperPlan` so `longRunDay` and `dayOrder` schedule options behave
+ *   identically to undated mode.
+ * - When the race falls on a non-Sunday (e.g. Saturday), preserves the
+ *   race-anchored taper countdown order while looking up each row's normal
+ *   session on `weekly.days[entry.weekdayIndex]` (its actual calendar weekday).
+ */
+export function adaptAnchoredTaperPlan(
+  anchored: AnchoredTaperPlan,
+  weekly: WeeklyPlan,
+  options: ScheduleOptions = {},
+): AdaptedTaperPlan {
+  const isMondayToSunday = anchored.days.every(
+    (entry, idx) => entry.weekdayIndex === idx,
+  );
+  if (isMondayToSunday) {
+    return adaptTaperPlan(anchored.plan, weekly, options);
+  }
+
+  const adaptedDays: AdaptedTaperDay[] = anchored.days.map((entry) =>
+    resolveAdaptedTaperDay(
+      entry.day,
+      weekly.days[entry.weekdayIndex],
+      entry.weekdayIndex,
+    ),
+  );
+
+  return {
+    name: anchored.plan.name,
+    race: anchored.plan.race,
     days: adaptedDays,
   };
 }

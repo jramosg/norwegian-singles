@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  adaptAnchoredTaperPlan,
   adaptTaperPlan,
   getTaperPlan,
   getReverseTaperPlan,
@@ -371,5 +372,70 @@ describe('adaptTaperPlan', () => {
       ),
     );
     expect(adapted.days[6].resolvedKind).toBe('race');
+  });
+});
+
+describe('adaptAnchoredTaperPlan', () => {
+  it('follows actual calendar weekdays for a Saturday race on 4.5 h/week', () => {
+    const plan45 = WEEKLY_PLANS[4.5]; // Mon=rest, Sun=easy 60 min
+    const anchored = anchorTaperPlan(
+      TAPER_5K,
+      '2026-05-16',
+      'taper',
+      new Date(2026, 4, 2),
+    )!;
+    const adapted = adaptAnchoredTaperPlan(anchored, plan45);
+
+    // Row 0 is Sunday May 10 -> uses Sunday's 60 min easy run, NOT Monday Rest
+    expect(anchored.days[0].weekdayKey).toBe('sunday');
+    expect(adapted.days[0].day).toBe('Sunday');
+    expect(adapted.days[0].resolvedKind).toBe('easy_normal');
+    expect(adapted.days[0].durationMin).toBe(60);
+
+    // Row 1 is Monday May 11 -> preserves Monday Rest from 4.5 h/week
+    expect(anchored.days[1].weekdayKey).toBe('monday');
+    expect(adapted.days[1].day).toBe('Monday');
+    expect(adapted.days[1].resolvedKind).toBe('rest');
+    expect(adapted.days[1].durationMin).toBe(0);
+
+    // Row 6 is Saturday May 16 -> Race
+    expect(anchored.days[6].weekdayKey).toBe('saturday');
+    expect(adapted.days[6].day).toBe('Saturday');
+    expect(adapted.days[6].resolvedKind).toBe('race');
+  });
+
+  it('preserves Sunday double-easy split on row 0 for a Saturday race on 9 h/week', () => {
+    const plan9 = WEEKLY_PLANS[9]; // Sun=double 90/35
+    const anchored = anchorTaperPlan(
+      TAPER_10K,
+      '2026-05-16',
+      'taper',
+      new Date(2026, 4, 2),
+    )!;
+    const adapted = adaptAnchoredTaperPlan(anchored, plan9);
+
+    expect(adapted.days[0].day).toBe('Sunday');
+    expect(adapted.days[0].resolvedKind).toBe('easy_normal');
+    expect(adapted.days[0].doubleMin).toEqual({
+      morningMin: 90,
+      afternoonMin: 35,
+    });
+    expect(adapted.days[6].day).toBe('Saturday');
+    expect(adapted.days[6].resolvedKind).toBe('race');
+  });
+
+  it('delegates to adaptTaperPlan with full ScheduleOptions parity for Sunday races', () => {
+    const options = { runDays: 4 as const, longRunDay: 'saturday' as const };
+    const weekly = buildAdaptedWeeklyPlan(6, options);
+    const anchored = anchorTaperPlan(
+      REVERSE_TAPER_10K,
+      '2026-05-17',
+      'recovery',
+      new Date(2026, 4, 2),
+    )!;
+
+    expect(adaptAnchoredTaperPlan(anchored, weekly, options)).toEqual(
+      adaptTaperPlan(REVERSE_TAPER_10K, weekly, options),
+    );
   });
 });

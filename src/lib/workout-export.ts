@@ -30,7 +30,13 @@ import {
   type SubTSession,
   type WeeklyPlan,
 } from './training-plans';
-import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
+import {
+  adaptAnchoredTaperPlan,
+  adaptTaperPlan,
+  anchorTaperPlan,
+  type TaperDay,
+  type TaperPlan,
+} from './tapering';
 import {
   buildMarathonPlan,
   getSubTDurationMin,
@@ -56,7 +62,7 @@ export type ExportFormat =
   | 'fit_zip'
   | 'csv';
 export type ExportScope =
-  '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
+  '1w' | '6w' | 'marathon_15w' | 'taper_5k' | 'taper_10k' | 'taper_half';
 
 export type StepIntensity = 'warmup' | 'active' | 'rest' | 'cooldown';
 
@@ -794,32 +800,45 @@ export function buildWeeklySchedule(
   return sessions;
 }
 
-/** Build a 1-week dated schedule for a TaperPlan (10K or Half Marathon). */
+/** Build a 1-week dated schedule for a TaperPlan (5K, 10K, or Half Marathon). */
 export function buildTaperSchedule(
   taperPlan: TaperPlan,
   weekly: WeeklyPlan,
   paces: TrainingPaces,
   options: {
     startDate: string;
+    targetRaceDate?: string;
     unit: Unit;
     locale: Locale;
     scheduleOptions?: ScheduleOptions;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
-  const adapted = adaptTaperPlan(taperPlan, weekly, options.scheduleOptions);
+  const anchored = options.targetRaceDate
+    ? anchorTaperPlan(taperPlan, options.targetRaceDate, 'taper')
+    : null;
+  const adapted = anchored
+    ? adaptAnchoredTaperPlan(anchored, weekly, options.scheduleOptions)
+    : adaptTaperPlan(taperPlan, weekly, options.scheduleOptions);
   const start = normalizeIsoDate(options.startDate, getUpcomingMonday());
   const firstDay = (new Date(start + 'T12:00:00').getDay() + 6) % 7;
   const phase = t(
     locale,
-    taperPlan.race === '10k' ? 'export.scopeTaper10k' : 'export.scopeTaperHalf',
+    taperPlan.race === '5k'
+      ? 'export.scopeTaper5k'
+      : taperPlan.race === '10k'
+        ? 'export.scopeTaper10k'
+        : 'export.scopeTaperHalf',
   );
 
   return Array.from({ length: 7 }, (_, idx) => {
-    const date = addDays(start, idx);
-    const dayIndex = (firstDay + idx) % 7;
+    const anchoredEntry = anchored?.days[idx];
+    const date = anchoredEntry ? anchoredEntry.isoDate : addDays(start, idx);
+    const dayIndex = anchoredEntry
+      ? anchoredEntry.weekdayIndex
+      : (firstDay + idx) % 7;
     const dayOfWeek = DAYS_OF_WEEK[dayIndex];
-    const d = adapted.days[dayIndex];
+    const d = anchored ? adapted.days[idx] : adapted.days[dayIndex];
 
     if (d.resolvedKind === 'rest') {
       return {
@@ -895,11 +914,13 @@ export function buildTaperSchedule(
 
     // Race day
     const raceTitle =
-      taperPlan.race === '10k'
-        ? t(locale, 'distance.10K')
-        : taperPlan.race === 'half'
-          ? t(locale, 'distance.21K')
-          : t(locale, 'distance.42K');
+      taperPlan.race === '5k'
+        ? t(locale, 'distance.5K')
+        : taperPlan.race === '10k'
+          ? t(locale, 'distance.10K')
+          : taperPlan.race === 'half'
+            ? t(locale, 'distance.21K')
+            : t(locale, 'distance.42K');
     return {
       date,
       week: 1,

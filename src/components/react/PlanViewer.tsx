@@ -89,6 +89,7 @@ import {
   parseLocalISODate,
   getTodayLocalISO,
   adaptTaperPlan,
+  adaptAnchoredTaperPlan,
   type AdaptedTaperDay,
   type AnchoredTaperPlan,
 } from '../../lib/tapering';
@@ -593,11 +594,16 @@ const TARGET_RACE_LABELS: Record<TaperTargetRace, Record<Locale, string>> = {
   },
 };
 
-function initialTaperRace(targetRace?: TaperTargetRace): TaperFilterRace {
+export function initialTaperRace(
+  targetRace?: TaperTargetRace,
+): TaperFilterRace {
   if (targetRace === '5k' || targetRace === '10k' || targetRace === 'half') {
     return targetRace;
   }
-  return '5k';
+  if (targetRace === 'marathon') {
+    return 'half';
+  }
+  return '10k';
 }
 
 function formatCountdown(days: number, locale: Locale): string {
@@ -739,7 +745,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     'week',
   );
   const [taperRace, setTaperRace] = useState<TaperFilterRace>(() =>
-    initialTaperRace(initialPlan?.input.targetRace),
+    initialTaperRace(
+      initialPlan?.input.targetRace ??
+        (initialPlan?.input.marathonDate ? 'marathon' : undefined),
+    ),
   );
   const [editingDate, setEditingDate] = useState(false);
   const [draftRaceDate, setDraftRaceDate] = useState('');
@@ -839,7 +848,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (saved) {
       setPlan(saved);
       setUnit(saved.input.unit);
-      setTaperRace(initialTaperRace(saved.input.targetRace));
+      setTaperRace(
+        initialTaperRace(
+          saved.input.targetRace ??
+            (saved.input.marathonDate ? 'marathon' : undefined),
+        ),
+      );
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan (cleaning broken or dropped params).
@@ -949,7 +963,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setSwapSourceDay(null);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
-    setTaperRace(initialTaperRace(updatedPlan.input.targetRace));
+    setTaperRace(
+      initialTaperRace(
+        updatedPlan.input.targetRace ??
+          (updatedPlan.input.marathonDate ? 'marathon' : undefined),
+      ),
+    );
     commitPlanEdit(updatedPlan);
     const updatedMarathonDate =
       updatedPlan.input.targetRace === 'marathon' &&
@@ -1714,7 +1733,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       </div>
 
       <CalendarExport
-        key={tab + (input.marathonDate ?? '')}
+        key={
+          tab +
+          (effectiveMarathonDate ?? '') +
+          (effectiveTargetRaceDate ?? '') +
+          (effectiveTargetRace ?? '')
+        }
         locale={locale}
         weekly={weekly}
         paces={paces}
@@ -3183,7 +3207,9 @@ function TaperTable({
     `${displayMode === 'treadmill' ? formatSpeedRange(range, unit) : formatPaceRange(range, unit)} ${unitLabel}`;
   const mpLabel = fmtTarget(ranges.marathonPace);
   const easyLabel = fmtTarget(ranges.easy);
-  const adapted = adaptTaperPlan(plan, weekly, scheduleOptions);
+  const adapted = anchored
+    ? adaptAnchoredTaperPlan(anchored, weekly, scheduleOptions)
+    : adaptTaperPlan(plan, weekly, scheduleOptions);
   const displayIndices = getDisplayDayIndices(weekStart);
   const taperDayLabel = (dayKey: string) =>
     DAY_LABELS[dayKey.toLowerCase()]?.[locale] ?? dayKey;

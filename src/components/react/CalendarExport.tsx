@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
-import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
+import {
+  TAPER_5K,
+  TAPER_10K,
+  TAPER_HALF,
+  parseLocalISODate,
+} from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
   addDays,
@@ -69,14 +74,44 @@ export default function CalendarExport(props: Props) {
 
 function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const t = useTranslations(locale);
+  const rawEffectiveMarathonDate =
+    input.targetRace === 'marathon' && input.targetRaceDate
+      ? input.targetRaceDate
+      : input.marathonDate;
+  const effectiveMarathonDate =
+    rawEffectiveMarathonDate && parseLocalISODate(rawEffectiveMarathonDate)
+      ? rawEffectiveMarathonDate
+      : undefined;
+  const rawEffectiveTargetRaceDate = input.targetRaceDate ?? input.marathonDate;
+  const effectiveTargetRaceDate =
+    rawEffectiveTargetRaceDate && parseLocalISODate(rawEffectiveTargetRaceDate)
+      ? rawEffectiveTargetRaceDate
+      : undefined;
+  const defaultTaperScope: ExportScope =
+    input.targetRace === '5k'
+      ? 'taper_5k'
+      : input.targetRace === 'half' ||
+          input.targetRace === 'marathon' ||
+          Boolean(effectiveMarathonDate)
+        ? 'taper_half'
+        : 'taper_10k';
   const [scope, setScope] = useState<ExportScope>(
-    tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
+    tab === 'marathon' && effectiveMarathonDate
+      ? 'marathon_15w'
+      : tab === 'taper'
+        ? defaultTaperScope
+        : '1w',
   );
   const [monday, setMonday] = useState(getUpcomingMonday);
   const [sunday, setSunday] = useState(() =>
     addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
-  const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
+  const isTaperScope =
+    scope === 'taper_5k' || scope === 'taper_10k' || scope === 'taper_half';
+  const anchoredTaperDate = isTaperScope ? effectiveTargetRaceDate : undefined;
+  const marathon = scope === 'marathon_15w' ? effectiveMarathonDate : undefined;
+  const usesAnchoredDate = Boolean(marathon || anchoredTaperDate);
+  const sundayFirst = input.weekStart === 'sunday' && !usesAnchoredDate;
   const [startDate, setStart] = sundayFirst
     ? [sunday, setSunday]
     : [monday, setMonday];
@@ -86,7 +121,6 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [mode, setMode] = useState<'all' | 'single'>('all');
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
-  const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
     longRunDay: input.longRunDay,
@@ -94,7 +128,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   };
   const options = { locale, unit, startDate };
   const valid =
-    marathon ||
+    usesAnchoredDate ||
     (startDate &&
       new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
   const sessions = !valid
@@ -108,13 +142,18 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           marathonDate: marathon,
           scheduleOptions,
         })
-      : scope === 'taper_10k' || scope === 'taper_half'
+      : isTaperScope
         ? buildTaperSchedule(
-            scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+            scope === 'taper_5k'
+              ? TAPER_5K
+              : scope === 'taper_10k'
+                ? TAPER_10K
+                : TAPER_HALF,
             weekly,
             paces,
             {
               ...options,
+              targetRaceDate: anchoredTaperDate,
               scheduleOptions,
             },
           )
@@ -215,14 +254,15 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           >
             <option value="1w">{t('export.scope1w')}</option>
             <option value="6w">{t('export.scope6w')}</option>
-            {input.marathonDate && (
+            {effectiveMarathonDate && (
               <option value="marathon_15w">{t('marathon.calendarName')}</option>
             )}
+            <option value="taper_5k">{t('export.scopeTaper5k')}</option>
             <option value="taper_10k">{t('export.scopeTaper10k')}</option>
             <option value="taper_half">{t('export.scopeTaperHalf')}</option>
           </select>
         </label>
-        {!marathon && (
+        {!usesAnchoredDate && (
           <label>
             {startLabel}
             <input
