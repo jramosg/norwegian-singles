@@ -1,0 +1,40 @@
+---
+import RaceInputPage from '../../components/RaceInputPage.astro';
+import {
+  createRaceSeoStructuredData,
+  getRacePage,
+  getRacePages,
+} from '../../lib/race-seo-pages';
+
+const locale = 'en';
+const suffix = '-training-paces';
+
+export function getStaticPaths() {
+  const raceSuffix = '-training-paces';
+  return getRacePages('en').map((page) => {
+    if (!page.slug.endsWith(raceSuffix)) {
+      throw new Error(`Unexpected race slug for en: ${page.slug}`);
+    }
+    return {
+      params: { race: page.slug.slice(0, -raceSuffix.length) },
+      props: { page },
+    };
+  });
+}
+
+const { page } = Astro.props;
+const foundRacePage =
+  page || getRacePage(locale, `${Astro.params.race || ''}${suffix}`);
+
+if (!foundRacePage) {
+  return Astro.redirect(`/${locale}/`);
+}
+
+const structuredData = createRaceSeoStructuredData(locale, foundRacePage);
+---
+
+<RaceInputPage
+  locale={locale}
+  page={foundRacePage}
+  structuredData={structuredData}
+/>
