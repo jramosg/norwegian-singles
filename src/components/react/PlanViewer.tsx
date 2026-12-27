@@ -51,6 +51,7 @@ import {
   buildBuyMeACoffeeUrl,
   dismissGratitude,
   GRATITUDE_COPY,
+  GRATITUDE_PLACEMENT,
   isGratitudeDismissed,
   type GratitudeTrigger,
 } from '../../lib/support';
@@ -1239,14 +1240,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       : []),
   ];
 
-  const handleTabChange = (
-    nextTab: 'week' | 'paces' | 'taper' | 'marathon',
-  ) => {
-    if (nextTab === tab) return;
-    setTab(nextTab);
-    revealGratitude('tab');
-  };
-
   const handleTabKeyDown = (
     e: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -1255,7 +1248,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (nextIndex === null) return;
     e.preventDefault();
     const nextTab = tabs[nextIndex].id;
-    handleTabChange(nextTab);
+    setTab(nextTab);
     tabRefs.current[nextTab]?.focus();
   };
 
@@ -1493,7 +1486,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             {...tabProps(tabIdPrefix, item.id, tab)}
             type="button"
             className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
-            onClick={() => handleTabChange(item.id)}
+            onClick={() => setTab(item.id)}
             onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
             {item.label}
@@ -1528,11 +1521,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           <div className="pv-gratitude-actions">
             <a
               className="pv-gratitude-cta"
-              href={buildBuyMeACoffeeUrl('plan-viewer', locale)}
+              href={buildBuyMeACoffeeUrl(
+                GRATITUDE_PLACEMENT[gratitudeTrigger],
+                locale,
+              )}
               target="_blank"
               rel="noopener noreferrer"
               data-monetization="support"
-              data-placement="plan-viewer"
+              data-placement={GRATITUDE_PLACEMENT[gratitudeTrigger]}
               data-item="buy-me-a-coffee"
             >
               {t('support.floatingButton')}

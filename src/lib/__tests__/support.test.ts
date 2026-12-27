@@ -6,6 +6,7 @@ import {
   dismissGratitude,
   GRATITUDE_COPY,
   GRATITUDE_DISMISSED_KEY,
+  GRATITUDE_PLACEMENT,
   isGratitudeDismissed,
 } from '../support';
 
@@ -22,13 +23,13 @@ afterEach(() => {
 describe('buildBuyMeACoffeeUrl', () => {
   it('appends consistent UTM parameters for placement and locale', () => {
     for (const locale of locales) {
-      const url = new URL(buildBuyMeACoffeeUrl('plan-viewer', locale));
+      const url = new URL(buildBuyMeACoffeeUrl('plan-post-share', locale));
       expect(`${url.origin}${url.pathname}`).toBe(
         'https://buymeacoffee.com/jramosg',
       );
       expect(url.searchParams.get('utm_source')).toBe('norwegian-singles');
       expect(url.searchParams.get('utm_medium')).toBe('web');
-      expect(url.searchParams.get('utm_campaign')).toBe('plan-viewer');
+      expect(url.searchParams.get('utm_campaign')).toBe('plan-post-share');
       expect(url.searchParams.get('utm_content')).toBe(locale);
     }
   });
@@ -41,7 +42,10 @@ describe('buildBuyMeACoffeeUrl', () => {
       'plan',
       'landing',
       'books-plan',
-      'plan-viewer',
+      'vdot-chart',
+      'live-preview',
+      'plan-post-share',
+      'plan-post-image',
     ];
     for (const placement of placements) {
       const url = new URL(buildBuyMeACoffeeUrl(placement, 'en'));
@@ -50,17 +54,20 @@ describe('buildBuyMeACoffeeUrl', () => {
   });
 });
 
-describe('GRATITUDE_COPY', () => {
+describe('GRATITUDE_COPY and GRATITUDE_PLACEMENT', () => {
+  it('provides distinct placements for share and image gratitude triggers', () => {
+    expect(GRATITUDE_PLACEMENT.share).toBe('plan-post-share');
+    expect(GRATITUDE_PLACEMENT.image).toBe('plan-post-image');
+    expect(GRATITUDE_PLACEMENT.share).not.toBe(GRATITUDE_PLACEMENT.image);
+  });
+
   it('provides non-empty contextual copy for all seven locales', () => {
     for (const locale of locales) {
       const copy = GRATITUDE_COPY[locale];
       expect(copy.share.trim(), `${locale}.share`).not.toBe('');
       expect(copy.image.trim(), `${locale}.image`).not.toBe('');
-      expect(copy.tab.trim(), `${locale}.tab`).not.toBe('');
       expect(copy.dismiss.trim(), `${locale}.dismiss`).not.toBe('');
       expect(copy.share, locale).not.toBe(copy.image);
-      expect(copy.share, locale).not.toBe(copy.tab);
-      expect(copy.image, locale).not.toBe(copy.tab);
     }
   });
 });
@@ -106,6 +113,8 @@ describe('sitewide Buy Me a Coffee links and PlanRevenue order', () => {
     '../../components/Footer.astro',
     '../../components/SupportCard.astro',
     '../../components/Recommendations.astro',
+    '../../components/VdotPage.astro',
+    '../../components/react/LivePreview.tsx',
     '../../components/react/PlanViewer.tsx',
   ];
 
@@ -113,12 +122,22 @@ describe('sitewide Buy Me a Coffee links and PlanRevenue order', () => {
     for (const relPath of supportFiles) {
       const source = readFileSync(new URL(relPath, import.meta.url), 'utf8');
       expect(source, relPath).toContain('buildBuyMeACoffeeUrl(');
-      expect(source, relPath).not.toContain(
-        'href="https://buymeacoffee.com/jramosg"',
-      );
+      expect(source, relPath).not.toContain('https://buymeacoffee.com/jramosg');
       expect(source, relPath).toContain('data-monetization="support"');
       expect(source, relPath).toContain('data-item="buy-me-a-coffee"');
     }
+  });
+
+  it('only triggers PlanViewer gratitude on share and image export with distinct placements', () => {
+    const planViewer = readFileSync(
+      new URL('../../components/react/PlanViewer.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(planViewer).toContain("revealGratitude('share')");
+    expect(planViewer).toContain("revealGratitude('image')");
+    expect(planViewer).not.toContain("revealGratitude('tab')");
+    expect(planViewer).toContain('GRATITUDE_PLACEMENT[gratitudeTrigger]');
+    expect(planViewer).not.toContain('data-placement="plan-viewer"');
   });
 
   it('preserves GearStrip, RetestSignup, then SupportCard order in PlanRevenue.astro', () => {

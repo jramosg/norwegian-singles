@@ -2,12 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
+import { buildBuyMeACoffeeUrl } from '../../lib/support';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import type { Locale, SubTMode, Unit, UserInput } from '../../types';
 import './LivePreview.css';
 
 export const LIVE_PREVIEW_COMPUTE_DEBOUNCE_MS = 600;
-const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/jramosg';
 const EQUIV_LABELS: Record<string, Record<Locale, string>> = {
   '42K': {
     en: 'Marathon',
@@ -695,7 +695,7 @@ export default function LivePreview({
           </span>
           <a
             className="tf-output-support-link"
-            href={BUY_ME_A_COFFEE_URL}
+            href={buildBuyMeACoffeeUrl('live-preview', locale)}
             target="_blank"
             rel="noopener noreferrer"
             data-monetization="support"
