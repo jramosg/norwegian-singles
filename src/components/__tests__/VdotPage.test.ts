@@ -441,16 +441,23 @@ describe('VdotPage VDOT chart', () => {
     expect(hint.hidden).toBe(true);
   });
 
-  it('orders SupportCard above RetestSignup and assigns distinct placements to every VDOT monetization surface', () => {
+  it('orders SupportCard above GearStrip and RetestSignup and assigns distinct placements to every VDOT monetization surface', () => {
     const supportIndex = vdotPageSource.indexOf(
       '<SupportCard locale={locale} placement="vdot-results-support" />',
     );
+    const gearStripIndex = vdotPageSource.indexOf(
+      '<GearStrip locale={locale} placement="vdot-strip" />',
+    );
     const retestIndex = vdotPageSource.indexOf('<RetestSignup');
     expect(supportIndex).toBeGreaterThan(-1);
+    expect(gearStripIndex).toBeGreaterThan(-1);
     expect(retestIndex).toBeGreaterThan(-1);
+    expect(supportIndex).toBeLessThan(gearStripIndex);
+    expect(gearStripIndex).toBeLessThan(retestIndex);
     expect(supportIndex).toBeLessThan(retestIndex);
 
     expect(vdotPageSource).toContain('placement="vdot-results-support"');
+    expect(vdotPageSource).toContain('placement="vdot-strip"');
     expect(vdotPageSource).toContain('placement="vdot-results-retest"');
     expect(vdotPageSource).toContain('data-placement="vdot-chart"');
     expect(vdotPageSource).toContain('placement="vdot-bottom-recs"');
