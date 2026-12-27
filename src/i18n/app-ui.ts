@@ -647,7 +647,7 @@ export const appUiFr = {
   'marathon.legendAtypical':
     'Séance sous-seuil atypique (distance ou structure inhabituelle, même allure sous-seuil)',
   'marathon.legendMarathonSpecific':
-    'Blocs spécifiques marathon intégrés à une sortie longue, à l’allure marathon actuelle',
+    "Blocs spécifiques marathon intégrés à une sortie longue, à l'allure marathon actuelle",
   'marathon.legendRaceSymbol': 'Gras',
   'marathon.legendRace': 'Courses de préparation ou objectif',
   'checkout.unknownPlan': 'Plan inconnu.',

@@ -123,11 +123,11 @@ const marathonBuildFr: Record<MarathonBuildKey, string> = {
   'Base Build': 'Construction de base',
   'Parkrun Week': 'Semaine de parkrun',
   'Key Session': 'Séance clé',
-  Deload: 'Semaine d’allègement',
+  Deload: "Semaine d'allègement",
   'Peak Build': 'Pic de charge',
   '10K Tune-up': '10 km de préparation',
   'Half Marathon Tune-up': 'Semi-marathon de préparation',
-  'MP Introduction': 'Introduction à l’allure marathon',
+  'MP Introduction': "Introduction à l'allure marathon",
   'Race Prep': 'Préparation de course',
   'Taper & Race': 'Affûtage et course',
   Parkrun: 'Parkrun',
@@ -135,11 +135,11 @@ const marathonBuildFr: Record<MarathonBuildKey, string> = {
   'Half Marathon': 'Semi-marathon',
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
-    '25 min d’échauffement + 10 km à l’allure marathon actuelle + 25 min de retour au calme',
+    "25 min d'échauffement + 10 km à l'allure marathon actuelle + 25 min de retour au calme",
   '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100 % de l’allure marathon en progression, sans récupération. 25 min d’échauffement + 10 min de retour au calme.',
+    "92→93→100 % de l'allure marathon en progression, sans récupération. 25 min d'échauffement + 10 min de retour au calme.",
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
-    'Allure marathon cible avec 2 min de récupération. 30 min d’échauffement + 30 min de retour au calme.',
+    "Allure marathon cible avec 2 min de récupération. 30 min d'échauffement + 30 min de retour au calme.",
 };
 
 const marathonBuildIt: Record<MarathonBuildKey, string> = {
