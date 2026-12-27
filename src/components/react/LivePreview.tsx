@@ -82,7 +82,7 @@ export default function LivePreview({
   distanceLabel: string;
   validHours: boolean;
   onSubTModeChange?: (mode: SubTMode) => void;
-  onUnitChange?: (unit: Unit) => void;
+  onUnitChange: (unit: Unit) => void;
   seoPage?: string;
   submitting?: boolean;
   onOpenFullPlan?: () => void;
@@ -252,7 +252,7 @@ export default function LivePreview({
       vdotInterval: 'Intervallo (I)',
       vdotRepetition: 'Ripetizione (R)',
       vdotOutOfRange:
-        'Questo risultato è fuori dall’intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.',
+        "Questo risultato è fuori dall'intervallo abituale del VDOT (30 a 85), quindi considera i numeri indicativi.",
     },
     'pt-BR': {
       sampleBadge: 'Exemplo',
@@ -523,7 +523,7 @@ export default function LivePreview({
                   }`}
                   onClick={() => {
                     if (u === livePreview.unit) return;
-                    onUnitChange?.(u);
+                    onUnitChange(u);
                   }}
                 >
                   {u === 'km' ? 'km' : 'mi'}

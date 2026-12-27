@@ -35,7 +35,7 @@ export interface EngagementCopy {
 const en: EngagementCopy = {
   book: {
     title: 'Read the method in full',
-    text: 'James Copeland’s book explains the reasoning behind every session. This calculator does the arithmetic.',
+    text: "James Copeland's book explains the reasoning behind every session. This calculator does the arithmetic.",
     paperback: 'Paperback on Amazon',
     kindle: 'Kindle edition',
     paid: 'Paid link',
@@ -66,7 +66,7 @@ const en: EngagementCopy = {
       },
       {
         title: 'What stays in your browser',
-        text: 'Your race result, plan settings and language are saved in your browser’s local storage so your plan is there when you come back. They are never sent to us. Clear your browser data to remove them.',
+        text: "Your race result, plan settings and language are saved in your browser's local storage so your plan is there when you come back. They are never sent to us. Clear your browser data to remove them.",
       },
       {
         title: 'No tracking cookies',
@@ -282,25 +282,25 @@ const de: EngagementCopy = {
 const fr: EngagementCopy = {
   book: {
     title: 'Lis la méthode en entier',
-    text: 'Le livre de James Copeland explique le raisonnement derrière chaque séance. Ce calculateur s’occupe de l’arithmétique.',
+    text: "Le livre de James Copeland explique le raisonnement derrière chaque séance. Ce calculateur s'occupe de l'arithmétique.",
     paperback: 'Livre broché sur Amazon',
     kindle: 'Édition Kindle',
     paid: 'Lien rémunéré',
   },
   reminder: {
     title: 'Reçois un rappel pour refaire un test dans 6 semaines',
-    text: 'Les allures ne progressent que si tu les mets à jour. Nous t’enverrons un e-mail dans 6 semaines avec un lien vers ton plan, ainsi que de temps en temps des conseils d’entraînement. Désabonnement en un clic.',
+    text: "Les allures ne progressent que si tu les mets à jour. Nous t'enverrons un e-mail dans 6 semaines avec un lien vers ton plan, ainsi que de temps en temps des conseils d'entraînement. Désabonnement en un clic.",
     emailLabel: 'E-mail',
     emailPlaceholder: 'toi@exemple.fr',
     consent:
-      'J’accepte de recevoir le rappel et des e-mails occasionnels de Norwegian Singles. Consulte la {link}politique de confidentialité{/link}.',
+      "J'accepte de recevoir le rappel et des e-mails occasionnels de Norwegian Singles. Consulte la {link}politique de confidentialité{/link}.",
     button: 'Rappelle-moi',
     sending: 'Envoi en cours…',
     success:
       'Presque terminé : vérifie ta boîte de réception et confirme ton adresse e-mail.',
     invalidEmail: 'Saisis une adresse e-mail valide.',
     consentRequired: 'Coche la case pour accepter de recevoir les e-mails.',
-    submitError: 'Impossible d’envoyer ta demande. Réessaie.',
+    submitError: "Impossible d'envoyer ta demande. Réessaie.",
   },
   privacy: {
     title: 'Politique de confidentialité',
@@ -310,7 +310,7 @@ const fr: EngagementCopy = {
     sections: [
       {
         title: 'Qui gère ce site',
-        text: 'Norwegian Singles est un calculateur d’entraînement gratuit et indépendant, créé par Jon Ramos (jonramos.dev). Il n’est affilié ni à James Copeland, ni à Marius Bakken, ni à aucune marque mentionnée.',
+        text: "Norwegian Singles est un calculateur d'entraînement gratuit et indépendant, créé par Jon Ramos (jonramos.dev). Il n'est affilié ni à James Copeland, ni à Marius Bakken, ni à aucune marque mentionnée.",
       },
       {
         title: 'Ce qui reste dans ton navigateur',
@@ -318,23 +318,23 @@ const fr: EngagementCopy = {
       },
       {
         title: 'Pas de cookies de suivi',
-        text: 'Le site ne dépose aucun cookie et n’exécute aucun script d’analyse ou de publicité tiers.',
+        text: "Le site ne dépose aucun cookie et n'exécute aucun script d'analyse ou de publicité tiers.",
       },
       {
         title: 'Journaux du serveur',
-        text: 'Comme tout site web, notre serveur enregistre des journaux de requêtes standard (comme la page demandée et l’heure). Lorsqu’une section de recommandation, de rappel ou de soutien devient visible, ou quand tu cliques sur un lien vers une boutique ou de soutien, nous enregistrons de quelle section ou de quel lien il s’agissait, sur quelle page et dans quelle langue, sans cookies ni identifiants personnels, afin de savoir quelles recommandations sont utiles. Nous enregistrons aussi le début du calcul, la création, le partage et l’impression des plans et les changements de langue. La distance et les heures par semaine peuvent être incluses.',
+        text: "Comme tout site web, notre serveur enregistre des journaux de requêtes standard (comme la page demandée et l'heure). Lorsqu'une section de recommandation, de rappel ou de soutien devient visible, ou quand tu cliques sur un lien vers une boutique ou de soutien, nous enregistrons de quelle section ou de quel lien il s'agissait, sur quelle page et dans quelle langue, sans cookies ni identifiants personnels, afin de savoir quelles recommandations sont utiles. Nous enregistrons aussi le début du calcul, la création, le partage et l'impression des plans et les changements de langue. La distance et les heures par semaine peuvent être incluses.",
       },
       {
         title: 'E-mails de rappel pour refaire un test',
-        text: 'Si tu t’inscris au rappel, nous conservons ton adresse e-mail, ta langue, le lien vers ton plan et la date du rappel chez notre prestataire d’e-mailing, uniquement pour t’envoyer le rappel et des e-mails d’entraînement occasionnels. L’inscription nécessite de confirmer ton adresse. Chaque e-mail contient un lien de désabonnement, et te désabonner te retire de la liste. Tu peux aussi nous demander à tout moment de supprimer tes données.',
+        text: "Si tu t'inscris au rappel, nous conservons ton adresse e-mail, ta langue, le lien vers ton plan et la date du rappel chez notre prestataire d'e-mailing, uniquement pour t'envoyer le rappel et des e-mails d'entraînement occasionnels. L'inscription nécessite de confirmer ton adresse. Chaque e-mail contient un lien de désabonnement, et te désabonner te retire de la liste. Tu peux aussi nous demander à tout moment de supprimer tes données.",
       },
       {
-        title: 'Liens d’affiliation',
-        text: 'Certains liens mènent vers Amazon et sont des liens d’affiliation : si tu achètes, nous pouvons percevoir une commission sans frais supplémentaires pour toi. Amazon gère tout ce qui se passe sur son site selon sa propre politique de confidentialité.',
+        title: "Liens d'affiliation",
+        text: "Certains liens mènent vers Amazon et sont des liens d'affiliation : si tu achètes, nous pouvons percevoir une commission sans frais supplémentaires pour toi. Amazon gère tout ce qui se passe sur son site selon sa propre politique de confidentialité.",
       },
       {
         title: 'Tes droits',
-        text: 'En vertu du RGPD, tu peux demander l’accès à tes données, leur rectification ou leur suppression, ou t’opposer à leur utilisation. Contacte-nous via jonramos.dev et nous te répondrons sous 30 jours.',
+        text: "En vertu du RGPD, tu peux demander l'accès à tes données, leur rectification ou leur suppression, ou t'opposer à leur utilisation. Contacte-nous via jonramos.dev et nous te répondrons sous 30 jours.",
       },
     ],
     footerLink: 'Confidentialité',
@@ -351,11 +351,11 @@ const it: EngagementCopy = {
   },
   reminder: {
     title: 'Ricevi un promemoria per rifare il test tra 6 settimane',
-    text: 'I ritmi migliorano solo se li aggiorni. Ti scriveremo tra 6 settimane con un link al tuo piano, più qualche nota di allenamento ogni tanto. Annulli l’iscrizione con un clic.',
+    text: "I ritmi migliorano solo se li aggiorni. Ti scriveremo tra 6 settimane con un link al tuo piano, più qualche nota di allenamento ogni tanto. Annulli l'iscrizione con un clic.",
     emailLabel: 'E-mail',
     emailPlaceholder: 'tu@esempio.it',
     consent:
-      'Accetto di ricevere il promemoria e qualche e-mail occasionale da Norwegian Singles. Consulta l’{link}informativa sulla privacy{/link}.',
+      "Accetto di ricevere il promemoria e qualche e-mail occasionale da Norwegian Singles. Consulta l'{link}informativa sulla privacy{/link}.",
     button: 'Ricordamelo',
     sending: 'Invio in corso…',
     success:
@@ -384,11 +384,11 @@ const it: EngagementCopy = {
       },
       {
         title: 'Log del server',
-        text: 'Come qualsiasi sito web, il nostro server registra i log standard delle richieste (come la pagina richiesta e l’orario). Quando una sezione di consigli, promemoria o sostegno diventa visibile, oppure quando clicchi su un link a un negozio o di sostegno, registriamo quale sezione o link fosse, su quale pagina e in quale lingua, senza cookie né identificatori personali, per sapere quali consigli sono utili. Registriamo anche l’avvio del calcolo, la creazione, la condivisione e la stampa dei piani e i cambi di lingua. Possiamo includere distanza e ore settimanali.',
+        text: "Come qualsiasi sito web, il nostro server registra i log standard delle richieste (come la pagina richiesta e l'orario). Quando una sezione di consigli, promemoria o sostegno diventa visibile, oppure quando clicchi su un link a un negozio o di sostegno, registriamo quale sezione o link fosse, su quale pagina e in quale lingua, senza cookie né identificatori personali, per sapere quali consigli sono utili. Registriamo anche l'avvio del calcolo, la creazione, la condivisione e la stampa dei piani e i cambi di lingua. Possiamo includere distanza e ore settimanali.",
       },
       {
         title: 'E-mail del promemoria per rifare il test',
-        text: 'Se ti iscrivi al promemoria, conserviamo il tuo indirizzo e-mail, la tua lingua, il link al tuo piano e la data del promemoria presso il nostro fornitore di servizi e-mail, solo per inviarti il promemoria e qualche e-mail di allenamento occasionale. Per iscriverti devi confermare il tuo indirizzo. Ogni e-mail contiene un link per annullare l’iscrizione, e annullandola vieni rimosso dalla lista. Puoi anche chiederci in qualsiasi momento di cancellare i tuoi dati.',
+        text: "Se ti iscrivi al promemoria, conserviamo il tuo indirizzo e-mail, la tua lingua, il link al tuo piano e la data del promemoria presso il nostro fornitore di servizi e-mail, solo per inviarti il promemoria e qualche e-mail di allenamento occasionale. Per iscriverti devi confermare il tuo indirizzo. Ogni e-mail contiene un link per annullare l'iscrizione, e annullandola vieni rimosso dalla lista. Puoi anche chiederci in qualsiasi momento di cancellare i tuoi dati.",
       },
       {
         title: 'Link di affiliazione',

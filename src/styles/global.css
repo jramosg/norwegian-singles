@@ -43,7 +43,6 @@
   /* Legacy names mapped onto the palette */
   --color-bg-primary: var(--snow);
   --color-bg-secondary: var(--mist);
-  --color-bg-elevated: var(--paper);
   --color-bg-glass: rgba(255, 255, 255, 0.72);
 
   --color-surface: var(--paper);
@@ -56,8 +55,6 @@
   --color-text-muted: var(--slate);
 
   --color-accent-primary: var(--flag);
-  --color-accent-secondary: var(--ink);
-  --color-accent-gradient: var(--flag);
   --color-on-accent: #ffffff;
 
   --color-easy: var(--spruce);
@@ -86,7 +83,6 @@
   --text-4xl: 2.75rem;
   --text-5xl: 3.5rem;
   --text-6xl: 4.5rem;
-  --text-display: clamp(2.75rem, 1.4rem + 5.6vw, 6.25rem);
 
   /* Font Weights */
   --font-normal: 400;
@@ -105,7 +101,6 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
-  --space-20: 5rem;
   --space-24: 6rem;
 
   /* Radius: larger means higher in the hierarchy */
@@ -125,20 +120,15 @@
     0 2px 4px rgba(13, 34, 54, 0.04), 0 18px 40px -16px rgba(13, 34, 54, 0.2);
   --shadow-xl:
     0 2px 6px rgba(13, 34, 54, 0.05), 0 40px 80px -30px rgba(13, 34, 54, 0.28);
-  --shadow-glow: 0 0 0 4px rgba(200, 16, 46, 0.12);
 
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Z-Index Scale */
-  --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 300;
-  --z-overlay: 400;
-  --z-toast: 500;
 
   /* Layout */
   --container-max: 1200px;
@@ -295,35 +285,7 @@ a:hover {
   border: 0;
 }
 
-/* ---------- Glass Effect ---------- */
-.glass {
-  background: var(--color-bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-}
-
 /* ---------- Animations ---------- */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes pulse {
   0%,
   100% {
@@ -341,14 +303,6 @@ a:hover {
   100% {
     background-position: 200% 0;
   }
-}
-
-.animate-fade-in {
-  animation: fadeIn var(--transition-slow) ease-out;
-}
-
-.animate-slide-up {
-  animation: slideUp var(--transition-slow) ease-out;
 }
 
 /* ---------- Focus States ---------- */
