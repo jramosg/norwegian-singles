@@ -16,10 +16,13 @@ import {
   getRetestHistoryEntries,
   getWeekAdherence,
   inputsMatch,
+  mergeMatchingUrlPlan,
+  mergePlanEdit,
   parseAndValidateBackup,
   toggleMarathonWorkout,
   toggleWeekWorkout,
 } from '../training-log';
+import { formatPace, KM_PER_MILE } from '../paces';
 
 describe('ISO week utilities', () => {
   it('computes ISO week keys accurately including year boundaries', () => {
@@ -200,7 +203,7 @@ describe('retest cycle, retest logging, and pace deltas', () => {
     expect(cycle.elapsedDays).toBe(0);
     expect(cycle.remainingDays).toBe(42);
 
-    // Signed deltas show improvement
+    // Signed deltas show improvement and follow the active unit toggle
     const deltaKm = getRetestDelta(entries[0], entries[1], 'km');
     expect(deltaKm).not.toBeNull();
     expect(deltaKm!.fiveKDeltaSec).toBe(-32);
@@ -209,6 +212,78 @@ describe('retest cycle, retest logging, and pace deltas', () => {
     expect(formatSignedSecondsDelta(deltaKm!.fiveKDeltaSec)).toBe('−0:32');
     expect(formatSignedSecondsDelta(15)).toBe('+0:15');
     expect(formatSignedSecondsDelta(0)).toBe('0:00');
+
+    const deltaMile = getRetestDelta(entries[0], entries[1], 'mile');
+    expect(deltaMile).not.toBeNull();
+    expect(deltaMile!.fiveKDeltaSec).toBe(-32);
+    expect(deltaMile!.subT10DeltaSec).toBe(
+      Math.round(entries[0].paces.rep10min * KM_PER_MILE) -
+        Math.round(entries[1].paces.rep10min * KM_PER_MILE),
+    );
+    expect(Math.abs(deltaMile!.subT10DeltaSec)).toBeGreaterThan(
+      Math.abs(deltaKm!.subT10DeltaSec),
+    );
+    expect(formatPace(entries[0].paces.rep10min, 'mile')).not.toBe(
+      formatPace(entries[1].paces.rep10min, 'mile'),
+    );
+  });
+
+  it('preserves threshold plans on retest without rewriting them into race plans', () => {
+    const initial = {
+      ...createPlan({
+        inputMode: 'threshold',
+        thresholdPace: '4:15',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+        subTMode: 'distance',
+        marathonDate: '2026-10-18',
+        marathonWeeks: 12,
+        runDays: 5,
+      }),
+      createdAt: '2026-10-21T08:00:00.000Z',
+      workoutLog: { weeks: { '2026-W49': [1, 3, 5] }, marathonWeeks: {} },
+    };
+
+    const retestDate = new Date('2026-12-02T09:00:00.000Z');
+    const updated = applyRetest(
+      initial,
+      {
+        inputMode: 'threshold',
+        thresholdPace: '4:05',
+        thresholdPaceUnit: 'km',
+      },
+      retestDate,
+    );
+
+    expect(updated.input.inputMode).toBe('threshold');
+    expect(updated.input.thresholdPace).toBe('4:05');
+    expect(updated.input.thresholdPaceUnit).toBe('km');
+    expect(updated.input.raceDistance).toBeUndefined();
+    expect(updated.input.raceTime).toBeUndefined();
+    expect(updated.input.subTMode).toBe('distance');
+    expect(updated.input.marathonWeeks).toBe(12);
+    expect(updated.input.runDays).toBe(5);
+    expect(updated.createdAt).toBe(initial.createdAt);
+    expect(updated.workoutLog).toEqual(initial.workoutLog);
+    expect(updated.paces.fiveKSeconds).toBeLessThan(initial.paces.fiveKSeconds);
+
+    const entries = getRetestHistoryEntries(updated);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].inputMode).toBe('threshold');
+    expect(entries[0].thresholdPace).toBe('4:05');
+    expect(entries[1].inputMode).toBe('threshold');
+    expect(entries[1].thresholdPace).toBe('4:15');
+
+    // Round-trips threshold history through JSON backup
+    const backup = createBackupPayload(updated, retestDate);
+    const restored = parseAndValidateBackup(JSON.stringify(backup));
+    expect(restored.ok).toBe(true);
+    if (restored.ok) {
+      expect(restored.plan.input.inputMode).toBe('threshold');
+      expect(restored.plan.input.thresholdPace).toBe('4:05');
+      expect(restored.plan.retestHistory?.[0].thresholdPace).toBe('4:05');
+    }
   });
 
   it('rejects invalid or out-of-range retest submissions', () => {
@@ -224,6 +299,122 @@ describe('retest cycle, retest logging, and pace deltas', () => {
     expect(() =>
       applyRetest(plan, { raceDistance: '5K', raceTime: '5:00' }),
     ).toThrow();
+    expect(() =>
+      applyRetest(plan, {
+        inputMode: 'threshold',
+        thresholdPace: '',
+        thresholdPaceUnit: 'km',
+      }),
+    ).toThrow();
+    expect(() =>
+      applyRetest(plan, {
+        inputMode: 'threshold',
+        thresholdPace: '1:00',
+        thresholdPaceUnit: 'km',
+      }),
+    ).toThrow();
+  });
+
+  it('copies subTMode and marathonWeeks from a matching shared URL while preserving history', () => {
+    const existing = {
+      ...createPlan({
+        raceDistance: '5K',
+        raceTime: '20:00',
+        weeklyHours: 6,
+        unit: 'km',
+        marathonDate: '2026-10-18',
+        marathonWeeks: 15,
+      }),
+      createdAt: '2026-10-01T08:00:00.000Z',
+      workoutLog: { weeks: { '2026-W50': [1, 3] }, marathonWeeks: {} },
+      retestHistory: [
+        {
+          date: '2026-10-01T08:00:00.000Z',
+          raceDistance: '5K' as const,
+          raceTime: '20:00',
+          fiveKSeconds: 1200,
+          paces: createPlan({
+            raceDistance: '5K',
+            raceTime: '20:00',
+            weeklyHours: 6,
+            unit: 'km',
+          }).paces,
+        },
+      ],
+    };
+
+    const { plan: merged, changed } = mergeMatchingUrlPlan(existing, {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'mile',
+      marathonDate: '2026-10-18',
+      marathonWeeks: 12,
+      subTMode: 'distance',
+      runDays: 5,
+    });
+
+    expect(changed).toBe(true);
+    expect(merged.input.subTMode).toBe('distance');
+    expect(merged.input.marathonWeeks).toBe(12);
+    expect(merged.input.unit).toBe('mile');
+    expect(merged.input.runDays).toBe(5);
+    expect(merged.createdAt).toBe(existing.createdAt);
+    expect(merged.workoutLog).toEqual(existing.workoutLog);
+    expect(merged.retestHistory).toEqual(existing.retestHistory);
+  });
+
+  it('preserves createdAt, workoutLog, retestHistory, and schedule across inline plan edits', () => {
+    const existing = {
+      ...createPlan({
+        raceDistance: '5K',
+        raceTime: '20:30',
+        weeklyHours: 6,
+        unit: 'km',
+        runDays: 5,
+        longRunDay: 'saturday',
+        weekStart: 'sunday',
+        dayOrder: [1, 0, 2, 3, 4, 5, 6],
+        subTMode: 'distance',
+      }),
+      createdAt: '2026-09-15T08:00:00.000Z',
+      workoutLog: { weeks: { '2026-W50': [1, 3, 5] }, marathonWeeks: {} },
+      retestHistory: [
+        {
+          date: '2026-09-15T08:00:00.000Z',
+          raceDistance: '5K' as const,
+          raceTime: '20:30',
+          fiveKSeconds: 1230,
+          paces: createPlan({
+            raceDistance: '5K',
+            raceTime: '20:30',
+            weeklyHours: 6,
+            unit: 'km',
+          }).paces,
+        },
+      ],
+    };
+
+    const edited = createPlan({
+      inputMode: 'threshold',
+      thresholdPace: '4:10',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 7,
+      unit: 'mile',
+    });
+
+    const merged = mergePlanEdit(existing, edited);
+    expect(merged.createdAt).toBe(existing.createdAt);
+    expect(merged.workoutLog).toEqual(existing.workoutLog);
+    expect(merged.retestHistory).toEqual(existing.retestHistory);
+    expect(merged.input.weeklyHours).toBe(7);
+    expect(merged.input.unit).toBe('mile');
+    expect(merged.input.inputMode).toBe('threshold');
+    expect(merged.input.runDays).toBe(5);
+    expect(merged.input.longRunDay).toBe('saturday');
+    expect(merged.input.weekStart).toBe('sunday');
+    expect(merged.input.dayOrder).toEqual([1, 0, 2, 3, 4, 5, 6]);
+    expect(merged.input.subTMode).toBe('distance');
   });
 });
 

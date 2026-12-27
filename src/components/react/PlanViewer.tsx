@@ -45,6 +45,8 @@ import {
   getMarathonWeekAdherence,
   getWeekAdherence,
   inputsMatch,
+  mergeMatchingUrlPlan,
+  mergePlanEdit,
   toggleMarathonWorkout,
   toggleWeekWorkout,
 } from '../../lib/training-log';
@@ -661,25 +663,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
     if (fromUrl) {
       if (existing && inputsMatch(fromUrl, existing.input)) {
-        saved = {
-          ...existing,
-          input: {
-            ...existing.input,
-            unit: fromUrl.unit,
-            runDays: fromUrl.runDays,
-            longRunDay: fromUrl.longRunDay,
-            weekStart: fromUrl.weekStart,
-            dayOrder: fromUrl.dayOrder,
-          },
-        };
-        const scheduleChanged =
-          fromUrl.unit !== existing.input.unit ||
-          fromUrl.runDays !== existing.input.runDays ||
-          fromUrl.longRunDay !== existing.input.longRunDay ||
-          fromUrl.weekStart !== existing.input.weekStart ||
-          JSON.stringify(fromUrl.dayOrder) !==
-            JSON.stringify(existing.input.dayOrder);
-        if (!isTrueLabsPreview() && scheduleChanged) {
+        const merged = mergeMatchingUrlPlan(existing, fromUrl);
+        saved = merged.plan;
+        if (!isTrueLabsPreview() && merged.changed) {
           setStorageWarning(!savePlan(saved));
         }
         urlSucceeded = true;
@@ -836,21 +822,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
-    const updatedPlan: SavedPlan = {
-      ...edited,
-      createdAt: plan.createdAt,
-      workoutLog: plan.workoutLog,
-      retestHistory: plan.retestHistory,
-      input: {
-        ...edited.input,
-        runDays,
-        longRunDay,
-        weekStart,
-        dayOrder,
-        subTMode,
-      },
-    };
+    const updatedPlan = mergePlanEdit(plan, edited);
     setHistory([]);
     setSwapSourceDay(null);
     setPlan(updatedPlan);

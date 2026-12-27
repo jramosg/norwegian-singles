@@ -4,10 +4,26 @@
  * retest history with pace deltas, and JSON backup export/import controls.
  */
 
-import React, { useRef, useState } from 'react';
-import type { Locale, RaceDistance, SavedPlan, Unit } from '../../types';
+import React, { useEffect, useRef, useState } from 'react';
+import type {
+  FitnessInputMode,
+  Locale,
+  RaceDistance,
+  SavedPlan,
+  Unit,
+} from '../../types';
 import { useTranslations } from '../../i18n/ui';
-import { formatPace, formatTime, formatTimeInput } from '../../lib/paces';
+import {
+  convertDistanceString,
+  convertPaceString,
+  formatPace,
+  formatTime,
+  formatTimeInput,
+} from '../../lib/paces';
+import {
+  maxCustomDistanceForUnit,
+  minCustomDistanceForUnit,
+} from '../../lib/training-form-validation';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import {
   applyRetest,
@@ -19,6 +35,7 @@ import {
   getRetestDelta,
   getRetestHistoryEntries,
   getWeekAdherence,
+  isThresholdInput,
   parseAndValidateBackup,
   type BackupErrorCode,
 } from '../../lib/training-log';
@@ -194,14 +211,31 @@ export default function ProgressTab({
 }: Props) {
   const t = useTranslations(locale);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const planIsThreshold = isThresholdInput(plan.input);
 
   const [retestOpen, setRetestOpen] = useState(false);
+  const [retestMode, setRetestMode] = useState<FitnessInputMode>(
+    planIsThreshold ? 'threshold' : 'race',
+  );
   const [raceDistance, setRaceDistance] = useState<RaceDistance>('5K');
   const [raceTime, setRaceTime] = useState('');
   const [customDistance, setCustomDistance] = useState('');
   const [customDistanceUnit, setCustomDistanceUnit] = useState<Unit>(unit);
+  const [thresholdPace, setThresholdPace] = useState('');
+  const [thresholdPaceUnit, setThresholdPaceUnit] = useState<Unit>(
+    plan.input.thresholdPaceUnit ?? unit,
+  );
   const [retestError, setRetestError] = useState<string | null>(null);
   const [retestNotice, setRetestNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customDistance.trim()) {
+      setCustomDistanceUnit(unit);
+    }
+    if (!thresholdPace.trim()) {
+      setThresholdPaceUnit(unit);
+    }
+  }, [unit]);
 
   const [backupFeedback, setBackupFeedback] = useState<{
     kind: 'success' | 'error';
@@ -232,27 +266,57 @@ export default function ProgressTab({
     });
   };
 
+  const handleCustomDistanceUnitChange = (nextUnit: Unit) => {
+    if (nextUnit === customDistanceUnit) return;
+    setCustomDistance((prev) =>
+      convertDistanceString(prev, customDistanceUnit, nextUnit),
+    );
+    setCustomDistanceUnit(nextUnit);
+  };
+
+  const handleThresholdPaceUnitChange = (nextUnit: Unit) => {
+    if (nextUnit === thresholdPaceUnit) return;
+    setThresholdPace((prev) =>
+      convertPaceString(prev, thresholdPaceUnit, nextUnit),
+    );
+    setThresholdPaceUnit(nextUnit);
+  };
+
   const handleRetestSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     setRetestError(null);
     setRetestNotice(null);
 
     try {
-      const parsedCustom =
-        raceDistance === 'custom' ? parseFloat(customDistance) : undefined;
-      const updated = applyRetest(plan, {
-        raceDistance,
-        raceTime,
-        customDistance: parsedCustom,
-        customDistanceUnit,
-      });
+      const updated =
+        retestMode === 'threshold'
+          ? applyRetest(plan, {
+              inputMode: 'threshold',
+              thresholdPace,
+              thresholdPaceUnit,
+            })
+          : applyRetest(plan, {
+              inputMode: 'race',
+              raceDistance,
+              raceTime,
+              customDistance:
+                raceDistance === 'custom'
+                  ? parseFloat(customDistance)
+                  : undefined,
+              customDistanceUnit,
+            });
       onPlanUpdated(updated);
       setRetestOpen(false);
       setRaceTime('');
       setCustomDistance('');
+      setThresholdPace('');
       setRetestNotice(t('progress.retestSaved'));
     } catch {
-      setRetestError(t('progress.retestError'));
+      setRetestError(
+        retestMode === 'threshold'
+          ? t('progress.retestThresholdError')
+          : t('progress.retestError'),
+      );
     }
   };
 
@@ -359,6 +423,13 @@ export default function ProgressTab({
               type="button"
               className="pr-btn-primary"
               onClick={() => {
+                if (!retestOpen) {
+                  setRetestMode(planIsThreshold ? 'threshold' : 'race');
+                  if (!customDistance.trim()) setCustomDistanceUnit(unit);
+                  if (!thresholdPace.trim()) {
+                    setThresholdPaceUnit(plan.input.thresholdPaceUnit ?? unit);
+                  }
+                }
                 setRetestOpen((open) => !open);
                 setRetestError(null);
                 setRetestNotice(null);
@@ -382,78 +453,146 @@ export default function ProgressTab({
             onSubmit={handleRetestSubmit}
             noValidate
           >
-            <div className="pr-retest-fields">
-              <label className="pr-field">
-                <span className="pr-field-label">
-                  {t('progress.retestDistance')}
-                </span>
-                <select
-                  className="pr-input"
-                  value={raceDistance}
-                  onChange={(e) =>
-                    setRaceDistance(e.target.value as RaceDistance)
-                  }
+            <div
+              className="pr-mode-toggle"
+              role="group"
+              aria-label={t('progress.retestModeAria')}
+            >
+              {(
+                [
+                  { value: 'race', label: t('progress.retestModeRace') },
+                  {
+                    value: 'threshold',
+                    label: t('progress.retestModeThreshold'),
+                  },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.value}
+                  type="button"
+                  aria-pressed={retestMode === mode.value}
+                  className={`pr-mode-btn${retestMode === mode.value ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setRetestMode(mode.value);
+                    setRetestError(null);
+                  }}
                 >
-                  {RACE_DISTANCE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.labels[locale]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  {mode.label}
+                </button>
+              ))}
+            </div>
 
-              {raceDistance === 'custom' && (
+            {retestMode === 'threshold' ? (
+              <div className="pr-retest-fields">
                 <label className="pr-field">
                   <span className="pr-field-label">
-                    {t('progress.retestCustomDistance')}
+                    {t('progress.retestThresholdPace')}
                   </span>
                   <div className="pr-custom-row">
                     <input
-                      type="number"
-                      step="0.1"
-                      min="0.5"
-                      className="pr-input"
-                      value={customDistance}
-                      onChange={(e) => setCustomDistance(e.target.value)}
-                      placeholder={customDistanceUnit === 'km' ? '5.0' : '3.1'}
+                      type="text"
+                      inputMode="numeric"
+                      className="pr-input pr-input--mono"
+                      value={thresholdPace}
+                      onChange={(e) =>
+                        setThresholdPace(formatTimeInput(e.target.value, false))
+                      }
+                      placeholder={
+                        thresholdPaceUnit === 'mile' ? '6:50' : '4:15'
+                      }
                       required
                     />
                     <select
                       className="pr-input pr-unit-select"
-                      value={customDistanceUnit}
+                      value={thresholdPaceUnit}
                       onChange={(e) =>
-                        setCustomDistanceUnit(e.target.value as Unit)
+                        handleThresholdPaceUnitChange(e.target.value as Unit)
                       }
-                      aria-label={t('form.unit')}
+                      aria-label={t('progress.retestThresholdUnit')}
                     >
-                      <option value="km">{t('unit.km')}</option>
-                      <option value="mile">{t('unit.mile')}</option>
+                      <option value="km">/km</option>
+                      <option value="mile">/mi</option>
                     </select>
                   </div>
                 </label>
-              )}
+              </div>
+            ) : (
+              <div className="pr-retest-fields">
+                <label className="pr-field">
+                  <span className="pr-field-label">
+                    {t('progress.retestDistance')}
+                  </span>
+                  <select
+                    className="pr-input"
+                    value={raceDistance}
+                    onChange={(e) =>
+                      setRaceDistance(e.target.value as RaceDistance)
+                    }
+                  >
+                    {RACE_DISTANCE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.labels[locale]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <label className="pr-field">
-                <span className="pr-field-label">
-                  {t('progress.retestTime')}
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className="pr-input pr-input--mono"
-                  value={raceTime}
-                  onChange={(e) =>
-                    setRaceTime(formatTimeInput(e.target.value, includeHours))
-                  }
-                  placeholder={
-                    includeHours
-                      ? 'h:mm:ss'
-                      : t('progress.retestTimePlaceholder')
-                  }
-                  required
-                />
-              </label>
-            </div>
+                {raceDistance === 'custom' && (
+                  <label className="pr-field">
+                    <span className="pr-field-label">
+                      {t('progress.retestCustomDistance')}
+                    </span>
+                    <div className="pr-custom-row">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={minCustomDistanceForUnit(customDistanceUnit)}
+                        max={maxCustomDistanceForUnit(customDistanceUnit)}
+                        className="pr-input"
+                        value={customDistance}
+                        onChange={(e) => setCustomDistance(e.target.value)}
+                        placeholder={
+                          customDistanceUnit === 'km' ? '5.0' : '3.1'
+                        }
+                        required
+                      />
+                      <select
+                        className="pr-input pr-unit-select"
+                        value={customDistanceUnit}
+                        onChange={(e) =>
+                          handleCustomDistanceUnitChange(e.target.value as Unit)
+                        }
+                        aria-label={t('form.unit')}
+                      >
+                        <option value="km">{t('unit.km')}</option>
+                        <option value="mile">{t('unit.mile')}</option>
+                      </select>
+                    </div>
+                  </label>
+                )}
+
+                <label className="pr-field">
+                  <span className="pr-field-label">
+                    {t('progress.retestTime')}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="pr-input pr-input--mono"
+                    value={raceTime}
+                    onChange={(e) =>
+                      setRaceTime(formatTimeInput(e.target.value, includeHours))
+                    }
+                    placeholder={
+                      includeHours
+                        ? 'h:mm:ss'
+                        : t('progress.retestTimePlaceholder')
+                    }
+                    required
+                  />
+                </label>
+              </div>
+            )}
 
             {retestError && (
               <p className="pr-feedback pr-feedback--err" role="alert">
@@ -750,6 +889,28 @@ export default function ProgressTab({
           display: flex;
           flex-direction: column;
           gap: var(--space-3);
+        }
+        .pr-mode-toggle {
+          display: inline-flex;
+          align-self: flex-start;
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          overflow: hidden;
+          background: var(--color-surface);
+        }
+        .pr-mode-btn {
+          padding: 5px var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-secondary);
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          transition: background var(--transition-fast), color var(--transition-fast);
+        }
+        .pr-mode-btn.is-active {
+          background: var(--ink);
+          color: var(--color-on-accent);
         }
         .pr-retest-fields {
           display: grid;

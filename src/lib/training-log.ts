@@ -20,6 +20,7 @@ import {
   type WorkoutLog,
 } from '../types';
 import { RETEST_AFTER_DAYS } from './newsletter';
+import { KM_PER_MILE } from './paces';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import {
   isValidDayOrder,
@@ -29,7 +30,6 @@ import {
 } from './training-plans';
 import { isBuildLength, type MarathonBuildWeek } from './marathon-build';
 
-const KM_PER_MILE = 1.60934;
 const MS_PER_DAY = 86_400_000;
 const ISO_WEEK_RE = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/;
 const MARATHON_WEEK_RE = /^(?:[1-9]|1[0-5])$/;
@@ -322,6 +322,17 @@ export function getMarathonWeekAdherence(
   return { completedCount, totalWorkouts };
 }
 
+/** Check whether a UserInput uses lactate threshold pace input mode. */
+export function isThresholdInput(input: UserInput): boolean {
+  return (
+    input.inputMode === 'threshold' ||
+    (Boolean(input.thresholdPace) &&
+      !input.raceTime &&
+      !input.time5K &&
+      !input.time10K)
+  );
+}
+
 /**
  * Return the list of RetestEntry rows to display, sorted newest-first.
  * If no retestHistory exists yet, synthesizes the baseline row from the saved plan.
@@ -331,6 +342,18 @@ export function getRetestHistoryEntries(plan: SavedPlan): RetestEntry[] {
     return [...plan.retestHistory].sort(
       (a, b) => Date.parse(b.date) - Date.parse(a.date),
     );
+  }
+  if (isThresholdInput(plan.input)) {
+    return [
+      {
+        date: plan.createdAt,
+        inputMode: 'threshold',
+        thresholdPace: plan.input.thresholdPace,
+        thresholdPaceUnit: plan.input.thresholdPaceUnit ?? plan.input.unit,
+        fiveKSeconds: plan.paces.fiveKSeconds,
+        paces: plan.paces,
+      },
+    ];
   }
   return [
     {
@@ -385,6 +408,9 @@ export function inputsMatch(a: UserInput, b: UserInput): boolean {
     return a5k === b5k;
   } catch {
     return (
+      (a.inputMode ?? '') === (b.inputMode ?? '') &&
+      (a.thresholdPace ?? '') === (b.thresholdPace ?? '') &&
+      (a.thresholdPaceUnit ?? '') === (b.thresholdPaceUnit ?? '') &&
       (a.raceDistance ?? '') === (b.raceDistance ?? '') &&
       (a.raceTime ?? '') === (b.raceTime ?? '') &&
       (a.time5K ?? '') === (b.time5K ?? '') &&
@@ -393,17 +419,90 @@ export function inputsMatch(a: UserInput, b: UserInput): boolean {
   }
 }
 
-export interface RetestSubmission {
-  raceDistance: RaceDistance;
-  raceTime: string;
-  customDistance?: number;
-  customDistanceUnit?: Unit;
+/**
+ * Merge shareable display/schedule parameters from a matching URL into an
+ * existing SavedPlan while preserving `createdAt`, `workoutLog`, and `retestHistory`.
+ */
+export function mergeMatchingUrlPlan(
+  existing: SavedPlan,
+  fromUrl: UserInput,
+): { plan: SavedPlan; changed: boolean } {
+  const nextMarathonWeeks = fromUrl.marathonDate
+    ? (fromUrl.marathonWeeks ?? existing.input.marathonWeeks)
+    : undefined;
+
+  const nextPlan: SavedPlan = {
+    ...existing,
+    input: {
+      ...existing.input,
+      unit: fromUrl.unit,
+      runDays: fromUrl.runDays,
+      longRunDay: fromUrl.longRunDay,
+      weekStart: fromUrl.weekStart,
+      dayOrder: fromUrl.dayOrder,
+      subTMode: fromUrl.subTMode,
+      ...(nextMarathonWeeks !== undefined
+        ? { marathonWeeks: nextMarathonWeeks }
+        : { marathonWeeks: undefined }),
+    },
+  };
+
+  const changed =
+    fromUrl.unit !== existing.input.unit ||
+    fromUrl.runDays !== existing.input.runDays ||
+    fromUrl.longRunDay !== existing.input.longRunDay ||
+    fromUrl.weekStart !== existing.input.weekStart ||
+    fromUrl.subTMode !== existing.input.subTMode ||
+    nextMarathonWeeks !== existing.input.marathonWeeks ||
+    JSON.stringify(fromUrl.dayOrder) !==
+      JSON.stringify(existing.input.dayOrder);
+
+  return { plan: nextPlan, changed };
 }
 
 /**
- * Apply a new retest result to an existing SavedPlan:
+ * Merge an inline plan edit (`#49`) with the existing SavedPlan so `createdAt`,
+ * `workoutLog`, `retestHistory`, and custom schedule settings survive edits.
+ */
+export function mergePlanEdit(
+  existing: SavedPlan,
+  edited: SavedPlan,
+): SavedPlan {
+  const { runDays, longRunDay, weekStart, dayOrder, subTMode } = existing.input;
+  return {
+    ...edited,
+    createdAt: existing.createdAt,
+    workoutLog: existing.workoutLog,
+    retestHistory: existing.retestHistory,
+    input: {
+      ...edited.input,
+      runDays,
+      longRunDay,
+      weekStart,
+      dayOrder,
+      subTMode,
+    },
+  };
+}
+
+export type RetestSubmission =
+  | {
+      inputMode?: 'race';
+      raceDistance: RaceDistance;
+      raceTime: string;
+      customDistance?: number;
+      customDistanceUnit?: Unit;
+    }
+  | {
+      inputMode: 'threshold';
+      thresholdPace: string;
+      thresholdPaceUnit?: Unit;
+    };
+
+/**
+ * Apply a new retest result (race result or lactate threshold pace) to an existing SavedPlan:
  * - Reuses `createPlan` (and `resolve5KSeconds`) so pace math matches the calculator.
- * - Preserves `createdAt` and `workoutLog`.
+ * - Preserves `createdAt`, `workoutLog`, schedule settings, and threshold mode when submitting a threshold retest.
  * - Seeds `retestHistory` with the prior plan as baseline if empty, then prepends the new entry.
  */
 export function applyRetest(
@@ -411,7 +510,7 @@ export function applyRetest(
   submission: RetestSubmission,
   now: Date = new Date(),
 ): SavedPlan {
-  const nextInput: UserInput = {
+  const sharedInput = {
     weeklyHours: plan.input.weeklyHours,
     unit: plan.input.unit,
     marathonDate: plan.input.marathonDate,
@@ -433,15 +532,32 @@ export function applyRetest(
     ...(plan.input.subTMode !== undefined
       ? { subTMode: plan.input.subTMode }
       : {}),
-    raceDistance: submission.raceDistance,
-    raceTime: submission.raceTime.trim(),
-    ...(submission.raceDistance === 'custom'
-      ? {
-          customDistance: submission.customDistance,
-          customDistanceUnit: submission.customDistanceUnit ?? plan.input.unit,
-        }
-      : {}),
   };
+
+  const nextInput: UserInput =
+    submission.inputMode === 'threshold'
+      ? {
+          ...sharedInput,
+          inputMode: 'threshold',
+          thresholdPace: submission.thresholdPace.trim(),
+          thresholdPaceUnit:
+            submission.thresholdPaceUnit ??
+            plan.input.thresholdPaceUnit ??
+            plan.input.unit,
+        }
+      : {
+          ...sharedInput,
+          inputMode: 'race',
+          raceDistance: submission.raceDistance,
+          raceTime: submission.raceTime.trim(),
+          ...(submission.raceDistance === 'custom'
+            ? {
+                customDistance: submission.customDistance,
+                customDistanceUnit:
+                  submission.customDistanceUnit ?? plan.input.unit,
+              }
+            : {}),
+        };
 
   const recalculated = createPlan(nextInput);
   if (
@@ -453,13 +569,24 @@ export function applyRetest(
 
   const nowIso = now.toISOString();
   const priorHistory = getRetestHistoryEntries(plan);
-  const newEntry: RetestEntry = {
-    date: nowIso,
-    raceDistance: submission.raceDistance,
-    raceTime: submission.raceTime.trim(),
-    fiveKSeconds: recalculated.paces.fiveKSeconds,
-    paces: recalculated.paces,
-  };
+  const newEntry: RetestEntry =
+    submission.inputMode === 'threshold'
+      ? {
+          date: nowIso,
+          inputMode: 'threshold',
+          thresholdPace: submission.thresholdPace.trim(),
+          thresholdPaceUnit: nextInput.thresholdPaceUnit,
+          fiveKSeconds: recalculated.paces.fiveKSeconds,
+          paces: recalculated.paces,
+        }
+      : {
+          date: nowIso,
+          inputMode: 'race',
+          raceDistance: submission.raceDistance,
+          raceTime: submission.raceTime.trim(),
+          fiveKSeconds: recalculated.paces.fiveKSeconds,
+          paces: recalculated.paces,
+        };
 
   return {
     input: nextInput,
@@ -614,6 +741,92 @@ function validateWorkoutLog(raw: unknown): WorkoutLog | null {
   }
 
   return { weeks, marathonWeeks };
+}
+
+type RetestEntryValidationResult =
+  { ok: true; entry: RetestEntry } | { ok: false; errorCode: BackupErrorCode };
+
+function validateRetestEntry(item: unknown): RetestEntryValidationResult {
+  if (!isPlainObject(item)) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (!isValidTimestamp(item.date)) {
+    return { ok: false, errorCode: 'invalid_timestamp' };
+  }
+  if (
+    !isValidNumberInRange(item.fiveKSeconds, MIN_5K_SECONDS, MAX_5K_SECONDS)
+  ) {
+    return { ok: false, errorCode: 'invalid_range' };
+  }
+  const entryPaces = validatePaces(item.paces);
+  if (!entryPaces) {
+    return { ok: false, errorCode: 'invalid_range' };
+  }
+  if (
+    item.inputMode !== undefined &&
+    item.inputMode !== 'race' &&
+    item.inputMode !== 'threshold'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    item.raceDistance !== undefined &&
+    (typeof item.raceDistance !== 'string' ||
+      !VALID_RACE_DISTANCES.has(item.raceDistance))
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (item.raceTime !== undefined && typeof item.raceTime !== 'string') {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    item.thresholdPace !== undefined &&
+    typeof item.thresholdPace !== 'string'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    item.thresholdPaceUnit !== undefined &&
+    item.thresholdPaceUnit !== 'km' &&
+    item.thresholdPaceUnit !== 'mile'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+
+  return {
+    ok: true,
+    entry: {
+      date: item.date,
+      ...(item.inputMode !== undefined
+        ? { inputMode: item.inputMode as FitnessInputMode }
+        : {}),
+      ...(item.raceDistance
+        ? { raceDistance: item.raceDistance as RaceDistance }
+        : {}),
+      ...(item.raceTime ? { raceTime: item.raceTime } : {}),
+      ...(item.thresholdPace ? { thresholdPace: item.thresholdPace } : {}),
+      ...(item.thresholdPaceUnit !== undefined
+        ? { thresholdPaceUnit: item.thresholdPaceUnit as Unit }
+        : {}),
+      fiveKSeconds: item.fiveKSeconds,
+      paces: entryPaces,
+    },
+  };
+}
+
+/** Runtime validator for SavedPlan.workoutLog in localStorage. */
+export function isValidWorkoutLog(value: unknown): value is WorkoutLog {
+  if (!isPlainObject(value)) return false;
+  if (!isPlainObject(value.weeks) || !isPlainObject(value.marathonWeeks)) {
+    return false;
+  }
+  return validateWorkoutLog(value) !== null;
+}
+
+/** Runtime validator for SavedPlan.retestHistory in localStorage. */
+export function isValidRetestHistory(value: unknown): value is RetestEntry[] {
+  if (!Array.isArray(value)) return false;
+  return value.every((item) => validateRetestEntry(item).ok);
 }
 
 /**
@@ -794,40 +1007,11 @@ export function parseAndValidateBackup(
     }
     const entries: RetestEntry[] = [];
     for (const item of candidate.retestHistory) {
-      if (!isPlainObject(item)) {
-        return { ok: false, errorCode: 'invalid_schema' };
+      const validated = validateRetestEntry(item);
+      if (!validated.ok) {
+        return { ok: false, errorCode: validated.errorCode };
       }
-      if (!isValidTimestamp(item.date)) {
-        return { ok: false, errorCode: 'invalid_timestamp' };
-      }
-      if (
-        !isValidNumberInRange(item.fiveKSeconds, MIN_5K_SECONDS, MAX_5K_SECONDS)
-      ) {
-        return { ok: false, errorCode: 'invalid_range' };
-      }
-      const entryPaces = validatePaces(item.paces);
-      if (!entryPaces) {
-        return { ok: false, errorCode: 'invalid_range' };
-      }
-      if (
-        item.raceDistance !== undefined &&
-        (typeof item.raceDistance !== 'string' ||
-          !VALID_RACE_DISTANCES.has(item.raceDistance))
-      ) {
-        return { ok: false, errorCode: 'invalid_schema' };
-      }
-      if (item.raceTime !== undefined && typeof item.raceTime !== 'string') {
-        return { ok: false, errorCode: 'invalid_schema' };
-      }
-      entries.push({
-        date: item.date,
-        ...(item.raceDistance
-          ? { raceDistance: item.raceDistance as RaceDistance }
-          : {}),
-        ...(item.raceTime ? { raceTime: item.raceTime } : {}),
-        fiveKSeconds: item.fiveKSeconds,
-        paces: entryPaces,
-      });
+      entries.push(validated.entry);
     }
     retestHistory = entries;
   }
