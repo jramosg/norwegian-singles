@@ -5,6 +5,7 @@
 
 import {
   DISTANCE_METERS,
+  type Locale,
   type LongRunDay,
   type RunDays,
   type SubTMode,
@@ -84,6 +85,21 @@ export function encodePlanInput(input: UserInput): string {
     params.set('st', 'dist');
   }
   return params.toString();
+}
+
+export const SITE_ORIGIN = 'https://norwegian-singles.app';
+
+/** Build the canonical shareable plan URL (with no tracking params or PII). */
+export function buildPlanUrl(locale: Locale, input: UserInput): string {
+  const query = encodePlanInput(input);
+  return `${SITE_ORIGIN}/${locale}/plan${query ? `?${query}` : ''}`;
+}
+
+/** Build a compact display URL (without protocol) for print footers. */
+export function formatDisplayPlanUrl(locale: Locale, input: UserInput): string {
+  return buildPlanUrl(locale, input)
+    .replace(/^https?:\/\//, '')
+    .replace(/%3A/gi, ':');
 }
 
 /**

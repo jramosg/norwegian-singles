@@ -26,6 +26,7 @@ import {
   type MBMarathonSpecificDay,
   type MBSubTDay,
 } from '../marathon-build';
+import { buildPlanUrl } from '../plan-url';
 import {
   addDays,
   buildMarathonSchedule,
@@ -1113,6 +1114,8 @@ describe('new export translation keys across all 7 locales', () => {
     'export.downloadedFit',
     'export.downloadedZwo',
     'export.downloadedTxt',
+    'export.downloadedCsv',
+    'export.supportLabel',
   ] as const;
 
   it.each(locales as Locale[])(
@@ -1419,6 +1422,110 @@ describe('session step breakdown helper', () => {
     expect(taperBreakdown.recoveryInterval).toBe('1:30');
     expect(taperBreakdown.easyPace).toBe(
       `${formatPaceRange(getEasyPaceRange(SAMPLE_PACES.easy), 'km')}/km`,
+    );
+  });
+});
+
+describe('encoded plan URL attribution across exports', () => {
+  const samplePlanUrl = buildPlanUrl('en', {
+    time5K: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    marathonDate: '2027-04-18',
+    marathonWeeks: 15,
+    runDays: 6,
+    longRunDay: 'saturday',
+  });
+
+  it('embeds folded encoded planUrl on every ICS VEVENT and milestone descriptions', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const ics = generateIcs(sessions, {
+      scope: '1w',
+      unit: 'km',
+      locale: 'en',
+      planUrl: samplePlanUrl,
+    });
+    const encoder = new TextEncoder();
+    for (const rawLine of ics.split('\r\n')) {
+      expect(encoder.encode(rawLine).length).toBeLessThanOrEqual(75);
+    }
+    const unfolded = ics.replace(/\r\n /g, '');
+    const events = unfolded.split('BEGIN:VEVENT').slice(1);
+    expect(events).toHaveLength(7);
+    for (const ev of events) {
+      expect(ev).toContain(`URL:${samplePlanUrl}\r\n`);
+    }
+    expect(events[0]).toContain(samplePlanUrl);
+    expect(events[0]).toContain('buymeacoffee.com/jramosg');
+    expect(events[6]).toContain(samplePlanUrl);
+    expect(events[6]).toContain('buymeacoffee.com/jramosg');
+  });
+
+  it('embeds XML-escaped planUrl in single ZWO and every ZWO ZIP entry', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const primary = selectPrimaryWorkoutForZwo(sessions)!;
+    const escapedUrl = samplePlanUrl.replace(/&/g, '&amp;');
+
+    const zwo = generateZwo(primary, 'km', { planUrl: samplePlanUrl });
+    const descMatch = zwo.match(/<description>([\s\S]*?)<\/description>/);
+    expect(descMatch?.[1]).toContain(escapedUrl);
+    expect(descMatch?.[1]).toContain('https://buymeacoffee.com/jramosg');
+
+    const zwoZip = generateZwoZip(sessions, 'km', {
+      timestamp: new Date('2026-12-21T08:00:00Z'),
+      planUrl: samplePlanUrl,
+    });
+    const entries = decodeZipArchive(zwoZip);
+    expect(entries.length).toBeGreaterThan(0);
+    const decoder = new TextDecoder();
+    for (const entry of entries) {
+      const xml = decoder.decode(entry.data);
+      expect(xml).toContain(escapedUrl);
+      expect(xml).toContain('https://buymeacoffee.com/jramosg');
+    }
+  });
+
+  it('embeds encoded planUrl in Intervals.icu workout, schedule, and CSV exports', () => {
+    const plan6h = getPlanByHours(6);
+    const sessions = buildWeeklySchedule(plan6h, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    });
+    const primary = selectPrimaryWorkoutForZwo(sessions)!;
+
+    const workoutText = generateIntervalsIcuWorkout(primary, 'km', {
+      planUrl: samplePlanUrl,
+    });
+    expect(workoutText).toContain(
+      `# Norwegian Singles: ${samplePlanUrl} | Support: https://buymeacoffee.com/jramosg`,
+    );
+
+    const scheduleText = generateIntervalsIcuSchedule(sessions, 'km', 'en', {
+      planUrl: samplePlanUrl,
+    });
+    expect(scheduleText).toContain(
+      `# Norwegian Singles: ${samplePlanUrl} | Support: https://buymeacoffee.com/jramosg`,
+    );
+
+    const csv = generateCsv(sessions, 'en', { planUrl: samplePlanUrl });
+    const lines = csv.trim().split('\r\n');
+    expect(lines[lines.length - 1]).toContain(samplePlanUrl);
+    expect(lines[lines.length - 1]).toContain(
+      'https://buymeacoffee.com/jramosg',
     );
   });
 });

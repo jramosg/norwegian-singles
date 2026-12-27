@@ -1025,8 +1025,16 @@ export function buildMarathonSchedule(
 
 const SITE_URL = 'https://norwegian-singles.app';
 const SUPPORT_URL = 'https://buymeacoffee.com/jramosg';
-const EXPORT_ATTRIBUTION = `Norwegian Singles: ${SITE_URL} · Support: ${SUPPORT_URL}`;
-const INTERVALS_ATTRIBUTION_COMMENT = `# Norwegian Singles: ${SITE_URL} | Support: ${SUPPORT_URL}`;
+
+function formatExportAttribution(planUrl?: string): string {
+  const url = planUrl || SITE_URL;
+  return `Norwegian Singles: ${url} · Support: ${SUPPORT_URL}`;
+}
+
+function formatIntervalsAttributionComment(planUrl?: string): string {
+  const url = planUrl || SITE_URL;
+  return `# Norwegian Singles: ${url} | Support: ${SUPPORT_URL}`;
+}
 
 function formatIntervalsIcuWorkoutBody(
   workout: StructuredWorkout,
@@ -1085,8 +1093,9 @@ function formatIntervalsIcuWorkoutBody(
 export function generateIntervalsIcuWorkout(
   workout: StructuredWorkout,
   unit: Unit,
+  options?: { planUrl?: string },
 ): string {
-  return `${formatIntervalsIcuWorkoutBody(workout, unit)}\n\n${INTERVALS_ATTRIBUTION_COMMENT}`;
+  return `${formatIntervalsIcuWorkoutBody(workout, unit)}\n\n${formatIntervalsAttributionComment(options?.planUrl)}`;
 }
 
 /**
@@ -1096,6 +1105,7 @@ export function generateIntervalsIcuSchedule(
   sessions: ScheduledSession[],
   unit: Unit,
   locale: Locale,
+  options?: { planUrl?: string },
 ): string {
   const blocks: string[] = [];
 
@@ -1114,7 +1124,7 @@ export function generateIntervalsIcuSchedule(
   }
 
   if (blocks.length === 0) return '';
-  return `${blocks.join('\n\n---\n\n')}\n\n${INTERVALS_ATTRIBUTION_COMMENT}`;
+  return `${blocks.join('\n\n---\n\n')}\n\n${formatIntervalsAttributionComment(options?.planUrl)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1175,9 +1185,12 @@ export function generateIcs(
     unit: Unit;
     locale: Locale;
     calendarName?: string;
+    planUrl?: string;
   },
 ): string {
   const { scope, unit, locale } = options;
+  const planUrl = options.planUrl || SITE_URL;
+  const attribution = formatExportAttribution(planUrl);
   const calName =
     options.calendarName ??
     (scope === 'marathon_15w'
@@ -1235,7 +1248,7 @@ export function generateIcs(
       descParts.push(session.notes);
     }
     if (isMilestone) {
-      descParts.push(EXPORT_ATTRIBUTION);
+      descParts.push(attribution);
     }
 
     const description = descParts.join('\n');
@@ -1249,7 +1262,7 @@ export function generateIcs(
       `DTEND;VALUE=DATE:${dtEnd}`,
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
-      `URL:${SITE_URL}`,
+      `URL:${planUrl}`,
       'END:VEVENT',
     );
   }
@@ -1285,7 +1298,11 @@ function paceToRelativePower(
 /**
  * Generate a Zwift .zwo XML workout file for a StructuredWorkout.
  */
-export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
+export function generateZwo(
+  workout: StructuredWorkout,
+  unit: Unit,
+  options?: { planUrl?: string },
+): string {
   const repRange =
     workout.repPaceRange ?? getSubTPaceRange(workout.repPaceSecPerKm);
   const repPaceStr = `${formatPaceRange(repRange, unit)}${paceUnitSuffix(unit)}`;
@@ -1333,9 +1350,10 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     );
   }
 
+  const attribution = formatExportAttribution(options?.planUrl);
   const description = workout.notes
-    ? `${workout.notes}\n\n${EXPORT_ATTRIBUTION}`
-    : EXPORT_ATTRIBUTION;
+    ? `${workout.notes}\n\n${attribution}`
+    : attribution;
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1390,7 +1408,9 @@ function escapeCsvField(value: string): string {
 export function generateCsv(
   sessions: ScheduledSession[],
   locale: Locale,
+  options?: { planUrl?: string },
 ): string {
+  const attribution = formatExportAttribution(options?.planUrl);
   const headers = [
     t(locale, 'export.week'),
     t(locale, 'export.phase'),
@@ -1408,8 +1428,8 @@ export function generateCsv(
     const isLast = i === sessions.length - 1;
     const notes = isLast
       ? session.notes
-        ? `${session.notes} | ${EXPORT_ATTRIBUTION}`
-        : EXPORT_ATTRIBUTION
+        ? `${session.notes} | ${attribution}`
+        : attribution
       : session.notes;
     rows.push([
       String(session.week),
@@ -1482,6 +1502,10 @@ function buildUniqueEntryFilename(
 /**
  * Build an uncompressed ZIP archive containing one .fit file per structured
  * workout in the schedule.
+ *
+ * Binary FIT files and FIT ZIP archives intentionally remain unmarked (no
+ * extra README or archive comment) so users can drop all extracted `.fit`
+ * files straight into a Garmin watch's `GARMIN/NewFiles/` directory.
  */
 export function generateFitZip(
   sessions: ScheduledSession[],
@@ -1501,20 +1525,29 @@ export function generateFitZip(
 
 /**
  * Build an uncompressed ZIP archive containing one .zwo file per structured
- * workout in the schedule.
+ * workout in the schedule. Each `.zwo` entry embeds the encoded plan URL and
+ * support attribution inside its XML `<description>`.
  */
 export function generateZwoZip(
   sessions: ScheduledSession[],
   unit: Unit,
-  timestamp?: Date,
+  timestampOrOptions?: Date | { timestamp?: Date; planUrl?: string },
 ): Uint8Array {
+  const timestamp =
+    timestampOrOptions instanceof Date
+      ? timestampOrOptions
+      : timestampOrOptions?.timestamp;
+  const planUrl =
+    timestampOrOptions instanceof Date
+      ? undefined
+      : timestampOrOptions?.planUrl;
   const usedNames = new Set<string>();
   const entries: ZipEntry[] = [];
   for (const session of sessions) {
     if (!session.workout) continue;
     entries.push({
       name: buildUniqueEntryFilename(session, 'zwo', usedNames),
-      data: generateZwo(session.workout, unit),
+      data: generateZwo(session.workout, unit, { planUrl }),
     });
   }
   return createZipArchive(entries, timestamp);

@@ -5,6 +5,7 @@ import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { gear } from '../../lib/affiliate';
 import { trackEvent } from '../../lib/analytics';
+import { buildPlanUrl } from '../../lib/plan-url';
 import {
   addDays,
   buildMarathonSchedule,
@@ -161,22 +162,25 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
     });
   async function save(format: ExportFormat) {
     const file = 'norwegian-singles-' + scope;
+    const planUrl = buildPlanUrl(locale, { ...input, unit });
     if (format === 'ics') {
       downloadTextFile(
         file + '.ics',
-        generateIcs(sessions, { scope, unit, locale }),
+        generateIcs(sessions, { scope, unit, locale, planUrl }),
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
     } else if (format === 'csv') {
       downloadTextFile(
         file + '.csv',
-        generateCsv(sessions, locale),
+        generateCsv(sessions, locale, { planUrl }),
         'text/csv;charset=utf-8',
       );
       setStatus(t('export.downloadedCsv'));
     } else if (format === 'intervals_icu_all') {
-      const text = generateIntervalsIcuSchedule(sessions, unit, locale);
+      const text = generateIntervalsIcuSchedule(sessions, unit, locale, {
+        planUrl,
+      });
       try {
         await navigator.clipboard.writeText(text);
         setStatus(t('export.copied'));
@@ -198,7 +202,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
     } else if (format === 'zwo_zip' && workouts.length > 0) {
       downloadBinaryFile(
         file + '-zwo.zip',
-        generateZwoZip(sessions, unit),
+        generateZwoZip(sessions, unit, { planUrl }),
         'application/zip',
       );
       setStatus(t('export.downloadedZip'));
@@ -213,12 +217,14 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       } else if (format === 'zwo') {
         downloadTextFile(
           buildWorkoutEntryFilename(chosen, 'zwo'),
-          generateZwo(chosen.workout, unit),
+          generateZwo(chosen.workout, unit, { planUrl }),
           'application/xml;charset=utf-8',
         );
         setStatus(t('export.downloadedZwo'));
       } else if (format === 'intervals_icu') {
-        const text = generateIntervalsIcuWorkout(chosen.workout, unit);
+        const text = generateIntervalsIcuWorkout(chosen.workout, unit, {
+          planUrl,
+        });
         try {
           await navigator.clipboard.writeText(text);
           setStatus(t('export.copied'));

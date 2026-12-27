@@ -302,6 +302,10 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
 
 /**
  * Serialize a StructuredWorkout into a valid FIT binary workout file.
+ *
+ * Binary FIT files intentionally remain unmarked (no site or support URL):
+ * the FIT `workout` message has no standard URL or description field beyond
+ * `wkt_name`, which watches display directly as the workout title.
  */
 export function generateFitWorkout(
   workout: StructuredWorkout,
