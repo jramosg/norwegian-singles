@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -105,5 +106,58 @@ describe('PlanViewer summary bar', () => {
       'class="pv-summary-bar-subt" aria-hidden="true" style="flex:100 1 0%"',
     );
     expect(html).not.toContain('pv-summary-bar-easy');
+  });
+});
+
+describe('PlanViewer lazy-loading boundaries', () => {
+  const planViewerSource = readFileSync(
+    new URL('../PlanViewer.tsx', import.meta.url),
+    'utf8',
+  );
+  const calendarExportSource = readFileSync(
+    new URL('../CalendarExport.tsx', import.meta.url),
+    'utf8',
+  );
+
+  it('does not statically import TrainingForm, share-card values, or CalendarExportOptions in PlanViewer', () => {
+    expect(planViewerSource).not.toMatch(
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\/TrainingForm['"]/m,
+    );
+    expect(planViewerSource).not.toMatch(
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\.\/\.\.\/lib\/share-card['"]/m,
+    );
+    expect(planViewerSource).not.toMatch(
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\/CalendarExportOptions['"]/m,
+    );
+    expect(planViewerSource).not.toMatch(
+      /\bgenerate(?:Ics|Csv|FitWorkout|FitZip|Zwo|ZwoZip|IntervalsIcuSchedule|IntervalsIcuWorkout)\b/,
+    );
+    expect(planViewerSource).toMatch(
+      /lazy\(\(\)\s*=>\s*import\(['"]\.\/TrainingForm['"]\)\)/,
+    );
+    expect(planViewerSource).toMatch(
+      /import\(['"]\.\.\/\.\.\/lib\/share-card['"]\)/,
+    );
+  });
+
+  it('does not statically import workout export serializers or CalendarExportOptions in CalendarExport', () => {
+    expect(calendarExportSource).not.toMatch(
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\.\/\.\.\/lib\/(?:workout-export|fit-workout|zip-writer)['"]/m,
+    );
+    expect(calendarExportSource).not.toMatch(
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\/CalendarExportOptions['"]/m,
+    );
+    expect(calendarExportSource).toMatch(
+      /lazy\(\(\)\s*=>\s*import\(['"]\.\/CalendarExportOptions['"]\)\)/,
+    );
+  });
+
+  it('renders collapsed CalendarExport shell synchronously during SSR without mounting export options', () => {
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, { locale: 'en', initialPlan: samplePlan }),
+    );
+    expect(html).toContain('class="calendar-export"');
+    expect(html).not.toContain('class="calendar-body"');
+    expect(html).not.toContain('class="pv-editor"');
   });
 });

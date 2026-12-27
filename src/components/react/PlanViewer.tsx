@@ -4,7 +4,14 @@
  */
 
 import CalendarExport from './CalendarExport';
-import React, { useState, useEffect, useId, useRef } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useState,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
   SavedPlan,
@@ -39,13 +46,9 @@ import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
 import { applyUnitToPlan } from '../../lib/form-defaults';
-import TrainingForm from './TrainingForm';
-import {
-  sharePlanLink,
-  sharePlanCard,
-  type PlanCardData,
-  type PlanCardScheduleDay,
-} from '../../lib/share-card';
+import type { PlanCardData, PlanCardScheduleDay } from '../../lib/share-card';
+
+const TrainingForm = lazy(() => import('./TrainingForm'));
 import { trackEvent } from '../../lib/analytics';
 import {
   formatPaceRange,
@@ -788,6 +791,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handleShare = async () => {
     const url = window.location.href;
     try {
+      const { sharePlanLink } = await import('../../lib/share-card');
       const method = await sharePlanLink(url);
       if (method === 'cancelled') return;
       trackEvent('plan_share', { locale, method });
@@ -892,6 +896,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           },
         ],
       };
+      const { sharePlanCard } = await import('../../lib/share-card');
       const outcome = await sharePlanCard(card, locale, window.location.href);
       if (outcome === 'cancelled') return;
       if (outcome === 'shared' || outcome === 'downloaded') {
@@ -906,6 +911,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       } else {
         showShareStatus(text.imageFailed, 'error');
       }
+    } catch {
+      showShareStatus(text.imageFailed, 'error');
     } finally {
       setImgBusy(false);
     }
@@ -1419,13 +1426,25 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           className="pv-editor"
           aria-label={text.editInputs}
         >
-          <TrainingForm
-            locale={locale}
-            compact
-            initialValues={{ ...input, unit: selectedUnit }}
-            onSubmitPlan={handlePlanUpdate}
-            onCancel={() => setDraftUnit(null)}
-          />
+          <Suspense
+            fallback={
+              <div
+                className="pv-editor-loading"
+                role="status"
+                aria-live="polite"
+              >
+                {t('loading')}
+              </div>
+            }
+          >
+            <TrainingForm
+              locale={locale}
+              compact
+              initialValues={{ ...input, unit: selectedUnit }}
+              onSubmitPlan={handlePlanUpdate}
+              onCancel={() => setDraftUnit(null)}
+            />
+          </Suspense>
           <button
             type="button"
             className="pv-reset"
