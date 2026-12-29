@@ -14,10 +14,19 @@ import {
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
+  getPlanByHours,
   isDefaultDayOrder,
   isValidDayOrder,
   VALID_RUN_DAYS,
 } from './training-plans';
+
+export type PlanTab = 'week' | 'paces' | 'taper' | 'progress' | 'marathon';
+
+export interface PlanViewState {
+  tab?: PlanTab;
+  /** When true, show the original 8 h/week marathon build instead of the scaled tier. */
+  marathonOriginal?: boolean;
+}
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
@@ -32,8 +41,11 @@ function parseDayOrderParam(raw: string | null): number[] | undefined {
   return parsed;
 }
 
-/** Build a query string (without leading "?") from the user's plan input. */
-export function encodePlanInput(input: UserInput): string {
+/** Build a query string (without leading "?") from the user's plan input and optional view state. */
+export function encodePlanInput(
+  input: UserInput,
+  view?: PlanViewState,
+): string {
   const params = new URLSearchParams();
   const isThresholdMode =
     input.inputMode === 'threshold' ||
@@ -83,7 +95,49 @@ export function encodePlanInput(input: UserInput): string {
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
   }
+  const hasValidMarathon = Boolean(
+    input.marathonDate && parseIsoDate(input.marathonDate),
+  );
+  const tab = view?.tab;
+  if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
+    params.set('tab', tab);
+  }
+  if (
+    view?.marathonOriginal &&
+    tab === 'marathon' &&
+    hasValidMarathon &&
+    getPlanByHours(input.weeklyHours).hours !== 8
+  ) {
+    params.set('mo', '1');
+  }
   return params.toString();
+}
+
+/** Decode the active plan tab from query params, falling back to 'week'. */
+export function decodePlanTab(
+  params: URLSearchParams,
+  hasMarathon: boolean,
+): PlanTab {
+  const raw = params.get('tab');
+  if (raw === 'paces' || raw === 'taper' || raw === 'progress') return raw;
+  if (raw === 'marathon' && hasMarathon) return 'marathon';
+  return 'week';
+}
+
+/** Decode whether the original 8 h/week marathon build should be shown. */
+export function decodeMarathonOriginal(
+  params: URLSearchParams,
+  hasMarathon: boolean,
+  weeklyHours: number,
+): boolean {
+  if (
+    decodePlanTab(params, hasMarathon) !== 'marathon' ||
+    getPlanByHours(weeklyHours).hours === 8
+  ) {
+    return false;
+  }
+  const raw = params.get('mo');
+  return raw === '1' || raw === 'true';
 }
 
 /**

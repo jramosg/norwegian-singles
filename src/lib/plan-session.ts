@@ -1,5 +1,5 @@
 import type { SavedPlan } from '../types';
-import { encodePlanInput } from './plan-url';
+import { encodePlanInput, type PlanViewState } from './plan-url';
 import { clearPlan, savePlan } from './storage';
 
 export function isTrueLabsPreview() {
@@ -12,8 +12,12 @@ export function isTrueLabsPreview() {
 
 // Update both language menus, including links opened in a new tab. Only carry
 // recognized plan fields, never arbitrary query parameters from a shared URL.
-export function syncPlanLinks(plan: SavedPlan, replaceUrl: boolean) {
-  const search = '?' + encodePlanInput(plan.input);
+export function syncPlanLinks(
+  plan: SavedPlan,
+  replaceUrl: boolean,
+  view?: PlanViewState,
+) {
+  const search = '?' + encodePlanInput(plan.input, view);
   const { pathname, hash } = window.location;
   if (replaceUrl) {
     window.history.replaceState(null, '', pathname + search + hash);
@@ -26,9 +30,9 @@ export function syncPlanLinks(plan: SavedPlan, replaceUrl: boolean) {
     });
 }
 
-export function commitPlanEdit(plan: SavedPlan) {
+export function commitPlanEdit(plan: SavedPlan, view?: PlanViewState) {
   if (!isTrueLabsPreview()) savePlan(plan);
-  syncPlanLinks(plan, true);
+  syncPlanLinks(plan, true, view);
 }
 
 export function resetPlan(locale: string, confirmation: string) {
