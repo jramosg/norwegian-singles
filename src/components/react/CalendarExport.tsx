@@ -47,6 +47,7 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  marathonOriginal?: boolean;
 }
 
 interface SyncCredentialState {
@@ -184,6 +185,7 @@ function Options({
   unit,
   input,
   tab,
+  marathonOriginal,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
@@ -211,6 +213,7 @@ function Options({
   const [syncStatus, setSyncStatus] = useState('');
   const [syncError, setSyncError] = useState<SyncErrorState | null>(null);
   const syncRequestRef = useRef(0);
+  const inFlightSyncRef = useRef(0);
 
   useEffect(() => {
     syncRequestRef.current += 1;
@@ -221,6 +224,12 @@ function Options({
       syncRequestRef.current += 1;
     };
   }, [unit]);
+
+  useEffect(() => {
+    syncRequestRef.current += 1;
+    setSyncStatus('');
+    setSyncError(null);
+  }, [marathonOriginal]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -238,10 +247,10 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
-          weeklyHours: input.weeklyHours,
+          weeklyHours: marathonOriginal ? 8 : input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
-          scheduleOptions,
+          scheduleOptions: marathonOriginal ? undefined : scheduleOptions,
         })
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
@@ -316,35 +325,42 @@ function Options({
 
   async function handleIntervalsSync() {
     const requestId = ++syncRequestRef.current;
+    inFlightSyncRef.current += 1;
     setSyncStatus('');
     setSyncError(null);
     setSyncing(true);
 
-    const result = await syncWorkoutsToIntervalsIcu({
-      athleteId: credentials.athleteId,
-      apiKey: credentials.apiKey,
-      events: intervalsEvents,
-    });
-
-    if (requestId !== syncRequestRef.current) return;
-    setSyncing(false);
-
-    if (result.ok) {
-      setSyncStatus(
-        t('export.intervalsSyncSuccess')
-          .replace('{count}', String(result.syncedCount))
-          .replace('{range}', intervalsDateRange),
-      );
-      trackEvent('plan_export', {
-        format: 'intervals_icu_sync',
-        scope,
-        unit,
-        locale,
+    try {
+      const result = await syncWorkoutsToIntervalsIcu({
+        athleteId: credentials.athleteId,
+        apiKey: credentials.apiKey,
+        events: intervalsEvents,
       });
-      return;
-    }
 
-    setSyncError(formatSyncError(result.code, result.status));
+      if (requestId !== syncRequestRef.current) return;
+
+      if (result.ok) {
+        setSyncStatus(
+          t('export.intervalsSyncSuccess')
+            .replace('{count}', String(result.syncedCount))
+            .replace('{range}', intervalsDateRange),
+        );
+        trackEvent('plan_export', {
+          format: 'intervals_icu_sync',
+          scope,
+          unit,
+          locale,
+        });
+        return;
+      }
+
+      setSyncError(formatSyncError(result.code, result.status));
+    } finally {
+      inFlightSyncRef.current = Math.max(0, inFlightSyncRef.current - 1);
+      if (inFlightSyncRef.current === 0) {
+        setSyncing(false);
+      }
+    }
   }
 
   function handleForgetKey() {
