@@ -5,6 +5,10 @@ import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
+  triggerSupportPrompt,
+  type SupportPromptAction,
+} from '../../lib/support-prompt';
+import {
   clearSavedIntervalsCredentials,
   clearSessionIntervalsCredentials,
   DEFAULT_INTERVALS_ATHLETE_ID,
@@ -211,6 +215,7 @@ function Options({
   const [syncStatus, setSyncStatus] = useState('');
   const [syncError, setSyncError] = useState<SyncErrorState | null>(null);
   const syncRequestRef = useRef(0);
+  const inFlightSyncRef = useRef(0);
 
   useEffect(() => {
     syncRequestRef.current += 1;
@@ -238,7 +243,6 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
-          weeklyHours: input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
@@ -316,35 +320,43 @@ function Options({
 
   async function handleIntervalsSync() {
     const requestId = ++syncRequestRef.current;
+    inFlightSyncRef.current += 1;
     setSyncStatus('');
     setSyncError(null);
     setSyncing(true);
 
-    const result = await syncWorkoutsToIntervalsIcu({
-      athleteId: credentials.athleteId,
-      apiKey: credentials.apiKey,
-      events: intervalsEvents,
-    });
-
-    if (requestId !== syncRequestRef.current) return;
-    setSyncing(false);
-
-    if (result.ok) {
-      setSyncStatus(
-        t('export.intervalsSyncSuccess')
-          .replace('{count}', String(result.syncedCount))
-          .replace('{range}', intervalsDateRange),
-      );
-      trackEvent('plan_export', {
-        format: 'intervals_icu_sync',
-        scope,
-        unit,
-        locale,
+    try {
+      const result = await syncWorkoutsToIntervalsIcu({
+        athleteId: credentials.athleteId,
+        apiKey: credentials.apiKey,
+        events: intervalsEvents,
       });
-      return;
-    }
 
-    setSyncError(formatSyncError(result.code, result.status));
+      if (requestId !== syncRequestRef.current) return;
+
+      if (result.ok) {
+        setSyncStatus(
+          t('export.intervalsSyncSuccess')
+            .replace('{count}', String(result.syncedCount))
+            .replace('{range}', intervalsDateRange),
+        );
+        trackEvent('plan_export', {
+          format: 'intervals_icu_sync',
+          scope,
+          unit,
+          locale,
+        });
+        triggerSupportPrompt('intervals_sync');
+        return;
+      }
+
+      setSyncError(formatSyncError(result.code, result.status));
+    } finally {
+      inFlightSyncRef.current = Math.max(0, inFlightSyncRef.current - 1);
+      if (inFlightSyncRef.current === 0) {
+        setSyncing(false);
+      }
+    }
   }
 
   function handleForgetKey() {
@@ -358,6 +370,7 @@ function Options({
 
   async function save(format: ExportFormat) {
     const file = 'norwegian-singles-' + scope;
+    let promptAction: SupportPromptAction | null = null;
     setStatus('');
     if (format === 'ics') {
       downloadTextFile(
@@ -366,12 +379,14 @@ function Options({
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
+      promptAction = 'calendar_download';
     } else if (format === 'csv') {
       downloadTextFile(
         file + '.csv',
         generateCsv(sessions, locale),
         'text/csv;charset=utf-8',
       );
+      promptAction = 'workout_export';
     } else if (format === 'intervals_icu_all') {
       const text = generateIntervalsIcuSchedule(sessions, unit, locale);
       try {
@@ -385,6 +400,7 @@ function Options({
         );
         setStatus(t('export.downloadedTxt'));
       }
+      promptAction = 'intervals_copy';
     } else if (format === 'fit_zip' && workouts.length > 0) {
       downloadBinaryFile(
         file + '-fit.zip',
@@ -392,6 +408,7 @@ function Options({
         'application/zip',
       );
       setStatus(t('export.downloadedZip'));
+      promptAction = 'workout_export';
     } else if (format === 'zwo_zip' && workouts.length > 0) {
       downloadBinaryFile(
         file + '-zwo.zip',
@@ -399,6 +416,7 @@ function Options({
         'application/zip',
       );
       setStatus(t('export.downloadedZip'));
+      promptAction = 'workout_export';
     } else if (chosen?.workout) {
       if (format === 'fit') {
         downloadBinaryFile(
@@ -407,6 +425,7 @@ function Options({
           'application/vnd.ant.fit',
         );
         setStatus(t('export.downloadedFit'));
+        promptAction = 'workout_export';
       } else if (format === 'zwo') {
         downloadTextFile(
           buildWorkoutEntryFilename(chosen, 'zwo'),
@@ -414,6 +433,7 @@ function Options({
           'application/xml;charset=utf-8',
         );
         setStatus(t('export.downloadedZwo'));
+        promptAction = 'workout_export';
       } else if (format === 'intervals_icu') {
         const text = generateIntervalsIcuWorkout(chosen.workout, unit);
         try {
@@ -423,9 +443,13 @@ function Options({
           downloadTextFile(file + '.txt', text, 'text/plain;charset=utf-8');
           setStatus(t('export.downloadedTxt'));
         }
+        promptAction = 'intervals_copy';
       }
     }
     trackEvent('plan_export', { format, scope, unit, locale });
+    if (promptAction) {
+      triggerSupportPrompt(promptAction);
+    }
   }
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>
