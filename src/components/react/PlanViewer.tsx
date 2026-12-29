@@ -54,6 +54,7 @@ import {
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
+import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -603,6 +604,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   );
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
+  const afterPrintRef = useRef<(() => void) | null>(null);
 
   const showShareStatus = (
     message: string,
@@ -625,6 +627,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       }
       if (statusTimerRef.current !== null) {
         window.clearTimeout(statusTimerRef.current);
+      }
+      if (afterPrintRef.current) {
+        window.removeEventListener('afterprint', afterPrintRef.current);
+        afterPrintRef.current = null;
       }
     };
   }, []);
@@ -880,6 +886,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         copiedTimerRef.current = null;
       }, 2000);
       showShareStatus(text.linkCopied, 'success');
+      triggerSupportPrompt('plan_share');
     } catch {
       showShareStatus(text.shareFailed, 'error');
     }
@@ -982,6 +989,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           outcome === 'shared' ? text.imageShared : text.imageDownloaded,
           'success',
         );
+        if (outcome === 'downloaded') {
+          triggerSupportPrompt('plan_image');
+        }
       } else {
         showShareStatus(text.imageFailed, 'error');
       }
@@ -996,6 +1006,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       tab,
       weeklyHours: plan?.input.weeklyHours,
     });
+    if (afterPrintRef.current) {
+      window.removeEventListener('afterprint', afterPrintRef.current);
+    }
+    const onAfterPrint = () => {
+      afterPrintRef.current = null;
+      triggerSupportPrompt('plan_print');
+    };
+    afterPrintRef.current = onAfterPrint;
+    window.addEventListener('afterprint', onAfterPrint, { once: true });
     window.print();
   };
 
