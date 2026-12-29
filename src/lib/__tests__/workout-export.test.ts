@@ -1249,7 +1249,7 @@ describe('session step breakdown helper', () => {
 });
 
 describe('buildIntervalsIcuEvents bulk serializer', () => {
-  it('maps 1w and 6w schedules to valid WORKOUT payloads with deterministic external_ids and skips rest days', () => {
+  it('maps 1w and 6w schedules to valid WORKOUT payloads with scope-independent external_ids and skips rest days', () => {
     const plan5d = buildAdaptedWeeklyPlan(6, { runDays: 5 });
     const oneWeek = buildWeeklySchedule(plan5d, SAMPLE_PACES, {
       startDate: '2026-12-28',
@@ -1259,18 +1259,10 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     });
     expect(oneWeek.some((s) => s.kind === 'rest')).toBe(true);
 
-    const events1w = buildIntervalsIcuEvents(oneWeek, {
-      scope: '1w',
-      unit: 'km',
-    });
-    const events1wRepeat = buildIntervalsIcuEvents(oneWeek, {
-      scope: '1w',
-      unit: 'km',
-    });
+    const events1w = buildIntervalsIcuEvents(oneWeek, { unit: 'km' });
+    const events1wRepeat = buildIntervalsIcuEvents(oneWeek, { unit: 'km' });
 
-    expect(events1w).toHaveLength(
-      oneWeek.filter((s) => s.kind !== 'rest').length,
-    );
+    expect(events1w).toHaveLength(oneWeek.filter((s) => s.workout).length);
     expect(events1w).toEqual(events1wRepeat);
     expect(new Set(events1w.map((e) => e.external_id)).size).toBe(
       events1w.length,
@@ -1280,10 +1272,23 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       expect(event.category).toBe('WORKOUT');
       expect(event.type).toBe('Run');
       expect(event.start_date_local).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00$/);
-      expect(event.external_id).toMatch(/^nsm-1w-\d{4}-\d{2}-\d{2}-/);
+      expect(event.external_id).toMatch(/^nsm-\d{4}-\d{2}-\d{2}-/);
       expect(event.name.trim().length).toBeGreaterThan(0);
       expect(event.description).toContain('intensity=');
     }
+
+    const sixWeeksSamePlan = buildWeeklySchedule(plan5d, SAMPLE_PACES, {
+      startDate: '2026-12-28',
+      weeks: 6,
+      unit: 'km',
+      locale: 'en',
+    });
+    const events6wSamePlan = buildIntervalsIcuEvents(sixWeeksSamePlan, {
+      unit: 'km',
+    });
+    expect(
+      events6wSamePlan.slice(0, events1w.length).map((e) => e.external_id),
+    ).toEqual(events1w.map((e) => e.external_id));
 
     const sixWeeks = buildWeeklySchedule(getPlanByHours(6), SAMPLE_PACES, {
       startDate: '2026-12-28',
@@ -1291,17 +1296,12 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       unit: 'mile',
       locale: 'en',
     });
-    const events6w = buildIntervalsIcuEvents(sixWeeks, {
-      scope: '6w',
-      unit: 'mile',
-    });
-    expect(events6w).toHaveLength(
-      sixWeeks.filter((s) => s.kind !== 'rest').length,
-    );
+    const events6w = buildIntervalsIcuEvents(sixWeeks, { unit: 'mile' });
+    expect(events6w).toHaveLength(sixWeeks.filter((s) => s.workout).length);
     expect(new Set(events6w.map((e) => e.external_id)).size).toBe(
       events6w.length,
     );
-    expect(events6w[0].external_id).toBe('nsm-6w-2026-12-28-0');
+    expect(events6w[0].external_id).toBe('nsm-2026-12-28-0');
     expect(events6w[0].description).toContain('/mi Pace');
   });
 
@@ -1313,17 +1313,14 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       unit: 'km',
       locale: 'en',
     });
-    const events = buildIntervalsIcuEvents(sessions, {
-      scope: '1w',
-      unit: 'km',
-    });
+    const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
     const ids = events.map((e) => e.external_id);
     expect(ids.some((id) => id.endsWith('-am'))).toBe(true);
     expect(ids.some((id) => id.endsWith('-pm'))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('maps taper_10k, taper_half, and marathon_15w schedules to valid WORKOUT payloads', () => {
+  it('maps taper_10k, taper_half, and marathon_15w structured workouts and skips unstructured race days', () => {
     const plan6h = getPlanByHours(6);
 
     const taper10k = buildTaperSchedule(TAPER_10K, plan6h, SAMPLE_PACES, {
@@ -1331,16 +1328,14 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       unit: 'km',
       locale: 'en',
     });
-    const taper10kEvents = buildIntervalsIcuEvents(taper10k, {
-      scope: 'taper_10k',
-      unit: 'km',
-    });
+    expect(taper10k.some((s) => s.kind === 'race')).toBe(true);
+    const taper10kEvents = buildIntervalsIcuEvents(taper10k, { unit: 'km' });
     expect(taper10kEvents).toHaveLength(
-      taper10k.filter((s) => s.kind !== 'rest').length,
+      taper10k.filter((s) => s.workout).length,
     );
     expect(taper10kEvents.every((e) => e.category === 'WORKOUT')).toBe(true);
     expect(
-      taper10kEvents.every((e) => e.external_id.startsWith('nsm-taper_10k-')),
+      taper10kEvents.every((e) => e.description.includes('intensity=')),
     ).toBe(true);
 
     const taperHalf = buildTaperSchedule(TAPER_HALF, plan6h, SAMPLE_PACES, {
@@ -1348,15 +1343,12 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       unit: 'km',
       locale: 'en',
     });
-    const taperHalfEvents = buildIntervalsIcuEvents(taperHalf, {
-      scope: 'taper_half',
-      unit: 'km',
-    });
+    const taperHalfEvents = buildIntervalsIcuEvents(taperHalf, { unit: 'km' });
     expect(taperHalfEvents).toHaveLength(
-      taperHalf.filter((s) => s.kind !== 'rest').length,
+      taperHalf.filter((s) => s.workout).length,
     );
     expect(
-      taperHalfEvents.every((e) => e.external_id.startsWith('nsm-taper_half-')),
+      taperHalfEvents.every((e) => e.description.includes('intensity=')),
     ).toBe(true);
 
     const marathon = buildMarathonSchedule(SAMPLE_PACES, {
@@ -1366,23 +1358,16 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       marathonWeeks: 15,
       marathonDate: '2027-04-18',
     });
-    const marathonEvents = buildIntervalsIcuEvents(marathon, {
-      scope: 'marathon_15w',
-      unit: 'km',
-    });
+    expect(marathon.some((s) => s.kind === 'race')).toBe(true);
+    const marathonEvents = buildIntervalsIcuEvents(marathon, { unit: 'km' });
     expect(marathonEvents).toHaveLength(
-      marathon.filter((s) => s.kind !== 'rest').length,
+      marathon.filter((s) => s.workout).length,
     );
     expect(new Set(marathonEvents.map((e) => e.external_id)).size).toBe(
       marathonEvents.length,
     );
     expect(
-      marathonEvents.every((e) =>
-        e.external_id.startsWith('nsm-marathon_15w-'),
-      ),
+      marathonEvents.every((e) => e.description.includes('intensity=')),
     ).toBe(true);
-    expect(marathonEvents.every((e) => e.description.trim().length > 0)).toBe(
-      true,
-    );
   });
 });

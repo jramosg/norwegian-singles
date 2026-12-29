@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
@@ -6,10 +6,13 @@ import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
   clearSavedIntervalsCredentials,
+  clearSessionIntervalsCredentials,
   DEFAULT_INTERVALS_ATHLETE_ID,
   INTERVALS_SETTINGS_URL,
   loadSavedIntervalsCredentials,
+  loadSessionIntervalsCredentials,
   saveIntervalsCredentials,
+  saveSessionIntervalsCredentials,
   syncWorkoutsToIntervalsIcu,
   type IntervalsSyncErrorCode,
 } from '../../lib/intervals-icu';
@@ -72,23 +75,34 @@ export default function CalendarExport(props: Props) {
       setApiKeyState(saved.apiKey);
       setRememberState(true);
       setHasSavedCredentials(true);
+      saveSessionIntervalsCredentials(saved);
+      return;
+    }
+    const inMemory = loadSessionIntervalsCredentials();
+    if (inMemory) {
+      setAthleteIdState(inMemory.athleteId);
+      setApiKeyState(inMemory.apiKey);
     }
   }, []);
 
   function setAthleteId(value: string) {
     setAthleteIdState(value);
+    saveSessionIntervalsCredentials({ athleteId: value, apiKey });
     if (remember && apiKey.trim()) {
-      saveIntervalsCredentials({ athleteId: value, apiKey });
-      setHasSavedCredentials(true);
+      setHasSavedCredentials(
+        saveIntervalsCredentials({ athleteId: value, apiKey }),
+      );
     }
   }
 
   function setApiKey(value: string) {
     setApiKeyState(value);
+    saveSessionIntervalsCredentials({ athleteId, apiKey: value });
     if (remember) {
       if (value.trim()) {
-        saveIntervalsCredentials({ athleteId, apiKey: value });
-        setHasSavedCredentials(true);
+        setHasSavedCredentials(
+          saveIntervalsCredentials({ athleteId, apiKey: value }),
+        );
       } else {
         clearSavedIntervalsCredentials();
         setHasSavedCredentials(false);
@@ -100,8 +114,7 @@ export default function CalendarExport(props: Props) {
     setRememberState(checked);
     if (checked) {
       if (apiKey.trim()) {
-        saveIntervalsCredentials({ athleteId, apiKey });
-        setHasSavedCredentials(true);
+        setHasSavedCredentials(saveIntervalsCredentials({ athleteId, apiKey }));
       }
     } else {
       clearSavedIntervalsCredentials();
@@ -111,6 +124,7 @@ export default function CalendarExport(props: Props) {
 
   function forgetKey() {
     clearSavedIntervalsCredentials();
+    clearSessionIntervalsCredentials();
     setAthleteIdState(DEFAULT_INTERVALS_ATHLETE_ID);
     setApiKeyState('');
     setRememberState(false);
@@ -196,6 +210,17 @@ function Options({
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState('');
   const [syncError, setSyncError] = useState<SyncErrorState | null>(null);
+  const syncRequestRef = useRef(0);
+
+  useEffect(() => {
+    syncRequestRef.current += 1;
+    setSyncing(false);
+    setSyncStatus('');
+    setSyncError(null);
+    return () => {
+      syncRequestRef.current += 1;
+    };
+  }, [unit]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -234,7 +259,7 @@ function Options({
           });
   const workouts = sessions.filter((s) => s.workout);
   const intervalsEvents = valid
-    ? buildIntervalsIcuEvents(sessions, { scope, unit })
+    ? buildIntervalsIcuEvents(sessions, { unit })
     : [];
   const chosen = workouts[index] ?? workouts[0];
   const date = (iso: string) =>
@@ -247,6 +272,10 @@ function Options({
     sessions.length > 0
       ? `${date(sessions[0].date)} - ${date(sessions[sessions.length - 1].date)}`
       : '';
+  const intervalsDateRange =
+    workouts.length > 0
+      ? `${date(workouts[0].date)} - ${date(workouts[workouts.length - 1].date)}`
+      : dateRange;
 
   function formatSyncError(
     code: IntervalsSyncErrorCode,
@@ -286,6 +315,7 @@ function Options({
   }
 
   async function handleIntervalsSync() {
+    const requestId = ++syncRequestRef.current;
     setSyncStatus('');
     setSyncError(null);
     setSyncing(true);
@@ -296,19 +326,14 @@ function Options({
       events: intervalsEvents,
     });
 
+    if (requestId !== syncRequestRef.current) return;
     setSyncing(false);
 
     if (result.ok) {
-      if (credentials.remember) {
-        saveIntervalsCredentials({
-          athleteId: credentials.athleteId,
-          apiKey: credentials.apiKey,
-        });
-      }
       setSyncStatus(
         t('export.intervalsSyncSuccess')
           .replace('{count}', String(result.syncedCount))
-          .replace('{range}', dateRange),
+          .replace('{range}', intervalsDateRange),
       );
       trackEvent('plan_export', {
         format: 'intervals_icu_sync',
@@ -323,6 +348,8 @@ function Options({
   }
 
   function handleForgetKey() {
+    syncRequestRef.current += 1;
+    setSyncing(false);
     credentials.forgetKey();
     setShowKey(false);
     setSyncError(null);
@@ -408,6 +435,8 @@ function Options({
           <select
             value={scope}
             onChange={(e) => {
+              syncRequestRef.current += 1;
+              setSyncing(false);
               setScope(e.target.value as ExportScope);
               setIndex(0);
               setSyncStatus('');
@@ -434,6 +463,8 @@ function Options({
               value={startDate}
               aria-invalid={!valid}
               onChange={(e) => {
+                syncRequestRef.current += 1;
+                setSyncing(false);
                 setStart(e.target.value);
                 setSyncStatus('');
                 setSyncError(null);
@@ -517,7 +548,6 @@ function Options({
                 <button
                   type="button"
                   className="intervals-key-toggle"
-                  aria-pressed={showKey}
                   onClick={() => setShowKey((prev) => !prev)}
                 >
                   {t(
@@ -563,7 +593,7 @@ function Options({
             <p className="intervals-sync-preview">
               {t('export.intervalsPreview')
                 .replace('{count}', String(intervalsEvents.length))
-                .replace('{range}', dateRange)}
+                .replace('{range}', intervalsDateRange)}
             </p>
             <button
               type="button"

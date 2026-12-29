@@ -10,6 +10,8 @@ export const INTERVALS_API_ORIGIN = 'https://intervals.icu';
 export const INTERVALS_SETTINGS_URL = 'https://intervals.icu/settings';
 const CREDENTIALS_STORAGE_KEY = 'nsm-intervals-icu-v1';
 
+let sessionCredentials: IntervalsCredentials | null = null;
+
 export interface IntervalsCredentials {
   athleteId: string;
   apiKey: string;
@@ -105,12 +107,37 @@ export async function syncWorkoutsToIntervalsIcu(params: {
   }
 }
 
+export function loadSessionIntervalsCredentials(): IntervalsCredentials | null {
+  if (typeof window === 'undefined' || !sessionCredentials) return null;
+  return { ...sessionCredentials };
+}
+
+export function saveSessionIntervalsCredentials(
+  creds: IntervalsCredentials,
+): void {
+  if (typeof window === 'undefined') return;
+  sessionCredentials = {
+    athleteId: creds.athleteId,
+    apiKey: creds.apiKey,
+  };
+}
+
+export function clearSessionIntervalsCredentials(): void {
+  sessionCredentials = null;
+}
+
 export function loadSavedIntervalsCredentials(): IntervalsCredentials | null {
   try {
     if (typeof localStorage === 'undefined') return null;
     const raw = localStorage.getItem(CREDENTIALS_STORAGE_KEY);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      clearSavedIntervalsCredentials();
+      return null;
+    }
     if (
       typeof parsed !== 'object' ||
       parsed === null ||
@@ -140,12 +167,12 @@ export function loadSavedIntervalsCredentials(): IntervalsCredentials | null {
   }
 }
 
-export function saveIntervalsCredentials(creds: IntervalsCredentials): void {
+export function saveIntervalsCredentials(creds: IntervalsCredentials): boolean {
   try {
-    if (typeof localStorage === 'undefined') return;
+    if (typeof localStorage === 'undefined') return false;
     if (!creds.apiKey.trim()) {
       localStorage.removeItem(CREDENTIALS_STORAGE_KEY);
-      return;
+      return false;
     }
     localStorage.setItem(
       CREDENTIALS_STORAGE_KEY,
@@ -154,8 +181,10 @@ export function saveIntervalsCredentials(creds: IntervalsCredentials): void {
         apiKey: creds.apiKey,
       }),
     );
+    return true;
   } catch {
     // Ignore storage quota or private-mode errors.
+    return false;
   }
 }
 

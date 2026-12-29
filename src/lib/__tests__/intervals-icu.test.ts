@@ -3,10 +3,13 @@ import {
   buildIntervalsBasicAuthHeader,
   buildIntervalsBulkUrl,
   clearSavedIntervalsCredentials,
+  clearSessionIntervalsCredentials,
   DEFAULT_INTERVALS_ATHLETE_ID,
   loadSavedIntervalsCredentials,
+  loadSessionIntervalsCredentials,
   normalizeIntervalsAthleteId,
   saveIntervalsCredentials,
+  saveSessionIntervalsCredentials,
   syncWorkoutsToIntervalsIcu,
 } from '../intervals-icu';
 import type { IntervalsIcuEventPayload } from '../workout-export';
@@ -18,7 +21,7 @@ const SAMPLE_EVENTS: IntervalsIcuEventPayload[] = [
     type: 'Run',
     name: 'Easy run · 45 min',
     description: 'Main Set\n- 45m 5:26-5:45/km Pace intensity=active',
-    external_id: 'nsm-1w-2026-12-28-0',
+    external_id: 'nsm-2026-12-28-0',
   },
 ];
 
@@ -47,6 +50,7 @@ function createMemoryStorage(): Storage {
 }
 
 afterEach(() => {
+  clearSessionIntervalsCredentials();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -209,6 +213,7 @@ describe('Intervals.icu opt-in browser storage helpers', () => {
 
     storage.setItem('nsm-intervals-icu-v1', '{not-json');
     expect(loadSavedIntervalsCredentials()).toBeNull();
+    expect(storage.getItem('nsm-intervals-icu-v1')).toBeNull();
 
     storage.setItem(
       'nsm-intervals-icu-v1',
@@ -216,5 +221,19 @@ describe('Intervals.icu opt-in browser storage helpers', () => {
     );
     expect(loadSavedIntervalsCredentials()).toBeNull();
     expect(storage.getItem('nsm-intervals-icu-v1')).toBeNull();
+  });
+
+  it('retains unsaved credentials in browser session memory across remounts until cleared', () => {
+    vi.stubGlobal('window', {});
+    expect(loadSessionIntervalsCredentials()).toBeNull();
+
+    saveSessionIntervalsCredentials({ athleteId: 'i42', apiKey: 'temp-key' });
+    expect(loadSessionIntervalsCredentials()).toEqual({
+      athleteId: 'i42',
+      apiKey: 'temp-key',
+    });
+
+    clearSessionIntervalsCredentials();
+    expect(loadSessionIntervalsCredentials()).toBeNull();
   });
 });

@@ -76,7 +76,7 @@
   font-weight: 650;
   color: var(--ink);
 }
-.intervals-sync-desc {
+.calendar-body p.intervals-sync-desc {
   margin: 0 0 0.9rem;
   font-size: var(--text-xs);
   color: var(--slate);
@@ -109,9 +109,9 @@
   display: flex;
   align-items: center;
 }
-.intervals-key-wrap input {
+.calendar-body .intervals-key-wrap input {
   width: 100%;
-  padding-right: 4.5rem;
+  padding-right: 5.5rem;
 }
 .intervals-key-toggle {
   position: absolute;
