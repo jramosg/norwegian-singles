@@ -468,7 +468,7 @@ describe('PlanViewer memoization and transient UI state isolation', () => {
     const adaptTaperSpy = vi.spyOn(taperingLib, 'adaptTaperPlan');
     const buildMarathonSpy = vi.spyOn(marathonBuildLib, 'buildMarathonPlan');
 
-    // Mock browser APIs for share actions
+    // Mock browser APIs for share actions and URL sync
     vi.stubGlobal('window', {
       location: {
         href: 'https://example.com/en/plan',
@@ -476,12 +476,18 @@ describe('PlanViewer memoization and transient UI state isolation', () => {
         search: '',
         pathname: '/en/plan',
       },
+      history: {
+        replaceState: vi.fn(),
+      },
       setTimeout: vi.fn(() => 1),
       clearTimeout: vi.fn(),
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
       print: vi.fn(),
+    });
+    vi.stubGlobal('document', {
+      querySelectorAll: vi.fn(() => []),
     });
     vi.spyOn(shareCardLib, 'sharePlanLink').mockResolvedValue('clipboard');
     vi.spyOn(shareCardLib, 'sharePlanCard').mockResolvedValue('downloaded');
