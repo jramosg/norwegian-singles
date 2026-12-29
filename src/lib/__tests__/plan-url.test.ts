@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, encodePlanInput } from '../plan-url';
+import { decodePlanInput, decodePlanTab, encodePlanInput } from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -231,4 +231,63 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.delete('m');
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+});
+
+describe('plan-url view state (tab & marathon original)', () => {
+  const marathonInput: UserInput = {
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    marathonDate: '2027-04-18',
+  };
+
+  it('encodes non-default tabs and omits the default week tab', () => {
+    expect(encodePlanInput(marathonInput, { tab: 'week' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'taper' })).toContain(
+      'tab=taper',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'marathon' })).toContain(
+      'tab=marathon',
+    );
+  });
+
+  it('omits tab=marathon when no valid marathon date is present', () => {
+    const noMarathon: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    expect(encodePlanInput(noMarathon, { tab: 'marathon' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(noMarathon, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+  });
+
+  it('decodes tab safely with fallbacks', () => {
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), true)).toBe(
+      'marathon',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), false)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=paces'), false)).toBe(
+      'paces',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=taper'), false)).toBe(
+      'taper',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=invalid'), true)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
+  });
 });
