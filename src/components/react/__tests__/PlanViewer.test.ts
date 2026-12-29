@@ -107,3 +107,43 @@ describe('PlanViewer summary bar', () => {
     expect(html).not.toContain('pv-summary-bar-easy');
   });
 });
+
+describe('PlanViewer initial tab and original marathon toggle', () => {
+  const marathonPlan = createPlan({
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    marathonDate: '2027-04-18',
+  });
+
+  it('renders the marathon tab active when initialTab is marathon', () => {
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, {
+        locale: 'en',
+        initialPlan: marathonPlan,
+        initialTab: 'marathon',
+      }),
+    );
+
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('Marathon Build');
+    expect(html).toContain('Scaled to 6 h/week plan');
+    expect(html).toContain('View original 8 h/week plan');
+  });
+
+  it('renders the original 8 h/week marathon build when initialMarathonOriginal is true', () => {
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, {
+        locale: 'en',
+        initialPlan: marathonPlan,
+        initialTab: 'marathon',
+        initialMarathonOriginal: true,
+      }),
+    );
+
+    expect(html).toContain('Original 8 h/week plan');
+    expect(html).toContain('Back to 6 h/week plan');
+    expect(html).toContain('aria-pressed="true"');
+  });
+});

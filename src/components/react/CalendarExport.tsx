@@ -47,6 +47,7 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  marathonOriginal?: boolean;
 }
 
 interface SyncCredentialState {
@@ -184,6 +185,7 @@ function Options({
   unit,
   input,
   tab,
+  marathonOriginal,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
@@ -238,10 +240,10 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
-          weeklyHours: input.weeklyHours,
+          weeklyHours: marathonOriginal ? 8 : input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
-          scheduleOptions,
+          scheduleOptions: marathonOriginal ? undefined : scheduleOptions,
         })
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
