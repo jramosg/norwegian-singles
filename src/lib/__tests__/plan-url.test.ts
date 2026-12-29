@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, encodePlanInput } from '../plan-url';
+import {
+  decodeMarathonOriginal,
+  decodePlanInput,
+  decodePlanTab,
+  encodePlanInput,
+} from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -231,4 +236,108 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.delete('m');
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+});
+
+describe('plan-url view state (tab & marathon original)', () => {
+  const marathonInput: UserInput = {
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    marathonDate: '2027-04-18',
+  };
+
+  it('encodes non-default tabs and omits the default week tab', () => {
+    expect(encodePlanInput(marathonInput, { tab: 'week' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'taper' })).toContain(
+      'tab=taper',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'marathon' })).toContain(
+      'tab=marathon',
+    );
+  });
+
+  it('omits tab=marathon when no valid marathon date is present', () => {
+    const noMarathon: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    expect(encodePlanInput(noMarathon, { tab: 'marathon' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(noMarathon, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+  });
+
+  it('encodes mo=1 only on the marathon tab for scaled tiers', () => {
+    const scaledOrig = encodePlanInput(marathonInput, {
+      tab: 'marathon',
+      marathonOriginal: true,
+    });
+    expect(scaledOrig).toContain('tab=marathon');
+    expect(scaledOrig).toContain('mo=1');
+
+    // Omitted on non-marathon tabs
+    expect(
+      encodePlanInput(marathonInput, { tab: 'week', marathonOriginal: true }),
+    ).not.toContain('mo=');
+
+    // Omitted for the native 8 h/week tier
+    expect(
+      encodePlanInput(
+        { ...marathonInput, weeklyHours: 8 },
+        { tab: 'marathon', marathonOriginal: true },
+      ),
+    ).not.toContain('mo=');
+  });
+
+  it('decodes tab and marathonOriginal safely with fallbacks', () => {
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), true)).toBe(
+      'marathon',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), false)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=paces'), false)).toBe(
+      'paces',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=taper'), false)).toBe(
+      'taper',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=invalid'), true)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
+
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 6),
+    ).toBe(true);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=paces&mo=1'), true, 6),
+    ).toBe(false);
+    expect(decodeMarathonOriginal(new URLSearchParams('mo=1'), true, 6)).toBe(
+      false,
+    );
+    expect(
+      decodeMarathonOriginal(
+        new URLSearchParams('tab=marathon&mo=1'),
+        false,
+        6,
+      ),
+    ).toBe(false);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 8),
+    ).toBe(false);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=0'), true, 6),
+    ).toBe(false);
+  });
 });
