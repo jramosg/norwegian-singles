@@ -317,17 +317,27 @@ describe('plan-url view state (tab & marathon original)', () => {
     );
     expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
 
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 6),
+    ).toBe(true);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=paces&mo=1'), true, 6),
+    ).toBe(false);
     expect(decodeMarathonOriginal(new URLSearchParams('mo=1'), true, 6)).toBe(
-      true,
-    );
-    expect(decodeMarathonOriginal(new URLSearchParams('mo=1'), false, 6)).toBe(
       false,
     );
-    expect(decodeMarathonOriginal(new URLSearchParams('mo=1'), true, 8)).toBe(
-      false,
-    );
-    expect(decodeMarathonOriginal(new URLSearchParams('mo=0'), true, 6)).toBe(
-      false,
-    );
+    expect(
+      decodeMarathonOriginal(
+        new URLSearchParams('tab=marathon&mo=1'),
+        false,
+        6,
+      ),
+    ).toBe(false);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 8),
+    ).toBe(false);
+    expect(
+      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=0'), true, 6),
+    ).toBe(false);
   });
 });

@@ -28,8 +28,6 @@ export interface PlanViewState {
   marathonOriginal?: boolean;
 }
 
-const validTabs = new Set<PlanTab>(['week', 'paces', 'taper', 'marathon']);
-
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
@@ -101,12 +99,7 @@ export function encodePlanInput(
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
   const tab = view?.tab;
-  if (
-    tab &&
-    tab !== 'week' &&
-    validTabs.has(tab) &&
-    (tab !== 'marathon' || hasValidMarathon)
-  ) {
+  if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
     params.set('tab', tab);
   }
   if (
@@ -137,7 +130,12 @@ export function decodeMarathonOriginal(
   hasMarathon: boolean,
   weeklyHours: number,
 ): boolean {
-  if (!hasMarathon || getPlanByHours(weeklyHours).hours === 8) return false;
+  if (
+    decodePlanTab(params, hasMarathon) !== 'marathon' ||
+    getPlanByHours(weeklyHours).hours === 8
+  ) {
+    return false;
+  }
   const raw = params.get('mo');
   return raw === '1' || raw === 'true';
 }

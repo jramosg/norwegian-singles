@@ -117,8 +117,6 @@ import type { MarathonBuildDay } from '../../lib/marathon-build';
 interface Props {
   locale: Locale;
   initialPlan?: SavedPlan;
-  initialTab?: PlanTab;
-  initialMarathonOriginal?: boolean;
 }
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
@@ -565,30 +563,15 @@ export function WeeklySummaryBar({
   );
 }
 
-export default function PlanViewer({
-  locale,
-  initialPlan,
-  initialTab,
-  initialMarathonOriginal,
-}: Props) {
+export default function PlanViewer({ locale, initialPlan }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
-      <PlanViewerContent
-        locale={locale}
-        initialPlan={initialPlan}
-        initialTab={initialTab}
-        initialMarathonOriginal={initialMarathonOriginal}
-      />
+      <PlanViewerContent locale={locale} initialPlan={initialPlan} />
     </PlanErrorBoundary>
   );
 }
 
-function PlanViewerContent({
-  locale,
-  initialPlan,
-  initialTab,
-  initialMarathonOriginal,
-}: Props) {
+function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
@@ -596,10 +579,8 @@ function PlanViewerContent({
   const [unit, setUnit] = useState<'km' | 'mile'>(
     initialPlan?.input.unit ?? 'km',
   );
-  const [tab, setTab] = useState<PlanTab>(initialTab ?? 'week');
-  const [showOriginal, setShowOriginal] = useState(
-    Boolean(initialMarathonOriginal),
-  );
+  const [tab, setTab] = useState<PlanTab>('week');
+  const [showOriginal, setShowOriginal] = useState(false);
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
@@ -754,9 +735,11 @@ function PlanViewerContent({
   });
 
   const selectTab = (nextTab: PlanTab) => {
+    const nextShowOriginal = nextTab === 'marathon' ? showOriginal : false;
     setTab(nextTab);
+    setShowOriginal(nextShowOriginal);
     if (plan) {
-      syncPlanLinks(plan, true, viewFor(nextTab, showOriginal));
+      syncPlanLinks(plan, true, viewFor(nextTab, nextShowOriginal));
     }
   };
 
@@ -867,7 +850,9 @@ function PlanViewerContent({
           ? 'marathon'
           : tab;
     const nextShowOriginal =
-      nextHasMarathon && nextIsScaled ? showOriginal : false;
+      nextTab === 'marathon' && nextHasMarathon && nextIsScaled
+        ? showOriginal
+        : false;
     setHistory([]);
     setSwapSourceDay(null);
     setPlan(updatedPlan);
@@ -1563,9 +1548,7 @@ function PlanViewerContent({
         unit={unit}
         input={input}
         tab={tab}
-        marathonOriginal={
-          tab === 'marathon' && baseWeekly.hours !== 8 && showOriginal
-        }
+        marathonOriginal={baseWeekly.hours !== 8 && showOriginal}
       />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">

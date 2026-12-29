@@ -222,7 +222,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit]);
+  }, [unit, marathonOriginal]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,

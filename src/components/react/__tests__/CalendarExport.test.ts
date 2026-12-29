@@ -2,6 +2,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createPlan } from '../../../lib/plan-generator';
+import {
+  decodeMarathonOriginal,
+  decodePlanTab,
+  encodePlanInput,
+} from '../../../lib/plan-url';
 import { buildAdaptedWeeklyPlan } from '../../../lib/training-plans';
 import CalendarExport from '../CalendarExport';
 
@@ -48,5 +53,63 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
     expect(html).toContain('Garmin / COROS (.fit ZIP)');
     expect(html).toContain('Zwift (.zwo ZIP)');
     expect(html).toContain('Spreadsheet (CSV)');
+  });
+
+  it('exports the original 8 h/week marathon schedule when tab=marathon&mo=1 is hydrated', () => {
+    const scaledPlan = createPlan({
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      runDays: 5,
+      unit: 'km',
+      marathonDate: '2027-04-18',
+    });
+    const params = new URLSearchParams(
+      encodePlanInput(scaledPlan.input, {
+        tab: 'marathon',
+        marathonOriginal: true,
+      }),
+    );
+    const tab = decodePlanTab(params, true);
+    const marathonOriginal = decodeMarathonOriginal(
+      params,
+      true,
+      scaledPlan.input.weeklyHours,
+    );
+    const scaledWeekly = buildAdaptedWeeklyPlan(scaledPlan.input.weeklyHours, {
+      runDays: scaledPlan.input.runDays,
+    });
+
+    const scaledHtml = renderToStaticMarkup(
+      createElement(CalendarExport, {
+        locale: 'en',
+        weekly: scaledWeekly,
+        paces: scaledPlan.paces,
+        unit: 'km',
+        input: scaledPlan.input,
+        tab,
+        defaultOpen: true,
+        marathonOriginal: false,
+      }),
+    );
+    const originalHtml = renderToStaticMarkup(
+      createElement(CalendarExport, {
+        locale: 'en',
+        weekly: scaledWeekly,
+        paces: scaledPlan.paces,
+        unit: 'km',
+        input: scaledPlan.input,
+        tab,
+        defaultOpen: true,
+        marathonOriginal,
+      }),
+    );
+
+    expect(tab).toBe('marathon');
+    expect(marathonOriginal).toBe(true);
+    // 5 run days/week across 15 weeks (minus 5 race days) = 70 structured workouts,
+    // vs 7 days/week (minus 5 race days) = 100 workouts in the original 8 h/week build.
+    expect(scaledHtml).toContain('Sync 70 workouts');
+    expect(originalHtml).toContain('Sync 100 workouts');
   });
 });
