@@ -37,7 +37,14 @@ import {
 } from '../../lib/plan-session';
 import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
-import { encodePlanInput, decodePlanInput } from '../../lib/plan-url';
+import {
+  encodePlanInput,
+  decodePlanInput,
+  decodePlanTab,
+  decodeMarathonOriginal,
+  type PlanTab,
+  type PlanViewState,
+} from '../../lib/plan-url';
 import { applyUnitToPlan } from '../../lib/form-defaults';
 import TrainingForm from './TrainingForm';
 import {
@@ -391,13 +398,17 @@ const PLAN_QUERY_KEYS = [
   'cu',
   't5',
   't10',
+  'tp',
+  'tpu',
   'h',
   'u',
   'm',
+  'mw',
   'rd',
   'lr',
   'ws',
   'o',
+  'st',
 ];
 
 const RECOVERY_COPY: Record<
@@ -568,9 +579,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [unit, setUnit] = useState<'km' | 'mile'>(
     initialPlan?.input.unit ?? 'km',
   );
-  const [tab, setTab] = useState<'week' | 'paces' | 'taper' | 'marathon'>(
-    'week',
-  );
+  const [tab, setTab] = useState<PlanTab>('week');
+  const [showOriginal, setShowOriginal] = useState(false);
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
@@ -584,11 +594,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const selectedUnit = draftUnit ?? unit;
   const editorId = useId();
   const tabIdPrefix = useId();
-  const tabRefs = useRef<
-    Partial<
-      Record<'week' | 'paces' | 'taper' | 'marathon', HTMLButtonElement | null>
-    >
-  >({});
+  const tabRefs = useRef<Partial<Record<PlanTab, HTMLButtonElement | null>>>(
+    {},
+  );
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
@@ -662,12 +670,44 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     }
 
     if (saved) {
+      const hasValidMarathon = Boolean(
+        saved.input.marathonDate && parseIsoDate(saved.input.marathonDate),
+      );
+      const initialTabFromUrl = decodePlanTab(params, hasValidMarathon);
+      const initialOriginalFromUrl = decodeMarathonOriginal(
+        params,
+        hasValidMarathon,
+        saved.input.weeklyHours,
+      );
+      const initialView: PlanViewState = {
+        tab: initialTabFromUrl,
+        marathonOriginal:
+          initialTabFromUrl === 'marathon' && initialOriginalFromUrl,
+      };
+      const droppedTab =
+        params.has('tab') &&
+        (initialTabFromUrl === 'week' ||
+          params.get('tab') !== initialTabFromUrl);
+      const droppedMo =
+        params.has('mo') &&
+        !(
+          initialTabFromUrl === 'marathon' &&
+          initialOriginalFromUrl &&
+          params.get('mo') === '1'
+        );
+
       setPlan(saved);
       setUnit(saved.input.unit);
+      setTab(initialTabFromUrl);
+      setShowOriginal(initialOriginalFromUrl);
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
-      // Make sure the URL carries the valid plan (cleaning broken or dropped params).
-      syncPlanLinks(saved, !urlSucceeded || droppedInvalidMarathonParam);
+      // Make sure the URL carries the valid plan and active view (cleaning broken or dropped params).
+      syncPlanLinks(
+        saved,
+        !urlSucceeded || droppedInvalidMarathonParam || droppedTab || droppedMo,
+        initialView,
+      );
       if (urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
@@ -686,6 +726,31 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setLoading(false);
   }, []);
 
+  const viewFor = (
+    nextTab: PlanTab,
+    nextShowOriginal: boolean,
+  ): PlanViewState => ({
+    tab: nextTab,
+    marathonOriginal: nextTab === 'marathon' && nextShowOriginal,
+  });
+
+  const selectTab = (nextTab: PlanTab) => {
+    const nextShowOriginal = nextTab === 'marathon' ? showOriginal : false;
+    setTab(nextTab);
+    setShowOriginal(nextShowOriginal);
+    if (plan) {
+      syncPlanLinks(plan, true, viewFor(nextTab, nextShowOriginal));
+    }
+  };
+
+  const handleToggleOriginal = () => {
+    const nextShowOriginal = !showOriginal;
+    setShowOriginal(nextShowOriginal);
+    if (plan) {
+      syncPlanLinks(plan, true, viewFor(tab, nextShowOriginal));
+    }
+  };
+
   const syncPlanInput = (nextInput: SavedPlan['input']) => {
     if (!plan) return;
     const updated: SavedPlan = {
@@ -694,7 +759,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       updatedAt: new Date().toISOString(),
     };
     setPlan(updated);
-    commitPlanEdit(updated);
+    commitPlanEdit(updated, viewFor(tab, showOriginal));
   };
 
   const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
@@ -752,7 +817,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (!plan) return;
     const updatedPlan = applyUnitToPlan(plan, nextUnit);
     setPlan(updatedPlan);
-    commitPlanEdit(updatedPlan);
+    commitPlanEdit(updatedPlan, viewFor(tab, showOriginal));
   };
 
   const handlePlanUpdate = (edited: SavedPlan) => {
@@ -769,18 +834,32 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         subTMode,
       },
     };
+    const hadMarathon = Boolean(
+      plan.input.marathonDate && parseIsoDate(plan.input.marathonDate),
+    );
+    const nextHasMarathon = Boolean(
+      updatedPlan.input.marathonDate &&
+      parseIsoDate(updatedPlan.input.marathonDate),
+    );
+    const nextIsScaled =
+      getPlanByHours(updatedPlan.input.weeklyHours).hours !== 8;
+    const nextTab: PlanTab =
+      !nextHasMarathon && tab === 'marathon'
+        ? 'week'
+        : !hadMarathon && nextHasMarathon
+          ? 'marathon'
+          : tab;
+    const nextShowOriginal =
+      nextTab === 'marathon' && nextHasMarathon && nextIsScaled
+        ? showOriginal
+        : false;
     setHistory([]);
     setSwapSourceDay(null);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
-    commitPlanEdit(updatedPlan);
-    if (
-      (!updatedPlan.input.marathonDate ||
-        !parseIsoDate(updatedPlan.input.marathonDate)) &&
-      tab === 'marathon'
-    ) {
-      setTab('week');
-    }
+    setTab(nextTab);
+    setShowOriginal(nextShowOriginal);
+    commitPlanEdit(updatedPlan, viewFor(nextTab, nextShowOriginal));
     setRecoveryReason(null);
     setDraftUnit(null);
   };
@@ -790,7 +869,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     try {
       const method = await sharePlanLink(url);
       if (method === 'cancelled') return;
-      trackEvent('plan_share', { locale, method });
+      trackEvent('plan_share', { locale, method, tab });
       if (method === 'native') return;
       setCopied(true);
       if (copiedTimerRef.current !== null) {
@@ -1218,7 +1297,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (nextIndex === null) return;
     e.preventDefault();
     const nextTab = tabs[nextIndex].id;
-    setTab(nextTab);
+    selectTab(nextTab);
     tabRefs.current[nextTab]?.focus();
   };
 
@@ -1453,7 +1532,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             {...tabProps(tabIdPrefix, item.id, tab)}
             type="button"
             className={`pv-tab ${tab === item.id ? 'is-active' : ''}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => selectTab(item.id)}
             onKeyDown={(e) => handleTabKeyDown(e, index)}
           >
             {item.label}
@@ -1469,6 +1548,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         unit={unit}
         input={input}
         tab={tab}
+        marathonOriginal={baseWeekly.hours !== 8 && showOriginal}
       />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
@@ -2038,6 +2118,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unitLabel={unitLabel}
               displayMode={displayMode}
               locale={locale}
+              showOriginal={showOriginal}
+              onToggleOriginal={handleToggleOriginal}
             />
           )}
         </div>
@@ -3000,6 +3082,8 @@ function MarathonBuildTab({
   unitLabel,
   displayMode,
   locale,
+  showOriginal,
+  onToggleOriginal,
 }: {
   marathonDate: string;
   availableWeeks?: number;
@@ -3013,6 +3097,8 @@ function MarathonBuildTab({
   unitLabel: string;
   displayMode: DisplayMode;
   locale: Locale;
+  showOriginal: boolean;
+  onToggleOriginal: () => void;
 }) {
   const t = useTranslations(locale);
   const copy = getMarathonBuildCopy(locale);
@@ -3023,7 +3109,6 @@ function MarathonBuildTab({
     locale,
   );
   const isScaled = matchedPlan.hours !== 8;
-  const [showOriginal, setShowOriginal] = useState(false);
   const viewingOriginal = isScaled && showOriginal;
   const weeks = viewingOriginal
     ? buildMarathonPlan(8, availableWeeks)
@@ -3155,7 +3240,7 @@ function MarathonBuildTab({
               type="button"
               className="mb-notice-toggle"
               aria-pressed={viewingOriginal}
-              onClick={() => setShowOriginal((prev) => !prev)}
+              onClick={onToggleOriginal}
             >
               {viewingOriginal
                 ? copy.backToScaledPlan(tierLabel)
@@ -3188,7 +3273,7 @@ function MarathonBuildTab({
                 type="button"
                 className="mb-notice-toggle"
                 aria-pressed={viewingOriginal}
-                onClick={() => setShowOriginal((prev) => !prev)}
+                onClick={onToggleOriginal}
               >
                 {viewingOriginal
                   ? copy.backToScaledPlan(tierLabel)
