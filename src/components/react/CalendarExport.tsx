@@ -1,11 +1,35 @@
-import { useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
+  triggerSupportPrompt,
+  type SupportPromptAction,
+} from '../../lib/support-prompt';
+import {
+  clearSavedIntervalsCredentials,
+  clearSessionIntervalsCredentials,
+  DEFAULT_INTERVALS_ATHLETE_ID,
+  INTERVALS_SETTINGS_URL,
+  loadSavedIntervalsCredentials,
+  loadSessionIntervalsCredentials,
+  saveIntervalsCredentials,
+  saveSessionIntervalsCredentials,
+  syncWorkoutsToIntervalsIcu,
+  type IntervalsSyncErrorCode,
+} from '../../lib/intervals-icu';
+import {
   addDays,
+  buildIntervalsIcuEvents,
   buildMarathonSchedule,
   buildTaperSchedule,
   buildWeeklySchedule,
@@ -33,14 +57,151 @@ interface Props {
   unit: Unit;
   input: UserInput;
   tab: string;
+  defaultOpen?: boolean;
+}
+
+interface SyncCredentialState {
+  athleteId: string;
+  apiKey: string;
+  remember: boolean;
+  hasSavedCredentials: boolean;
+  setAthleteId: (value: string) => void;
+  setApiKey: (value: string) => void;
+  setRemember: (checked: boolean) => void;
+  forgetKey: () => void;
+}
+
+const subscribeNoop = () => () => {};
+
+interface InitialIntervalsCredentials {
+  athleteId: string;
+  apiKey: string;
+  remember: boolean;
+  hasSavedCredentials: boolean;
+  fromSaved: boolean;
+}
+
+function readInitialIntervalsCredentials(): InitialIntervalsCredentials | null {
+  const saved = loadSavedIntervalsCredentials();
+  if (saved) {
+    return {
+      athleteId: saved.athleteId,
+      apiKey: saved.apiKey,
+      remember: true,
+      hasSavedCredentials: true,
+      fromSaved: true,
+    };
+  }
+  const inMemory = loadSessionIntervalsCredentials();
+  if (inMemory) {
+    return {
+      athleteId: inMemory.athleteId,
+      apiKey: inMemory.apiKey,
+      remember: false,
+      hasSavedCredentials: false,
+      fromSaved: false,
+    };
+  }
+  return null;
 }
 
 export default function CalendarExport(props: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(props.defaultOpen));
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const initialCredentials = useMemo(
+    () => (hydrated ? readInitialIntervalsCredentials() : null),
+    [hydrated],
+  );
+  const [athleteIdOverride, setAthleteIdState] = useState<string | null>(null);
+  const [apiKeyOverride, setApiKeyState] = useState<string | null>(null);
+  const [rememberOverride, setRememberState] = useState<boolean | null>(null);
+  const [hasSavedOverride, setHasSavedCredentials] = useState<boolean | null>(
+    null,
+  );
+  const athleteId =
+    athleteIdOverride ??
+    initialCredentials?.athleteId ??
+    DEFAULT_INTERVALS_ATHLETE_ID;
+  const apiKey = apiKeyOverride ?? initialCredentials?.apiKey ?? '';
+  const remember = rememberOverride ?? initialCredentials?.remember ?? false;
+  const hasSavedCredentials =
+    hasSavedOverride ?? initialCredentials?.hasSavedCredentials ?? false;
   const t = useTranslations(props.locale);
+
+  useEffect(() => {
+    if (initialCredentials?.fromSaved) {
+      saveSessionIntervalsCredentials({
+        athleteId: initialCredentials.athleteId,
+        apiKey: initialCredentials.apiKey,
+      });
+    }
+  }, [initialCredentials]);
+
+  function setAthleteId(value: string) {
+    setAthleteIdState(value);
+    saveSessionIntervalsCredentials({ athleteId: value, apiKey });
+    if (remember && apiKey.trim()) {
+      setHasSavedCredentials(
+        saveIntervalsCredentials({ athleteId: value, apiKey }),
+      );
+    }
+  }
+
+  function setApiKey(value: string) {
+    setApiKeyState(value);
+    saveSessionIntervalsCredentials({ athleteId, apiKey: value });
+    if (remember) {
+      if (value.trim()) {
+        setHasSavedCredentials(
+          saveIntervalsCredentials({ athleteId, apiKey: value }),
+        );
+      } else {
+        clearSavedIntervalsCredentials();
+        setHasSavedCredentials(false);
+      }
+    }
+  }
+
+  function setRemember(checked: boolean) {
+    setRememberState(checked);
+    if (checked) {
+      if (apiKey.trim()) {
+        setHasSavedCredentials(saveIntervalsCredentials({ athleteId, apiKey }));
+      }
+    } else {
+      clearSavedIntervalsCredentials();
+      setHasSavedCredentials(false);
+    }
+  }
+
+  function forgetKey() {
+    clearSavedIntervalsCredentials();
+    clearSessionIntervalsCredentials();
+    setAthleteIdState(DEFAULT_INTERVALS_ATHLETE_ID);
+    setApiKeyState('');
+    setRememberState(false);
+    setHasSavedCredentials(false);
+  }
+
+  const credentials: SyncCredentialState = {
+    athleteId,
+    apiKey,
+    remember,
+    hasSavedCredentials,
+    setAthleteId,
+    setApiKey,
+    setRemember,
+    forgetKey,
+  };
+
   return (
     <details
       className="calendar-export"
+      open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary>
@@ -62,13 +223,28 @@ export default function CalendarExport(props: Props) {
           {t('export.includesPaceRanges')}
         </span>
       </summary>
-      {open && <Options {...props} />}
+      {open && <Options {...props} credentials={credentials} />}
     </details>
   );
 }
 
-function Options({ locale, weekly, paces, unit, input, tab }: Props) {
+interface SyncErrorState {
+  message: string;
+  showFallback: boolean;
+}
+
+function Options({
+  locale,
+  weekly,
+  paces,
+  unit,
+  input,
+  tab,
+  credentials,
+}: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
+  const athleteIdInputId = useId();
+  const apiKeyInputId = useId();
   const [scope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
   );
@@ -86,6 +262,51 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
   const [mode, setMode] = useState<'all' | 'single'>('all');
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [syncState, setSyncState] = useState<{
+    unit: Unit;
+    syncing: boolean;
+    syncStatus: string;
+    syncError: SyncErrorState | null;
+  }>({
+    unit,
+    syncing: false,
+    syncStatus: '',
+    syncError: null,
+  });
+  const syncing = syncState.unit === unit ? syncState.syncing : false;
+  const syncStatus = syncState.unit === unit ? syncState.syncStatus : '';
+  const syncError = syncState.unit === unit ? syncState.syncError : null;
+  const setSyncing = (next: boolean) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncing: next,
+    }));
+  const setSyncStatus = (next: string) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncStatus: next,
+    }));
+  const setSyncError = (next: SyncErrorState | null) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncError: next,
+    }));
+  const syncRequestRef = useRef(0);
+  const inFlightSyncRef = useRef(0);
+
+  useEffect(() => {
+    syncRequestRef.current += 1;
+    return () => {
+      syncRequestRef.current += 1;
+    };
+  }, [unit]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -103,7 +324,6 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
-          weeklyHours: input.weeklyHours,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
@@ -123,6 +343,9 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
             weeks: scope === '1w' ? 1 : 6,
           });
   const workouts = sessions.filter((s) => s.workout);
+  const intervalsEvents = valid
+    ? buildIntervalsIcuEvents(sessions, { unit })
+    : [];
   const chosen = workouts[index] ?? workouts[0];
   const date = (iso: string) =>
     new Date(iso + 'T12:00:00').toLocaleDateString(locale, {
@@ -130,8 +353,105 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       month: 'short',
       year: 'numeric',
     });
+  const dateRange =
+    sessions.length > 0
+      ? `${date(sessions[0].date)} - ${date(sessions[sessions.length - 1].date)}`
+      : '';
+  const intervalsDateRange =
+    workouts.length > 0
+      ? `${date(workouts[0].date)} - ${date(workouts[workouts.length - 1].date)}`
+      : dateRange;
+
+  function formatSyncError(
+    code: IntervalsSyncErrorCode,
+    httpStatus?: number,
+  ): SyncErrorState {
+    if (code === 'missing_api_key') {
+      return {
+        message: t('export.intervalsErrorMissingKey'),
+        showFallback: false,
+      };
+    }
+    if (code === 'unauthorized') {
+      return {
+        message: t('export.intervalsErrorUnauthorized'),
+        showFallback: true,
+      };
+    }
+    if (code === 'rate_limited') {
+      return {
+        message: t('export.intervalsErrorRateLimited'),
+        showFallback: true,
+      };
+    }
+    if (code === 'network_error') {
+      return {
+        message: t('export.intervalsErrorNetwork'),
+        showFallback: true,
+      };
+    }
+    return {
+      message: t('export.intervalsErrorGeneric').replace(
+        '{status}',
+        String(httpStatus ?? 'error'),
+      ),
+      showFallback: true,
+    };
+  }
+
+  async function handleIntervalsSync() {
+    const requestId = ++syncRequestRef.current;
+    inFlightSyncRef.current += 1;
+    setSyncStatus('');
+    setSyncError(null);
+    setSyncing(true);
+
+    try {
+      const result = await syncWorkoutsToIntervalsIcu({
+        athleteId: credentials.athleteId,
+        apiKey: credentials.apiKey,
+        events: intervalsEvents,
+      });
+
+      if (requestId !== syncRequestRef.current) return;
+
+      if (result.ok) {
+        setSyncStatus(
+          t('export.intervalsSyncSuccess')
+            .replace('{count}', String(result.syncedCount))
+            .replace('{range}', intervalsDateRange),
+        );
+        trackEvent('plan_export', {
+          format: 'intervals_icu_sync',
+          scope,
+          unit,
+          locale,
+        });
+        triggerSupportPrompt('intervals_sync');
+        return;
+      }
+
+      setSyncError(formatSyncError(result.code, result.status));
+    } finally {
+      inFlightSyncRef.current = Math.max(0, inFlightSyncRef.current - 1);
+      if (inFlightSyncRef.current === 0) {
+        setSyncing(false);
+      }
+    }
+  }
+
+  function handleForgetKey() {
+    syncRequestRef.current += 1;
+    setSyncing(false);
+    credentials.forgetKey();
+    setShowKey(false);
+    setSyncError(null);
+    setSyncStatus(t('export.intervalsKeyForgotten'));
+  }
+
   async function save(format: ExportFormat) {
     const file = 'norwegian-singles-' + scope;
+    let promptAction: SupportPromptAction | null = null;
     setStatus('');
     if (format === 'ics') {
       downloadTextFile(
@@ -140,12 +460,14 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
+      promptAction = 'calendar_download';
     } else if (format === 'csv') {
       downloadTextFile(
         file + '.csv',
         generateCsv(sessions, locale),
         'text/csv;charset=utf-8',
       );
+      promptAction = 'workout_export';
     } else if (format === 'intervals_icu_all') {
       const text = generateIntervalsIcuSchedule(sessions, unit, locale);
       try {
@@ -159,6 +481,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         );
         setStatus(t('export.downloadedTxt'));
       }
+      promptAction = 'intervals_copy';
     } else if (format === 'fit_zip' && workouts.length > 0) {
       downloadBinaryFile(
         file + '-fit.zip',
@@ -166,6 +489,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         'application/zip',
       );
       setStatus(t('export.downloadedZip'));
+      promptAction = 'workout_export';
     } else if (format === 'zwo_zip' && workouts.length > 0) {
       downloadBinaryFile(
         file + '-zwo.zip',
@@ -173,6 +497,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
         'application/zip',
       );
       setStatus(t('export.downloadedZip'));
+      promptAction = 'workout_export';
     } else if (chosen?.workout) {
       if (format === 'fit') {
         downloadBinaryFile(
@@ -181,6 +506,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           'application/vnd.ant.fit',
         );
         setStatus(t('export.downloadedFit'));
+        promptAction = 'workout_export';
       } else if (format === 'zwo') {
         downloadTextFile(
           buildWorkoutEntryFilename(chosen, 'zwo'),
@@ -188,6 +514,7 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           'application/xml;charset=utf-8',
         );
         setStatus(t('export.downloadedZwo'));
+        promptAction = 'workout_export';
       } else if (format === 'intervals_icu') {
         const text = generateIntervalsIcuWorkout(chosen.workout, unit);
         try {
@@ -197,9 +524,13 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           downloadTextFile(file + '.txt', text, 'text/plain;charset=utf-8');
           setStatus(t('export.downloadedTxt'));
         }
+        promptAction = 'intervals_copy';
       }
     }
     trackEvent('plan_export', { format, scope, unit, locale });
+    if (promptAction) {
+      triggerSupportPrompt(promptAction);
+    }
   }
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>
@@ -209,8 +540,12 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           <select
             value={scope}
             onChange={(e) => {
+              syncRequestRef.current += 1;
+              setSyncing(false);
               setScope(e.target.value as ExportScope);
               setIndex(0);
+              setSyncStatus('');
+              setSyncError(null);
             }}
           >
             <option value="1w">{t('export.scope1w')}</option>
@@ -232,7 +567,13 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
               step="7"
               value={startDate}
               aria-invalid={!valid}
-              onChange={(e) => setStart(e.target.value)}
+              onChange={(e) => {
+                syncRequestRef.current += 1;
+                setSyncing(false);
+                setStart(e.target.value);
+                setSyncStatus('');
+                setSyncError(null);
+              }}
             />
           </label>
         )}
@@ -247,15 +588,162 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
       </div>
       {valid ? (
         <p>
-          <strong>
-            {date(sessions[0].date)} –{' '}
-            {date(sessions[sessions.length - 1].date)}
-          </strong>
+          <strong>{dateRange}</strong>
         </p>
       ) : (
         <p role="alert">{startLabel}</p>
       )}
       <p>{t('export.help')}</p>
+      {valid && (
+        <section
+          className="intervals-sync"
+          aria-labelledby={`${athleteIdInputId}-heading`}
+        >
+          <h3
+            id={`${athleteIdInputId}-heading`}
+            className="intervals-sync-title"
+          >
+            {t('export.intervalsSyncTitle')}
+          </h3>
+          <p className="intervals-sync-desc">{t('export.intervalsSyncDesc')}</p>
+          <div className="intervals-sync-grid">
+            <div className="intervals-field">
+              <label htmlFor={athleteIdInputId}>
+                {t('export.intervalsAthleteId')}
+              </label>
+              <input
+                id={athleteIdInputId}
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={DEFAULT_INTERVALS_ATHLETE_ID}
+                value={credentials.athleteId}
+                aria-describedby={`${athleteIdInputId}-hint`}
+                onChange={(e) => {
+                  credentials.setAthleteId(e.target.value);
+                  setSyncError(null);
+                  setSyncStatus('');
+                }}
+              />
+              <span
+                id={`${athleteIdInputId}-hint`}
+                className="intervals-field-hint"
+              >
+                {t('export.intervalsAthleteIdHint')}
+              </span>
+            </div>
+            <div className="intervals-field">
+              <label htmlFor={apiKeyInputId}>
+                {t('export.intervalsApiKey')}
+              </label>
+              <div className="intervals-key-wrap">
+                <input
+                  id={apiKeyInputId}
+                  type={showKey ? 'text' : 'password'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('export.intervalsApiKeyPlaceholder')}
+                  value={credentials.apiKey}
+                  onChange={(e) => {
+                    credentials.setApiKey(e.target.value);
+                    setSyncError(null);
+                    setSyncStatus('');
+                  }}
+                />
+                <button
+                  type="button"
+                  className="intervals-key-toggle"
+                  onClick={() => setShowKey((prev) => !prev)}
+                >
+                  {t(
+                    showKey
+                      ? 'export.intervalsHideKey'
+                      : 'export.intervalsShowKey',
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="intervals-sync-meta">
+            <div className="intervals-sync-storage">
+              <label className="intervals-remember-label">
+                <input
+                  type="checkbox"
+                  checked={credentials.remember}
+                  onChange={(e) => credentials.setRemember(e.target.checked)}
+                />
+                <span>{t('export.intervalsRememberKey')}</span>
+              </label>
+              {(credentials.hasSavedCredentials ||
+                credentials.apiKey.length > 0) && (
+                <button
+                  type="button"
+                  className="intervals-forget-btn"
+                  onClick={handleForgetKey}
+                >
+                  {t('export.intervalsForgetKey')}
+                </button>
+              )}
+            </div>
+            <a
+              className="intervals-find-key"
+              href={INTERVALS_SETTINGS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('export.intervalsFindKey')}
+            </a>
+          </div>
+          <div className="intervals-sync-footer">
+            <p className="intervals-sync-preview">
+              {t('export.intervalsPreview')
+                .replace('{count}', String(intervalsEvents.length))
+                .replace('{range}', intervalsDateRange)}
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary intervals-sync-btn"
+              disabled={syncing || intervalsEvents.length === 0}
+              onClick={handleIntervalsSync}
+            >
+              {syncing
+                ? t('export.intervalsSyncing')
+                : t('export.intervalsSyncButton').replace(
+                    '{count}',
+                    String(intervalsEvents.length),
+                  )}
+            </button>
+          </div>
+          <div
+            role="status"
+            aria-live="polite"
+            className="intervals-sync-status"
+          >
+            {syncStatus}
+          </div>
+          {syncError && (
+            <div role="alert" className="intervals-sync-error">
+              <p>{syncError.message}</p>
+              {syncError.showFallback && (
+                <div className="intervals-sync-fallback">
+                  <span>{t('export.intervalsFallbackHint')}</span>
+                  <button
+                    type="button"
+                    onClick={() => save('intervals_icu_all')}
+                  >
+                    {t('export.intervalsAll')}
+                  </button>
+                  {workouts.length > 0 && (
+                    <button type="button" onClick={() => save('fit_zip')}>
+                      {t('export.downloadFitZip')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
       {valid && (
         <details>
           <summary>{t('export.more')}</summary>
@@ -335,7 +823,9 @@ function Options({ locale, weekly, paces, unit, input, tab }: Props) {
           </div>
         </details>
       )}
-      <div role="status">{status}</div>
+      <div role="status" aria-live="polite">
+        {status}
+      </div>
     </div>
   );
 }
