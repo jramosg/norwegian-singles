@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
+import { triggerSupportPrompt } from '../../lib/support-prompt';
 import { convertPaceString, formatTimeInput } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import {
@@ -339,6 +340,7 @@ export default function VdotCalculator({
       setCopied(true);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2500);
+      triggerSupportPrompt('vdot_copy');
     } catch {
       // Ignore share/clipboard permission failures gracefully.
     }
@@ -917,7 +919,7 @@ export default function VdotCalculator({
                     className="vc-race-splits"
                     role="region"
                     tabIndex={0}
-                    aria-label={`${copy.distances[e.distance]} - ${copy.raceSplitsLabel}`}
+                    aria-label={`${copy.distances[e.distance]}: ${copy.raceSplitsLabel}`}
                   >
                     {splits.map((split) => (
                       <span key={split.label} className="vc-split-chip">
