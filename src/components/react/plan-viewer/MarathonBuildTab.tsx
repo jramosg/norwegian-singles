@@ -7,6 +7,7 @@ import {
 } from '../../../i18n/marathon-build';
 import { formatWeeklyPlanLabel, useTranslations } from '../../../i18n/ui';
 import {
+  BOOK_PEAK_LONG_RUN_MIN,
   buildMarathonPlan,
   findAdjacentMarathonQualityDays,
   formatBuildDistance,
@@ -14,6 +15,7 @@ import {
   getCurrentBuildWeek,
   getMarathonSpecificDurationMin,
   getSubTDurationMin,
+  getTargetPeakLongRunMin,
   getWeekDurationMin,
   getWeekStartDate,
   getWeeksToMarathon,
@@ -189,7 +191,7 @@ export interface MarathonBuildTabProps {
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
-  runDays: RunDays;
+  runDays?: RunDays;
   longRunDay: LongRunDay;
   dayOrder: readonly number[];
   weekStart: WeekStart;
@@ -222,18 +224,21 @@ export default function MarathonBuildTab({
     getPlanByHours(8).label,
     locale,
   );
-  const isScaled = matchedPlan.hours !== 8;
-  const [showOriginal, setShowOriginal] = useState(false);
-  const viewingOriginal = isScaled && showOriginal;
-  const weeks = viewingOriginal
-    ? buildMarathonPlan(8, availableWeeks)
-    : buildMarathonPlan(weeklyHours, availableWeeks, {
-        runDays,
-        longRunDay,
-        dayOrder,
-      });
+  const isLowerVolume = matchedPlan.hours < 8;
+  const targetPeakLongRunMin = getTargetPeakLongRunMin(paces.marathonPace);
+  const weeks = buildMarathonPlan(availableWeeks, {
+    marathonPaceSecondsPerKm: paces.marathonPace,
+    runDays,
+    longRunDay,
+    dayOrder,
+  });
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
+  const hasScaledLongRun =
+    targetPeakLongRunMin > BOOK_PEAK_LONG_RUN_MIN &&
+    weeks.some((w) =>
+      w.days.some((d) => d.kind === 'easy' && d.durationMin > 110),
+    );
   const currentWeek = getCurrentBuildWeek(marathonDate, totalWeeks);
   const weeksLeft = getWeeksToMarathon(marathonDate);
   const startDate = getBuildStartDate(marathonDate, totalWeeks);
@@ -292,6 +297,26 @@ export default function MarathonBuildTab({
       day: 'numeric',
       month: 'short',
     });
+
+  const noticeLines: string[] = [];
+  if (isShortened) {
+    noticeLines.push(
+      copy.shortenedBanner(
+        totalWeeks,
+        originalTierLabel,
+        notStarted ? fmt(startDate) : undefined,
+      ),
+    );
+  } else if (notStarted) {
+    noticeLines.push(copy.startsOn(fmt(startDate)));
+  }
+  if (isLowerVolume) {
+    noticeLines.push(copy.lowVolumeNote(originalTierLabel, tierLabel));
+  }
+  if (hasScaledLongRun) {
+    noticeLines.push(copy.longRunScalingNote(targetPeakLongRunMin));
+  }
+
   return (
     <div className="mb-root">
       {/* Header */}
@@ -307,9 +332,7 @@ export default function MarathonBuildTab({
             })}
           </div>
           <div className="mb-header-subtitle">
-            {viewingOriginal
-              ? copy.originalSubtitle(originalTierLabel, totalWeeks)
-              : copy.subtitle(tierLabel, totalWeeks)}
+            {copy.subtitle(originalTierLabel, totalWeeks)}
           </div>
         </div>
         <div className="mb-header-badge">
@@ -329,74 +352,17 @@ export default function MarathonBuildTab({
         </div>
       </div>
 
-      {isShortened ? (
-        <div
-          className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
-          role="note"
-        >
+      {noticeLines.length > 0 && (
+        <div className="mb-notice" role="note">
           <div className="mb-notice-body">
-            <span>
-              {copy.shortenedBanner(
-                totalWeeks,
-                viewingOriginal ? originalTierLabel : tierLabel,
-                notStarted ? fmt(startDate) : undefined,
-              )}
-            </span>
-            {isScaled && (
-              <span className="mb-notice-note">
-                {viewingOriginal
-                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
-                  : copy.volumeNote(tierLabel)}
+            <span>{noticeLines[0]}</span>
+            {noticeLines.slice(1).map((line, idx) => (
+              <span key={idx} className="mb-notice-note">
+                {line}
               </span>
-            )}
+            ))}
           </div>
-          {isScaled && (
-            <button
-              type="button"
-              className="mb-notice-toggle"
-              aria-pressed={viewingOriginal}
-              onClick={() => setShowOriginal((prev) => !prev)}
-            >
-              {viewingOriginal
-                ? copy.backToScaledPlan(tierLabel)
-                : copy.viewOriginalPlan(originalTierLabel)}
-            </button>
-          )}
         </div>
-      ) : (
-        (notStarted || isScaled) && (
-          <div
-            className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
-            role="note"
-          >
-            <div className="mb-notice-body">
-              <span>
-                {viewingOriginal
-                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
-                  : notStarted
-                    ? copy.startsScaled(fmt(startDate), tierLabel)
-                    : copy.volumeNote(tierLabel)}
-              </span>
-              {!viewingOriginal && notStarted && isScaled && (
-                <span className="mb-notice-note">
-                  {copy.volumeNote(tierLabel)}
-                </span>
-              )}
-            </div>
-            {isScaled && (
-              <button
-                type="button"
-                className="mb-notice-toggle"
-                aria-pressed={viewingOriginal}
-                onClick={() => setShowOriginal((prev) => !prev)}
-              >
-                {viewingOriginal
-                  ? copy.backToScaledPlan(tierLabel)
-                  : copy.viewOriginalPlan(originalTierLabel)}
-              </button>
-            )}
-          </div>
-        )
       )}
 
       {adjacentQualityPairs.length > 0 && (
