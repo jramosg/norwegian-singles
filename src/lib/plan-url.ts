@@ -24,6 +24,12 @@ import {
   VALID_RUN_DAYS,
 } from './training-plans';
 
+export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
+
+export interface PlanViewState {
+  tab?: PlanTab;
+}
+
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
@@ -137,8 +143,11 @@ function parseWorkoutOverridesParam(
   return count > 0 ? result : undefined;
 }
 
-/** Build a query string (without leading "?") from the user's plan input. */
-export function encodePlanInput(input: UserInput): string {
+/** Build a query string (without leading "?") from the user's plan input and optional view state. */
+export function encodePlanInput(
+  input: UserInput,
+  view?: PlanViewState,
+): string {
   const params = new URLSearchParams();
   const isThresholdMode =
     input.inputMode === 'threshold' ||
@@ -192,7 +201,25 @@ export function encodePlanInput(input: UserInput): string {
   if (encodedOverrides) {
     params.set('wo', encodedOverrides);
   }
+  const hasValidMarathon = Boolean(
+    input.marathonDate && parseIsoDate(input.marathonDate),
+  );
+  const tab = view?.tab;
+  if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
+    params.set('tab', tab);
+  }
   return params.toString();
+}
+
+/** Decode the active plan tab from query params, falling back to 'week'. */
+export function decodePlanTab(
+  params: URLSearchParams,
+  hasMarathon: boolean,
+): PlanTab {
+  const raw = params.get('tab');
+  if (raw === 'paces' || raw === 'taper') return raw;
+  if (raw === 'marathon' && hasMarathon) return 'marathon';
+  return 'week';
 }
 
 /**
