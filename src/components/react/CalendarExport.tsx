@@ -51,7 +51,6 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
-  marathonOriginal?: boolean;
 }
 
 interface SyncCredentialState {
@@ -189,7 +188,6 @@ function Options({
   unit,
   input,
   tab,
-  marathonOriginal,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
@@ -228,12 +226,6 @@ function Options({
       syncRequestRef.current += 1;
     };
   }, [unit]);
-
-  useEffect(() => {
-    syncRequestRef.current += 1;
-    setSyncStatus('');
-    setSyncError(null);
-  }, [marathonOriginal]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
