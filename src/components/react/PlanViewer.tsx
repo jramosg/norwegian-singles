@@ -1145,12 +1145,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     isDefaultDayOrder(activeDayOrder);
 
   const handleRunDaysChange = (days: RunDays) => {
-    if (days === activeRunDays) return;
+    const nextRunDays = normalizeRunDaysPreference(days, defaultRunDays);
+    if (days === activeRunDays && nextRunDays === input.runDays) return;
     applyScheduleChange({
       runDays: days,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
-      dayOrder: undefined,
+      dayOrder: days === activeRunDays ? input.dayOrder : undefined,
       subTMode: activeSubTMode,
     });
   };
