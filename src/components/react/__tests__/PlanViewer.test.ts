@@ -140,9 +140,9 @@ describe('PlanViewer lazy-loading boundaries', () => {
     );
   });
 
-  it('does not statically import workout export serializers or CalendarExportOptions in CalendarExport', () => {
+  it('does not statically import workout export serializers, intervals-icu, or CalendarExportOptions in CalendarExport', () => {
     expect(calendarExportSource).not.toMatch(
-      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\.\/\.\.\/lib\/(?:workout-export|fit-workout|zip-writer)['"]/m,
+      /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\.\/\.\.\/lib\/(?:workout-export|fit-workout|zip-writer|intervals-icu)['"]/m,
     );
     expect(calendarExportSource).not.toMatch(
       /^\s*import\s+(?!type\b)[^;]*?from\s+['"]\.\/CalendarExportOptions['"]/m,

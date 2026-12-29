@@ -13,14 +13,17 @@ export interface CalendarExportProps {
   unit: Unit;
   input: UserInput;
   tab: string;
+  defaultOpen?: boolean;
 }
 
 export default function CalendarExport(props: CalendarExportProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(props.defaultOpen));
   const t = useTranslations(props.locale);
+
   return (
     <details
       className="calendar-export"
+      open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary>
