@@ -92,4 +92,20 @@ describe('plan editor session', () => {
     resetPlan('en', 'Confirm');
     expect(loadPlan()?.input).toEqual(original.input);
   });
+
+  it('preserves active tab in URL and language links', () => {
+    const marathonPlan = createPlan({
+      ...original.input,
+      marathonDate: '2027-04-18',
+    });
+    syncPlanLinks(marathonPlan, true, { tab: 'marathon' });
+    for (const url of [location, ...links]) {
+      expect(url.searchParams.get('tab')).toBe('marathon');
+    }
+
+    syncPlanLinks(marathonPlan, true, { tab: 'week' });
+    for (const url of [location, ...links]) {
+      expect(url.searchParams.has('tab')).toBe(false);
+    }
+  });
 });

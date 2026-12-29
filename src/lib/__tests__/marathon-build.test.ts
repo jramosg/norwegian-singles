@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  BOOK_PEAK_LONG_RUN_MIN,
   MARATHON_BUILD,
+  MAX_LONG_RUN_MIN,
   buildMarathonPlan,
   findAdjacentMarathonQualityDays,
   formatBuildDistance,
@@ -8,13 +10,12 @@ import {
   getAvailableBuildWeeks,
   parseIsoDate,
   getBuildStartDate,
+  getTargetPeakLongRunMin,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
-  getWeekDurationMin,
   getMarathonSpecificDurationMin,
 } from '../marathon-build';
-import { PLAN_HOURS } from '../training-plans';
 import {
   formatMarathonPaceNote,
   getMarathonBuildCopy,
@@ -241,104 +242,83 @@ describe('Date helpers', () => {
   });
 });
 
-describe('buildMarathonPlan volume scaling', () => {
-  const longRunCaps: Record<number, number> = {
-    4.5: 95,
-    5.5: 105,
-    6: 115,
-    6.5: 120,
-    7: 125,
-    7.5: 135,
-    8: 140,
-    9: 140,
-  };
-
-  it('preserves the original 15-week book schedule verbatim at 8 h/week', () => {
-    const plan = buildMarathonPlan(8);
+describe('buildMarathonPlan & time-on-feet long-run scaling', () => {
+  it('preserves the original 15-week book schedule verbatim by default', () => {
+    const plan = buildMarathonPlan();
     expect(plan).toEqual(MARATHON_BUILD);
   });
 
-  it('keeps Monday as a rest day and totals 4.0–4.8 h/week on non-race weeks at 4.5 h/week', () => {
-    const plan = buildMarathonPlan(4.5);
-    expect(plan).toHaveLength(15);
-    for (const week of plan) {
-      expect(week.days[0].kind).toBe('rest');
-      const hasRace = week.days.some((d) => d.kind === 'race');
-      if (!hasRace) {
-        const hours = getWeekDurationMin(week) / 60;
-        expect(hours, `4.5h week ${week.weekNumber}`).toBeGreaterThanOrEqual(
-          4.0,
-        );
-        expect(hours, `4.5h week ${week.weekNumber}`).toBeLessThanOrEqual(4.8);
+  it('computes peak long runs matched to expected marathon time, floored at 140 min and capped at 180 min', () => {
+    expect(getTargetPeakLongRunMin(undefined)).toBe(BOOK_PEAK_LONG_RUN_MIN);
+    expect(getTargetPeakLongRunMin(0)).toBe(BOOK_PEAK_LONG_RUN_MIN);
+    // ~2:15 marathon (192 s/km) -> floored at 140 min
+    expect(getTargetPeakLongRunMin(192)).toBe(140);
+    // ~2:20 marathon (199 s/km) -> 140 min
+    expect(getTargetPeakLongRunMin(199)).toBe(140);
+    // ~2:45 marathon (235 s/km -> 165.3 min) -> 165 min
+    expect(getTargetPeakLongRunMin(235)).toBe(165);
+    // ~3:00 marathon (256 s/km -> 180.0 min) -> 180 min
+    expect(getTargetPeakLongRunMin(256)).toBe(MAX_LONG_RUN_MIN);
+    // ~4:00 marathon (342 s/km -> 240.5 min) -> capped at 180 min
+    expect(getTargetPeakLongRunMin(342)).toBe(MAX_LONG_RUN_MIN);
+  });
+
+  it('keeps the book schedule verbatim for fast (~2:20) runners', () => {
+    const plan = buildMarathonPlan(undefined, {
+      marathonPaceSecondsPerKm: 199,
+    });
+    expect(plan).toEqual(MARATHON_BUILD);
+  });
+
+  it('scales Sunday long runs smoothly up to 180 min (3 h) for 3:00+ runners while keeping Week 8 deload at 90 min', () => {
+    const plan = buildMarathonPlan(undefined, {
+      marathonPaceSecondsPerKm: 320, // ~3:45 marathon -> capped at 180 min
+    });
+    const longRuns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10].map((w) => {
+      const sun = plan[w].days[6];
+      expect(sun.kind).toBe('easy');
+      return sun.kind === 'easy' ? sun.durationMin : 0;
+    });
+    expect(longRuns).toEqual([110, 120, 135, 145, 155, 155, 170, 90, 180, 180]);
+
+    // Sub-T, marathon-specific, weekday easy runs, and races remain unchanged from MARATHON_BUILD
+    for (let w = 0; w < 15; w++) {
+      for (let d = 0; d < 6; d++) {
+        expect(plan[w].days[d]).toEqual(MARATHON_BUILD[w].days[d]);
+      }
+      if (MARATHON_BUILD[w].days[6].kind !== 'easy') {
+        expect(plan[w].days[6]).toEqual(MARATHON_BUILD[w].days[6]);
       }
     }
   });
 
-  it.each(PLAN_HOURS)(
-    'keeps all non-race weeks within 15 percent of %s h/week and enforces safe long runs & no back-to-back quality days',
-    (tier) => {
-      const plan = buildMarathonPlan(tier);
-      expect(plan).toHaveLength(15);
-      const minHours = tier * 0.85;
-      const maxHours = tier * 1.15;
-
-      for (const week of plan) {
-        const hasRace = week.days.some((d) => d.kind === 'race');
-        const totalMin = getWeekDurationMin(week);
-        if (!hasRace) {
-          const hours = totalMin / 60;
-          expect(
-            hours,
-            `tier ${tier} week ${week.weekNumber} (${hours.toFixed(2)}h)`,
-          ).toBeGreaterThanOrEqual(minHours);
-          expect(
-            hours,
-            `tier ${tier} week ${week.weekNumber} (${hours.toFixed(2)}h)`,
-          ).toBeLessThanOrEqual(maxHours);
-        }
-
-        const sun = week.days[6];
-        if (sun.kind === 'easy') {
-          expect(
-            sun.durationMin,
-            `tier ${tier} week ${week.weekNumber} long run cap`,
-          ).toBeLessThanOrEqual(longRunCaps[tier]);
-          if (!hasRace) {
-            expect(
-              sun.durationMin / totalMin,
-              `tier ${tier} week ${week.weekNumber} long run ratio`,
-            ).toBeLessThanOrEqual(0.35 + 1e-6);
-          }
-        }
-
-        // Never back-to-back quality (subT / marathon_specific) days
-        for (let i = 0; i < week.days.length - 1; i++) {
-          const a = week.days[i].kind;
-          const b = week.days[i + 1].kind;
-          const aQuality = a === 'subT' || a === 'marathon_specific';
-          const bQuality = b === 'subT' || b === 'marathon_specific';
-          expect(
-            aQuality && bQuality,
-            `tier ${tier} week ${week.weekNumber} days ${i}-${i + 1}`,
-          ).toBe(false);
-        }
+  it('maintains a monotonic non-decreasing build progression across paces', () => {
+    for (const mp of [190, 213, 235, 256, 300, 360]) {
+      const plan = buildMarathonPlan(undefined, {
+        marathonPaceSecondsPerKm: mp,
+      });
+      const buildIndices = [0, 1, 2, 3, 4, 5, 6, 8, 10];
+      const buildDurations = buildIndices.map((w) => {
+        const sun = plan[w].days[6];
+        return sun.kind === 'easy' ? sun.durationMin : 0;
+      });
+      for (let i = 1; i < buildDurations.length; i++) {
+        expect(buildDurations[i]).toBeGreaterThanOrEqual(buildDurations[i - 1]);
       }
-    },
-  );
+      expect(buildDurations.at(-1)).toBe(getTargetPeakLongRunMin(mp));
+    }
+  });
 
   it('slices shortened builds to the final N weeks renumbered 1..N with taper & MP prep preserved', () => {
-    const plan6 = buildMarathonPlan(6, 6);
+    const plan6 = buildMarathonPlan(6, { marathonPaceSecondsPerKm: 320 });
     expect(plan6).toHaveLength(6);
     expect(plan6.map((w) => w.weekNumber)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(plan6[5].label).toBe('Taper & Race');
     expect(plan6[5].days[6].kind).toBe('race');
     expect(plan6[4].label).toBe('Race Prep');
     expect(plan6[3].label).toBe('MP Introduction');
-
-    const plan8 = buildMarathonPlan(4.5, 8);
-    expect(plan8).toHaveLength(8);
-    expect(plan8[0].days[0].kind).toBe('rest');
-    expect(plan8[7].label).toBe('Taper & Race');
+    // Week 11 (now week 2 of 6) keeps its 180 min peak long run
+    expect(plan6[1].days[6]).toEqual({ kind: 'easy', durationMin: 180 });
   });
 });
 
@@ -378,16 +358,14 @@ describe('marathon-build i18n coverage', () => {
       }
       const copy = getMarathonBuildCopy(locale);
       expect(copy.title.trim()).not.toBe('');
-      expect(copy.subtitle('6 h/week', 15)).toContain('15');
-      expect(copy.originalSubtitle('8 h/week', 15)).toContain('8 h/week');
-      expect(copy.startsScaled('4 Jan', '6 h/week')).toContain('4 Jan');
-      expect(copy.volumeNote('6 h/week')).toContain('6 h/week');
-      expect(copy.viewingOriginalNotice('8 h/week', '6 h/week')).toContain(
-        '8 h/week',
-      );
-      expect(copy.viewOriginalPlan('8 h/week')).toContain('8 h/week');
-      expect(copy.backToScaledPlan('6 h/week')).toContain('6 h/week');
-      expect(copy.shortenedBanner(6, '6 h/week')).toContain('6');
+      expect(copy.subtitle('8 h/week', 15)).toContain('15');
+      expect(copy.subtitle('8 h/week', 15)).toContain('8 h/week');
+      expect(copy.startsOn('4 Jan')).toContain('4 Jan');
+      expect(copy.lowVolumeNote('8 h/week', '6 h/week')).toContain('8 h/week');
+      expect(copy.lowVolumeNote('8 h/week', '6 h/week')).toContain('6 h/week');
+      expect(copy.longRunScalingNote(165)).toContain('165');
+      expect(copy.longRunScalingNote(180)).toContain('180');
+      expect(copy.shortenedBanner(6, '8 h/week')).toContain('6');
       expect(copy.weekHoursPill(6.0).trim()).not.toBe('');
 
       if (w13Sun.kind === 'marathon_specific') {
@@ -416,17 +394,17 @@ describe('stable build history', () => {
       getCurrentBuildWeek(race, weeks, parseIsoDate('2027-04-04')!),
     ).toBeNull();
   });
-  it.each(PLAN_HOURS)(
-    'preserves the tail of every %s h plan for each shorter lead time',
-    (tier) => {
-      const weeks = buildMarathonPlan(tier);
+  it('preserves the tail of the plan for each shorter lead time', () => {
+    for (const marathonPaceSecondsPerKm of [undefined, 235, 320]) {
+      const options = { marathonPaceSecondsPerKm };
+      const weeks = buildMarathonPlan(undefined, options);
       for (let n = 1; n < 15; n++) {
-        expect(buildMarathonPlan(tier, n)).toEqual(
+        expect(buildMarathonPlan(n, options)).toEqual(
           weeks.slice(-n).map((w, i) => ({ ...w, weekNumber: i + 1 })),
         );
       }
-    },
-  );
+    }
+  });
   it('includes the actual duration of MP work when slower than the template', () => {
     const day = MARATHON_BUILD[13].days[6];
     if (day.kind !== 'marathon_specific') throw Error('Expected MP workout');
@@ -436,8 +414,8 @@ describe('stable build history', () => {
 
 describe('buildMarathonPlan with custom ScheduleOptions', () => {
   it('preserves verbatim 8h book plan when default schedule options are passed', () => {
-    const baseline = buildMarathonPlan(8);
-    const explicitDefault = buildMarathonPlan(8, undefined, {
+    const baseline = buildMarathonPlan();
+    const explicitDefault = buildMarathonPlan(undefined, {
       runDays: 7,
       longRunDay: 'sunday',
       dayOrder: [0, 1, 2, 3, 4, 5, 6],
@@ -446,70 +424,64 @@ describe('buildMarathonPlan with custom ScheduleOptions', () => {
     expect(explicitDefault).toEqual(MARATHON_BUILD);
   });
 
-  it.each(PLAN_HOURS)(
-    'adapts runDays (4, 5, 6, 7) across all 15 weeks while keeping quality and races intact (%s h/week)',
-    (tier) => {
-      for (const runDays of [4, 5, 6, 7] as const) {
-        const weeks = buildMarathonPlan(tier, undefined, { runDays });
-        expect(weeks).toHaveLength(15);
+  it('adapts runDays (4, 5, 6, 7) across all 15 weeks by dropping weekday easy runs while preserving full long runs and quality sessions', () => {
+    for (const runDays of [4, 5, 6, 7] as const) {
+      const weeks = buildMarathonPlan(undefined, {
+        runDays,
+        marathonPaceSecondsPerKm: 320,
+      });
+      expect(weeks).toHaveLength(15);
 
-        for (let w = 0; w < 15; w++) {
-          const week = weeks[w];
-          const activeDays = week.days.filter((d) => d.kind !== 'rest').length;
-          expect(activeDays).toBe(runDays);
+      for (let w = 0; w < 15; w++) {
+        const week = weeks[w];
+        const activeDays = week.days.filter((d) => d.kind !== 'rest').length;
+        expect(activeDays).toBe(runDays);
 
-          // All marathon-specific and race sessions from baseline are preserved
-          const baseWeek = MARATHON_BUILD[w];
-          const baseMpCount = baseWeek.days.filter(
-            (d) => d.kind === 'marathon_specific',
-          ).length;
-          const baseRaceCount = baseWeek.days.filter(
-            (d) => d.kind === 'race',
-          ).length;
-          expect(
-            week.days.filter((d) => d.kind === 'marathon_specific').length,
-          ).toBe(baseMpCount);
-          expect(week.days.filter((d) => d.kind === 'race').length).toBe(
-            baseRaceCount,
-          );
-        }
-
-        // Week 15 Sunday is always the Marathon race
-        expect(weeks[14].days[6].kind).toBe('race');
+        // All Sub-T, marathon-specific, and race sessions from baseline are preserved
+        const baseWeek = MARATHON_BUILD[w];
+        expect(week.days.filter((d) => d.kind === 'subT').length).toBe(
+          baseWeek.days.filter((d) => d.kind === 'subT').length,
+        );
+        expect(
+          week.days.filter((d) => d.kind === 'marathon_specific').length,
+        ).toBe(
+          baseWeek.days.filter((d) => d.kind === 'marathon_specific').length,
+        );
+        expect(week.days.filter((d) => d.kind === 'race').length).toBe(
+          baseWeek.days.filter((d) => d.kind === 'race').length,
+        );
       }
-    },
-  );
 
-  it('adds a 30-minute easy run on Monday for 7-day 4.5h marathon plans', () => {
-    const weeks = buildMarathonPlan(4.5, undefined, { runDays: 7 });
-    for (const week of weeks) {
-      expect(week.days[0].kind).toBe('easy');
+      // Peak long runs stay at full 180 min even with rest days
+      expect(weeks[8].days[6]).toEqual({ kind: 'easy', durationMin: 180 });
+      expect(weeks[10].days[6]).toEqual({ kind: 'easy', durationMin: 180 });
+
+      // Week 15 Sunday is always the Marathon race
+      expect(weeks[14].days[6].kind).toBe('race');
     }
-    // Week 15 taper Monday has no budget adjustment (has race), so Monday is exactly 30 min
-    expect(weeks[14].days[0]).toEqual({ kind: 'easy', durationMin: 30 });
   });
 
   it('places long runs on Saturday for non-race weeks while pinning tune-up and marathon race days', () => {
-    const weeks = buildMarathonPlan(6, undefined, {
+    const weeks = buildMarathonPlan(undefined, {
       runDays: 5,
       longRunDay: 'saturday',
+      marathonPaceSecondsPerKm: 320,
     });
 
-    // Weeks 1-4: Saturday (5) is the long run, Sunday (6) is subT
+    // Weeks 1-4: Saturday (5) is the pace-scaled long run, Sunday (6) is subT
+    const expected = [110, 120, 135, 145];
     for (const idx of [0, 1, 2, 3]) {
-      expect(weeks[idx].days[5].kind).toBe('easy');
+      expect(weeks[idx].days[5]).toEqual({
+        kind: 'easy',
+        durationMin: expected[idx],
+      });
       expect(weeks[idx].days[6].kind).toBe('subT');
-      // Long run stays <= 35% of weekly total
-      const total = getWeekDurationMin(weeks[idx]);
-      const longMin =
-        weeks[idx].days[5].kind === 'easy' ? weeks[idx].days[5].durationMin : 0;
-      expect(longMin / total).toBeLessThanOrEqual(0.36);
     }
 
     // Weeks 5 & 6: Parkrun stays pinned on Saturday (5), long run stays on Sunday (6)
     for (const idx of [4, 5]) {
       expect(weeks[idx].days[5].kind).toBe('race');
-      expect(weeks[idx].days[6].kind).toBe('easy');
+      expect(weeks[idx].days[6]).toEqual({ kind: 'easy', durationMin: 155 });
     }
 
     // Weeks 10, 12, 15: 10K, Half, and Marathon races stay pinned on Sunday (6)
@@ -521,7 +493,7 @@ describe('buildMarathonPlan with custom ScheduleOptions', () => {
   it('applies custom dayOrder to non-race days while keeping all race days pinned', () => {
     // Swap Tue (1) <-> Wed (2) and attempt to swap Mon (0) <-> Sun (6)
     const dayOrder = [6, 2, 1, 3, 4, 5, 0];
-    const weeks = buildMarathonPlan(6, undefined, { dayOrder });
+    const weeks = buildMarathonPlan(undefined, { dayOrder });
 
     // Week 15 Marathon stays pinned on Sunday (6)
     expect(weeks[14].days[6].kind).toBe('race');
@@ -540,13 +512,13 @@ describe('buildMarathonPlan with custom ScheduleOptions', () => {
   });
 
   it('detects adjacent quality sessions via findAdjacentMarathonQualityDays', () => {
-    const defaultWeeks = buildMarathonPlan(6);
+    const defaultWeeks = buildMarathonPlan();
     for (const w of defaultWeeks) {
       expect(findAdjacentMarathonQualityDays(w.days)).toEqual([]);
     }
 
     // Swap Tue (1) and Wed (2) so Wed (2) and Thu (3) are both Sub-T
-    const swappedWeeks = buildMarathonPlan(6, undefined, {
+    const swappedWeeks = buildMarathonPlan(undefined, {
       dayOrder: [0, 2, 1, 3, 4, 5, 6],
     });
     expect(

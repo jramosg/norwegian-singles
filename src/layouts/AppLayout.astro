@@ -2,6 +2,7 @@
 import Layout from './Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import PostActionSupportPrompt from '../components/PostActionSupportPrompt.astro';
 import type { Locale } from '../types';
 
 interface Props {
@@ -26,6 +27,7 @@ const { title, description, locale = 'es', structuredData } = Astro.props;
       <slot />
     </main>
     <Footer locale={locale} />
+    <PostActionSupportPrompt locale={locale} />
   </div>
 </Layout>
 
