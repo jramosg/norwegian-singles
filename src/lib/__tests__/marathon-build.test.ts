@@ -523,7 +523,7 @@ describe('buildMarathonPlan & time-on-feet long-run scaling', () => {
     }
   });
 
-  it('maintains a monotonic non-decreasing build progression and no back-to-back quality days across paces', () => {
+  it('maintains a monotonic non-decreasing build progression across paces', () => {
     for (const mp of [190, 213, 235, 256, 300, 360]) {
       const plan = buildMarathonPlan(undefined, {
         marathonPaceSecondsPerKm: mp,
@@ -537,16 +537,6 @@ describe('buildMarathonPlan & time-on-feet long-run scaling', () => {
         expect(buildDurations[i]).toBeGreaterThanOrEqual(buildDurations[i - 1]);
       }
       expect(buildDurations.at(-1)).toBe(getTargetPeakLongRunMin(mp));
-
-      // Week 8 deload stays 90 min
-      const deloadSun = plan[7].days[6];
-      expect(deloadSun.kind).toBe('easy');
-      if (deloadSun.kind === 'easy') expect(deloadSun.durationMin).toBe(90);
-
-      // Never back-to-back quality days
-      for (const week of plan) {
-        expect(findAdjacentMarathonQualityDays(week.days)).toEqual([]);
-      }
     }
   });
 

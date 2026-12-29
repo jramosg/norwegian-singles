@@ -188,6 +188,20 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
   },
 };
 
+/**
+ * Preserve an explicit run-day preference whenever it can differ from the
+ * 7-day marathon build default (e.g. choosing 6 days on a 4.5 h/week plan),
+ * while keeping unset preferences unset.
+ */
+export function normalizeRunDaysPreference(
+  runDays: RunDays | undefined,
+  defaultRunDays: RunDays,
+): RunDays | undefined {
+  if (!runDays) return undefined;
+  if (runDays === defaultRunDays && defaultRunDays === 7) return undefined;
+  return runDays;
+}
+
 interface ScheduleSnapshot {
   runDays?: RunDays;
   longRunDay?: LongRunDay;
@@ -788,10 +802,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ]);
     }
 
-    const normalizedRunDays =
-      next.runDays && next.runDays !== defaultRunDays
-        ? next.runDays
-        : undefined;
+    const normalizedRunDays = normalizeRunDaysPreference(
+      next.runDays,
+      defaultRunDays,
+    );
     const normalizedLongRun =
       next.longRunDay === 'saturday' ? 'saturday' : undefined;
     const normalizedWeekStart =
@@ -1124,7 +1138,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const displayDayIndices = getDisplayDayIndices(activeWeekStart);
   const adjacentSubTPairs = findAdjacentSubTDays(weekly.days);
   const isDefaultSchedule =
-    activeRunDays === defaultRunDays &&
+    normalizeRunDaysPreference(input.runDays, defaultRunDays) === undefined &&
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
     activeSubTMode === 'time' &&
@@ -1154,7 +1168,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         if (order[i] >= 5) order[i] = 11 - order[i];
     }
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: day,
       weekStart: activeWeekStart,
       dayOrder: order,
@@ -1165,7 +1179,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handleWeekStartChange = (ws: WeekStart) => {
     if (ws === activeWeekStart) return;
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: activeLongRunDay,
       weekStart: ws,
       dayOrder: activeDayOrder,
@@ -1176,7 +1190,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handleSubTModeChange = (mode: SubTMode) => {
     if (mode === activeSubTMode) return;
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: activeDayOrder,
@@ -1194,7 +1208,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     nextOrder[dayA] = nextOrder[dayB];
     nextOrder[dayB] = tmp;
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: nextOrder,
