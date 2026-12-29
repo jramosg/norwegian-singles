@@ -618,7 +618,10 @@ export default function TrainingForm({
         return;
       }
       // Encode the input in the URL so the plan is shareable / bookmarkable.
-      window.location.href = `/${locale}/plan?${encodePlanInput(input)}`;
+      const view = input.marathonDate
+        ? { tab: 'marathon' as const }
+        : undefined;
+      window.location.href = `/${locale}/plan?${encodePlanInput(input, view)}`;
     } catch (err) {
       const code =
         err instanceof PlanValidationError
