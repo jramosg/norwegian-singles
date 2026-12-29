@@ -4,6 +4,9 @@ import {
   PlanValidationError,
   resolve5KSeconds,
 } from '../plan-generator';
+import { getSubTPaces } from '../nsa-pace-table';
+import { calculate5KFromThresholdPace } from '../vdot';
+import { KM_PER_MILE } from '../paces';
 import type { UserInput } from '../../types';
 
 describe('createPlan', () => {
@@ -305,6 +308,80 @@ describe('resolve5KSeconds validation and error codes', () => {
         unit: 'km',
       },
       'INVALID_RACE_DISTANCE',
+    );
+  });
+
+  it('creates a plan from threshold pace in km matching the equivalent VDOT 5K lookup', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    const plan = createPlan(input);
+    const expected5K = calculate5KFromThresholdPace(255);
+    const expectedSubT = getSubTPaces(expected5K);
+
+    expect(plan.paces.fiveKSeconds).toBe(expected5K);
+    expect(plan.paces.rep3min).toBe(expectedSubT.rep3min);
+    expect(plan.paces.rep6min).toBe(expectedSubT.rep6min);
+    expect(plan.paces.rep10min).toBe(expectedSubT.rep10min);
+    expect(plan.paces.easy).toBe(expectedSubT.easy);
+    expect(plan.paces.marathonPace).toBe(expectedSubT.marathonPace);
+  });
+
+  it('creates a plan from threshold pace in miles and resolves without explicit inputMode', () => {
+    const paceSecPerMi = 6 * 60 + 50; // 6:50/mi ≈ 4:15/km
+    const plan = createPlan({
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+      weeklyHours: 6,
+      unit: 'mile',
+    });
+    const expected5K = calculate5KFromThresholdPace(paceSecPerMi / KM_PER_MILE);
+    expect(plan.paces.fiveKSeconds).toBe(expected5K);
+    expect(plan.paces.easy).toBeGreaterThan(plan.paces.rep10min);
+  });
+
+  it('throws typed codes for missing, malformed, and out-of-range threshold paces', () => {
+    expectErrorCode(
+      {
+        inputMode: 'threshold',
+        thresholdPace: '',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      'MISSING_THRESHOLD_PACE',
+    );
+    expectErrorCode(
+      {
+        inputMode: 'threshold',
+        thresholdPace: '1:04:15',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      'INVALID_THRESHOLD_PACE',
+    );
+    expectErrorCode(
+      {
+        inputMode: 'threshold',
+        thresholdPace: '1:30',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      'THRESHOLD_PACE_OUT_OF_RANGE',
+    );
+    expectErrorCode(
+      {
+        inputMode: 'threshold',
+        thresholdPace: '16:00',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 6,
+        unit: 'km',
+      },
+      'THRESHOLD_PACE_OUT_OF_RANGE',
     );
   });
 });

@@ -41,7 +41,20 @@ import {
   type MarathonBuildDay,
 } from './marathon-build';
 
-export type ExportFormat = 'ics' | 'intervals_icu' | 'zwo' | 'csv';
+import { generateFitWorkout } from './fit-workout';
+import { createZipArchive, type ZipEntry } from './zip-writer';
+
+export { generateFitWorkout } from './fit-workout';
+
+export type ExportFormat =
+  | 'ics'
+  | 'intervals_icu'
+  | 'intervals_icu_all'
+  | 'zwo'
+  | 'zwo_zip'
+  | 'fit'
+  | 'fit_zip'
+  | 'csv';
 export type ExportScope =
   '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
 
@@ -290,8 +303,13 @@ export function buildSubTStructuredWorkout(
   const repPace = paces[session.paceColumn];
   const repPaceRange = ranges[session.paceColumn];
   const easyPaceRange = ranges.easy;
-  const repDurationSec = session.repDurationMin * 60;
-  const workSec = session.reps * repDurationSec;
+  const isDistance =
+    session.repDistanceM !== undefined && session.repDistanceM > 0;
+  const repDistanceM = isDistance ? session.repDistanceM : undefined;
+  const repDurationSec = isDistance ? undefined : session.repDurationMin * 60;
+  const workSec = isDistance
+    ? ((session.reps * repDistanceM!) / 1000) * repPace
+    : session.reps * repDurationSec!;
   const totalRecoverySec =
     Math.max(0, session.reps - 1) * session.recoverySeconds;
   const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
@@ -315,14 +333,18 @@ export function buildSubTStructuredWorkout(
           : session.intensityNote
       }`
     : '';
+  const title = isDistance
+    ? `${session.reps} × ${formatDistanceForUnit(repDistanceM!, unit)}`
+    : `${session.reps} × ${session.repDurationMin} min`;
 
   return {
-    title: `${session.reps} × ${session.repDurationMin} min`,
+    title,
     notes: `${paceStr} · ${totalStr} · ${recStr} rec${noteExtra}`,
     warmupSec,
     cooldownSec,
     reps: session.reps,
-    repDurationSec,
+    ...(repDurationSec !== undefined ? { repDurationSec } : {}),
+    ...(repDistanceM !== undefined ? { repDistanceM } : {}),
     repPaceSecPerKm: repPace,
     repPaceRange,
     recoverySec: session.recoverySeconds,
@@ -336,6 +358,7 @@ export function buildSubTStructuredWorkout(
       cooldownSec,
       reps: session.reps,
       repDurationSec,
+      repDistanceM,
       repPaceSecPerKm: repPace,
       recoverySec: session.recoverySeconds,
       easyPaceSecPerKm: paces.easy,
@@ -888,7 +911,6 @@ export function buildMarathonSchedule(
   paces: TrainingPaces,
   options: {
     marathonDate: string;
-    weeklyHours?: number;
     marathonWeeks?: number;
     scheduleOptions?: ScheduleOptions;
     unit: Unit;
@@ -896,11 +918,10 @@ export function buildMarathonSchedule(
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
-  const weeks = buildMarathonPlan(
-    options.weeklyHours ?? 8,
-    options.marathonWeeks,
-    options.scheduleOptions,
-  );
+  const weeks = buildMarathonPlan(options.marathonWeeks, {
+    ...options.scheduleOptions,
+    marathonPaceSecondsPerKm: paces.marathonPace,
+  });
   const buildStartDate = getBuildStartDate(options.marathonDate, weeks.length);
   const defaultStart = buildStartDate
     ? formatIsoDate(buildStartDate)
@@ -1079,6 +1100,61 @@ export function generateIntervalsIcuSchedule(
   }
 
   return blocks.join('\n\n---\n\n');
+}
+
+export interface IntervalsIcuEventPayload {
+  category: 'WORKOUT';
+  start_date_local: string;
+  type: 'Run';
+  name: string;
+  description: string;
+  external_id: string;
+}
+
+/**
+ * Serialize structured ScheduledSession workouts into Intervals.icu bulk
+ * WORKOUT event payloads with scope-independent deterministic external_id
+ * values so overlapping re-syncs update existing workouts without duplicates.
+ */
+export function buildIntervalsIcuEvents(
+  sessions: ScheduledSession[],
+  options: {
+    unit: Unit;
+  },
+): IntervalsIcuEventPayload[] {
+  const { unit } = options;
+  const dateSlotCounts = new Map<string, number>();
+  const usedIds = new Set<string>();
+  const events: IntervalsIcuEventPayload[] = [];
+
+  for (const session of sessions) {
+    if (!session.workout) continue;
+
+    const slotIdx = dateSlotCounts.get(session.date) ?? 0;
+    dateSlotCounts.set(session.date, slotIdx + 1);
+
+    const slotTag = session.slot ? session.slot.toLowerCase() : String(slotIdx);
+    let externalId = `nsm-${session.date}-${slotTag}`;
+    if (usedIds.has(externalId)) {
+      let suffix = 2;
+      while (usedIds.has(`${externalId}-${suffix}`)) {
+        suffix++;
+      }
+      externalId = `${externalId}-${suffix}`;
+    }
+    usedIds.add(externalId);
+
+    events.push({
+      category: 'WORKOUT',
+      start_date_local: `${session.date}T00:00:00`,
+      type: 'Run',
+      name: session.title,
+      description: generateIntervalsIcuWorkout(session.workout, unit),
+      external_id: externalId,
+    });
+  }
+
+  return events;
 }
 
 // ---------------------------------------------------------------------------
@@ -1367,17 +1443,105 @@ export function generateCsv(
 }
 
 // ---------------------------------------------------------------------------
-// Browser file download helper
+// Format 5: Deterministic filenames & ZIP bundles (.fit / .zwo)
 // ---------------------------------------------------------------------------
 
-/** Trigger a client-side file download using Blob and URL.createObjectURL. */
-export function downloadTextFile(
-  filename: string,
-  content: string,
-  mimeType: string,
-): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const blob = new Blob([content], { type: mimeType });
+/** Convert a workout title into a URL- and watch-filesystem-safe ASCII slug. */
+export function slugifyWorkoutTitle(title: string): string {
+  const slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/×/g, 'x')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/, '');
+  return slug || 'workout';
+}
+
+/**
+ * Build a deterministic workout filename: YYYY-MM-DD[-AM|-PM]-<slug>.<ext>
+ */
+export function buildWorkoutEntryFilename(
+  session: Pick<ScheduledSession, 'date' | 'slot' | 'title'>,
+  ext: 'fit' | 'zwo',
+): string {
+  const parts = [session.date];
+  if (session.slot) {
+    parts.push(session.slot);
+  }
+  parts.push(slugifyWorkoutTitle(session.title));
+  return `${parts.join('-')}.${ext}`;
+}
+
+function buildUniqueEntryFilename(
+  session: Pick<ScheduledSession, 'date' | 'slot' | 'title'>,
+  ext: 'fit' | 'zwo',
+  usedNames: Set<string>,
+): string {
+  const baseName = buildWorkoutEntryFilename(session, ext);
+  if (!usedNames.has(baseName)) {
+    usedNames.add(baseName);
+    return baseName;
+  }
+  const stem = baseName.slice(0, -(ext.length + 1));
+  let counter = 2;
+  let candidate = `${stem}-${counter}.${ext}`;
+  while (usedNames.has(candidate)) {
+    counter++;
+    candidate = `${stem}-${counter}.${ext}`;
+  }
+  usedNames.add(candidate);
+  return candidate;
+}
+
+/**
+ * Build an uncompressed ZIP archive containing one .fit file per structured
+ * workout in the schedule.
+ */
+export function generateFitZip(
+  sessions: ScheduledSession[],
+  timestamp?: Date,
+): Uint8Array {
+  const usedNames = new Set<string>();
+  const entries: ZipEntry[] = [];
+  for (const session of sessions) {
+    if (!session.workout) continue;
+    entries.push({
+      name: buildUniqueEntryFilename(session, 'fit', usedNames),
+      data: generateFitWorkout(session.workout, { timestamp }),
+    });
+  }
+  return createZipArchive(entries, timestamp);
+}
+
+/**
+ * Build an uncompressed ZIP archive containing one .zwo file per structured
+ * workout in the schedule.
+ */
+export function generateZwoZip(
+  sessions: ScheduledSession[],
+  unit: Unit,
+  timestamp?: Date,
+): Uint8Array {
+  const usedNames = new Set<string>();
+  const entries: ZipEntry[] = [];
+  for (const session of sessions) {
+    if (!session.workout) continue;
+    entries.push({
+      name: buildUniqueEntryFilename(session, 'zwo', usedNames),
+      data: generateZwo(session.workout, unit),
+    });
+  }
+  return createZipArchive(entries, timestamp);
+}
+
+// ---------------------------------------------------------------------------
+// Browser file download helpers
+// ---------------------------------------------------------------------------
+
+function triggerBlobDownload(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1387,4 +1551,26 @@ export function downloadTextFile(
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Trigger a client-side text file download using Blob and URL.createObjectURL. */
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mimeType: string,
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  triggerBlobDownload(filename, new Blob([content], { type: mimeType }));
+}
+
+/** Trigger a client-side binary file download using Blob and URL.createObjectURL. */
+export function downloadBinaryFile(
+  filename: string,
+  data: Uint8Array,
+  mimeType: string,
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  triggerBlobDownload(filename, new Blob([copy], { type: mimeType }));
 }

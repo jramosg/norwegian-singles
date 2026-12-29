@@ -14,6 +14,9 @@ export type PlanValidationErrorCode =
   | 'INVALID_RACE_TIME'
   | 'RACE_PACE_OUT_OF_RANGE'
   | 'INVALID_RACE_DISTANCE'
+  | 'MISSING_THRESHOLD_PACE'
+  | 'INVALID_THRESHOLD_PACE'
+  | 'THRESHOLD_PACE_OUT_OF_RANGE'
   | 'INVALID_WEEKLY_HOURS'
   | 'PAST_MARATHON_DATE';
 
@@ -25,6 +28,39 @@ export class PlanValidationError extends Error {
     this.name = 'PlanValidationError';
     this.code = code;
   }
+}
+
+/**
+ * Parse a threshold pace string ("mm:ss") into total seconds per unit.
+ * Returns null if the format is invalid or non-positive.
+ */
+export function parseThresholdPace(paceStr: string): number | null {
+  const trimmed = paceStr.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split(':');
+  if (parts.length !== 2 || parts.some((part) => !/^\d+$/.test(part))) {
+    return null;
+  }
+
+  const mins = Number(parts[0]);
+  const secs = Number(parts[1]);
+  if (secs >= 60 || secs < 0 || mins < 0) return null;
+
+  const total = mins * 60 + secs;
+  return total > 0 ? total : null;
+}
+
+/**
+ * Returns true when a threshold pace (in seconds per km) falls within
+ * physiological running speed bounds consistent with MIN_RACE_SPEED_MPS and MAX_RACE_SPEED_MPS.
+ */
+export function isValidThresholdPace(secondsPerKm: number): boolean {
+  if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0) {
+    return false;
+  }
+  const speed = 1000 / secondsPerKm;
+  return speed >= MIN_RACE_SPEED_MPS && speed <= MAX_RACE_SPEED_MPS;
 }
 
 /**

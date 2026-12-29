@@ -217,6 +217,55 @@ export function getTrainingPacesFromVDOT(vdot: number): VDOTTrainingPaces {
 }
 
 /**
+ * Invert getTrainingPacesFromVDOT().threshold from a threshold pace (seconds per km)
+ * to an equivalent VDOT, accounting for the SLOW_VDOT_LIMIT (< 39) adjustment branch.
+ */
+export function calculateVDOTFromThresholdPace(
+  thresholdPaceSecondsPerKm: number,
+): number {
+  if (
+    !Number.isFinite(thresholdPaceSecondsPerKm) ||
+    thresholdPaceSecondsPerKm <= 0
+  ) {
+    return Number.NaN;
+  }
+
+  // velocity (m/min) = 1000 / (thresholdPaceSecondsPerKm / 60)
+  const velocity = 60000 / thresholdPaceSecondsPerKm;
+  // Solve 29.54 + 5.000663 * vo2 - 0.007546 * vo2^2 = velocity
+  const a = 0.007546;
+  const b = 5.000663;
+  const c = velocity - 29.54;
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return Number.NaN;
+
+  const vo2 = (b - Math.sqrt(discriminant)) / (2 * a);
+  if (!Number.isFinite(vo2) || vo2 <= 0) return Number.NaN;
+
+  const thresholdVdot = vo2 / 0.88;
+  // For vdot < SLOW_VDOT_LIMIT (39):
+  // thresholdVdot = (slowRunnerVdot(vdot) + vdot) / 2 = (5/6) * vdot + 6.5
+  const rawVdot =
+    thresholdVdot < SLOW_VDOT_LIMIT
+      ? (thresholdVdot - 6.5) * 1.2
+      : thresholdVdot;
+
+  if (!Number.isFinite(rawVdot) || rawVdot <= 0) return Number.NaN;
+  return Math.round(rawVdot * 10) / 10;
+}
+
+/**
+ * Derive an equivalent 5K race time in seconds from a threshold pace (seconds per km).
+ */
+export function calculate5KFromThresholdPace(
+  thresholdPaceSecondsPerKm: number,
+): number {
+  const vdot = calculateVDOTFromThresholdPace(thresholdPaceSecondsPerKm);
+  if (!Number.isFinite(vdot) || vdot <= 0) return Number.NaN;
+  return calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
+}
+
+/**
  * Convert between 5K and 10K times using VDOT
  */
 export function estimate5KFrom10K(time10K: string): string | null {

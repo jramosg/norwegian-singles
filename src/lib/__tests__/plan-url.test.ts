@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, encodePlanInput } from '../plan-url';
+import { decodePlanInput, decodePlanTab, encodePlanInput } from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -151,6 +151,67 @@ describe('plan-url', () => {
     );
     expect(decoded?.marathonDate).toBe('2028-02-29');
   });
+
+  it('round-trips subTMode distance via st=dist and omits default time mode', () => {
+    const distInput: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      subTMode: 'distance',
+    };
+    const encoded = encodePlanInput(distInput);
+    expect(encoded).toContain('st=dist');
+    expect(decodePlanInput(new URLSearchParams(encoded))).toEqual(distInput);
+
+    const timeEncoded = encodePlanInput({ ...distInput, subTMode: 'time' });
+    expect(timeEncoded).not.toContain('st=');
+
+    const invalidDecoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km&st=unknown'),
+    );
+    expect(invalidDecoded?.subTMode).toBeUndefined();
+  });
+
+  it('round-trips threshold pace inputs (tp and tpu) without race params', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6.5,
+      unit: 'km',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('tp=4%3A15');
+    expect(encoded).toContain('tpu=km');
+    expect(encoded).not.toContain('rt=');
+    expect(encoded).not.toContain('d=');
+
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+  });
+
+  it('decodes threshold pace URLs with mile unit and when optional tpu is omitted', () => {
+    const miInput: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+      weeklyHours: 7,
+      unit: 'mile',
+    };
+    expect(
+      decodePlanInput(new URLSearchParams(encodePlanInput(miInput))),
+    ).toEqual(miInput);
+
+    const noTpu = decodePlanInput(new URLSearchParams('tp=4%3A15&h=6&u=km'));
+    expect(noTpu).toMatchObject({
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+    expect(noTpu?.thresholdPaceUnit).toBeUndefined();
+  });
 });
 it('preserves the original build length across shared links, ignoring invalid lengths', () => {
   const params = new URLSearchParams(
@@ -170,4 +231,63 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.delete('m');
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+});
+
+describe('plan-url view state (tab & marathon original)', () => {
+  const marathonInput: UserInput = {
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+    marathonDate: '2027-04-18',
+  };
+
+  it('encodes non-default tabs and omits the default week tab', () => {
+    expect(encodePlanInput(marathonInput, { tab: 'week' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'taper' })).toContain(
+      'tab=taper',
+    );
+    expect(encodePlanInput(marathonInput, { tab: 'marathon' })).toContain(
+      'tab=marathon',
+    );
+  });
+
+  it('omits tab=marathon when no valid marathon date is present', () => {
+    const noMarathon: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    };
+    expect(encodePlanInput(noMarathon, { tab: 'marathon' })).not.toContain(
+      'tab=',
+    );
+    expect(encodePlanInput(noMarathon, { tab: 'paces' })).toContain(
+      'tab=paces',
+    );
+  });
+
+  it('decodes tab safely with fallbacks', () => {
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), true)).toBe(
+      'marathon',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=marathon'), false)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=paces'), false)).toBe(
+      'paces',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=taper'), false)).toBe(
+      'taper',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=invalid'), true)).toBe(
+      'week',
+    );
+    expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
+  });
 });

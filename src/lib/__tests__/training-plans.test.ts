@@ -5,17 +5,21 @@ import {
   getNextPlan,
   PLAN_HOURS,
   DAYS_OF_WEEK,
+  SUB_T_REP_DISTANCES_M,
+  applySubTModeToWeeklyPlan,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
   getDefaultRunDays,
   getDisplayDayIndices,
   getSubTVolumeRatio,
+  getSubTWorkMinutes,
   getSessionMinutes,
   hasAdjacentSubT,
   isDefaultDayOrder,
   isValidDayOrder,
 } from '../training-plans';
 import type { SubTSession } from '../training-plans';
+import { getSubTPaces } from '../nsa-pace-table';
 
 describe('WEEKLY_PLANS structure', () => {
   it('every plan has exactly 7 days', () => {
@@ -271,4 +275,95 @@ it('reports actual training volume after changing running frequency', () => {
       expect(getDefaultRunDays(adapted)).toBe(runDays);
     }
   }
+});
+
+describe('applySubTModeToWeeklyPlan', () => {
+  it('returns the base plan unchanged in time mode', () => {
+    const base = WEEKLY_PLANS[6];
+    const paces = { fiveKSeconds: 1200, ...getSubTPaces(1200) };
+    expect(applySubTModeToWeeklyPlan(base, paces, 'time')).toBe(base);
+    expect(applySubTModeToWeeklyPlan(base, paces)).toBe(base);
+  });
+
+  it('maps Sub-T sessions to standard 1000m / 2000m / 3000m repeats and scales reps to pace', () => {
+    const paces1940 = { fiveKSeconds: 1180, ...getSubTPaces(1180) }; // rep3min = 250 s/km (4:10/km)
+    const base = WEEKLY_PLANS[6.5]; // Saturday is 10x3' (30 min work)
+    const distPlan = applySubTModeToWeeklyPlan(base, paces1940, 'distance');
+
+    const tue = distPlan.days[1] as SubTSession;
+    const thu = distPlan.days[3] as SubTSession;
+    const sat = distPlan.days[5] as SubTSession;
+
+    expect(tue.repDistanceM).toBe(SUB_T_REP_DISTANCES_M.rep10min);
+    expect(thu.repDistanceM).toBe(SUB_T_REP_DISTANCES_M.rep6min);
+    expect(sat.repDistanceM).toBe(SUB_T_REP_DISTANCES_M.rep3min);
+
+    // At 4:10/km (250 s/km), 10x1km would be 41.7 min; pace-scaled reps stay near ~30 min work (7-8x1km)
+    expect(sat.reps).toBeLessThan(10);
+    expect(sat.reps).toBeGreaterThanOrEqual(6);
+    const satWorkMin = getSubTWorkMinutes(sat, paces1940);
+    expect(satWorkMin).toBeGreaterThanOrEqual(25);
+    expect(satWorkMin).toBeLessThanOrEqual(35);
+
+    // Idempotent when called again on an already-converted plan
+    expect(applySubTModeToWeeklyPlan(distPlan, paces1940, 'distance')).toBe(
+      distPlan,
+    );
+  });
+
+  it('preserves recovery ranges, gateway intensity notes, and non-Sub-T sessions', () => {
+    const paces = { fiveKSeconds: 1200, ...getSubTPaces(1200) };
+    const base = WEEKLY_PLANS[4.5];
+    const distPlan = applySubTModeToWeeklyPlan(base, paces, 'distance');
+
+    expect(distPlan.days[0]).toEqual(base.days[0]);
+    expect(distPlan.days[2]).toEqual(base.days[2]);
+    expect(distPlan.days[6]).toEqual(base.days[6]);
+
+    const tue = distPlan.days[1] as SubTSession;
+    const baseTue = base.days[1] as SubTSession;
+    expect(tue.recoverySeconds).toBe(baseTue.recoverySeconds);
+    expect(tue.recoverySecondsMax).toBe(baseTue.recoverySecondsMax);
+    expect(tue.intensityNote).toBe(baseTue.intensityNote);
+  });
+
+  it('keeps weekly Sub-T quality share inside 20%–25% across all hours tiers and paces (15:00–30:00 5K)', () => {
+    for (const hours of PLAN_HOURS) {
+      const base = WEEKLY_PLANS[hours];
+      for (let fiveK = 900; fiveK <= 1800; fiveK += 60) {
+        const paces = { fiveKSeconds: fiveK, ...getSubTPaces(fiveK) };
+        const distPlan = applySubTModeToWeeklyPlan(base, paces, 'distance');
+        const ratioPct = getSubTVolumeRatio(distPlan.days, paces) * 100;
+        expect(
+          ratioPct,
+          `base ${hours}h 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+        ).toBeGreaterThanOrEqual(20);
+        expect(
+          ratioPct,
+          `base ${hours}h 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+        ).toBeLessThanOrEqual(25);
+      }
+
+      for (const runDays of [4, 5, 6, 7] as const) {
+        const adapted = buildAdaptedWeeklyPlan(hours, { runDays });
+        for (let fiveK = 900; fiveK <= 1800; fiveK += 60) {
+          const paces = { fiveKSeconds: fiveK, ...getSubTPaces(fiveK) };
+          const distPlan = applySubTModeToWeeklyPlan(
+            adapted,
+            paces,
+            'distance',
+          );
+          const ratioPct = getSubTVolumeRatio(distPlan.days, paces) * 100;
+          expect(
+            ratioPct,
+            `${hours}h ${runDays}d 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+          ).toBeGreaterThanOrEqual(19.5);
+          expect(
+            ratioPct,
+            `${hours}h ${runDays}d 5K=${fiveK}s ratio=${ratioPct.toFixed(2)}%`,
+          ).toBeLessThanOrEqual(25.5);
+        }
+      }
+    }
+  });
 });

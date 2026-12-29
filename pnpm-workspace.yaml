@@ -1,3 +1,6 @@
 # Install scripts pnpm may run (pnpm 10+ blocks them unless listed).
 allowBuilds:
   esbuild: true
+
+overrides:
+  'domutils@<=4.0.2': '>=4.1.0'

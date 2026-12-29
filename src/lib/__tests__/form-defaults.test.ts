@@ -93,6 +93,37 @@ describe('resolveInitialFormValues', () => {
       customDistanceUnit: 'km',
     });
   });
+
+  it('hydrates threshold mode inputs cleanly', () => {
+    expect(
+      resolveInitialFormValues({
+        inputMode: 'threshold',
+        thresholdPace: '4:15',
+        thresholdPaceUnit: 'km',
+        weeklyHours: 7,
+        unit: 'km',
+      }),
+    ).toMatchObject({
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHoursRaw: '7',
+      unit: 'km',
+    });
+
+    expect(
+      resolveInitialFormValues({
+        thresholdPace: '6:50',
+        weeklyHours: 6,
+        unit: 'mile',
+      }),
+    ).toMatchObject({
+      inputMode: 'threshold',
+      thresholdPace: '6:50',
+      thresholdPaceUnit: 'mile',
+      unit: 'mile',
+    });
+  });
 });
 
 describe('applyUnitToPlan', () => {

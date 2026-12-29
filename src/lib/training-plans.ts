@@ -7,9 +7,15 @@
  * The plan repeats every week — progression comes from moving to the next hours tier.
  */
 
-import type { LongRunDay, RunDays, WeekStart } from '../types';
+import type {
+  LongRunDay,
+  RunDays,
+  SubTMode,
+  TrainingPaces,
+  WeekStart,
+} from '../types';
 
-export type { LongRunDay, RunDays, WeekStart };
+export type { LongRunDay, RunDays, SubTMode, WeekStart };
 
 export type DayOfWeek =
   | 'monday'
@@ -43,6 +49,8 @@ export interface SubTSession {
   reps: number;
   /** Duration per rep in minutes */
   repDurationMin: number;
+  /** Distance per rep in meters when distance-based Sub-T mode is active */
+  repDistanceM?: number;
   /** Total session duration including warm-up and cool-down */
   totalDurationMin: number;
   /** Pace column to use from the NSA table */
@@ -532,21 +540,206 @@ export function getSessionMinutes(session: DaySession): number {
   return session.totalDurationMin;
 }
 
-/** Sub-T quality work minutes (reps × repDurationMin) for a day session. */
-export function getSubTWorkMinutes(session: DaySession): number {
+/** Standard distance repeat lengths (meters) for each Sub-T pace column. */
+export const SUB_T_REP_DISTANCES_M: Record<SubTSession['paceColumn'], number> =
+  {
+    rep3min: 1000,
+    rep6min: 2000,
+    rep10min: 3000,
+  };
+
+/** Sub-T quality work minutes for a day session (uses repDistanceM when paces are provided). */
+export function getSubTWorkMinutes(
+  session: DaySession,
+  paces?: TrainingPaces,
+): number {
   if (session.kind !== 'subT') return 0;
+  if (
+    session.repDistanceM !== undefined &&
+    session.repDistanceM > 0 &&
+    paces &&
+    paces[session.paceColumn] > 0
+  ) {
+    return (
+      ((session.reps * session.repDistanceM) / 1000) *
+      (paces[session.paceColumn] / 60)
+    );
+  }
   return session.reps * session.repDurationMin;
 }
 
 /** Ratio of Sub-T work minutes to total weekly running minutes (0–1). */
-export function getSubTVolumeRatio(days: readonly DaySession[]): number {
+export function getSubTVolumeRatio(
+  days: readonly DaySession[],
+  paces?: TrainingPaces,
+): number {
   let subTWork = 0;
   let totalMin = 0;
   for (const day of days) {
-    subTWork += getSubTWorkMinutes(day);
+    subTWork += getSubTWorkMinutes(day, paces);
     totalMin += getSessionMinutes(day);
   }
   return totalMin > 0 ? subTWork / totalMin : 0;
+}
+
+interface DistanceSessionCandidate {
+  reps: number;
+  repDistanceM: number;
+  workMin: number;
+  totalDurationMin: number;
+  deviationMin: number;
+}
+
+function compareCandidateScores(
+  a: readonly number[],
+  b: readonly number[],
+): number {
+  for (let i = 0; i < a.length; i++) {
+    if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] - b[i];
+  }
+  return 0;
+}
+
+/**
+ * Convert weekly Sub-T sessions between time-based intervals and standard
+ * pace-scaled distance repeats (1000m / 2000m / 3000m) while keeping weekly
+ * Sub-T quality share inside (or closest to) the 20%–25% NSM target.
+ */
+export function applySubTModeToWeeklyPlan(
+  plan: WeeklyPlan,
+  paces: TrainingPaces,
+  subTMode: SubTMode = 'time',
+): WeeklyPlan {
+  if (subTMode !== 'distance') return plan;
+
+  const subTIndices: number[] = [];
+  let nonSubTMinutes = 0;
+  plan.days.forEach((day, idx) => {
+    if (day.kind === 'subT') subTIndices.push(idx);
+    else nonSubTMinutes += getSessionMinutes(day);
+  });
+
+  if (subTIndices.length === 0) return plan;
+
+  // Idempotent guard: if sessions are already converted to distance mode, return as-is.
+  if (
+    subTIndices.every((idx) => {
+      const s = plan.days[idx] as SubTSession;
+      return s.repDistanceM !== undefined && s.repDistanceM > 0;
+    })
+  ) {
+    return plan;
+  }
+
+  const baseRatio = getSubTVolumeRatio(plan.days);
+  const candidatesPerSession: DistanceSessionCandidate[][] = subTIndices.map(
+    (idx) => {
+      const session = plan.days[idx] as SubTSession;
+      const repDistanceM = SUB_T_REP_DISTANCES_M[session.paceColumn];
+      const repPaceSecPerKm = paces[session.paceColumn];
+      const targetWorkMin = session.reps * session.repDurationMin;
+      const baseRecoveryMin =
+        Math.max(0, session.reps - 1) * (session.recoverySeconds / 60);
+      const wuCdMin = Math.max(
+        0,
+        session.totalDurationMin - targetWorkMin - baseRecoveryMin,
+      );
+      const repDurationMin =
+        repPaceSecPerKm > 0
+          ? (repDistanceM / 1000) * (repPaceSecPerKm / 60)
+          : session.repDurationMin;
+      const rawReps =
+        repDurationMin > 0 ? targetWorkMin / repDurationMin : session.reps;
+
+      const repOptions = new Set<number>([
+        Math.max(1, Math.floor(rawReps)),
+        Math.max(1, Math.ceil(rawReps)),
+      ]);
+      if (Math.floor(rawReps) - 1 >= 1) {
+        repOptions.add(Math.floor(rawReps) - 1);
+      }
+
+      return [...repOptions].map((reps) => {
+        const workMin = reps * repDurationMin;
+        const recMin = Math.max(0, reps - 1) * (session.recoverySeconds / 60);
+        const totalDurationMin = Math.max(
+          Math.ceil(workMin + recMin),
+          Math.round(wuCdMin + workMin + recMin),
+        );
+        return {
+          reps,
+          repDistanceM,
+          workMin,
+          totalDurationMin,
+          deviationMin: Math.abs(workMin - targetWorkMin),
+        };
+      });
+    },
+  );
+
+  let bestChosen: DistanceSessionCandidate[] | null = null;
+  let bestScore: number[] | null = null;
+
+  const current: DistanceSessionCandidate[] = [];
+  const search = (
+    pos: number,
+    sumWorkMin: number,
+    sumSubTMinutes: number,
+    sumDeviationMin: number,
+  ) => {
+    if (pos === candidatesPerSession.length) {
+      const totalMinutes = nonSubTMinutes + sumSubTMinutes;
+      const ratio = totalMinutes > 0 ? sumWorkMin / totalMinutes : 0;
+      const inRange = ratio >= 0.2 && ratio <= 0.25 ? 0 : 1;
+      const rangeDist =
+        ratio < 0.2 ? 0.2 - ratio : ratio > 0.25 ? ratio - 0.25 : 0;
+      const baseDist = Math.abs(ratio - baseRatio);
+      const score = [inRange, rangeDist, sumDeviationMin, baseDist];
+      if (!bestScore || compareCandidateScores(score, bestScore) < 0) {
+        bestScore = score;
+        bestChosen = [...current];
+      }
+      return;
+    }
+
+    for (const candidate of candidatesPerSession[pos]) {
+      current.push(candidate);
+      search(
+        pos + 1,
+        sumWorkMin + candidate.workMin,
+        sumSubTMinutes + candidate.totalDurationMin,
+        sumDeviationMin + candidate.deviationMin,
+      );
+      current.pop();
+    }
+  };
+
+  search(0, 0, 0, 0);
+
+  if (!bestChosen) return plan;
+  const chosenBySlot = bestChosen as DistanceSessionCandidate[];
+
+  const nextDays = [...plan.days] as WeeklyPlan['days'];
+  subTIndices.forEach((dayIdx, slotIdx) => {
+    const baseSession = plan.days[dayIdx] as SubTSession;
+    const chosen = chosenBySlot[slotIdx];
+    nextDays[dayIdx] = {
+      ...baseSession,
+      reps: chosen.reps,
+      repDistanceM: chosen.repDistanceM,
+      totalDurationMin: chosen.totalDurationMin,
+    };
+  });
+
+  const totalMinutes = nextDays.reduce(
+    (sum, day) => sum + getSessionMinutes(day),
+    0,
+  );
+  return {
+    ...plan,
+    hours: totalMinutes / 60,
+    days: nextDays,
+  };
 }
 
 /**

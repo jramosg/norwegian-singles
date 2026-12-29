@@ -45,13 +45,21 @@ export function computeWeeklyVolume(
 
   for (const session of plan.days) {
     totalMinutes += getSessionMinutes(session);
-    const workMinutes = getSubTWorkMinutes(session);
-    subTMinutes += workMinutes;
 
-    if (session.kind === 'subT' && workMinutes > 0) {
+    if (session.kind === 'subT') {
       const repPace = paces[session.paceColumn];
-      if (repPace > 0) {
-        distanceKm += (workMinutes * 60) / repPace;
+      if (session.repDistanceM !== undefined && session.repDistanceM > 0) {
+        const subTDistanceKm = (session.reps * session.repDistanceM) / 1000;
+        distanceKm += subTDistanceKm;
+        if (repPace > 0) {
+          subTMinutes += (subTDistanceKm * repPace) / 60;
+        }
+      } else {
+        const workMinutes = getSubTWorkMinutes(session);
+        subTMinutes += workMinutes;
+        if (workMinutes > 0 && repPace > 0) {
+          distanceKm += (workMinutes * 60) / repPace;
+        }
       }
     }
   }
@@ -62,13 +70,13 @@ export function computeWeeklyVolume(
   }
 
   const distanceMi = distanceKm / KM_PER_MILE;
-  const subTPercent = getSubTVolumeRatio(plan.days) * 100;
+  const subTPercent = getSubTVolumeRatio(plan.days, paces) * 100;
   const easyPercent = totalMinutes > 0 ? 100 - subTPercent : 0;
 
   return {
     totalMinutes,
-    subTMinutes,
-    easyMinutes,
+    subTMinutes: Math.round(subTMinutes),
+    easyMinutes: Math.round(easyMinutes),
     subTPercent,
     easyPercent,
     distanceKm,
