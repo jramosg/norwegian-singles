@@ -111,6 +111,9 @@ export function resolvePlanUrl({
   return fallbackUrl;
 }
 
+export type NewsletterFailureCategory =
+  'rate_limit' | 'upstream_5xx' | 'network';
+
 export function bindRetestSignup(root: HTMLElement): void {
   const form = root.querySelector<HTMLFormElement>('form');
   const status = root.querySelector<HTMLElement>('.retest-status');
@@ -172,28 +175,45 @@ export function bindRetestSignup(root: HTMLElement): void {
     show(root.dataset.msgSending);
 
     let succeeded = false;
+    let failureCategory: NewsletterFailureCategory | undefined;
     try {
-      const res = await fetch(NEWSLETTER.action, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-        },
-        body,
-      });
-      if (res.type === 'opaque' || !res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const payload: unknown = await res.json();
-      if (isMailerLiteAccepted(payload)) {
-        form.reset();
-        show(root.dataset.msgSuccess);
-        succeeded = true;
-      } else if (isMailerLiteEmailError(payload)) {
-        email.setAttribute('aria-invalid', 'true');
-        show(root.dataset.msgEmail, true);
-        email.focus();
-      } else {
+      let res: Response | undefined;
+      try {
+        res = await fetch(NEWSLETTER.action, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+          },
+          body,
+        });
+      } catch {
+        failureCategory = 'network';
         show(root.dataset.msgError, true);
+      }
+
+      if (res) {
+        if (res.status === 429) {
+          failureCategory = 'rate_limit';
+          show(root.dataset.msgRateLimit || root.dataset.msgError, true);
+        } else if (res.status >= 500 && res.status < 600) {
+          failureCategory = 'upstream_5xx';
+          show(root.dataset.msgError, true);
+        } else if (res.type === 'opaque' || !res.ok) {
+          show(root.dataset.msgError, true);
+        } else {
+          const payload: unknown = await res.json();
+          if (isMailerLiteAccepted(payload)) {
+            form.reset();
+            show(root.dataset.msgSuccess);
+            succeeded = true;
+          } else if (isMailerLiteEmailError(payload)) {
+            email.setAttribute('aria-invalid', 'true');
+            show(root.dataset.msgEmail, true);
+            email.focus();
+          } else {
+            show(root.dataset.msgError, true);
+          }
+        }
       }
     } catch {
       show(root.dataset.msgError, true);
@@ -215,6 +235,20 @@ export function bindRetestSignup(root: HTMLElement): void {
         );
       } catch {
         // Ignore analytics beacon failures after a successful signup.
+      }
+    } else if (failureCategory) {
+      try {
+        const placement = root.dataset.placement ?? 'unknown';
+        sendBeaconWithFallback(
+          `/events/funnel?${new URLSearchParams({
+            event: 'newsletter_error',
+            locale: root.dataset.locale ?? 'unknown',
+            path: window.location.pathname,
+            detail: `placement=${placement},error=${failureCategory}`,
+          })}`,
+        );
+      } catch {
+        // Ignore analytics beacon failures after a failed signup.
       }
     }
   });

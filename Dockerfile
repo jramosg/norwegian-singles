@@ -23,7 +23,10 @@ COPY --from=build /app/dist /usr/share/nginx/html
 RUN mv /usr/share/nginx/html/nginx-redirects.conf /etc/nginx/redirects.conf
 COPY nginx-security-headers.conf /etc/nginx/security-headers.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-RUN nginx -t
+COPY docker/25-render-nginx-proxy-config.sh /docker-entrypoint.d/25-render-nginx-proxy-config.sh
+RUN chmod +x /docker-entrypoint.d/25-render-nginx-proxy-config.sh \
+    && cp /etc/nginx/conf.d/default.conf /etc/nginx/default.conf.template \
+    && nginx -t
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

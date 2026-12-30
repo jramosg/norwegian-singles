@@ -267,6 +267,9 @@ export function summarize(records) {
   const newsletterByPlacement = new Map();
   const newsletterProxyByStatus = new Map();
   const newsletterProxyByUpstreamStatus = new Map();
+  const newsletterClientErrorsByCategory = new Map();
+  const newsletterClientErrorsByPlacement = new Map();
+  const newsletterClientErrorsByLocale = new Map();
 
   let funnelTotal = 0;
   let shareImageTotal = 0;
@@ -278,6 +281,7 @@ export function summarize(records) {
   let newsletterProxyTotal = 0;
   let newsletterProxyRateLimited = 0;
   let newsletterProxyUpstreamErrors = 0;
+  let newsletterClientErrorTotal = 0;
   let missingOutboundPathCount = 0;
 
   const is5xxStatus = (val) =>
@@ -371,6 +375,11 @@ export function summarize(records) {
         inc(printTab, d.get('tab'));
       } else if (ev === 'language_change') {
         inc(langTo, d.get('to'));
+      } else if (ev === 'newsletter_error') {
+        newsletterClientErrorTotal += 1;
+        inc(newsletterClientErrorsByCategory, d.get('error') || 'unknown');
+        inc(newsletterClientErrorsByPlacement, d.get('placement') || 'unknown');
+        inc(newsletterClientErrorsByLocale, loc);
       } else if (ev === 'monetization_impression') {
         dayRow.impressions += 1;
         const block = d.get('block') || 'unknown';
@@ -439,6 +448,7 @@ export function summarize(records) {
     newsletterProxyTotal,
     newsletterProxyRateLimited,
     newsletterProxyUpstreamErrors,
+    newsletterClientErrorTotal,
     missingOutboundPathCount,
     events,
     byDay,
@@ -476,6 +486,9 @@ export function summarize(records) {
     newsletterByPlacement,
     newsletterProxyByStatus,
     newsletterProxyByUpstreamStatus,
+    newsletterClientErrorsByCategory,
+    newsletterClientErrorsByPlacement,
+    newsletterClientErrorsByLocale,
   };
 }
 
@@ -533,6 +546,16 @@ export function buildInsights(cur) {
     );
   }
 
+  if (cur.newsletterClientErrorTotal > 0) {
+    const breakdown = [...cur.newsletterClientErrorsByCategory.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, count]) => `\`${cat}\`: ${count}`)
+      .join(', ');
+    insights.push(
+      `Newsletter signup client reported **${cur.newsletterClientErrorTotal}** failure(s) (${breakdown}).`,
+    );
+  }
+
   if (cur.total < 50) {
     insights.push(
       `Small sample size (**${cur.total} events** in window) — treat conversion percentages as directional until volume grows.`,
@@ -577,6 +600,7 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyTotal: cur.newsletterProxyTotal,
       newsletterProxyRateLimited: cur.newsletterProxyRateLimited,
       newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
+      newsletterClientErrors: cur.newsletterClientErrorTotal,
       events: mapToObj(cur.events),
       planShareImageByWeeklyHours: mapToObj(cur.shareImageHours),
       outboundClicksByType: mapToObj(cur.outboundClicksByType),
@@ -597,6 +621,15 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyByUpstreamStatus: mapToObj(
         cur.newsletterProxyByUpstreamStatus,
       ),
+      newsletterClientErrorsByCategory: mapToObj(
+        cur.newsletterClientErrorsByCategory,
+      ),
+      newsletterClientErrorsByPlacement: mapToObj(
+        cur.newsletterClientErrorsByPlacement,
+      ),
+      newsletterClientErrorsByLocale: mapToObj(
+        cur.newsletterClientErrorsByLocale,
+      ),
       truelabsViewsByKey: mapToObj(cur.truelabsViewsByKey),
       truelabsClicksByKey: mapToObj(cur.truelabsClicksByKey),
     },
@@ -612,6 +645,7 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyTotal: old.newsletterProxyTotal,
       newsletterProxyRateLimited: old.newsletterProxyRateLimited,
       newsletterProxyUpstreamErrors: old.newsletterProxyUpstreamErrors,
+      newsletterClientErrors: old.newsletterClientErrorTotal,
     },
     insights: buildInsights(cur),
   };
@@ -731,6 +765,12 @@ function main() {
         `${cur.newsletterProxyTotal} (${cur.newsletterProxyRateLimited} / ${cur.newsletterProxyUpstreamErrors})`,
         `${old.newsletterProxyTotal} (${old.newsletterProxyRateLimited} / ${old.newsletterProxyUpstreamErrors})`,
         delta(cur.newsletterProxyTotal, old.newsletterProxyTotal),
+      ],
+      [
+        'Newsletter client failures (`newsletter_error`)',
+        cur.newsletterClientErrorTotal,
+        old.newsletterClientErrorTotal,
+        delta(cur.newsletterClientErrorTotal, old.newsletterClientErrorTotal),
       ],
       [
         '`training_form_start` → `training_plan_generate`',
@@ -990,7 +1030,7 @@ function main() {
 
   console.log(`### Newsletter proxy health (\`/api/newsletter/subscribe\`)\n`);
   console.log(
-    `- Total proxy requests: **${cur.newsletterProxyTotal}** | Rate-limited (\`429\`): **${cur.newsletterProxyRateLimited}** | Upstream errors (\`5xx\`): **${cur.newsletterProxyUpstreamErrors}**\n`,
+    `- Total proxy requests: **${cur.newsletterProxyTotal}** | Rate-limited (\`429\`): **${cur.newsletterProxyRateLimited}** | Upstream errors (\`5xx\`): **${cur.newsletterProxyUpstreamErrors}** | Client failures: **${cur.newsletterClientErrorTotal}**\n`,
   );
   printTable(
     ['HTTP status', 'Count'],
@@ -999,6 +1039,13 @@ function main() {
   printTable(
     ['Upstream status', 'Count'],
     sortedEntries(cur.newsletterProxyByUpstreamStatus).map(([k, v]) => [
+      `\`${k}\``,
+      v,
+    ]),
+  );
+  printTable(
+    ['Client failure category', 'Count'],
+    sortedEntries(cur.newsletterClientErrorsByCategory).map(([k, v]) => [
       `\`${k}\``,
       v,
     ]),

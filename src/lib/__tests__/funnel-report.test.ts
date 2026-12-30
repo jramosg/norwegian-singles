@@ -304,4 +304,61 @@ describe('funnel-report', () => {
     expect(markdown).toContain('| `6` | 2 |');
     expect(markdown).toContain('| `8` | 1 |');
   });
+
+  it('surfaces client-reported newsletter_error failures alongside proxy 429 and 5xx metrics', () => {
+    const lines = [
+      'newsletter_proxy 2026-12-22T08:00:00+00:00 method=POST status=429 upstream_status=-',
+      'newsletter_proxy 2026-12-22T08:00:01+00:00 method=POST status=502 upstream_status=502',
+      'funnel 2026-12-22T08:00:02+00:00 event=newsletter_error locale=en path=%2Fen%2Fplan%2F detail=placement%3Dplan%2Cerror%3Drate_limit',
+      'funnel 2026-12-22T08:00:03+00:00 event=newsletter_error locale=es path=%2Fes%2Fplan%2F detail=placement%3Drace-page%2Cerror%3Dupstream_5xx',
+      'funnel 2026-12-22T08:00:04+00:00 event=newsletter_error locale=en path=%2Fen%2Fplan%2F detail=placement%3Dplan%2Cerror%3Dnetwork',
+    ];
+
+    const records = lines.map(parseKvLine).filter(Boolean);
+    const summary = summarize(records);
+    expect(summary.newsletterTotal).toBe(0);
+    expect(summary.outboundClickTotal).toBe(0);
+    expect(summary.newsletterProxyRateLimited).toBe(1);
+    expect(summary.newsletterProxyUpstreamErrors).toBe(1);
+    expect(summary.newsletterClientErrorTotal).toBe(3);
+    expect(summary.newsletterClientErrorsByCategory.get('rate_limit')).toBe(1);
+    expect(summary.newsletterClientErrorsByCategory.get('upstream_5xx')).toBe(
+      1,
+    );
+    expect(summary.newsletterClientErrorsByCategory.get('network')).toBe(1);
+    expect(summary.newsletterClientErrorsByPlacement.get('plan')).toBe(2);
+    expect(summary.newsletterClientErrorsByLocale.get('en')).toBe(2);
+
+    const json = JSON.parse(
+      runReportCli(lines.join('\n'), ['--stdin', '--json']),
+    );
+    expect(json.current.newsletterClientErrors).toBe(3);
+    expect(json.current.newsletterClientErrorsByCategory).toEqual({
+      rate_limit: 1,
+      upstream_5xx: 1,
+      network: 1,
+    });
+    expect(json.current.newsletterClientErrorsByPlacement).toEqual({
+      plan: 2,
+      'race-page': 1,
+    });
+    expect(json.current.newsletterClientErrorsByLocale).toEqual({
+      en: 2,
+      es: 1,
+    });
+    expect(
+      json.insights.some(
+        (msg: string) =>
+          msg.includes('client reported **3** failure(s)') &&
+          msg.includes('`rate_limit`: 1'),
+      ),
+    ).toBe(true);
+
+    const markdown = runReportCli(lines.join('\n'), ['--stdin']);
+    expect(markdown).toContain('Client failures: **3**');
+    expect(markdown).toContain('| Client failure category | Count |');
+    expect(markdown).toContain('| `rate_limit` | 1 |');
+    expect(markdown).toContain('| `upstream_5xx` | 1 |');
+    expect(markdown).toContain('| `network` | 1 |');
+  });
 });
