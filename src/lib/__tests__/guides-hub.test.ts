@@ -192,4 +192,42 @@ describe('Guides Hub', () => {
       /<li>[\s\S]*?<a[\s\S]*?class="gh-race-pill"[\s\S]*?\{page\.displayTime\}[\s\S]*?<span class="sr-only">[\s\S]*?<\/span>[\s\S]*?<\/a>[\s\S]*?<\/li>/,
     );
   });
+
+  it('renders contextual BookCard, GearStrip, SupportCard, and RetestSignup with distinct placements in order', () => {
+    const componentPath = resolve(
+      process.cwd(),
+      'src/components/GuidesPage.astro',
+    );
+    const source = readFileSync(componentPath, 'utf8');
+
+    const methodIdx = source.indexOf('id="method-guides"');
+    const bookIdx = source.indexOf(
+      '<BookCard locale={locale} placement="guides-method" />',
+    );
+    const calcIdx = source.indexOf('id="calculators"');
+    const gearIdx = source.indexOf(
+      '<GearStrip locale={locale} placement="guides-tools" />',
+    );
+    const compIdx = source.indexOf('id="comparisons"');
+    const raceIdx = source.indexOf('id="race-paces"');
+    const ctaIdx = source.indexOf('class="gh-section gh-cta-section"');
+    const supportIdx = source.indexOf(
+      '<SupportCard locale={locale} placement="guides" />',
+    );
+    const retestIdx = source.indexOf('<RetestSignup');
+
+    expect(methodIdx).toBeGreaterThan(-1);
+    expect(bookIdx).toBeGreaterThan(methodIdx);
+    expect(calcIdx).toBeGreaterThan(bookIdx);
+    expect(gearIdx).toBeGreaterThan(calcIdx);
+    expect(compIdx).toBeGreaterThan(gearIdx);
+    expect(raceIdx).toBeGreaterThan(compIdx);
+    expect(ctaIdx).toBeGreaterThan(raceIdx);
+    expect(supportIdx).toBeGreaterThan(ctaIdx);
+    expect(retestIdx).toBeGreaterThan(supportIdx);
+
+    expect(source).toMatch(
+      /<RetestSignup[\s\S]*?locale=\{locale\}[\s\S]*?placement="guides"[\s\S]*?planUrl=\{`\/\$\{locale\}\/`\}/,
+    );
+  });
 });
