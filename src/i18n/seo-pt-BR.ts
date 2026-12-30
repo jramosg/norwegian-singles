@@ -2,26 +2,6 @@ import type { SeoLandingPage, SeoFaq } from '../lib/seo-pages';
 
 export const seoPagesPtBr: SeoLandingPage[] = [
   {
-    slug: 'calculadora-ritmos-nsa',
-    title: 'Calculadora de ritmos NSA: treino Norwegian Singles',
-    description:
-      'Calculadora NSA gratuita para o Norwegian Singles Approach. Estime ritmos sub-limiar para repetições curtas, médias e longas e o ritmo leve a partir dos 5 ou 10 km.',
-    h1: 'Calculadora de ritmos NSA para Norwegian Singles',
-    intro:
-      'Informe um resultado recente nos 5 ou 10 km na <strong>calculadora de ritmos NSA</strong>. Você recebe os ritmos sub-limiar para repetições curtas, médias e longas, o ritmo leve e um plano semanal.',
-    howToName: 'Calcular os ritmos de treino NSA',
-  },
-  {
-    slug: 'calculadora-norwegian-singles',
-    title: 'Calculadora Norwegian Singles: ritmos NSA / NSM',
-    description:
-      'Calculadora Norwegian Singles gratuita para estimar ritmos sub-limiar, ritmo leve, treinos semanais e preparação para maratona.',
-    h1: 'Calculadora Norwegian Singles',
-    intro:
-      'Informe um resultado de 5 km, 10 km, meia maratona, maratona ou distância personalizada na <strong>calculadora Norwegian Singles</strong>. Você recebe os ritmos sub-limiar, o ritmo leve e um plano semanal.',
-    howToName: 'Usar a calculadora Norwegian Singles',
-  },
-  {
     slug: 'calculadora-nsm',
     title: 'Calculadora NSM: ritmos do Norwegian Singles Method',
     description:
@@ -112,26 +92,6 @@ export const seoPagesPtBr: SeoLandingPage[] = [
     howToName: 'Gerar um plano de treino Norwegian Singles',
   },
   {
-    slug: 'plano-maratona-norwegian-singles',
-    title: 'Plano de maratona Norwegian Singles: 15 semanas NSA / NSM',
-    description:
-      'Monte um plano de maratona Norwegian Singles de 15 semanas com treinos sub-limiar, ritmo de maratona, longões, provas preparatórias e polimento.',
-    h1: 'Monte seu plano de maratona Norwegian Singles',
-    intro:
-      'Use este <strong>gerador de planos de maratona Norwegian Singles</strong> para organizar as 15 semanas anteriores à sua prova. Ele combina treino sub-limiar NSA / NSM, longões, sessões específicas de maratona, provas preparatórias e polimento.',
-    howToName: 'Montar um plano de maratona Norwegian Singles',
-  },
-  {
-    slug: 'calculadora-corrida-sub-limiar',
-    title: 'Calculadora de corrida sub-limiar: ritmos NSA / NSM',
-    description:
-      'Calcule ritmos de corrida sub-limiar para repetições curtas, médias e longas usando um resultado recente nos 5 ou 10 km.',
-    h1: 'Calculadora de corrida sub-limiar',
-    intro:
-      'Esta <strong>calculadora de corrida sub-limiar</strong> estima ritmos controlados para quem segue o NSA, o NSM ou o treino de limiar inspirado no modelo norueguês. Informe um resultado de prova para obter os ritmos das repetições e uma faixa de ritmo leve para semanas repetíveis.',
-    howToName: 'Calcular os ritmos de corrida sub-limiar',
-  },
-  {
     slug: 'metodo-noruegues-corredores-amadores',
     title: 'Método norueguês para corredores amadores: sessão única',
     description:
@@ -172,16 +132,6 @@ export const seoPagesPtBr: SeoLandingPage[] = [
     howToName: 'Escolher uma calculadora Norwegian Singles',
   },
   {
-    slug: 'gerador-plano-treino-nsa',
-    title: 'Gerador de planos NSA: Norwegian Singles Approach',
-    description:
-      'Gere um plano NSA com ritmos e treinos semanais a partir de resultados de 5 km, 10 km, meia maratona, maratona ou distância personalizada.',
-    h1: 'Gerador de planos de treino NSA',
-    intro:
-      'Use este <strong>gerador de planos de treino NSA</strong> para transformar um resultado recente em uma semana repetível do Norwegian Singles Approach. Ele aceita 5 km, 10 km, meia maratona, maratona e distâncias personalizadas.',
-    howToName: 'Gerar um plano de treino NSA',
-  },
-  {
     slug: 'calculadora-vdot',
     title: 'Calculadora VDOT: ritmos Jack Daniels e tempos equivalentes',
     description:
@@ -190,26 +140,6 @@ export const seoPagesPtBr: SeoLandingPage[] = [
     intro:
       'Informe um resultado de prova na <strong>calculadora VDOT</strong> para obter seu VDOT, as cinco zonas de Jack Daniels (leve, maratona, limiar, intervalado e repetição) e as previsões de tempos equivalentes. Inclui também uma tabela VDOT completa de 30 a 85.',
     howToName: 'Calcular o VDOT e os ritmos de treino',
-  },
-  {
-    slug: 'calculadora-corrida-jack-daniels',
-    title: 'Calculadora Jack Daniels: zonas de treino VDOT',
-    description:
-      'Calcule os ritmos VDOT de Jack Daniels a partir de resultados de 5 km, 10 km, meia maratona ou maratona: leve, limiar, intervalado e repetição.',
-    h1: 'Calculadora Jack Daniels para corrida',
-    intro:
-      'A <strong>calculadora Jack Daniels para corrida</strong> usa um resultado de prova para calcular seu VDOT e mostrar os ritmos de todas as zonas: leve, maratona, limiar, intervalado e repetição. Adicione as horas semanais para obter um plano NSM completo.',
-    howToName: 'Calcular os ritmos VDOT de Jack Daniels',
-  },
-  {
-    slug: 'formula-corrida-vdot',
-    title: 'Fórmula VDOT para corrida: ritmos e provas equivalentes',
-    description:
-      'Use a fórmula VDOT para calcular ritmos de treino e estimar tempos equivalentes de prova com base no seu condicionamento atual.',
-    h1: 'Calculadora da fórmula VDOT para corrida',
-    intro:
-      'A <strong>fórmula VDOT para corrida</strong> transforma um resultado de prova em um índice de condicionamento e o usa para definir os ritmos das cinco zonas. Informe distância e tempo para ver seu VDOT, ritmos de referência e tempos previstos nas distâncias mais comuns.',
-    howToName: 'Aplicar a fórmula VDOT para corrida',
   },
   {
     slug: 'norwegian-singles-app',
