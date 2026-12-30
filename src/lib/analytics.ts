@@ -8,6 +8,7 @@ export type AnalyticsEvent =
   | 'language_change'
   | 'plan_share'
   | 'plan_share_image'
+  | 'plan_share_open'
   | 'plan_export'
   | 'plan_print'
   | 'monetization_impression'
@@ -40,6 +41,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['language_change', ['to']],
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
+  ['plan_share_open', ['source', 'hasExistingPlan']],
   ['plan_export', ['format', 'scope', 'unit']],
   ['plan_print', ['tab', 'weeklyHours']],
   ['monetization_impression', ['block', 'placement']],

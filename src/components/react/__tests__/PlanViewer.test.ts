@@ -10,6 +10,8 @@ import {
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
 import PlanViewer, {
+  SHARED_PLAN_COPY,
+  SharedPlanBanner,
   WeeklySummaryBar,
   normalizeRunDaysPreference,
 } from '../PlanViewer';
@@ -123,4 +125,50 @@ describe('normalizeRunDaysPreference', () => {
     expect(normalizeRunDaysPreference(7, 7)).toBeUndefined();
     expect(normalizeRunDaysPreference(6, 7)).toBe(6);
   });
+});
+
+describe('SharedPlanBanner', () => {
+  it.each(ALL_LOCALES)(
+    'renders localized preview banner with return action when an existing plan is saved (%s)',
+    (locale) => {
+      const copy = SHARED_PLAN_COPY[locale];
+      const html = renderToStaticMarkup(
+        createElement(SharedPlanBanner, {
+          locale,
+          hasExistingPlan: true,
+          onReturnToMyPlan: () => {},
+          onSaveSharedPlan: () => {},
+        }),
+      ).replaceAll('&#x27;', "'");
+
+      expect(html).toContain(`aria-label="${copy.ariaLabel}"`);
+      expect(html).toContain(copy.title);
+      expect(html).toContain(copy.bodyExisting);
+      expect(html).toContain(`href="/${locale}/"`);
+      expect(html).toContain(copy.calculateCta);
+      expect(html).toContain(copy.returnCta);
+      expect(html).toContain(copy.saveCta);
+    },
+  );
+
+  it.each(ALL_LOCALES)(
+    'omits return button and uses new-visitor copy when no saved plan exists (%s)',
+    (locale) => {
+      const copy = SHARED_PLAN_COPY[locale];
+      const html = renderToStaticMarkup(
+        createElement(SharedPlanBanner, {
+          locale,
+          hasExistingPlan: false,
+          onReturnToMyPlan: () => {},
+          onSaveSharedPlan: () => {},
+        }),
+      ).replaceAll('&#x27;', "'");
+
+      expect(html).toContain(copy.title);
+      expect(html).toContain(copy.bodyNew);
+      expect(html).toContain(copy.calculateCta);
+      expect(html).toContain(copy.saveCta);
+      expect(html).not.toContain(copy.returnCta);
+    },
+  );
 });

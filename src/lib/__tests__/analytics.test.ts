@@ -281,6 +281,35 @@ describe('analytics', () => {
     expect(dispatched[0].type).toBe('nsm:analytics');
   });
 
+  it('sends /events/funnel beacon for plan_share_open with source, hasExistingPlan, and locale', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    const { win } = mockBrowser({
+      pathname: '/es/plan/',
+      locale: 'es',
+      sendBeacon,
+    });
+
+    trackEvent('plan_share_open', {
+      locale: 'es',
+      source: 'card',
+      hasExistingPlan: true,
+    });
+
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    const url = sendBeacon.mock.calls[0][0] as string;
+    const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+    expect(params.get('event')).toBe('plan_share_open');
+    expect(params.get('locale')).toBe('es');
+    expect(params.get('path')).toBe('/es/plan/');
+    expect(params.get('detail')).toBe('source=card,hasExistingPlan=true');
+    expect(win.dataLayer?.[0]).toEqual({
+      event: 'plan_share_open',
+      locale: 'es',
+      source: 'card',
+      hasExistingPlan: true,
+    });
+  });
+
   it('sends /events/funnel beacons for all 4 live-preview funnel events', () => {
     const sendBeacon = vi.fn((_url: string) => true);
     const { win, dispatched } = mockBrowser({

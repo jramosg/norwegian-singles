@@ -1,5 +1,5 @@
 import type { SavedPlan } from '../types';
-import { encodePlanInput, type PlanViewState } from './plan-url';
+import { encodePlanInput, type PlanViewState, type ShareRef } from './plan-url';
 import { clearPlan, savePlan } from './storage';
 
 export function isTrueLabsPreview() {
@@ -11,13 +11,16 @@ export function isTrueLabsPreview() {
 }
 
 // Update both language menus, including links opened in a new tab. Only carry
-// recognized plan fields, never arbitrary query parameters from a shared URL.
+// recognized plan fields (and an active shared preview ref when in preview
+// mode), never arbitrary query parameters from a shared URL.
 export function syncPlanLinks(
   plan: SavedPlan,
   replaceUrl: boolean,
   view?: PlanViewState,
+  shareRef?: ShareRef | null,
 ) {
-  const search = '?' + encodePlanInput(plan.input, view);
+  const encoded = encodePlanInput(plan.input, view);
+  const search = '?' + (shareRef ? `${encoded}&ref=${shareRef}` : encoded);
   const { pathname, hash } = window.location;
   if (replaceUrl) {
     window.history.replaceState(null, '', pathname + search + hash);
