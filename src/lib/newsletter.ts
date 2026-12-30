@@ -97,7 +97,11 @@ export function resolvePlanUrl({
   if (selector && querySelector) {
     try {
       const link = querySelector(selector);
-      const rawHref = link?.getAttribute?.('href') ?? link?.href;
+      const rawHref =
+        link?.getAttribute?.('href') ??
+        link?.href ??
+        link?.getAttribute?.('data-landing-plan-link') ??
+        link?.getAttribute?.('data-plan-url');
       const resolved = toAbsoluteUrl(rawHref, origin);
       if (resolved) return resolved;
     } catch {
@@ -114,6 +118,7 @@ export function resolvePlanUrl({
 export function bindRetestSignup(root: HTMLElement): void {
   const form = root.querySelector<HTMLFormElement>('form');
   const status = root.querySelector<HTMLElement>('.retest-status');
+  const support = root.querySelector<HTMLElement>('[data-retest-support]');
   const email = form?.querySelector<HTMLInputElement>('[name=email]');
   const consent = form?.querySelector<HTMLInputElement>('[name=consent]');
   const button = form?.querySelector<HTMLButtonElement>('button');
@@ -122,6 +127,9 @@ export function bindRetestSignup(root: HTMLElement): void {
   const show = (message = '', isError = false) => {
     status.textContent = message;
     status.classList.toggle('is-error', isError);
+    if (isError && support) {
+      support.hidden = true;
+    }
   };
 
   email.addEventListener('input', () => {
@@ -159,7 +167,7 @@ export function bindRetestSignup(root: HTMLElement): void {
       fallbackUrl: window.location.href,
       origin: window.location.origin,
       querySelector: (selector) =>
-        document.querySelector<HTMLAnchorElement>(selector),
+        document.querySelector<HTMLElement>(selector),
     });
 
     const body = new URLSearchParams(NEWSLETTER.extra);
@@ -168,6 +176,7 @@ export function bindRetestSignup(root: HTMLElement): void {
     body.set(NEWSLETTER.fields.planUrl, resolvedPlanUrl);
     body.set(NEWSLETTER.fields.retestDate, retestDate(new Date()));
 
+    if (support) support.hidden = true;
     button.disabled = true;
     show(root.dataset.msgSending);
 
@@ -187,6 +196,16 @@ export function bindRetestSignup(root: HTMLElement): void {
       if (isMailerLiteAccepted(payload)) {
         form.reset();
         show(root.dataset.msgSuccess);
+        if (support) {
+          support.hidden = false;
+          if (
+            typeof window !== 'undefined' &&
+            typeof window.dispatchEvent === 'function' &&
+            typeof CustomEvent === 'function'
+          ) {
+            window.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+          }
+        }
         succeeded = true;
       } else if (isMailerLiteEmailError(payload)) {
         email.setAttribute('aria-invalid', 'true');

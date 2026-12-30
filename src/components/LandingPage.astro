@@ -1227,11 +1227,12 @@ const sessionShapes = [
     <MethodologySection locale={locale} />
 
     <div class="container landing-support">
+      <SupportCard locale={locale} placement="landing" />
       <RetestSignup
         locale={locale}
         placement={isSeoLanding ? 'seo-article' : 'homepage'}
+        planUrlSelector="[data-landing-plan-link]"
       />
-      <SupportCard locale={locale} placement="landing" />
     </div>
 
     <Recommendations locale={locale} />

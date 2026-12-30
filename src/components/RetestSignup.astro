@@ -75,6 +75,44 @@ const statusId = `${id}-status`;
       </span>
     </label>
     <p id={statusId} class="retest-status" role="status" aria-live="polite" />
+    <div
+      class="retest-support"
+      hidden
+      data-retest-support
+      data-monetization-block="retest-post-signup-support"
+      data-placement={placement}
+    >
+      <div class="retest-support-copy">
+        <svg
+          class="retest-support-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M17 8h1a4 4 0 1 1 0 8h-1"></path>
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path>
+          <line x1="6" x2="6" y1="2" y2="4"></line>
+          <line x1="10" x2="10" y1="2" y2="4"></line>
+          <line x1="14" x2="14" y1="2" y2="4"></line>
+        </svg>
+        <span>{copy.supportPrompt}</span>
+      </div>
+      <a
+        class="retest-support-cta"
+        href="https://buymeacoffee.com/jramosg"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-monetization="support"
+        data-placement={placement}
+        data-item="buy-me-a-coffee"
+      >
+        {copy.supportButton}
+      </a>
+    </div>
   </form>
 </section>}
 
@@ -155,5 +193,69 @@ const statusId = `${id}-status`;
 
   .retest-status.is-error {
     color: var(--flag);
+  }
+
+  .retest-support {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding: 0.625rem 0.875rem;
+    background: var(--snow, #f7f9fa);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg, 0.75rem);
+  }
+
+  .retest-support[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 560px) {
+    .retest-support {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  .retest-support-copy {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--slate);
+    font-size: var(--text-xs);
+    line-height: 1.45;
+  }
+
+  .retest-support-icon {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    color: var(--slate);
+  }
+
+  .retest-support-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding: 0.45rem 0.9rem;
+    color: var(--ink);
+    background: #ffdd00;
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .retest-support-cta:hover {
+    color: var(--ink);
+    background: #f5d400;
+    transform: translateY(-1px);
   }
 </style>
