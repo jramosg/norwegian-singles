@@ -1,0 +1,302 @@
+---
+/**
+ * Non-blocking floating support prompt shown once after a user completes a
+ * high-value action (Intervals.icu sync, calendar/workout download, share, print).
+ */
+import type { Locale } from '../types';
+import { useTranslations } from '../i18n/ui';
+import {
+  BUY_ME_A_COFFEE_URL,
+  type SupportPromptAction,
+} from '../lib/support-prompt';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+const titles: Record<SupportPromptAction, string> = {
+  intervals_sync: t('supportPrompt.title.intervals_sync'),
+  calendar_download: t('supportPrompt.title.calendar_download'),
+  workout_export: t('supportPrompt.title.workout_export'),
+  intervals_copy: t('supportPrompt.title.intervals_copy'),
+  plan_share: t('supportPrompt.title.plan_share'),
+  plan_image: t('supportPrompt.title.plan_image'),
+  plan_print: t('supportPrompt.title.plan_print'),
+  vdot_copy: t('supportPrompt.title.vdot_copy'),
+};
+---
+
+<aside
+  class="support-prompt surface-dark"
+  hidden
+  aria-label={t('supportPrompt.aria')}
+  data-support-prompt
+  data-monetization-block="post-action-support"
+  data-placement=""
+  data-titles={JSON.stringify(titles)}
+>
+  <div class="sp-grid">
+    <span class="sp-check" aria-hidden="true">
+      <svg viewBox="0 0 16 16">
+        <path d="M3.5 8.5 6.5 11.5 12.5 5"></path>
+      </svg>
+    </span>
+
+    <p class="sp-title" data-support-prompt-title></p>
+
+    <button
+      type="button"
+      class="sp-close"
+      aria-label={t('supportPrompt.dismiss')}
+      data-support-prompt-close
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 4l8 8M12 4 4 12"></path>
+      </svg>
+    </button>
+
+    <p class="sp-body">{t('supportPrompt.body')}</p>
+
+    <div class="sp-actions">
+      <a
+        class="sp-cta"
+        href={BUY_ME_A_COFFEE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-monetization="support"
+        data-placement=""
+        data-item="buy-me-a-coffee"
+        data-support-prompt-cta
+      >
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M10 18h24v12a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z"></path>
+          <path d="M34 21h3a5 5 0 0 1 0 10h-3"></path>
+        </svg>
+        <span>{t('support.floatingButton')}</span>
+      </a>
+    </div>
+  </div>
+</aside>
+
+<script>
+  import { initSupportPrompt } from '../lib/support-prompt';
+
+  document
+    .querySelectorAll<HTMLElement>('[data-support-prompt]')
+    .forEach(initSupportPrompt);
+</script>
+
+<style>
+  .support-prompt {
+    position: fixed;
+    right: var(--space-5);
+    bottom: max(var(--space-5), env(safe-area-inset-bottom));
+    z-index: calc(var(--z-sticky) + 20);
+    width: min(24.5rem, calc(100vw - 2 * var(--space-4)));
+    padding: 1rem 1.125rem 1.05rem;
+    color: #dbe5ee;
+    background: var(--ink);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    filter: blur(4px);
+    pointer-events: none;
+    will-change: opacity, transform, filter;
+    transition:
+      opacity 200ms cubic-bezier(0.4, 0, 1, 1),
+      transform 200ms cubic-bezier(0.4, 0, 1, 1),
+      filter 200ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  .support-prompt[hidden] {
+    display: none;
+  }
+
+  .support-prompt.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    pointer-events: auto;
+    transition:
+      opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+      filter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sp-grid {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.7rem;
+    row-gap: 0.35rem;
+    align-items: start;
+  }
+
+  .sp-check {
+    display: grid;
+    place-items: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    margin-top: -0.05rem;
+    color: #6ee7b7;
+    background: rgba(110, 231, 183, 0.14);
+    border-radius: var(--radius-full);
+    transform: scale(0.7);
+    opacity: 0;
+    transition:
+      transform 260ms cubic-bezier(0.16, 1, 0.3, 1) 80ms,
+      opacity 200ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+  }
+
+  .support-prompt.is-open .sp-check {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  .sp-check svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sp-check path {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 20;
+    transition: stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1) 130ms;
+  }
+
+  .support-prompt.is-open .sp-check path {
+    stroke-dashoffset: 0;
+  }
+
+  .sp-title {
+    margin: 0;
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: var(--font-semibold);
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+
+  .sp-close {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: -0.45rem -0.45rem -0.35rem 0;
+    padding: 0;
+    color: #b8c7d6;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    transition:
+      background var(--transition-fast),
+      color var(--transition-fast),
+      transform var(--transition-fast);
+  }
+
+  .sp-close:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .sp-close:active {
+    transform: scale(0.92);
+  }
+
+  .sp-close svg {
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+
+  .sp-body {
+    grid-column: 2 / -1;
+    margin: 0;
+    color: #b8c7d6;
+    font-size: 0.8125rem;
+    line-height: 1.48;
+  }
+
+  .sp-actions {
+    grid-column: 2 / -1;
+    display: flex;
+    align-items: center;
+    margin-top: 0.45rem;
+  }
+
+  .sp-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.375rem;
+    padding: 0.55rem 1.05rem;
+    color: var(--ink);
+    background: #ffdd00;
+    border-radius: var(--radius-full);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: var(--font-bold);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sp-cta:hover {
+    color: var(--ink);
+    background: #ffe53b;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(255, 221, 0, 0.45);
+  }
+
+  .sp-cta:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+  }
+
+  .sp-cta svg {
+    width: 1.05rem;
+    height: 1.05rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (max-width: 560px) {
+    .support-prompt {
+      left: var(--space-3);
+      right: var(--space-3);
+      bottom: max(var(--space-3), env(safe-area-inset-bottom));
+      width: auto;
+      padding: 0.9rem 1rem 0.95rem;
+    }
+  }
+
+  @media print {
+    .support-prompt {
+      display: none !important;
+    }
+  }
+</style>
