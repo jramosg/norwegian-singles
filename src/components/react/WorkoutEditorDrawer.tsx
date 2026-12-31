@@ -719,7 +719,11 @@ export default function WorkoutEditorDrawer({
                 {t('editor.estDistance')}
               </span>
               <span className="wed-impact-val">
-                {formatEstimatedDistance(previewSummary, unit, locale)}
+                {formatEstimatedDistance(
+                  previewSummary.distanceKm,
+                  unit,
+                  locale,
+                )}
               </span>
             </div>
             <div className="wed-impact-quality">

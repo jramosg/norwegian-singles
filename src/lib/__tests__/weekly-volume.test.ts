@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeSessionVolume,
   computeWeeklyVolume,
+  estimateMarathonSessionDistanceKm,
   formatEstimatedDistance,
   formatVolumePercent,
   formatWeeklyDuration,
@@ -18,12 +20,97 @@ import {
   type SubTSession,
   type WeeklyPlan,
 } from '../training-plans';
+import { MARATHON_BUILD, type MarathonBuildDay } from '../marathon-build';
 
 const paces20min5k = createPlan({
   time5K: '20:00',
   weeklyHours: 6,
   unit: 'km',
 }).paces;
+
+describe('computeSessionVolume', () => {
+  const paces = { ...paces20min5k, easy: 360, rep6min: 270 };
+  const session: SubTSession = {
+    kind: 'subT',
+    reps: 3,
+    repDurationMin: 6,
+    paceColumn: 'rep6min',
+    recoverySeconds: 90,
+    totalDurationMin: 45,
+  };
+
+  it('includes the easy portions around timed reps', () => {
+    expect(computeSessionVolume(session, paces).distanceKm).toBe(8.5);
+  });
+
+  it('uses the prescribed rep distance and estimates the remaining distance', () => {
+    const distanceSession = { ...session, repDistanceM: 2000 };
+    expect(computeSessionVolume(distanceSession, paces).distanceKm).toBe(9);
+  });
+
+  it('adds both easy runs on double days and counts rest as zero', () => {
+    const morning = { kind: 'easy', durationMin: 36 } as const;
+    const afternoon = { kind: 'easy', durationMin: 48 } as const;
+    const double = { kind: 'double', morning, afternoon } as const;
+    expect(computeSessionVolume(morning, paces).distanceKm).toBe(6);
+    expect(computeSessionVolume(afternoon, paces).distanceKm).toBe(8);
+    expect(computeSessionVolume(double, paces).distanceKm).toBe(14);
+    expect(computeSessionVolume({ kind: 'rest' }, paces).distanceKm).toBe(0);
+  });
+});
+
+describe('estimateMarathonSessionDistanceKm', () => {
+  const paces = {
+    ...paces20min5k,
+    easy: 360,
+    rep10min: 300,
+    marathonPace: 330,
+  };
+
+  it('uses easy pace for easy and scaled long runs', () => {
+    expect(
+      estimateMarathonSessionDistanceKm(
+        { kind: 'easy', durationMin: 150 },
+        paces,
+      ),
+    ).toBe(25);
+    expect(estimateMarathonSessionDistanceKm({ kind: 'rest' }, paces)).toBe(0);
+  });
+
+  it('includes the prescribed reps, recovery and easy running for Sub-T', () => {
+    const day = MARATHON_BUILD[0].days[1]; // 9.6 km of reps in 48 min, within 68 min.
+    expect(estimateMarathonSessionDistanceKm(day, paces)).toBeCloseTo(
+      9.6 + 20 / 6,
+    );
+  });
+
+  it('includes fixed easy minutes plus recovery for marathon-pace workouts', () => {
+    const day: MarathonBuildDay = {
+      kind: 'marathon_specific',
+      reps: 2,
+      distanceM: 4500,
+      recoverySeconds: 180,
+      totalDurationMin: 90,
+      warmupCooldownMin: 36,
+    };
+    expect(estimateMarathonSessionDistanceKm(day, paces)).toBe(15.5);
+  });
+
+  it('includes the time allowed for easy running around shorter races', () => {
+    expect(
+      estimateMarathonSessionDistanceKm(
+        { kind: 'race', raceName: 'Parkrun', distanceM: 5000 },
+        paces,
+      ),
+    ).toBe(7.5);
+    expect(
+      estimateMarathonSessionDistanceKm(
+        { kind: 'race', raceName: 'Marathon', distanceM: 42195 },
+        paces,
+      ),
+    ).toBe(42.195);
+  });
+});
 
 describe('computeWeeklyVolume', () => {
   it('matches the 6 h/week 20:00 5K acceptance criteria', () => {
@@ -35,8 +122,10 @@ describe('computeWeeklyVolume', () => {
     expect(summary.subTPercent.toFixed(1)).toBe('24.2');
     expect(summary.easyPercent.toFixed(1)).toBe('75.8');
     expect(formatWeeklyDuration(summary.totalMinutes)).toBe('6h 00m');
-    expect(formatEstimatedDistance(summary, 'km')).toBe('~67.7 km');
-    expect(formatEstimatedDistance(summary, 'mile')).toBe('~42.1 mi');
+    expect(formatEstimatedDistance(summary.distanceKm, 'km')).toBe('~67.7 km');
+    expect(formatEstimatedDistance(summary.distanceKm, 'mile')).toBe(
+      '~42.1 mi',
+    );
   });
 
   it('computes exact minutes, Sub-T percentage, and distance across all 8 tiers', () => {
@@ -134,19 +223,31 @@ describe('computeWeeklyVolume', () => {
     expect(summary.distanceKm).toBe(0);
     expect(summary.distanceMi).toBe(0);
     expect(formatWeeklyDuration(0)).toBe('0h 00m');
-    expect(formatEstimatedDistance(summary, 'km')).toBe('~0.0 km');
-    expect(formatEstimatedDistance(summary, 'mile')).toBe('~0.0 mi');
+    expect(formatEstimatedDistance(summary.distanceKm, 'km')).toBe('~0.0 km');
+    expect(formatEstimatedDistance(summary.distanceKm, 'mile')).toBe('~0.0 mi');
   });
 
   it('formats distance and percentages with locale-specific decimal separators', () => {
     const summary = computeWeeklyVolume(WEEKLY_PLANS[6], paces20min5k);
 
-    expect(formatEstimatedDistance(summary, 'km', 'en')).toBe('~67.7 km');
-    expect(formatEstimatedDistance(summary, 'mile', 'en')).toBe('~42.1 mi');
-    expect(formatEstimatedDistance(summary, 'km', 'es')).toBe('~67,7 km');
-    expect(formatEstimatedDistance(summary, 'mile', 'de')).toBe('~42,1 mi');
-    expect(formatEstimatedDistance(summary, 'km', 'fr')).toBe('~67,7 km');
-    expect(formatEstimatedDistance(summary, 'km', 'ko')).toBe('~67.7 km');
+    expect(formatEstimatedDistance(summary.distanceKm, 'km', 'en')).toBe(
+      '~67.7 km',
+    );
+    expect(formatEstimatedDistance(summary.distanceKm, 'mile', 'en')).toBe(
+      '~42.1 mi',
+    );
+    expect(formatEstimatedDistance(summary.distanceKm, 'km', 'es')).toBe(
+      '~67,7 km',
+    );
+    expect(formatEstimatedDistance(summary.distanceKm, 'mile', 'de')).toBe(
+      '~42,1 mi',
+    );
+    expect(formatEstimatedDistance(summary.distanceKm, 'km', 'fr')).toBe(
+      '~67,7 km',
+    );
+    expect(formatEstimatedDistance(summary.distanceKm, 'km', 'ko')).toBe(
+      '~67.7 km',
+    );
 
     expect(formatVolumePercent(24.2, 'en')).toBe('24.2');
     expect(formatVolumePercent(24.2, 'es')).toBe('24,2');
@@ -202,4 +303,48 @@ describe('computeWeeklyVolume', () => {
     expect(summary.subTPercent).toBeLessThanOrEqual(25);
     expect(summary.distanceMi).toBeCloseTo(summary.distanceKm / KM_PER_MILE, 6);
   });
+
+  it.each(['time', 'distance'] as const)(
+    'sums unrounded session distances and preserves the %s mode total',
+    (mode) => {
+      for (const hours of PLAN_HOURS) {
+        for (const runDays of [4, 5, 6, 7] as const) {
+          const plan = applySubTModeToWeeklyPlan(
+            buildAdaptedWeeklyPlan(hours, { runDays, longRunDay: 'saturday' }),
+            paces20min5k,
+            mode,
+          );
+          const workKm = plan.days.reduce((sum, day) => {
+            if (day.kind !== 'subT') return sum;
+            if (day.repDistanceM)
+              return sum + (day.reps * day.repDistanceM) / 1000;
+            return (
+              sum +
+              (day.reps * day.repDurationMin * 60) /
+                paces20min5k[day.paceColumn]
+            );
+          }, 0);
+          const easyMinutes = plan.days.reduce(
+            (sum, day) =>
+              sum +
+              getSessionMinutes(day) -
+              getSubTWorkMinutes(day, paces20min5k),
+            0,
+          );
+          const summary = computeWeeklyVolume(plan, paces20min5k);
+          expect(summary.distanceKm).toBeCloseTo(
+            workKm + (easyMinutes * 60) / paces20min5k.easy,
+            10,
+          );
+          expect(summary.distanceKm).toBe(
+            plan.days.reduce(
+              (sum, day) =>
+                sum + computeSessionVolume(day, paces20min5k).distanceKm,
+              0,
+            ),
+          );
+        }
+      }
+    },
+  );
 });
