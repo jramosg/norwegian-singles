@@ -453,7 +453,7 @@ export default function TrainingForm({
     [activePaces, hintPlan, subTMode],
   );
   const hintEstimatedDistance = formatEstimatedDistance(
-    hintVolume,
+    hintVolume.distanceKm,
     unit,
     locale,
   );

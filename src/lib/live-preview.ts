@@ -204,7 +204,7 @@ export function computeLivePreview(
   const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
   const weeklyVolume = computeWeeklyVolume(weeklyPlan, paces);
   const estimatedDistanceLabel = formatEstimatedDistance(
-    weeklyVolume,
+    weeklyVolume.distanceKm,
     unit,
     locale,
   );

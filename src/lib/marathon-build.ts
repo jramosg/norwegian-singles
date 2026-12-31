@@ -15,16 +15,9 @@
 
 import {
   applyDayOrderWithPinned,
-  buildAdaptedWeeklyPlan,
-  getDefaultRunDays,
-  getPlanByHours,
   isDefaultDayOrder,
-  WEEKLY_PLANS,
-  type DaySession,
-  type PlanHours,
   type RunDays,
   type ScheduleOptions,
-  type SubTSession,
 } from './training-plans';
 
 export interface MBEasyDay {
@@ -467,233 +460,59 @@ export const MARATHON_BUILD: MarathonBuildWeek[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Volume-scaled marathon build generator
+// Long-run scaling (Copeland time-on-feet rule, capped at 3 hours) & schedule
 // ---------------------------------------------------------------------------
 
-const LONG_RUN_CAPS: Record<PlanHours, number> = {
-  3.5: 70,
-  4.5: 95,
-  5.5: 105,
-  6: 115,
-  6.5: 120,
-  7: 125,
-  7.5: 135,
-  8: 140,
-  9: 140,
-  10: 145,
-  11: 150,
-  12: 150,
-};
+/** Book baseline Week 1 Sunday long run (minutes). */
+const BOOK_MIN_LONG_RUN_MIN = 110;
+/** Book baseline peak Sunday long run in Weeks 9 & 11 (minutes). */
+export const BOOK_PEAK_LONG_RUN_MIN = 140;
+/** Maximum long run duration in minutes (3 hours, per Copeland's book rule). */
+export const MAX_LONG_RUN_MIN = 180;
 
 function roundTo5(n: number): number {
   return Math.round(n / 5) * 5;
 }
 
-function roundTo100(n: number): number {
-  return Math.round(n / 100) * 100;
+/**
+ * Target peak long-run duration (minutes) matched to expected marathon time
+ * on feet, floored at the book's 140 min peak and capped at 180 min (3 hours).
+ */
+export function getTargetPeakLongRunMin(
+  marathonPaceSecondsPerKm?: number,
+): number {
+  if (!marathonPaceSecondsPerKm || marathonPaceSecondsPerKm <= 0) {
+    return BOOK_PEAK_LONG_RUN_MIN;
+  }
+  const expectedMarathonMin = (42.195 * marathonPaceSecondsPerKm) / 60;
+  return Math.max(
+    BOOK_PEAK_LONG_RUN_MIN,
+    Math.min(MAX_LONG_RUN_MIN, roundTo5(expectedMarathonMin)),
+  );
 }
 
-function roundTo500(n: number): number {
-  return Math.round(n / 500) * 500;
+function scaleLongRunByExpectedMarathonTime(
+  bookDurationMin: number,
+  targetPeakMin: number,
+): number {
+  // Keep Week 8 deload (90 min) and fast-runner book defaults untouched.
+  if (
+    targetPeakMin <= BOOK_PEAK_LONG_RUN_MIN ||
+    bookDurationMin < BOOK_MIN_LONG_RUN_MIN
+  ) {
+    return bookDurationMin;
+  }
+  const progress =
+    (bookDurationMin - BOOK_MIN_LONG_RUN_MIN) /
+    (BOOK_PEAK_LONG_RUN_MIN - BOOK_MIN_LONG_RUN_MIN);
+  return roundTo5(
+    BOOK_MIN_LONG_RUN_MIN + progress * (targetPeakMin - BOOK_MIN_LONG_RUN_MIN),
+  );
 }
 
-function getSessionDurationMin(session: DaySession): number {
-  if (session.kind === 'rest') return 0;
-  if (session.kind === 'easy') return session.durationMin;
-  if (session.kind === 'double') {
-    return session.morning.durationMin + session.afternoon.durationMin;
-  }
-  return session.totalDurationMin;
-}
-
-function getBaselineEasyMin(tier: PlanHours, dayIndex: number): number {
-  const plan = WEEKLY_PLANS[tier];
-  const day = plan.days[dayIndex];
-  if (day.kind === 'easy' || day.kind === 'double') {
-    return getSessionDurationMin(day);
-  }
-  const easyDays = [0, 2, 4]
-    .map((idx) => plan.days[idx])
-    .filter((d) => d.kind === 'easy' || d.kind === 'double')
-    .map((d) => getSessionDurationMin(d));
-  if (easyDays.length === 0) return 35;
-  return easyDays.reduce((a, b) => a + b, 0) / easyDays.length;
-}
-
-function getBaselineSubT(
-  tier: PlanHours,
-  paceColumn: 'rep3min' | 'rep6min' | 'rep10min',
-): SubTSession {
-  const plan = WEEKLY_PLANS[tier];
-  const dayIdx =
-    paceColumn === 'rep10min' ? 1 : paceColumn === 'rep6min' ? 3 : 5;
-  return plan.days[dayIdx] as SubTSession;
-}
-
-function scaleEasyDay(
-  day: MBEasyDay,
-  tier: PlanHours,
-  dayIndex: number,
-  isTaperWeek: boolean,
-  runDays?: RunDays,
-): MBEasyDay | MBRestDay {
-  if (tier <= 4.5 && dayIndex === 0) {
-    if (runDays === 7) {
-      return { kind: 'easy', durationMin: 30 };
-    }
-    return { kind: 'rest' };
-  }
-  const baseEasy = getBaselineEasyMin(tier, dayIndex);
-  const ratio = baseEasy / 60;
-  let scaled = roundTo5(day.durationMin * ratio);
-  if (isTaperWeek && dayIndex === 5) {
-    scaled = Math.max(15, Math.min(25, scaled));
-  } else {
-    scaled = Math.max(20, scaled);
-  }
-  return { kind: 'easy', durationMin: scaled };
-}
-
-function scaleSundayLongRun(day: MBEasyDay, tier: PlanHours): MBEasyDay {
-  const scale =
-    tier === 3.5 ? 0.5 : tier === 4.5 ? 0.62 : tier >= 9 ? 1.0 : tier / 8;
-  const scaled = Math.max(45, roundTo5(day.durationMin * scale));
-  const capped = Math.min(LONG_RUN_CAPS[tier], scaled);
-  return { kind: 'easy', durationMin: capped };
-}
-
-function scaleSubTDay(day: MBSubTDay, tier: PlanHours): MBSubTDay {
-  const tierSubT = getBaselineSubT(tier, day.paceColumn);
-  const bookSubT = getBaselineSubT(8, day.paceColumn);
-  const volRatio = tierSubT.totalDurationMin / bookSubT.totalDurationMin;
-  const workRatio =
-    (tierSubT.reps * tierSubT.repDurationMin) /
-    (bookSubT.reps * bookSubT.repDurationMin);
-
-  if (day.reps === 1) {
-    const distanceM = Math.max(2000, roundTo500(day.distanceM * workRatio));
-    const totalDurationMin = Math.max(
-      25,
-      roundTo5(day.totalDurationMin * volRatio),
-    );
-    return { ...day, distanceM, totalDurationMin };
-  }
-
-  let reps = day.reps;
-  let distanceM = day.distanceM;
-
-  if (day.reps === 3 && day.distanceM === 3200) {
-    if (tier <= 4.5) {
-      reps = 2;
-      distanceM = 2500;
-    } else if (tier === 6) {
-      reps = 3;
-      distanceM = 2500;
-    } else if (tier === 9) {
-      reps = 3;
-      distanceM = 3500;
-    } else {
-      reps = 3;
-      distanceM = Math.max(2000, roundTo100(day.distanceM * (tier / 8)));
-    }
-  } else if (day.reps === 3 && day.distanceM === 5000) {
-    if (tier <= 4.5) {
-      reps = 2;
-      distanceM = 3500;
-    } else {
-      reps = 3;
-      distanceM = Math.max(3000, roundTo500(day.distanceM * (tier / 8)));
-    }
-  } else if (day.reps >= 4) {
-    const repRatio =
-      day.distanceM === 1000 && tier === 6
-        ? 0.8
-        : tierSubT.reps / bookSubT.reps;
-    reps = Math.max(2, Math.round(day.reps * repRatio));
-  }
-
-  let totalDurationMin: number;
-  if (tier === 6 && day.reps === 10 && day.distanceM === 1000) {
-    totalDurationMin = 52;
-  } else if (tier === 6 && day.reps === 3 && day.distanceM === 3200) {
-    totalDurationMin = 50;
-  } else if (tier === 6 && day.reps === 6 && day.distanceM === 1600) {
-    totalDurationMin = 50;
-  } else {
-    totalDurationMin = Math.max(
-      35,
-      Math.round(day.totalDurationMin * (tier === 9 ? 1.05 : volRatio)),
-    );
-  }
-
-  return {
-    ...day,
-    reps,
-    distanceM,
-    totalDurationMin,
-  };
-}
-
-function scaleMarathonSpecificDay(
-  day: MBMarathonSpecificDay,
-  tier: PlanHours,
-): MBMarathonSpecificDay {
-  const scale = tier === 9 ? 1.05 : tier / 8;
-
-  // Week 13 Sunday: 1 × 10 km @ current MP with WU/CD
-  if (day.reps === 1 && day.warmupCooldownMin !== undefined) {
-    const distanceM = Math.max(5000, roundTo500(day.distanceM * scale));
-    const warmupCooldownMin = Math.max(
-      25,
-      roundTo5(day.warmupCooldownMin * scale),
-    );
-    const totalDurationMin = Math.max(
-      50,
-      roundTo5(day.totalDurationMin * scale),
-    );
-    const halfWuCd = Math.round(warmupCooldownMin / 2);
-    const distKm = distanceM / 1000;
-    return {
-      ...day,
-      distanceM,
-      warmupCooldownMin,
-      totalDurationMin,
-      paceNote: `${halfWuCd} min WU + ${distKm} km @ current MP + ${halfWuCd} min CD`,
-    };
-  }
-
-  // Week 14 Tuesday: 3 × 8000m progressive (keep 3 progressive segments)
-  if (day.reps === 3 && day.distanceM === 8000) {
-    const distanceM = Math.max(4000, roundTo500(day.distanceM * scale));
-    const totalDurationMin = Math.max(
-      65,
-      roundTo5(day.totalDurationMin * scale),
-    );
-    return { ...day, distanceM, totalDurationMin };
-  }
-
-  // Week 14 Sunday: 3 × 3000m @ goal MP
-  if (day.reps === 3 && day.distanceM === 3000) {
-    const distanceM = Math.max(2000, roundTo500(day.distanceM * scale));
-    const totalDurationMin = Math.max(
-      55,
-      roundTo5(day.totalDurationMin * scale),
-    );
-    return { ...day, distanceM, totalDurationMin };
-  }
-
-  // 3×5000m, 4×5000m, 5×5000m marathon-specific blocks
-  const targetWorkM = day.reps * day.distanceM * scale;
-  const reps = Math.max(2, Math.min(day.reps, Math.round(targetWorkM / 5000)));
-  const distanceM = Math.max(3000, roundTo500(targetWorkM / reps));
-  const totalDurationMin = Math.max(50, roundTo5(day.totalDurationMin * scale));
-
-  return {
-    ...day,
-    reps,
-    distanceM,
-    totalDurationMin,
-  };
+/** Easy minutes budgeted around tune-up races in the marathon build. */
+export function getRaceWarmupCooldownMin(day: MBRaceDay): number {
+  return day.distanceM <= 10000 ? 15 : day.distanceM <= 22000 ? 10 : 0;
 }
 
 function estimateRaceDurationMin(
@@ -712,8 +531,7 @@ function estimateRaceDurationMin(
             : 1.0;
     const raceMin =
       ((day.distanceM / 1000) * marathonPaceSecondsPerKm * paceFactor) / 60;
-    const wuCd = day.distanceM <= 10000 ? 15 : day.distanceM <= 22000 ? 10 : 0;
-    return Math.round(raceMin + wuCd);
+    return Math.round(raceMin + getRaceWarmupCooldownMin(day));
   }
   if (day.distanceM <= 5000) return 35;
   if (day.distanceM <= 10000) return 55;
@@ -754,8 +572,7 @@ export function getWeekDurationMin(
 /**
  * Priority order for converting non-long-run easy days to rest when adapting
  * marathon build weeks to fewer run days (6, 5, or 4 days/week).
- * Matches buildAdaptedWeeklyPlan rest placement: Mon (0), Fri (4), Sat (5),
- * then midweek easy days Wed (2), Thu (3), Tue (1).
+ * Preserves long runs, Sub-T workouts, marathon-specific sessions, and races.
  */
 const MARATHON_REST_PRIORITY = [0, 4, 5, 2, 3, 1] as const;
 
@@ -774,110 +591,6 @@ function adaptWeekRunDays(
     if (week.days[idx].kind === 'easy') {
       week.days[idx] = { kind: 'rest' };
       toDrop--;
-    }
-  }
-}
-
-function findLongRunIndex(week: MarathonBuildWeek, fallbackIndex = 6): number {
-  if (
-    fallbackIndex >= 0 &&
-    fallbackIndex < 7 &&
-    week.days[fallbackIndex]?.kind === 'easy'
-  ) {
-    return fallbackIndex;
-  }
-  let longestIdx = -1;
-  let longestDur = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = week.days[i];
-    if (d.kind === 'easy' && d.durationMin > longestDur) {
-      longestDur = d.durationMin;
-      longestIdx = i;
-    }
-  }
-  return longestIdx;
-}
-
-function enforceLongRunRatio(
-  week: MarathonBuildWeek,
-  tier: PlanHours,
-  longRunIndex = 6,
-): void {
-  const idx = longRunIndex >= 0 ? longRunIndex : -1;
-  if (idx < 0) return;
-  const longRun = week.days[idx];
-  if (!longRun || longRun.kind !== 'easy') return;
-  const hasRace = week.days.some((d) => d.kind === 'race');
-  const otherMin = week.days.reduce((sum, day, i) => {
-    if (i === idx) return sum;
-    if (day.kind === 'rest') return sum;
-    if (day.kind === 'easy') return sum + day.durationMin;
-    if (day.kind === 'subT') return sum + day.totalDurationMin;
-    if (day.kind === 'marathon_specific') return sum + day.totalDurationMin;
-    return sum + estimateRaceDurationMin(day);
-  }, 0);
-
-  // Ensure long run never exceeds tier ceiling or 35% of weekly total
-  const maxByRatio = Math.floor(((0.35 / 0.65) * otherMin) / 5) * 5;
-  const maxAllowed = Math.min(LONG_RUN_CAPS[tier], maxByRatio);
-  if (!hasRace && longRun.durationMin > maxAllowed) {
-    longRun.durationMin = Math.max(45, maxAllowed);
-  } else if (hasRace && longRun.durationMin > LONG_RUN_CAPS[tier]) {
-    longRun.durationMin = LONG_RUN_CAPS[tier];
-  }
-}
-
-function enforceWeeklyBudget(
-  week: MarathonBuildWeek,
-  tier: PlanHours,
-  targetHours: number = tier,
-  longRunIndex = 6,
-): void {
-  const hasRace = week.days.some((d) => d.kind === 'race');
-  if (hasRace) return;
-
-  const maxMin = Math.floor((targetHours * 60 * 1.14) / 5) * 5;
-  const minMin = Math.ceil((targetHours * 60 * 0.86) / 5) * 5;
-
-  // Trim longest weekday easy runs in 5-min steps if week exceeds budget
-  let guard = 0;
-  while (getWeekDurationMin(week) > maxMin && guard < 20) {
-    guard++;
-    let longestIdx = -1;
-    let longestDur = 35;
-    for (let i = 0; i < 7; i++) {
-      if (i === longRunIndex) continue;
-      const d = week.days[i];
-      if (d.kind === 'easy' && d.durationMin > longestDur) {
-        longestDur = d.durationMin;
-        longestIdx = i;
-      }
-    }
-    if (longestIdx === -1) break;
-    const target = week.days[longestIdx];
-    if (target.kind === 'easy') {
-      target.durationMin -= 5;
-    }
-  }
-
-  // Top up shortest weekday easy runs in 5-min steps if week falls under budget
-  guard = 0;
-  while (getWeekDurationMin(week) < minMin && guard < 20) {
-    guard++;
-    let shortestIdx = -1;
-    let shortestDur = Infinity;
-    for (let i = 0; i < 7; i++) {
-      if (i === longRunIndex) continue;
-      const d = week.days[i];
-      if (d.kind === 'easy' && d.durationMin < shortestDur) {
-        shortestDur = d.durationMin;
-        shortestIdx = i;
-      }
-    }
-    if (shortestIdx === -1) break;
-    const target = week.days[shortestIdx];
-    if (target.kind === 'easy') {
-      target.durationMin += 5;
     }
   }
 }
@@ -904,61 +617,55 @@ export function findAdjacentMarathonQualityDays(
   return pairs;
 }
 
+export interface MarathonPlanOptions extends ScheduleOptions {
+  /**
+   * Estimated marathon pace in seconds per km.
+   * When provided, Sunday long runs build smoothly from 110 min toward expected
+   * marathon time on feet, floored at 140 min and capped at 180 min (3 hours).
+   */
+  marathonPaceSecondsPerKm?: number;
+}
+
 /**
- * Generate a deterministic, volume-scaled marathon build plan.
+ * Build the 15-week NSM marathon plan from Copeland's original 8 h/week book
+ * schedule.
  *
- * - Preserves the book's original 8 h/week schedule verbatim at the 8 h/week tier
- *   when no custom schedule options are active.
- * - Scales all other tiers (4.5–9 h/week) using WEEKLY_PLANS as the baseline.
+ * - Keeps the book's Sub-T, marathon-specific, and easy-run structure intact
+ *   (no automatic down-scaling for lower weekly hour tiers).
+ * - Scales Sunday long runs smoothly toward expected marathon finish time
+ *   (capped at 180 min / 3 hours) when `marathonPaceSecondsPerKm` is provided,
+ *   while keeping the Week 8 deload (90 min) untouched.
  * - Adapts to custom `ScheduleOptions` (`runDays`, `longRunDay`, `dayOrder`)
- *   while keeping race days (Week 15 Marathon and tune-up races) pinned.
- * - Caps long runs at safe tier ceilings and <= 35% of weekly volume.
+ *   by trimming weekday easy runs only and keeping race days pinned.
  * - When `weeksAvailable < 15`, slices the final `weeksAvailable` weeks
  *   (renumbered 1..N) to preserve key MP prep and Week 15 taper.
  */
 export function buildMarathonPlan(
-  weeklyHours: number,
   weeksAvailable?: number,
-  scheduleOptions: ScheduleOptions = {},
+  options: MarathonPlanOptions = {},
 ): MarathonBuildWeek[] {
-  const basePlan = getPlanByHours(weeklyHours);
-  const tier = basePlan.hours as PlanHours;
-  const defaultRunDays = getDefaultRunDays(basePlan);
-  const activeRunDays: RunDays = scheduleOptions.runDays ?? defaultRunDays;
-  const hasCustomRunDays = activeRunDays !== defaultRunDays;
-  const hasSaturdayLongRun = scheduleOptions.longRunDay === 'saturday';
-  const hasCustomDayOrder = !isDefaultDayOrder(scheduleOptions.dayOrder);
-
-  const targetBudgetHours = hasCustomRunDays
-    ? buildAdaptedWeeklyPlan(tier, { runDays: activeRunDays }).hours
-    : tier;
+  const targetPeakLongRunMin = getTargetPeakLongRunMin(
+    options.marathonPaceSecondsPerKm,
+  );
+  const activeRunDays: RunDays = options.runDays ?? 7;
+  const hasCustomRunDays = activeRunDays < 7;
+  const hasSaturdayLongRun = options.longRunDay === 'saturday';
+  const hasCustomDayOrder = !isDefaultDayOrder(options.dayOrder);
 
   const fullBuild: MarathonBuildWeek[] = MARATHON_BUILD.map((week) => {
-    const isTaperWeek = week.weekNumber === 15;
     const baseLongRunIdx = week.days[6].kind === 'easy' ? 6 : -1;
-
-    let workingDays: MarathonBuildWeek['days'];
-
-    if (tier === 8) {
-      workingDays = week.days.map((d) => ({
-        ...d,
-      })) as MarathonBuildWeek['days'];
-    } else {
-      workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
-        if (day.kind === 'rest') return { kind: 'rest' };
-        if (day.kind === 'race') return { ...day };
-        if (day.kind === 'easy') {
-          if (dayIndex === 6) {
-            return scaleSundayLongRun(day, tier);
-          }
-          return scaleEasyDay(day, tier, dayIndex, isTaperWeek, activeRunDays);
-        }
-        if (day.kind === 'subT') {
-          return scaleSubTDay(day, tier);
-        }
-        return scaleMarathonSpecificDay(day, tier);
-      }) as MarathonBuildWeek['days'];
-    }
+    const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
+      if (dayIndex === 6 && day.kind === 'easy') {
+        return {
+          ...day,
+          durationMin: scaleLongRunByExpectedMarathonTime(
+            day.durationMin,
+            targetPeakLongRunMin,
+          ),
+        };
+      }
+      return { ...day };
+    }) as MarathonBuildWeek['days'];
 
     const builtWeek: MarathonBuildWeek = {
       weekNumber: week.weekNumber,
@@ -971,7 +678,6 @@ export function buildMarathonPlan(
     }
 
     // Apply Saturday long-run swap (Sat 5 <-> Sun 6) when neither slot is a race day
-    let activeLongRunIdx = baseLongRunIdx;
     if (
       hasSaturdayLongRun &&
       builtWeek.days[5].kind !== 'race' &&
@@ -980,7 +686,6 @@ export function buildMarathonPlan(
       const sat = builtWeek.days[5];
       builtWeek.days[5] = builtWeek.days[6];
       builtWeek.days[6] = sat;
-      if (activeLongRunIdx === 6) activeLongRunIdx = 5;
     }
 
     // Apply custom dayOrder permutation while pinning all race days
@@ -991,19 +696,9 @@ export function buildMarathonPlan(
       });
       builtWeek.days = applyDayOrderWithPinned(
         builtWeek.days,
-        scheduleOptions.dayOrder,
+        options.dayOrder,
         pinnedIndices,
       ) as MarathonBuildWeek['days'];
-      if (activeLongRunIdx >= 0) {
-        activeLongRunIdx = findLongRunIndex(builtWeek, -1);
-      }
-    }
-
-    // Preserve exact 8h book plan verbatim when runDays is default (7 days);
-    // enforce budget & long-run ratio for all scaled tiers and custom runDays.
-    if (tier !== 8 || hasCustomRunDays) {
-      enforceWeeklyBudget(builtWeek, tier, targetBudgetHours, activeLongRunIdx);
-      enforceLongRunRatio(builtWeek, tier, activeLongRunIdx);
     }
 
     return builtWeek;
