@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decodeMarathonOriginal,
   decodePlanInput,
   decodePlanTab,
   encodePlanInput,
@@ -260,7 +259,7 @@ describe('plan-url', () => {
       expect(parsed.get('m')).toBe('2027-04-18');
       expect(parsed.get('mw')).toBe('12');
       expect(parsed.get('tab')).toBe('marathon');
-      expect(parsed.get('mo')).toBe('1');
+      expect(parsed.has('mo')).toBe(false);
       expect(parsed.has('utm_source')).toBe(false);
       expect(parsed.has('other')).toBe(false);
     });
@@ -332,29 +331,7 @@ describe('plan-url view state (tab & marathon original)', () => {
     );
   });
 
-  it('encodes mo=1 only on the marathon tab for scaled tiers', () => {
-    const scaledOrig = encodePlanInput(marathonInput, {
-      tab: 'marathon',
-      marathonOriginal: true,
-    });
-    expect(scaledOrig).toContain('tab=marathon');
-    expect(scaledOrig).toContain('mo=1');
-
-    // Omitted on non-marathon tabs
-    expect(
-      encodePlanInput(marathonInput, { tab: 'week', marathonOriginal: true }),
-    ).not.toContain('mo=');
-
-    // Omitted for the native 8 h/week tier
-    expect(
-      encodePlanInput(
-        { ...marathonInput, weeklyHours: 8 },
-        { tab: 'marathon', marathonOriginal: true },
-      ),
-    ).not.toContain('mo=');
-  });
-
-  it('decodes tab and marathonOriginal safely with fallbacks', () => {
+  it('decodes tab safely with fallbacks', () => {
     expect(decodePlanTab(new URLSearchParams('tab=marathon'), true)).toBe(
       'marathon',
     );
@@ -371,28 +348,5 @@ describe('plan-url view state (tab & marathon original)', () => {
       'week',
     );
     expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
-
-    expect(
-      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 6),
-    ).toBe(true);
-    expect(
-      decodeMarathonOriginal(new URLSearchParams('tab=paces&mo=1'), true, 6),
-    ).toBe(false);
-    expect(decodeMarathonOriginal(new URLSearchParams('mo=1'), true, 6)).toBe(
-      false,
-    );
-    expect(
-      decodeMarathonOriginal(
-        new URLSearchParams('tab=marathon&mo=1'),
-        false,
-        6,
-      ),
-    ).toBe(false);
-    expect(
-      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=1'), true, 8),
-    ).toBe(false);
-    expect(
-      decodeMarathonOriginal(new URLSearchParams('tab=marathon&mo=0'), true, 6),
-    ).toBe(false);
   });
 });

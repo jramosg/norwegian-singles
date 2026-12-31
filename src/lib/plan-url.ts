@@ -14,7 +14,6 @@ import {
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
-  getPlanByHours,
   isDefaultDayOrder,
   isValidDayOrder,
   VALID_RUN_DAYS,
@@ -24,8 +23,6 @@ export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
 
 export interface PlanViewState {
   tab?: PlanTab;
-  /** When true, show the original 8 h/week marathon build instead of the scaled tier. */
-  marathonOriginal?: boolean;
 }
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
@@ -50,7 +47,6 @@ export const PLAN_QUERY_KEYS = [
   'o',
   'st',
   'tab',
-  'mo',
 ] as const;
 
 /**
@@ -144,14 +140,6 @@ export function encodePlanInput(
   if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
     params.set('tab', tab);
   }
-  if (
-    view?.marathonOriginal &&
-    tab === 'marathon' &&
-    hasValidMarathon &&
-    getPlanByHours(input.weeklyHours).hours !== 8
-  ) {
-    params.set('mo', '1');
-  }
   return params.toString();
 }
 
@@ -164,22 +152,6 @@ export function decodePlanTab(
   if (raw === 'paces' || raw === 'taper') return raw;
   if (raw === 'marathon' && hasMarathon) return 'marathon';
   return 'week';
-}
-
-/** Decode whether the original 8 h/week marathon build should be shown. */
-export function decodeMarathonOriginal(
-  params: URLSearchParams,
-  hasMarathon: boolean,
-  weeklyHours: number,
-): boolean {
-  if (
-    decodePlanTab(params, hasMarathon) !== 'marathon' ||
-    getPlanByHours(weeklyHours).hours === 8
-  ) {
-    return false;
-  }
-  const raw = params.get('mo');
-  return raw === '1' || raw === 'true';
 }
 
 /**
