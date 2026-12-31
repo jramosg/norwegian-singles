@@ -911,7 +911,6 @@ export function buildMarathonSchedule(
   paces: TrainingPaces,
   options: {
     marathonDate: string;
-    weeklyHours?: number;
     marathonWeeks?: number;
     scheduleOptions?: ScheduleOptions;
     unit: Unit;
@@ -919,11 +918,10 @@ export function buildMarathonSchedule(
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
-  const weeks = buildMarathonPlan(
-    options.weeklyHours ?? 8,
-    options.marathonWeeks,
-    options.scheduleOptions,
-  );
+  const weeks = buildMarathonPlan(options.marathonWeeks, {
+    ...options.scheduleOptions,
+    marathonPaceSecondsPerKm: paces.marathonPace,
+  });
   const buildStartDate = getBuildStartDate(options.marathonDate, weeks.length);
   const defaultStart = buildStartDate
     ? formatIsoDate(buildStartDate)
