@@ -143,12 +143,11 @@ export interface MarathonBuildClientCopy {
   title: string;
   weeks: string;
   subtitleTemplate: string;
-  originalSubtitleTemplate: string;
-  startsScaledTemplate: string;
-  volumeNoteTemplate: string;
-  viewingOriginalNoticeTemplate: string;
-  viewOriginalPlanTemplate: string;
-  backToScaledPlanTemplate: string;
+  startsOnTemplate: string;
+  lowVolumeNoteTemplate: string;
+  longRunScalingNoteTemplate: string;
+  longRunPeak180Label: string;
+  longRunPeakMinTemplate: string;
   shortenedBuildLabel: string;
   weekHoursPillTemplate: string;
 }
@@ -531,6 +530,17 @@ export function formatMarathonShortenedBanner(
     unitDisplay: 'long',
   }).format(totalWeeks);
   return [label, length, tierLabel, startDate].filter(Boolean).join(' · ');
+}
+
+export function formatMarathonLongRunScalingNote(
+  copy: MarathonBuildClientCopy,
+  peakMin: number,
+): string {
+  const peak =
+    peakMin === 180
+      ? copy.longRunPeak180Label
+      : copy.longRunPeakMinTemplate.replace('{peakMin}', String(peakMin));
+  return copy.longRunScalingNoteTemplate.replace('{peak}', peak);
 }
 
 export function formatMarathonWeekHoursPill(

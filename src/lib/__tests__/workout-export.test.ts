@@ -468,17 +468,14 @@ describe('localized CSV export', () => {
   });
 });
 
-it('keeps a short build anchored to the actual weekday and volume', () => {
+it('keeps a short build anchored to the actual weekday and scales peak long runs by expected marathon time', () => {
   const options = {
     marathonDate: '2027-04-17',
     marathonWeeks: 4,
     unit: 'km',
     copy: getWorkoutExportCopy('es'),
   } as const;
-  const sessions = buildMarathonSchedule(SAMPLE_PACES, {
-    ...options,
-    weeklyHours: 4.5,
-  });
+  const sessions = buildMarathonSchedule(SAMPLE_PACES, options);
   expect(sessions).toHaveLength(28);
   expect(sessions.at(-1)).toMatchObject({
     kind: 'race',
@@ -486,12 +483,26 @@ it('keeps a short build anchored to the actual weekday and volume', () => {
     dayOfWeek: 'saturday',
   });
   expect(sessions[0].dayOfWeek).toBe('sunday');
-  const total = (hours: number) =>
-    buildMarathonSchedule(SAMPLE_PACES, {
-      ...options,
-      weeklyHours: hours,
-    }).reduce((sum, s) => sum + s.durationMin, 0);
-  expect(total(4.5)).toBeLessThan(total(9));
+
+  // Full build scales Week 9 & 11 long runs to 180 min for SAMPLE_PACES (~3:13 marathon)
+  // while keeping 140 min for a fast (~2:20) runner
+  const slowerFull = buildMarathonSchedule(SAMPLE_PACES, {
+    marathonDate: '2027-04-18',
+    unit: 'km',
+    copy: getWorkoutExportCopy('en'),
+  });
+  const fastFull = buildMarathonSchedule(
+    { ...SAMPLE_PACES, marathonPace: 199 },
+    {
+      marathonDate: '2027-04-18',
+      unit: 'km',
+      copy: getWorkoutExportCopy('en'),
+    },
+  );
+  const peakDuration = (list: typeof slowerFull) =>
+    list.find((s) => s.week === 9 && s.dayOfWeek === 'sunday')?.durationMin;
+  expect(peakDuration(slowerFull)).toBe(180);
+  expect(peakDuration(fastFull)).toBe(140);
 });
 
 it('starts on Sunday without moving the workouts to a different weekday', () => {
@@ -1048,7 +1059,6 @@ describe('custom schedule propagation in taper and marathon exports', () => {
     };
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate,
-      weeklyHours: 6,
       scheduleOptions,
       unit: 'km',
       copy: getWorkoutExportCopy('en'),
@@ -1172,7 +1182,7 @@ describe('session step breakdown helper', () => {
   });
 
   it('aligns marathon Sub-T warm-up and cool-down with getSubTDurationMin at slower paces', () => {
-    const weeks = buildMarathonPlan(8);
+    const weeks = buildMarathonPlan();
     const subTDay = weeks[0].days.find(
       (d): d is MBSubTDay => d.kind === 'subT',
     )!;
@@ -1220,7 +1230,7 @@ describe('session step breakdown helper', () => {
   });
 
   it('computes breakdown for marathon_specific and modified taper workouts in km and miles', () => {
-    const weeks = buildMarathonPlan(8);
+    const weeks = buildMarathonPlan();
     const mpDay = weeks
       .flatMap((w) => w.days)
       .find(
@@ -1375,7 +1385,6 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     const marathon = buildMarathonSchedule(SAMPLE_PACES, {
       unit: 'km',
       copy: enCopy,
-      weeklyHours: 6,
       marathonWeeks: 15,
       marathonDate: '2027-04-18',
     });

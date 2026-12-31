@@ -113,6 +113,7 @@ const BLOCK_CHANNELS = new Map([
   ['live-preview-support', 'support'],
   ['recommendations-support', 'support'],
   ['vdot-chart-cta', 'support'],
+  ['post-action-support', 'support'],
   ['recommendations', 'affiliate'],
   ['gear-strip', 'affiliate'],
   ['book-card', 'affiliate'],
