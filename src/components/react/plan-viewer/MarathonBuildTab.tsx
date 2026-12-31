@@ -28,7 +28,9 @@ import {
   getTrainingPaceRanges,
 } from '../../../lib/paces';
 import { getPlanByHours } from '../../../lib/training-plans';
+import { estimateMarathonSessionDistanceKm } from '../../../lib/weekly-volume';
 import { getSessionStepBreakdown } from '../../../lib/workout-export';
+import SessionDistance from './SessionDistance';
 import type {
   DisplayMode,
   Locale,
@@ -83,7 +85,7 @@ function mbSessionDetail(
       ? formatSpeedRange(range, unit)
       : formatPaceRange(range, unit);
   if (day.kind === 'rest')
-    return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
+    return <div className="mb-day-meta">{t('session.rest')}</div>;
 
   if (day.kind === 'easy') {
     return (
@@ -503,6 +505,16 @@ export default function MarathonBuildTab({
                           unitLabel,
                           displayMode,
                           locale,
+                        )}
+                        {day.kind !== 'rest' && (
+                          <SessionDistance
+                            distanceKm={estimateMarathonSessionDistanceKm(
+                              day,
+                              paces,
+                            )}
+                            unit={unit}
+                            locale={locale}
+                          />
                         )}
                       </div>
                     </div>

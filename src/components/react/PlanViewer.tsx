@@ -9,6 +9,7 @@ import './PlanViewer.css';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import MarathonBuildTab from './plan-viewer/MarathonBuildTab';
 import PaceCard from './plan-viewer/PaceCard';
+import SessionDistance from './plan-viewer/SessionDistance';
 import TaperTable from './plan-viewer/TaperTable';
 import {
   WeeklySummaryBar,
@@ -64,6 +65,7 @@ import {
   paceUnitLabel,
 } from '../../lib/paces';
 import {
+  computeSessionVolume,
   computeWeeklyVolume,
   formatEstimatedDistance,
   formatWeeklyDuration,
@@ -90,7 +92,6 @@ import {
 import type {
   DaySession,
   SubTSession,
-  DoubleDaySession,
   PlanHours,
   ScheduleOptions,
 } from '../../lib/training-plans';
@@ -1118,10 +1119,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const sessionDesc = (session: DaySession): string => {
     if (session.kind === 'rest') return '';
     if (session.kind === 'easy') return `${session.durationMin} min`;
-    if (session.kind === 'double') {
-      const d = session as DoubleDaySession;
-      return `${t('plan.morning')} ${d.morning.durationMin} min · ${t('plan.afternoon')} ${d.afternoon.durationMin} min`;
-    }
+    if (session.kind === 'double') return '';
     const s = session as SubTSession;
     const fmtSec = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -1445,7 +1443,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 {t('plan.summaryEstDistance')}
               </span>
               <span className="pv-summary-val">
-                {formatEstimatedDistance(weeklySummary, unit, locale)}
+                {formatEstimatedDistance(
+                  weeklySummary.distanceKm,
+                  unit,
+                  locale,
+                )}
               </span>
               <span className="pv-summary-sub">
                 {t('plan.summaryAtTargetPaces')}
@@ -1745,6 +1747,33 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   {sessionTitle(session)}
                 </span>
                 {desc && <span className="pv-day-desc">{desc}</span>}
+                {session.kind === 'double'
+                  ? (['morning', 'afternoon'] as const).map((part) => {
+                      const run = session[part];
+                      return (
+                        <div className="pv-double-session" key={part}>
+                          <span className="pv-day-desc">
+                            {t(`plan.${part}`)} {run.durationMin} min
+                          </span>{' '}
+                          <SessionDistance
+                            distanceKm={
+                              computeSessionVolume(run, paces).distanceKm
+                            }
+                            unit={unit}
+                            locale={locale}
+                          />
+                        </div>
+                      );
+                    })
+                  : session.kind !== 'rest' && (
+                      <SessionDistance
+                        distanceKm={
+                          computeSessionVolume(session, paces).distanceKm
+                        }
+                        unit={unit}
+                        locale={locale}
+                      />
+                    )}
                 {pace && (
                   <span className="pv-day-pace">
                     {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
