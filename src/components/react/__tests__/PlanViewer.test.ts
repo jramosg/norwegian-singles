@@ -10,7 +10,10 @@ import {
   formatVolumePercent,
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
-import PlanViewer, { WeeklySummaryBar } from '../PlanViewer';
+import PlanViewer, {
+  WeeklySummaryBar,
+  normalizeRunDaysPreference,
+} from '../PlanViewer';
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
 
@@ -159,5 +162,19 @@ describe('PlanViewer lazy-loading boundaries', () => {
     expect(html).toContain('class="calendar-export"');
     expect(html).not.toContain('class="calendar-body"');
     expect(html).not.toContain('class="pv-editor"');
+  });
+});
+
+describe('normalizeRunDaysPreference', () => {
+  it('preserves explicit 6-day selection on 4.5 h/week plans while keeping unset preferences unset', () => {
+    // 4.5 h/week default is 6 days: unset stays unset (7-day marathon default),
+    // but switching 5 -> 6 preserves explicit 6 so marathon stays on 6 days.
+    expect(normalizeRunDaysPreference(undefined, 6)).toBeUndefined();
+    expect(normalizeRunDaysPreference(5, 6)).toBe(5);
+    expect(normalizeRunDaysPreference(6, 6)).toBe(6);
+
+    // 5.5–9 h/week default is 7 days: 7 matches both weekly and marathon defaults.
+    expect(normalizeRunDaysPreference(7, 7)).toBeUndefined();
+    expect(normalizeRunDaysPreference(6, 7)).toBe(6);
   });
 });

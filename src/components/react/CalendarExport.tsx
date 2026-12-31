@@ -14,7 +14,6 @@ export interface CalendarExportProps {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
-  marathonOriginal?: boolean;
 }
 
 export default function CalendarExport(props: CalendarExportProps) {
