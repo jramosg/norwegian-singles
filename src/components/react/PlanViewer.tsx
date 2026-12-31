@@ -23,6 +23,7 @@ import type {
   WeekStart,
   DisplayMode,
   PaceRange,
+  Unit,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -48,7 +49,6 @@ import {
   encodePlanInput,
   decodePlanInput,
   decodePlanTab,
-  decodeMarathonOriginal,
   type PlanTab,
   type PlanViewState,
 } from '../../lib/plan-url';
@@ -61,6 +61,7 @@ import {
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
 import { trackEvent } from '../../lib/analytics';
+import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -68,7 +69,9 @@ import {
   paceUnitLabel,
 } from '../../lib/paces';
 import {
+  computeSessionVolume,
   computeWeeklyVolume,
+  estimateMarathonSessionDistanceKm,
   formatEstimatedDistance,
   formatVolumePercent,
   formatWeeklyDuration,
@@ -91,7 +94,6 @@ import { formatDistanceForUnit } from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,
-  DoubleDaySession,
   PlanHours,
   ScheduleOptions,
 } from '../../lib/training-plans';
@@ -103,11 +105,13 @@ import {
   adaptTaperPlan,
 } from '../../lib/tapering';
 import {
+  BOOK_PEAK_LONG_RUN_MIN,
   buildMarathonPlan,
   findAdjacentMarathonQualityDays,
   formatBuildDistance,
   parseIsoDate,
   getBuildStartDate,
+  getTargetPeakLongRunMin,
   getWeekStartDate,
   getCurrentBuildWeek,
   getWeeksToMarathon,
@@ -125,6 +129,24 @@ interface Props {
   locale: Locale;
   initialPlan?: SavedPlan;
 }
+
+const SessionDistance = React.memo(function SessionDistance({
+  distanceKm,
+  unit,
+  locale,
+}: {
+  distanceKm: number;
+  unit: Unit;
+  locale: Locale;
+}) {
+  const t = useTranslations(locale);
+  return (
+    <span className="pv-session-distance">
+      <span>{t('plan.summaryEstDistance')}</span>{' '}
+      <strong>{formatEstimatedDistance(distanceKm, unit, locale)}</strong>
+    </span>
+  );
+});
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
   monday: {
@@ -191,6 +213,20 @@ const DAY_LABELS: Record<string, Record<Locale, string>> = {
     fr: 'Dimanche',
   },
 };
+
+/**
+ * Preserve an explicit run-day preference whenever it can differ from the
+ * 7-day marathon build default (e.g. choosing 6 days on a 4.5 h/week plan),
+ * while keeping unset preferences unset.
+ */
+export function normalizeRunDaysPreference(
+  runDays: RunDays | undefined,
+  defaultRunDays: RunDays,
+): RunDays | undefined {
+  if (!runDays) return undefined;
+  if (runDays === defaultRunDays && defaultRunDays === 7) return undefined;
+  return runDays;
+}
 
 interface ScheduleSnapshot {
   runDays?: RunDays;
@@ -607,7 +643,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     initialPlan?.input.unit ?? 'km',
   );
   const [tab, setTab] = useState<PlanTab>('week');
-  const [showOriginal, setShowOriginal] = useState(false);
   const [loading, setLoading] = useState(!initialPlan);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
@@ -659,32 +694,16 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         saved.input.marathonDate && parseIsoDate(saved.input.marathonDate),
       );
       const initialTabFromUrl = decodePlanTab(params, hasValidMarathon);
-      const initialOriginalFromUrl = decodeMarathonOriginal(
-        params,
-        hasValidMarathon,
-        saved.input.weeklyHours,
-      );
-      const initialView: PlanViewState = {
-        tab: initialTabFromUrl,
-        marathonOriginal:
-          initialTabFromUrl === 'marathon' && initialOriginalFromUrl,
-      };
+      const initialView: PlanViewState = { tab: initialTabFromUrl };
       const droppedTab =
         params.has('tab') &&
         (initialTabFromUrl === 'week' ||
           params.get('tab') !== initialTabFromUrl);
-      const droppedMo =
-        params.has('mo') &&
-        !(
-          initialTabFromUrl === 'marathon' &&
-          initialOriginalFromUrl &&
-          params.get('mo') === '1'
-        );
+      const droppedMo = params.has('mo');
 
       setPlan(saved);
       setUnit(saved.input.unit);
       setTab(initialTabFromUrl);
-      setShowOriginal(initialOriginalFromUrl);
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan and active view (cleaning broken or dropped params).
@@ -780,7 +799,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   );
   const estimatedDistanceDisplay = useMemo(
     () =>
-      weeklySummary ? formatEstimatedDistance(weeklySummary, unit, locale) : '',
+      weeklySummary
+        ? formatEstimatedDistance(weeklySummary.distanceKm, unit, locale)
+        : '',
     [weeklySummary, unit, locale],
   );
   const displayDayIndices = useMemo(
@@ -808,6 +829,33 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         : [],
     [weekly, paces, unit, locale, displayMode],
   );
+  const weeklySessionDistances = useMemo<
+    Array<{
+      distanceKm: number;
+      morningKm?: number;
+      afternoonKm?: number;
+    } | null>
+  >(
+    () =>
+      weekly && paces
+        ? weekly.days.map((session) => {
+            if (session.kind === 'rest') return null;
+            if (session.kind === 'double') {
+              return {
+                distanceKm: computeSessionVolume(session, paces).distanceKm,
+                morningKm: computeSessionVolume(session.morning, paces)
+                  .distanceKm,
+                afternoonKm: computeSessionVolume(session.afternoon, paces)
+                  .distanceKm,
+              };
+            }
+            return {
+              distanceKm: computeSessionVolume(session, paces).distanceKm,
+            };
+          })
+        : [],
+    [weekly, paces],
+  );
   const { nextPlan, nextPlanUrl, nextPlanLabel } = useMemo(() => {
     if (!input) return { nextPlan: null, nextPlanUrl: null, nextPlanLabel: '' };
     const tier = PLAN_HOURS.reduce((p, c) =>
@@ -830,30 +878,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     };
   }, [input, unit, locale]);
 
-  const viewFor = (
-    nextTab: PlanTab,
-    nextShowOriginal: boolean,
-  ): PlanViewState => ({
-    tab: nextTab,
-    marathonOriginal: nextTab === 'marathon' && nextShowOriginal,
-  });
-
   const selectTab = (nextTab: PlanTab) => {
-    const nextShowOriginal = nextTab === 'marathon' ? showOriginal : false;
     setTab(nextTab);
-    setShowOriginal(nextShowOriginal);
     if (plan) {
-      syncPlanLinks(plan, true, viewFor(nextTab, nextShowOriginal));
+      syncPlanLinks(plan, true, { tab: nextTab });
     }
   };
-
-  const handleToggleOriginal = useCallback(() => {
-    const nextShowOriginal = !showOriginal;
-    setShowOriginal(nextShowOriginal);
-    if (plan) {
-      syncPlanLinks(plan, true, viewFor(tab, nextShowOriginal));
-    }
-  }, [plan, tab, showOriginal]);
 
   const syncPlanInput = useCallback(
     (nextInput: SavedPlan['input']) => {
@@ -864,9 +894,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         updatedAt: new Date().toISOString(),
       };
       setPlan(updated);
-      commitPlanEdit(updated, viewFor(tab, showOriginal));
+      commitPlanEdit(updated, { tab });
     },
-    [plan, tab, showOriginal],
+    [plan, tab],
   );
 
   const applyScheduleChange = useCallback(
@@ -890,8 +920,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         ]);
       }
 
-      const normalizedRunDays =
-        next.runDays && next.runDays !== defaultDays ? next.runDays : undefined;
+      const normalizedRunDays = normalizeRunDaysPreference(
+        next.runDays,
+        defaultDays,
+      );
       const normalizedLongRun =
         next.longRunDay === 'saturday' ? 'saturday' : undefined;
       const normalizedWeekStart =
@@ -931,9 +963,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       if (!plan) return;
       const updatedPlan = applyUnitToPlan(plan, nextUnit);
       setPlan(updatedPlan);
-      commitPlanEdit(updatedPlan, viewFor(tab, showOriginal));
+      commitPlanEdit(updatedPlan, { tab });
     },
-    [editing, plan, tab, showOriginal],
+    [editing, plan, tab],
   );
 
   const handleSwapDays = useCallback(
@@ -944,7 +976,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       nextOrder[dayA] = nextOrder[dayB];
       nextOrder[dayB] = tmp;
       applyScheduleChange({
-        runDays: activeRunDays,
+        runDays: input?.runDays,
         longRunDay: activeLongRunDay,
         weekStart: activeWeekStart,
         dayOrder: nextOrder,
@@ -953,7 +985,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     },
     [
       activeDayOrder,
-      activeRunDays,
+      input?.runDays,
       activeLongRunDay,
       activeWeekStart,
       activeSubTMode,
@@ -982,24 +1014,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       updatedPlan.input.marathonDate &&
       parseIsoDate(updatedPlan.input.marathonDate),
     );
-    const nextIsScaled =
-      getPlanByHours(updatedPlan.input.weeklyHours).hours !== 8;
     const nextTab: PlanTab =
       !nextHasMarathon && tab === 'marathon'
         ? 'week'
         : !hadMarathon && nextHasMarathon
           ? 'marathon'
           : tab;
-    const nextShowOriginal =
-      nextTab === 'marathon' && nextHasMarathon && nextIsScaled
-        ? showOriginal
-        : false;
     setHistory([]);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     setTab(nextTab);
-    setShowOriginal(nextShowOriginal);
-    commitPlanEdit(updatedPlan, viewFor(nextTab, nextShowOriginal));
+    commitPlanEdit(updatedPlan, { tab: nextTab });
     setRecoveryReason(null);
     setDraftUnit(null);
   };
@@ -1082,19 +1107,20 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ? `${t('plan.roadLabel')}: ${formatPaceRange(range, unit)} ${roadUnitLabel}`
       : `${t('plan.treadmillLabel')}: ${formatSpeedRange(range, unit)} ${treadmillUnitLabel}`;
   const isDefaultSchedule =
-    activeRunDays === defaultRunDays &&
+    normalizeRunDaysPreference(input.runDays, defaultRunDays) === undefined &&
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
     activeSubTMode === 'time' &&
     isDefaultDayOrder(activeDayOrder);
 
   const handleRunDaysChange = (days: RunDays) => {
-    if (days === activeRunDays) return;
+    const nextRunDays = normalizeRunDaysPreference(days, defaultRunDays);
+    if (days === activeRunDays && nextRunDays === input.runDays) return;
     applyScheduleChange({
       runDays: days,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
-      dayOrder: undefined,
+      dayOrder: days === activeRunDays ? input.dayOrder : undefined,
       subTMode: activeSubTMode,
     });
   };
@@ -1112,7 +1138,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         if (order[i] >= 5) order[i] = 11 - order[i];
     }
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: day,
       weekStart: activeWeekStart,
       dayOrder: order,
@@ -1123,7 +1149,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handleWeekStartChange = (ws: WeekStart) => {
     if (ws === activeWeekStart) return;
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: activeLongRunDay,
       weekStart: ws,
       dayOrder: activeDayOrder,
@@ -1134,7 +1160,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const handleSubTModeChange = (mode: SubTMode) => {
     if (mode === activeSubTMode) return;
     applyScheduleChange({
-      runDays: activeRunDays,
+      runDays: input.runDays,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: activeDayOrder,
@@ -1288,7 +1314,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         unit={unit}
         input={input}
         tab={tab}
-        marathonOriginal={baseWeekly.hours !== 8 && showOriginal}
       />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
@@ -1522,6 +1547,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           ranges={ranges}
           displayDayIndices={displayDayIndices}
           weeklyStepBreakdowns={weeklyStepBreakdowns}
+          weeklySessionDistances={weeklySessionDistances}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
@@ -1683,7 +1709,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               marathonDate={input.marathonDate}
               weeklyHours={input.weeklyHours}
               availableWeeks={input.marathonWeeks}
-              runDays={activeRunDays}
+              runDays={input.runDays}
               longRunDay={activeLongRunDay}
               dayOrder={activeDayOrder}
               weekStart={activeWeekStart}
@@ -1692,8 +1718,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unitLabel={unitLabel}
               displayMode={displayMode}
               locale={locale}
-              showOriginal={showOriginal}
-              onToggleOriginal={handleToggleOriginal}
             />
           )}
         </div>
@@ -2081,6 +2105,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
         .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-session-distance {
+          color: var(--color-text-secondary);
+          font-size: var(--text-xs);
+          line-height: 1.4;
+        }
+        .pv-session-distance strong {
+          color: var(--color-text-primary);
+          font-weight: var(--font-semibold);
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .pv-double-session {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 0 var(--space-2);
+        }
         .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
         .pv-step-chips {
@@ -2377,6 +2418,7 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
+  const afterPrintRef = useRef<(() => void) | null>(null);
 
   const showShareStatus = (
     message: string,
@@ -2400,6 +2442,10 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
       if (statusTimerRef.current !== null) {
         window.clearTimeout(statusTimerRef.current);
       }
+      if (afterPrintRef.current) {
+        window.removeEventListener('afterprint', afterPrintRef.current);
+        afterPrintRef.current = null;
+      }
     };
   }, []);
 
@@ -2419,6 +2465,7 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
         copiedTimerRef.current = null;
       }, 2000);
       showShareStatus(text.linkCopied, 'success');
+      triggerSupportPrompt('plan_share');
     } catch {
       showShareStatus(text.shareFailed, 'error');
     }
@@ -2507,6 +2554,9 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
           outcome === 'shared' ? text.imageShared : text.imageDownloaded,
           'success',
         );
+        if (outcome === 'downloaded') {
+          triggerSupportPrompt('plan_image');
+        }
       } else {
         showShareStatus(text.imageFailed, 'error');
       }
@@ -2521,6 +2571,15 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
       tab,
       weeklyHours: plan.input.weeklyHours,
     });
+    if (afterPrintRef.current) {
+      window.removeEventListener('afterprint', afterPrintRef.current);
+    }
+    const onAfterPrint = () => {
+      afterPrintRef.current = null;
+      triggerSupportPrompt('plan_print');
+    };
+    afterPrintRef.current = onAfterPrint;
+    window.addEventListener('afterprint', onAfterPrint, { once: true });
     window.print();
   };
 
@@ -2710,6 +2769,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
   ranges,
   displayDayIndices,
   weeklyStepBreakdowns,
+  weeklySessionDistances,
   unit,
   unitLabel,
   displayMode,
@@ -2722,6 +2782,11 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
   ranges: ReturnType<typeof getTrainingPaceRanges>;
   displayDayIndices: number[];
   weeklyStepBreakdowns: Array<SessionStepBreakdown | null>;
+  weeklySessionDistances: Array<{
+    distanceKm: number;
+    morningKm?: number;
+    afternoonKm?: number;
+  } | null>;
   unit: 'km' | 'mile';
   unitLabel: string;
   displayMode: DisplayMode;
@@ -2781,10 +2846,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
   const sessionDesc = (session: DaySession): string => {
     if (session.kind === 'rest') return '';
     if (session.kind === 'easy') return `${session.durationMin} min`;
-    if (session.kind === 'double') {
-      const d = session as DoubleDaySession;
-      return `${t('plan.morning')} ${d.morning.durationMin} min · ${t('plan.afternoon')} ${d.afternoon.durationMin} min`;
-    }
+    if (session.kind === 'double') return '';
     const s = session as SubTSession;
     const fmtSec = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -2821,6 +2883,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
         const session = weekly.days[weekdayIdx];
         const pace = paceForSession(session);
         const stepBreakdown = weeklyStepBreakdowns[weekdayIdx] ?? null;
+        const sessionDistance = weeklySessionDistances[weekdayIdx] ?? null;
         const isSelected = swapSourceDay === weekdayIdx;
         const isSwapTarget =
           swapSourceDay !== null && swapSourceDay !== weekdayIdx;
@@ -2904,6 +2967,34 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                 {sessionTitle(session)}
               </span>
               {desc && <span className="pv-day-desc">{desc}</span>}
+              {session.kind === 'double'
+                ? (['morning', 'afternoon'] as const).map((part) => {
+                    const run = session[part];
+                    const partDistanceKm =
+                      part === 'morning'
+                        ? (sessionDistance?.morningKm ?? 0)
+                        : (sessionDistance?.afternoonKm ?? 0);
+                    return (
+                      <div className="pv-double-session" key={part}>
+                        <span className="pv-day-desc">
+                          {t(`plan.${part}`)} {run.durationMin} min
+                        </span>{' '}
+                        <SessionDistance
+                          distanceKm={partDistanceKm}
+                          unit={unit}
+                          locale={locale}
+                        />
+                      </div>
+                    );
+                  })
+                : session.kind !== 'rest' &&
+                  sessionDistance && (
+                    <SessionDistance
+                      distanceKm={sessionDistance.distanceKm}
+                      unit={unit}
+                      locale={locale}
+                    />
+                  )}
               {pace && (
                 <span className="pv-day-pace">
                   {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
@@ -3209,7 +3300,7 @@ function mbSessionDetail(
       ? formatSpeedRange(range, unit)
       : formatPaceRange(range, unit);
   if (day.kind === 'rest')
-    return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
+    return <div className="mb-day-meta">{t('session.rest')}</div>;
 
   if (day.kind === 'easy') {
     return (
@@ -3316,13 +3407,11 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
   unitLabel,
   displayMode,
   locale,
-  showOriginal,
-  onToggleOriginal,
 }: {
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
-  runDays: RunDays;
+  runDays?: RunDays;
   longRunDay: LongRunDay;
   dayOrder: readonly number[];
   weekStart: WeekStart;
@@ -3331,8 +3420,6 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
   unitLabel: string;
   displayMode: DisplayMode;
   locale: Locale;
-  showOriginal: boolean;
-  onToggleOriginal: () => void;
 }) {
   const t = useMemo(() => useTranslations(locale), [locale]);
   const copy = useMemo(() => getMarathonBuildCopy(locale), [locale]);
@@ -3346,28 +3433,25 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
     () => formatWeeklyPlanLabel(getPlanByHours(8).label, locale),
     [locale],
   );
-  const isScaled = matchedPlan.hours !== 8;
-  const viewingOriginal = isScaled && showOriginal;
+  const isLowerVolume = matchedPlan.hours < 8;
+  const targetPeakLongRunMin = getTargetPeakLongRunMin(paces.marathonPace);
   const weeks = useMemo(
     () =>
-      viewingOriginal
-        ? buildMarathonPlan(8, availableWeeks)
-        : buildMarathonPlan(weeklyHours, availableWeeks, {
-            runDays,
-            longRunDay,
-            dayOrder,
-          }),
-    [
-      viewingOriginal,
-      weeklyHours,
-      availableWeeks,
-      runDays,
-      longRunDay,
-      dayOrder,
-    ],
+      buildMarathonPlan(availableWeeks, {
+        marathonPaceSecondsPerKm: paces.marathonPace,
+        runDays,
+        longRunDay,
+        dayOrder,
+      }),
+    [availableWeeks, paces.marathonPace, runDays, longRunDay, dayOrder],
   );
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
+  const hasScaledLongRun =
+    targetPeakLongRunMin > BOOK_PEAK_LONG_RUN_MIN &&
+    weeks.some((w) =>
+      w.days.some((d) => d.kind === 'easy' && d.durationMin > 110),
+    );
   const currentWeek = getCurrentBuildWeek(marathonDate, totalWeeks);
   const weeksLeft = getWeeksToMarathon(marathonDate);
   const startDate = useMemo(
@@ -3480,6 +3564,18 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
     [weeks, paces, unit, locale, displayMode],
   );
 
+  const sessionDistancesByWeek = useMemo<number[][]>(
+    () =>
+      weeks.map((week) =>
+        week.days.map((day) =>
+          day.kind === 'rest'
+            ? 0
+            : estimateMarathonSessionDistanceKm(day, paces),
+        ),
+      ),
+    [weeks, paces],
+  );
+
   const weekMetaList = useMemo(
     () =>
       weeks.map((week) => {
@@ -3509,6 +3605,25 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
   if (!marathonDateObj || !startDate) return null;
 
   const fmt = (d: Date) => shortDateFormatter.format(d);
+
+  const noticeLines: string[] = [];
+  if (isShortened) {
+    noticeLines.push(
+      copy.shortenedBanner(
+        totalWeeks,
+        originalTierLabel,
+        notStarted ? fmt(startDate) : undefined,
+      ),
+    );
+  } else if (notStarted) {
+    noticeLines.push(copy.startsOn(fmt(startDate)));
+  }
+  if (isLowerVolume) {
+    noticeLines.push(copy.lowVolumeNote(originalTierLabel, tierLabel));
+  }
+  if (hasScaledLongRun) {
+    noticeLines.push(copy.longRunScalingNote(targetPeakLongRunMin));
+  }
   return (
     <div className="mb-root">
       {/* Header */}
@@ -3524,9 +3639,7 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
             })}
           </div>
           <div className="mb-header-subtitle">
-            {viewingOriginal
-              ? copy.originalSubtitle(originalTierLabel, totalWeeks)
-              : copy.subtitle(tierLabel, totalWeeks)}
+            {copy.subtitle(originalTierLabel, totalWeeks)}
           </div>
         </div>
         <div className="mb-header-badge">
@@ -3546,74 +3659,17 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
         </div>
       </div>
 
-      {isShortened ? (
-        <div
-          className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
-          role="note"
-        >
+      {noticeLines.length > 0 && (
+        <div className="mb-notice" role="note">
           <div className="mb-notice-body">
-            <span>
-              {copy.shortenedBanner(
-                totalWeeks,
-                viewingOriginal ? originalTierLabel : tierLabel,
-                notStarted ? fmt(startDate) : undefined,
-              )}
-            </span>
-            {isScaled && (
-              <span className="mb-notice-note">
-                {viewingOriginal
-                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
-                  : copy.volumeNote(tierLabel)}
+            <span>{noticeLines[0]}</span>
+            {noticeLines.slice(1).map((line, idx) => (
+              <span key={idx} className="mb-notice-note">
+                {line}
               </span>
-            )}
+            ))}
           </div>
-          {isScaled && (
-            <button
-              type="button"
-              className="mb-notice-toggle"
-              aria-pressed={viewingOriginal}
-              onClick={onToggleOriginal}
-            >
-              {viewingOriginal
-                ? copy.backToScaledPlan(tierLabel)
-                : copy.viewOriginalPlan(originalTierLabel)}
-            </button>
-          )}
         </div>
-      ) : (
-        (notStarted || isScaled) && (
-          <div
-            className={`mb-notice ${viewingOriginal ? 'mb-notice--original' : ''}`}
-            role="note"
-          >
-            <div className="mb-notice-body">
-              <span>
-                {viewingOriginal
-                  ? copy.viewingOriginalNotice(originalTierLabel, tierLabel)
-                  : notStarted
-                    ? copy.startsScaled(fmt(startDate), tierLabel)
-                    : copy.volumeNote(tierLabel)}
-              </span>
-              {!viewingOriginal && notStarted && isScaled && (
-                <span className="mb-notice-note">
-                  {copy.volumeNote(tierLabel)}
-                </span>
-              )}
-            </div>
-            {isScaled && (
-              <button
-                type="button"
-                className="mb-notice-toggle"
-                aria-pressed={viewingOriginal}
-                onClick={onToggleOriginal}
-              >
-                {viewingOriginal
-                  ? copy.backToScaledPlan(tierLabel)
-                  : copy.viewOriginalPlan(originalTierLabel)}
-              </button>
-            )}
-          </div>
-        )
       )}
 
       {adjacentQualityPairs.length > 0 && (
@@ -3747,6 +3803,13 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
                           locale,
                           t,
                         )}
+                        {day.kind !== 'rest' && (
+                          <SessionDistance
+                            distanceKm={sessionDistancesByWeek[weekIdx][i]}
+                            unit={unit}
+                            locale={locale}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -3824,53 +3887,17 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
           color: var(--color-text-secondary);
           line-height: 1.45;
           margin-bottom: var(--space-4);
-          transition: background-color var(--transition-fast), border-color var(--transition-fast);
-        }
-        .mb-notice--original {
-          background: var(--mist);
-          border-color: var(--color-border-accent);
         }
         .mb-notice-body {
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 4px;
           min-width: 0;
           flex: 1 1 240px;
         }
         .mb-notice-note {
           font-size: var(--text-xs);
           color: var(--color-text-muted);
-        }
-        .mb-notice-toggle {
-          flex-shrink: 0;
-          padding: var(--space-2) var(--space-3);
-          font-family: var(--font-sans);
-          font-size: var(--text-xs);
-          font-weight: var(--font-semibold);
-          color: var(--color-text-primary);
-          background: var(--color-surface);
-          border: 1px solid var(--color-border-accent);
-          border-radius: var(--radius-md);
-          cursor: pointer;
-          white-space: nowrap;
-          transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-        }
-        .mb-notice-toggle:hover {
-          background: var(--mist);
-          border-color: var(--color-text-primary);
-        }
-        .mb-notice-toggle:focus-visible {
-          outline: 2px solid var(--color-accent-primary);
-          outline-offset: 2px;
-        }
-        .mb-notice-toggle[aria-pressed='true'] {
-          background: var(--ink);
-          border-color: var(--ink);
-          color: var(--color-on-accent);
-        }
-        .mb-notice-toggle[aria-pressed='true']:hover {
-          background: #1a3550;
-          border-color: #1a3550;
         }
         .mb-weeks { display: grid; gap: var(--space-2); }
         .mb-week {
@@ -3979,11 +4006,12 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
         }
         .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
+          display: flex;
+          flex-direction: column;
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
         }
         .mb-day-card:last-child { border-right: none; }
-        .mb-day-card--rest { opacity: 0.4; }
         .mb-day-card-header {
           display: flex;
           align-items: center;
@@ -4010,7 +4038,16 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
           border-radius: 50%;
           flex-shrink: 0;
         }
-        .mb-day-card-body { display: flex; flex-direction: column; gap: 2px; }
+        .mb-day-card-body { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+        .mb-day-card-body .pv-session-distance {
+          display: flex;
+          flex-direction: column;
+          margin-top: auto;
+          padding-top: var(--space-1);
+        }
+        @media (min-width: 601px) {
+          .mb-day-card-body .pv-session-distance > span { font-size: 10px; }
+        }
         .mb-day-main {
           font-size: var(--text-xs);
           font-weight: var(--font-semibold);
@@ -4062,12 +4099,10 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
             break-inside: avoid;
             page-break-inside: avoid;
           }
-          .mb-week--past,
-          .mb-day-card--rest { opacity: 1; }
+          .mb-week--past { opacity: 1; }
           .mb-week-header { cursor: default; }
           .mb-week-chevron,
-          .mb-day-strip,
-          .mb-notice-toggle { display: none; }
+          .mb-day-strip { display: none; }
           .mb-week-dates { display: inline; }
           .mb-week .mb-day-grid,
           .mb-week:not(.is-open) .mb-day-grid {
