@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { computeLivePreview } from '../../../lib/live-preview';
+import { createPlan } from '../../../lib/plan-generator';
 import TrainingForm, {
+  SavedPlanResumeBanner,
   convertThresholdInputsOnUnitChange,
 } from '../TrainingForm';
 
@@ -192,5 +194,55 @@ describe('convertThresholdInputsOnUnitChange', () => {
       timeTrialDistanceRaw: '',
       convertedFrom: null,
     });
+  });
+});
+
+describe('SavedPlanResumeBanner', () => {
+  const savedPlan = createPlan({
+    raceDistance: '5K',
+    raceTime: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+  });
+
+  it('renders saved hours, 5K reference time, Resume plan link, and Load into calculator button', () => {
+    const html = renderToStaticMarkup(
+      createElement(SavedPlanResumeBanner, {
+        locale: 'en',
+        savedPlan,
+        retestDue: false,
+        onLoadIntoCalculator: vi.fn(),
+      }),
+    );
+
+    expect(html).toContain('Saved plan: 6 h/week · 5K 20:00');
+    expect(html).toContain('href="/en/plan/"');
+    expect(html).toContain('Resume plan');
+    expect(html).toContain('Load into calculator');
+    expect(html).not.toContain('6-week retest due');
+  });
+
+  it('renders the 6-week retest due note when retestDue is true', () => {
+    const html = renderToStaticMarkup(
+      createElement(SavedPlanResumeBanner, {
+        locale: 'en',
+        savedPlan,
+        retestDue: true,
+        onLoadIntoCalculator: vi.fn(),
+      }),
+    );
+
+    expect(html).toContain('6-week retest due. Ready to refresh your paces?');
+  });
+
+  it('never renders the resume banner during SSR initial render', () => {
+    const html = renderToStaticMarkup(
+      createElement(TrainingForm, {
+        locale: 'en',
+        title: 'Configure your training',
+      }),
+    );
+
+    expect(html).not.toContain('tf-resume-banner');
   });
 });

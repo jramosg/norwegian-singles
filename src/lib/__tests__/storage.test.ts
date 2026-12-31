@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SavedPlan, TrainingPaces, UserInput } from '../../types';
 import {
+  clearRetestSnooze,
+  getPlanAgeDays,
+  getPlanAgeDaysBucket,
+  getRetestSnoozeUntil,
+  isPlanRetestDue,
+  isRetestBannerSnoozed,
   isValidSavedPlan,
   isValidTrainingPaces,
   isValidUserInput,
   loadPlan,
   loadPlanWithStatus,
+  RETEST_SNOOZE_DAYS,
   savePlan,
+  snoozeRetestBanner,
 } from '../storage';
 
 const validPaces: TrainingPaces = {
@@ -228,4 +236,90 @@ it('accepts only valid saved weekly schedule settings', () => {
   ]) {
     expect(isValidUserInput({ ...validInput, ...invalid })).toBe(false);
   }
+});
+
+describe('plan-age and retest snooze helpers', () => {
+  const originalStorage = globalThis.localStorage;
+  const baseNow = Date.parse('2026-07-13T00:00:00.000Z'); // 42 days after 2026-06-01
+
+  beforeEach(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: originalStorage,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('computes elapsed days, coarse buckets, and 42-day retest due threshold', () => {
+    expect(getPlanAgeDays(validPlan, baseNow)).toBe(42);
+    expect(
+      getPlanAgeDays(validPlan, Date.parse('2026-07-12T23:59:59.000Z')),
+    ).toBe(41);
+    expect(
+      getPlanAgeDays(validPlan, Date.parse('2026-05-01T00:00:00.000Z')),
+    ).toBe(0);
+    expect(getPlanAgeDays({ createdAt: 'not-a-date' }, baseNow)).toBeNull();
+    expect(getPlanAgeDays({ createdAt: '' }, baseNow)).toBeNull();
+
+    expect(getPlanAgeDaysBucket(null)).toBe('0-6');
+    expect(getPlanAgeDaysBucket(0)).toBe('0-6');
+    expect(getPlanAgeDaysBucket(6)).toBe('0-6');
+    expect(getPlanAgeDaysBucket(7)).toBe('7-41');
+    expect(getPlanAgeDaysBucket(41)).toBe('7-41');
+    expect(getPlanAgeDaysBucket(42)).toBe('42+');
+    expect(getPlanAgeDaysBucket(90)).toBe('42+');
+
+    expect(
+      isPlanRetestDue(validPlan, Date.parse('2026-07-12T12:00:00.000Z')),
+    ).toBe(false);
+    expect(isPlanRetestDue(validPlan, baseNow)).toBe(true);
+    expect(isPlanRetestDue({ createdAt: 'invalid' }, baseNow)).toBe(false);
+  });
+
+  it('stores, checks, expires, and clears the 14-day retest snooze timestamp', () => {
+    expect(getRetestSnoozeUntil()).toBeNull();
+    expect(isRetestBannerSnoozed(baseNow)).toBe(false);
+
+    const until = snoozeRetestBanner(RETEST_SNOOZE_DAYS, baseNow);
+    expect(until).toBe(baseNow + 14 * 24 * 60 * 60 * 1000);
+    expect(getRetestSnoozeUntil()).toBe(until);
+    expect(isRetestBannerSnoozed(baseNow + 1000)).toBe(true);
+    expect(isRetestBannerSnoozed(until!)).toBe(false);
+    expect(isRetestBannerSnoozed(until! + 1000)).toBe(false);
+
+    clearRetestSnooze();
+    expect(getRetestSnoozeUntil()).toBeNull();
+    expect(isRetestBannerSnoozed(baseNow)).toBe(false);
+  });
+
+  it('handles restricted or throwing localStorage silently', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem() {
+          throw new Error('SecurityError');
+        },
+        setItem() {
+          throw new Error('QuotaExceededError');
+        },
+        removeItem() {
+          throw new Error('SecurityError');
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    expect(getRetestSnoozeUntil()).toBeNull();
+    expect(isRetestBannerSnoozed(baseNow)).toBe(false);
+    expect(snoozeRetestBanner(14, baseNow)).toBeNull();
+    expect(() => clearRetestSnooze()).not.toThrow();
+  });
 });

@@ -89,6 +89,99 @@
   }
 }
 
+.tf-resume-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.75rem 1.25rem;
+  background: #f0f6fa;
+  border: 1px solid #dce7f0;
+  border-radius: var(--radius-xl);
+}
+.tf:not(.tf-workbench) .tf-resume-banner {
+  margin-bottom: var(--space-4);
+}
+.tf-resume-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.tf-resume-summary {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: var(--font-semibold);
+  line-height: 1.35;
+}
+.tf-resume-retest {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.tf-resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  flex-shrink: 0;
+}
+.tf-resume-primary,
+.tf-resume-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-full);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: var(--font-semibold);
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+.tf-resume-primary {
+  background: var(--ink);
+  color: var(--color-on-accent);
+  border: 1px solid var(--ink);
+}
+.tf-resume-primary:hover {
+  background: #163554;
+  border-color: #163554;
+  color: var(--color-on-accent);
+}
+.tf-resume-secondary {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--color-border-accent);
+}
+.tf-resume-secondary:hover {
+  background: var(--snow);
+  border-color: var(--ink);
+}
+.tf-resume-primary:focus-visible,
+.tf-resume-secondary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .tf-resume-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.875rem 1rem;
+  }
+}
+
 /* Left white form card */
 .tf-form-card {
   display: flex;

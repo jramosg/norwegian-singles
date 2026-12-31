@@ -246,6 +246,20 @@ export const ui = {
     'support.floatingAria':
       '¿Te gusta el planificador gratuito? Ayuda a impulsar las próximas funciones con un café',
 
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Plan de entrenamiento guardado',
+    'resume.summary': 'Plan guardado: {hours} · 5K {time}',
+    'resume.retestDue':
+      'Toca retest de 6 semanas. ¿Listo para actualizar tus ritmos?',
+    'resume.openPlan': 'Retomar plan',
+    'resume.loadCalculator': 'Cargar en la calculadora',
+    'retest.ariaLabel': 'Recordatorio de retest de 6 semanas',
+    'retest.title': '6 semanas con este plan: ¿toca retest?',
+    'retest.body':
+      'Tras 6 semanas de entrenamiento sub-umbral, un nuevo test de 5K o 10K mantiene tus ritmos ajustados. Si el planificador te ayuda, también puedes invitarme a un café.',
+    'retest.updatePaces': 'Actualizar ritmos ahora',
+    'retest.remindLater': 'Recordar más tarde',
+
     // SEO
     'seo.title': 'Calculadora Norwegian Singles, ritmos y planes NSA/NSM',
     'seo.description':
@@ -455,6 +469,19 @@ export const ui = {
     'support.floatingButton': 'Buy me a coffee',
     'support.floatingAria':
       'Enjoying the free training planner? Fuel the next features with a coffee',
+
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Saved training plan',
+    'resume.summary': 'Saved plan: {hours} · 5K {time}',
+    'resume.retestDue': '6-week retest due. Ready to refresh your paces?',
+    'resume.openPlan': 'Resume plan',
+    'resume.loadCalculator': 'Load into calculator',
+    'retest.ariaLabel': '6-week retest reminder',
+    'retest.title': '6 weeks on this plan: time to retest?',
+    'retest.body':
+      'After 6 weeks of sub-threshold training, a fresh 5K or 10K time trial keeps your paces dialed in. If the planner helped, you can also buy me a coffee.',
+    'retest.updatePaces': 'Update paces now',
+    'retest.remindLater': 'Remind me later',
 
     // SEO
     'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
@@ -673,6 +700,20 @@ export const ui = {
     'support.floatingAria':
       'Ti piace il pianificatore gratuito? Sostieni le prossime funzioni con un caffè',
 
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Piano di allenamento salvato',
+    'resume.summary': 'Piano salvato: {hours} · 5K {time}',
+    'resume.retestDue':
+      'Test delle 6 settimane in scadenza. Pronto ad aggiornare i ritmi?',
+    'resume.openPlan': 'Riprendi piano',
+    'resume.loadCalculator': 'Carica nel calcolatore',
+    'retest.ariaLabel': 'Promemoria test delle 6 settimane',
+    'retest.title': '6 settimane con questo piano: tempo di rifare il test?',
+    'retest.body':
+      'Dopo 6 settimane di lavoro sub-soglia, un nuovo test sui 5K o 10K mantiene i ritmi precisi. Se lo strumento ti aiuta, puoi anche offrirmi un caffè.',
+    'retest.updatePaces': 'Aggiorna i ritmi ora',
+    'retest.remindLater': 'Ricordamelo più tardi',
+
     // SEO
     'seo.title': 'Calcolatore Norwegian Singles: ritmi e piani NSA / NSM',
     'seo.description':
@@ -888,6 +929,20 @@ export const ui = {
     'support.floatingAria':
       'Gostou do planejador gratuito? Apoie os próximos recursos com um café',
 
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Plano de treino salvo',
+    'resume.summary': 'Plano salvo: {hours} · 5K {time}',
+    'resume.retestDue':
+      'Hora do reteste de 6 semanas. Pronto para atualizar seus ritmos?',
+    'resume.openPlan': 'Retomar plano',
+    'resume.loadCalculator': 'Carregar na calculadora',
+    'retest.ariaLabel': 'Lembrete de reteste de 6 semanas',
+    'retest.title': '6 semanas neste plano: hora de refazer o teste?',
+    'retest.body':
+      'Depois de 6 semanas de treino sub-limiar, um novo teste de 5K ou 10K mantém seus ritmos calibrados. Se o planejador ajudou, você também pode me pagar um café.',
+    'retest.updatePaces': 'Atualizar ritmos agora',
+    'retest.remindLater': 'Lembrar depois',
+
     // SEO
     'seo.title': 'Calculadora Norwegian Singles: ritmos e planos NSA / NSM',
     'seo.description':
@@ -1098,6 +1153,20 @@ export const ui = {
     'support.floatingAria':
       '무료 훈련 플래너가 도움이 되나요? 다음 기능 개발을 후원해 주세요',
 
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': '저장된 훈련 플랜',
+    'resume.summary': '저장된 플랜: {hours} · 5K {time}',
+    'resume.retestDue':
+      '6주 재측정 시기가 되었습니다. 페이스를 업데이트할까요?',
+    'resume.openPlan': '플랜 이어보기',
+    'resume.loadCalculator': '계산기에 불러오기',
+    'retest.ariaLabel': '6주 재측정 알림',
+    'retest.title': '이 플랜으로 6주가 지났습니다. 재측정할 시기인가요?',
+    'retest.body':
+      '6주간 서브-스레숄드 훈련을 마쳤다면 새로운 5K 또는 10K 기록으로 페이스를 갱신해 보세요. 플래너가 도움이 되었다면 커피 한 잔으로 응원해 주세요.',
+    'retest.updatePaces': '지금 페이스 업데이트',
+    'retest.remindLater': '나중에 다시 알림',
+
     // SEO
     'seo.title': 'NSM 러닝 계산기, Norwegian Singles 페이스와 훈련 플랜',
     'seo.description':
@@ -1307,6 +1376,20 @@ export const ui = {
     'support.floatingButton': 'Spendier mir einen Kaffee',
     'support.floatingAria':
       'Gefällt dir der kostenlose Trainingsplaner? Unterstütze die nächsten Funktionen mit einem Kaffee',
+
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Gespeicherter Trainingsplan',
+    'resume.summary': 'Gespeicherter Plan: {hours} · 5K {time}',
+    'resume.retestDue':
+      '6-Wochen-Retest fällig. Bereit, deine Paces zu aktualisieren?',
+    'resume.openPlan': 'Plan fortsetzen',
+    'resume.loadCalculator': 'In Rechner laden',
+    'retest.ariaLabel': 'Erinnerung für den 6-Wochen-Retest',
+    'retest.title': '6 Wochen mit diesem Plan: Zeit für einen Retest?',
+    'retest.body':
+      'Nach 6 Wochen Sub-Threshold-Training hält ein neuer 5K- oder 10K-Test deine Paces aktuell. Wenn der Planer dir hilft, kannst du mir auch einen Kaffee spendieren.',
+    'retest.updatePaces': 'Paces jetzt aktualisieren',
+    'retest.remindLater': 'Später erinnern',
 
     // SEO
     'seo.title': 'Norwegian Singles Rechner: NSA / NSM Paces und Pläne',
@@ -1519,6 +1602,20 @@ export const ui = {
     'support.floatingButton': 'Offre-moi un café',
     'support.floatingAria':
       'Tu aimes ce planificateur gratuit ? Soutiens les prochaines fonctions avec un café',
+
+    // Returning runner & 6-week retest
+    'resume.ariaLabel': 'Plan enregistré',
+    'resume.summary': 'Plan enregistré : {hours} · 5K {time}',
+    'resume.retestDue':
+      'Retest des 6 semaines arrivé. Prêt à actualiser tes allures ?',
+    'resume.openPlan': 'Reprendre le plan',
+    'resume.loadCalculator': 'Charger dans le calculateur',
+    'retest.ariaLabel': 'Rappel de retest des 6 semaines',
+    'retest.title': '6 semaines sur ce plan : le moment de retester ?',
+    'retest.body':
+      'Après 6 semaines de travail sous-seuil, un nouveau test sur 5K ou 10K garde tes allures bien calibrées. Si le planificateur aide ta préparation, tu peux aussi offrir un café.',
+    'retest.updatePaces': 'Mettre à jour les allures',
+    'retest.remindLater': 'Me le rappeler plus tard',
 
     // SEO
     'seo.title': 'Calculateur Norwegian Singles : allures et plans NSA / NSM',

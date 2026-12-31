@@ -50,6 +50,7 @@ const navItems = [
     label: t('nav.plan'),
     currentPage: normalizedPath === `/${locale}/plan`,
     active: normalizedPath === `/${locale}/plan`,
+    isPlan: true,
   },
   ...(vdotPage
     ? [
@@ -93,6 +94,7 @@ const languageMenuLabel = {
         href={item.href}
         class:list={['nav-link', { 'is-active': item.active }]}
         aria-current={item.currentPage ? 'page' : undefined}
+        data-plan-nav={item.isPlan ? 'true' : undefined}
       >
         {item.label}
       </a>)}
@@ -181,6 +183,7 @@ const languageMenuLabel = {
       href={item.href}
       class:list={['mobile-nav-link', { 'is-active': item.active }]}
       aria-current={item.currentPage ? 'page' : undefined}
+      data-plan-nav={item.isPlan ? 'true' : undefined}
     >
       <span class="mobile-nav-label">{item.label}</span>
       <svg class="mobile-nav-arrow" viewBox="0 0 16 16" aria-hidden="true">
@@ -311,6 +314,22 @@ const languageMenuLabel = {
   .nav-link:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
+  }
+
+  .nav-link[data-plan-nav] {
+    position: relative;
+  }
+
+  .nav-link[data-plan-nav].has-saved-plan::after {
+    content: '';
+    position: absolute;
+    top: 0.35rem;
+    right: 0.25rem;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: var(--radius-full);
+    background: var(--flag);
+    pointer-events: none;
   }
 
   .header-actions {
@@ -791,6 +810,17 @@ const languageMenuLabel = {
     opacity: 1;
   }
 
+  .mobile-nav-link[data-plan-nav].has-saved-plan .mobile-nav-label::after {
+    content: '';
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-left: 0.45rem;
+    border-radius: var(--radius-full);
+    background: var(--flag);
+    vertical-align: middle;
+  }
+
   .mobile-lang {
     padding-top: var(--space-6);
   }
@@ -900,4 +930,28 @@ const languageMenuLabel = {
       });
     });
   });
+
+  const hasSavedBrowserPlan = (): boolean => {
+    try {
+      const storage = window.localStorage;
+      if (!storage) return false;
+      const raw = storage.getItem('nsm-plan-v2');
+      if (!raw) return false;
+      const parsed: unknown = JSON.parse(raw);
+      return (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        'input' in parsed &&
+        'paces' in parsed
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  if (hasSavedBrowserPlan()) {
+    document.querySelectorAll('[data-plan-nav="true"]').forEach((link) => {
+      link.classList.toggle('has-saved-plan', true);
+    });
+  }
 </script>

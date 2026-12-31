@@ -304,4 +304,76 @@ describe('funnel-report', () => {
     expect(markdown).toContain('| `6` | 2 |');
     expect(markdown).toContain('| `8` | 1 |');
   });
+
+  it('aggregates plan_revisit, plan_edit, resume_banner_click, and retest_banner_action by locale, edit type, and action', () => {
+    const lines = [
+      'funnel 2026-12-22T08:00:00+00:00 event=plan_revisit locale=en path=%2Fen%2Fplan%2F detail=ageDaysBucket%3D42%2B%2CretestDue%3Dtrue',
+      'funnel 2026-12-22T08:01:00+00:00 event=plan_revisit locale=es path=%2Fes%2Fplan%2F detail=ageDaysBucket%3D7-41%2CretestDue%3Dfalse',
+      'funnel 2026-12-22T08:02:00+00:00 event=plan_edit locale=en path=%2Fen%2Fplan%2F detail=editType%3Dschedule',
+      'funnel 2026-12-22T08:03:00+00:00 event=plan_edit locale=en path=%2Fen%2Fplan%2F detail=editType%3Dunit',
+      'funnel 2026-12-22T08:04:00+00:00 event=plan_edit locale=es path=%2Fes%2Fplan%2F detail=editType%3Dinputs',
+      'funnel 2026-12-22T08:05:00+00:00 event=resume_banner_click locale=en path=%2Fen%2F detail=action%3Dresume_plan%2CretestDue%3Dtrue%2CseoPage%3D%2Fen%2F',
+      'funnel 2026-12-22T08:06:00+00:00 event=resume_banner_click locale=fr path=%2Ffr%2F detail=action%3Dload_into_calculator%2CretestDue%3Dfalse%2CseoPage%3D%2Ffr%2F',
+      'funnel 2026-12-22T08:07:00+00:00 event=retest_banner_action locale=en path=%2Fen%2Fplan%2F detail=action%3Dupdate_paces%2CageDaysBucket%3D42%2B',
+      'funnel 2026-12-22T08:08:00+00:00 event=retest_banner_action locale=en path=%2Fen%2Fplan%2F detail=action%3Dremind_later%2CageDaysBucket%3D42%2B',
+    ];
+    const records = lines.map(parseKvLine).filter(Boolean);
+    const summary = summarize(records);
+
+    expect(summary.planRevisitTotal).toBe(2);
+    expect(summary.planRevisitByAgeBucket.get('42+')).toBe(1);
+    expect(summary.planRevisitByAgeBucket.get('7-41')).toBe(1);
+    expect(summary.planRevisitByLocale.get('en')).toBe(1);
+    expect(summary.planRevisitByLocale.get('es')).toBe(1);
+
+    expect(summary.planEditTotal).toBe(3);
+    expect(summary.planEditByType.get('schedule')).toBe(1);
+    expect(summary.planEditByType.get('unit')).toBe(1);
+    expect(summary.planEditByType.get('inputs')).toBe(1);
+    expect(summary.planEditByLocale.get('en')).toBe(2);
+    expect(summary.planEditByLocale.get('es')).toBe(1);
+
+    expect(summary.resumeBannerClickTotal).toBe(2);
+    expect(summary.resumeBannerByAction.get('resume_plan')).toBe(1);
+    expect(summary.resumeBannerByAction.get('load_into_calculator')).toBe(1);
+    expect(summary.resumeBannerByLocale.get('fr')).toBe(1);
+
+    expect(summary.retestBannerActionTotal).toBe(2);
+    expect(summary.retestBannerByAction.get('update_paces')).toBe(1);
+    expect(summary.retestBannerByAction.get('remind_later')).toBe(1);
+
+    const json = buildJsonSummary(
+      records,
+      { stdin: true, container: 'norwegian-singles', since: '14d', days: 7 },
+      '',
+    );
+    expect(json.current.planRevisitTotal).toBe(2);
+    expect(json.current.planEditTotal).toBe(3);
+    expect(json.current.resumeBannerClickTotal).toBe(2);
+    expect(json.current.retestBannerActionTotal).toBe(2);
+    expect(json.current.planEditByType).toEqual({
+      schedule: 1,
+      unit: 1,
+      inputs: 1,
+    });
+    expect(json.current.resumeBannerByAction).toEqual({
+      resume_plan: 1,
+      load_into_calculator: 1,
+    });
+    expect(json.current.retestBannerByAction).toEqual({
+      update_paces: 1,
+      remind_later: 1,
+    });
+
+    const markdown = runReportCli(lines.join('\n'), ['--stdin']);
+    expect(markdown).toContain('Returning-plan opens (`plan_revisit`)');
+    expect(markdown).toContain('Plan edits (`plan_edit`)');
+    expect(markdown).toContain('Resume-banner clicks (`resume_banner_click`)');
+    expect(markdown).toContain(
+      '6-week retest actions (`retest_banner_action`)',
+    );
+    expect(markdown).toContain('| Plan edit (`editType`) | Count |');
+    expect(markdown).toContain('| Resume banner (`action`) | Count |');
+    expect(markdown).toContain('| 6-week retest banner (`action`) | Count |');
+  });
 });

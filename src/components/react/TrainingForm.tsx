@@ -26,6 +26,7 @@ import {
   convertDistanceString,
   convertPaceString,
   formatPace,
+  formatTime,
   formatTimeInput,
 } from '../../lib/paces';
 import { createPlan } from '../../lib/plan-generator';
@@ -45,7 +46,7 @@ import {
   type TrainingFormField,
   type TrainingFormFieldErrors,
 } from '../../lib/training-form-validation';
-import { savePlan } from '../../lib/storage';
+import { isPlanRetestDue, loadPlan, savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
@@ -278,6 +279,59 @@ export function convertThresholdInputsOnUnitChange({
   };
 }
 
+export interface SavedPlanResumeBannerProps {
+  locale: Locale;
+  savedPlan: SavedPlan;
+  retestDue: boolean;
+  onResumeClick?: () => void;
+  onLoadIntoCalculator: () => void;
+}
+
+export function SavedPlanResumeBanner({
+  locale,
+  savedPlan,
+  retestDue,
+  onResumeClick,
+  onLoadIntoCalculator,
+}: SavedPlanResumeBannerProps) {
+  const t = useTranslations(locale);
+  const hoursLabel = formatWeeklyPlanLabel(
+    getPlanByHours(savedPlan.input.weeklyHours).label,
+    locale,
+  );
+  const fiveKTime = formatTime(savedPlan.paces.fiveKSeconds);
+  const summary = t('resume.summary')
+    .replace('{hours}', hoursLabel)
+    .replace('{time}', fiveKTime);
+
+  return (
+    <aside className="tf-resume-banner" aria-label={t('resume.ariaLabel')}>
+      <div className="tf-resume-copy">
+        <p className="tf-resume-summary">{summary}</p>
+        {retestDue && (
+          <p className="tf-resume-retest">{t('resume.retestDue')}</p>
+        )}
+      </div>
+      <div className="tf-resume-actions">
+        <a
+          className="tf-resume-primary"
+          href={`/${locale}/plan/`}
+          onClick={onResumeClick}
+        >
+          {t('resume.openPlan')}
+        </a>
+        <button
+          type="button"
+          className="tf-resume-secondary"
+          onClick={onLoadIntoCalculator}
+        >
+          {t('resume.loadCalculator')}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 export default function TrainingForm({
   locale,
   initialValues,
@@ -319,6 +373,13 @@ export default function TrainingForm({
   );
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null);
+  const hasInitialValues = Boolean(initialValues);
+
+  useEffect(() => {
+    if (compact || hasInitialValues) return;
+    setSavedPlan(loadPlan());
+  }, [compact, hasInitialValues]);
 
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -772,10 +833,54 @@ export default function TrainingForm({
     });
   };
 
+  const savedPlanRetestDue = savedPlan ? isPlanRetestDue(savedPlan) : false;
+
+  const handleLoadSavedPlan = () => {
+    if (!savedPlan) return;
+    const loaded = resolveInitialFormValues(savedPlan.input);
+    setInputMode(loaded.inputMode ?? 'race');
+    setRaceDistance(loaded.raceDistance);
+    setRaceTime(loaded.raceTime);
+    setCustomDistanceRaw(loaded.customDistanceRaw);
+    setCustomDistanceUnit(loaded.customDistanceUnit);
+    setThresholdPace(loaded.thresholdPace ?? '');
+    setThresholdPaceUnit(loaded.thresholdPaceUnit ?? loaded.unit);
+    setWeeklyHoursRaw(loaded.weeklyHoursRaw);
+    setUnit(loaded.unit);
+    setMarathonDate(loaded.marathonDate);
+    setSubTMode(savedPlan.input.subTMode === 'distance' ? 'distance' : 'time');
+    setConversionNote('');
+    setFieldErrors({});
+    trackEvent('resume_banner_click', {
+      locale,
+      action: 'load_into_calculator',
+      retestDue: savedPlanRetestDue,
+      seoPage,
+    });
+  };
+
+  const handleResumePlanClick = () => {
+    trackEvent('resume_banner_click', {
+      locale,
+      action: 'resume_plan',
+      retestDue: savedPlanRetestDue,
+      seoPage,
+    });
+  };
+
   return (
     <div
       className={compact ? 'tf tf--compact' : title ? 'tf tf-workbench' : 'tf'}
     >
+      {!compact && !hasInitialValues && savedPlan && (
+        <SavedPlanResumeBanner
+          locale={locale}
+          savedPlan={savedPlan}
+          retestDue={savedPlanRetestDue}
+          onResumeClick={handleResumePlanClick}
+          onLoadIntoCalculator={handleLoadSavedPlan}
+        />
+      )}
       <form
         className={title ? 'tf-form-card' : undefined}
         onSubmit={handleSubmit}

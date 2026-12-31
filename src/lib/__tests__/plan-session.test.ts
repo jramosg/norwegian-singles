@@ -112,4 +112,36 @@ describe('plan editor session', () => {
       expect(url.searchParams.has('tab')).toBe(false);
     }
   });
+
+  it('emits plan_edit telemetry with editType on commitPlanEdit outside preview mode', () => {
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+    const dispatchEvent = vi.fn(() => true);
+    vi.stubGlobal('navigator', { sendBeacon });
+    vi.stubGlobal('window', {
+      location,
+      confirm: vi.fn(() => true),
+      dispatchEvent,
+      history: {
+        replaceState: (_state: unknown, _title: string, url: string) => {
+          location.href = new URL(url, location).href;
+        },
+      },
+    });
+    vi.stubGlobal('document', {
+      documentElement: { dataset: { locale: 'en' } },
+      querySelectorAll: () => links,
+    });
+
+    commitPlanEdit(edited, { tab: 'week' }, 'inputs');
+    commitPlanEdit(applyUnitToPlan(edited, 'mile'), { tab: 'week' }, 'unit');
+
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+    expect(sendBeacon.mock.calls[0][0]).toContain('event=plan_edit');
+    expect(sendBeacon.mock.calls[0][0]).toContain('editType%3Dinputs');
+    expect(sendBeacon.mock.calls[1][0]).toContain('editType%3Dunit');
+
+    location.hash = '#preview-truelabs';
+    commitPlanEdit(edited, { tab: 'week' }, 'schedule');
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+  });
 });

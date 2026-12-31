@@ -10,6 +10,10 @@ export type AnalyticsEvent =
   | 'plan_share_image'
   | 'plan_export'
   | 'plan_print'
+  | 'plan_revisit'
+  | 'plan_edit'
+  | 'resume_banner_click'
+  | 'retest_banner_action'
   | 'monetization_impression'
   | 'vdot_calculate'
   | 'vdot_chart_expand'
@@ -42,6 +46,10 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_share_image', ['weeklyHours']],
   ['plan_export', ['format', 'scope', 'unit']],
   ['plan_print', ['tab', 'weeklyHours']],
+  ['plan_revisit', ['ageDaysBucket', 'retestDue']],
+  ['plan_edit', ['editType']],
+  ['resume_banner_click', ['action', 'retestDue', 'seoPage']],
+  ['retest_banner_action', ['action', 'ageDaysBucket']],
   ['monetization_impression', ['block', 'placement']],
   ['vdot_calculate', ['raceDistance', 'unit', 'vdot']],
   ['vdot_chart_expand', ['unit']],

@@ -1,6 +1,9 @@
 import type { SavedPlan } from '../types';
+import { trackEvent } from './analytics';
 import { encodePlanInput, type PlanViewState } from './plan-url';
 import { clearPlan, savePlan } from './storage';
+
+export type PlanEditType = 'schedule' | 'unit' | 'inputs';
 
 export function isTrueLabsPreview() {
   return (
@@ -30,9 +33,17 @@ export function syncPlanLinks(
     });
 }
 
-export function commitPlanEdit(plan: SavedPlan, view?: PlanViewState) {
-  if (!isTrueLabsPreview()) savePlan(plan);
+export function commitPlanEdit(
+  plan: SavedPlan,
+  view?: PlanViewState,
+  editType?: PlanEditType,
+) {
+  const preview = isTrueLabsPreview();
+  if (!preview) savePlan(plan);
   syncPlanLinks(plan, true, view);
+  if (editType && !preview) {
+    trackEvent('plan_edit', { editType });
+  }
 }
 
 export function resetPlan(locale: string, confirmation: string) {
