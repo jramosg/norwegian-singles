@@ -75,7 +75,7 @@ export function mapErrorCodeToField(
 }
 
 export const MIN_PLAN_HOURS = PLAN_HOURS[0];
-export const MAX_PLAN_HOURS = PLAN_HOURS[PLAN_HOURS.length - 1];
+export const MAX_PLAN_HOURS = 10;
 
 export function isValidWeeklyHours(hours: number): boolean {
   return hours >= MIN_PLAN_HOURS && hours <= MAX_PLAN_HOURS;

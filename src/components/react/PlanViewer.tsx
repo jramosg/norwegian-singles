@@ -892,6 +892,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const { paces, input: planInput } = plan;
       const adapted = applySubTModeToWeeklyPlan(
         buildAdaptedWeeklyPlan(planInput.weeklyHours, {
+          doubleThreshold: planInput.doubleThreshold,
           runDays: planInput.runDays,
           longRunDay: planInput.longRunDay,
           dayOrder: planInput.dayOrder,
@@ -904,7 +905,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
         const s = adapted.days[idx];
         let label = t('session.rest');
-        if (s.kind === 'easy') label = `${s.durationMin}m`;
+        if (s.kind === 'doubleSubT') label = '2× Sub-T';
+        else if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
         else if (s.kind === 'subT')
@@ -914,7 +916,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         return {
           dayShort: t(SHORT_DAY_KEYS[idx]),
           label,
-          kind: s.kind,
+          kind: s.kind === 'doubleSubT' ? 'subT' : s.kind,
         };
       });
       const activeDays =
@@ -1095,6 +1097,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       : [...DEFAULT_DAY_ORDER];
 
   const scheduleOptions: ScheduleOptions = {
+    doubleThreshold: input.doubleThreshold,
     runDays: activeRunDays,
     longRunDay: activeLongRunDay,
     dayOrder: activeDayOrder,
@@ -1600,10 +1603,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 {subTPctDisplay}
               </span>
               <span className="pv-summary-sub">
-                {t('plan.summarySubTSub').replace(
-                  '{minutes}',
-                  String(weeklySummary.subTMinutes),
-                )}
+                {input.doubleThreshold
+                  ? `${weeklySummary.subTMinutes} min`
+                  : t('plan.summarySubTSub').replace(
+                      '{minutes}',
+                      String(weeklySummary.subTMinutes),
+                    )}
               </span>
             </div>
           </div>
@@ -1791,18 +1796,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
         {displayDayIndices.map((weekdayIdx) => {
           const day = DAYS_OF_WEEK[weekdayIdx];
-          const session = weekly.days[weekdayIdx];
-          const pace = paceForSession(session);
-          const stepBreakdown: SessionStepBreakdown | null =
-            session.kind === 'subT'
-              ? getSessionStepBreakdown(
-                  { kind: 'weekly_subT', session },
-                  paces,
-                  unit,
-                  locale,
-                  displayMode,
-                )
-              : null;
+          const scheduled = weekly.days[weekdayIdx];
+          const sessions =
+            scheduled.kind === 'doubleSubT'
+              ? [scheduled.morning, scheduled.afternoon]
+              : [scheduled];
+          const session = sessions[0];
           const isSelected = swapSourceDay === weekdayIdx;
           const isSwapTarget =
             swapSourceDay !== null && swapSourceDay !== weekdayIdx;
@@ -1811,11 +1810,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             dragOverDay === weekdayIdx &&
             dragSourceDay !== null &&
             dragSourceDay !== weekdayIdx;
-          const desc =
-            session.kind === 'rest'
-              ? t('schedule.restSubtitle')
-              : sessionDesc(session);
-
           return (
             <div
               key={day}
@@ -1879,83 +1873,113 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 <div className="pv-day-name">{dayLabel(day)}</div>
               </div>
               <div className="pv-day-content">
-                <span
-                  className="pv-day-title"
-                  style={{ color: sessionColor(session) }}
-                >
-                  {sessionTitle(session)}
-                </span>
-                {desc && <span className="pv-day-desc">{desc}</span>}
-                {session.kind === 'double'
-                  ? (['morning', 'afternoon'] as const).map((part) => {
-                      const run = session[part];
-                      return (
-                        <div className="pv-double-session" key={part}>
-                          <span className="pv-day-desc">
-                            {t(`plan.${part}`)} {run.durationMin} min
-                          </span>{' '}
-                          <SessionDistance
-                            distanceKm={
-                              computeSessionVolume(run, paces).distanceKm
-                            }
-                            unit={unit}
-                            locale={locale}
-                          />
+                {sessions.map((session, index) => {
+                  const pace = paceForSession(session);
+                  const stepBreakdown: SessionStepBreakdown | null =
+                    session.kind === 'subT'
+                      ? getSessionStepBreakdown(
+                          { kind: 'weekly_subT', session },
+                          paces,
+                          unit,
+                          locale,
+                          displayMode,
+                        )
+                      : null;
+                  const desc =
+                    session.kind === 'rest'
+                      ? t('schedule.restSubtitle')
+                      : sessionDesc(session);
+
+                  return (
+                    <div className="pv-run" key={index}>
+                      {sessions.length > 1 && (
+                        <strong>
+                          {index === 0
+                            ? t('plan.morning')
+                            : t('plan.afternoon')}{' '}
+                        </strong>
+                      )}
+                      <span
+                        className="pv-day-title"
+                        style={{ color: sessionColor(session) }}
+                      >
+                        {sessionTitle(session)}
+                      </span>
+                      {desc && <span className="pv-day-desc">{desc}</span>}
+                      {session.kind === 'double'
+                        ? (['morning', 'afternoon'] as const).map((part) => {
+                            const run = session[part];
+                            return (
+                              <div className="pv-double-session" key={part}>
+                                <span className="pv-day-desc">
+                                  {t(`plan.${part}`)} {run.durationMin} min
+                                </span>{' '}
+                                <SessionDistance
+                                  distanceKm={
+                                    computeSessionVolume(run, paces).distanceKm
+                                  }
+                                  unit={unit}
+                                  locale={locale}
+                                />
+                              </div>
+                            );
+                          })
+                        : session.kind !== 'rest' && (
+                            <SessionDistance
+                              distanceKm={
+                                computeSessionVolume(session, paces).distanceKm
+                              }
+                              unit={unit}
+                              locale={locale}
+                            />
+                          )}
+                      {pace && (
+                        <span className="pv-day-pace">
+                          {pace}{' '}
+                          <span className="pv-day-pace-unit">{unitLabel}</span>
+                        </span>
+                      )}
+                      {stepBreakdown && (
+                        <div
+                          className="pv-step-chips"
+                          role="list"
+                          aria-label={t('plan.stepBreakdownAria')}
+                        >
+                          <span
+                            className="pv-step-chip pv-step-chip--easy"
+                            role="listitem"
+                          >
+                            {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min
+                            · {stepBreakdown.easyPace}
+                          </span>
+                          <span className="pv-step-arrow" aria-hidden="true">
+                            →
+                          </span>
+                          <span
+                            className="pv-step-chip pv-step-chip--main"
+                            role="listitem"
+                          >
+                            {t('plan.stepMain')} {stepBreakdown.mainSetSummary}{' '}
+                            · {stepBreakdown.repPace}
+                            {stepBreakdown.recoveryInterval
+                              ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+                              : ''}
+                          </span>
+                          <span className="pv-step-arrow" aria-hidden="true">
+                            →
+                          </span>
+                          <span
+                            className="pv-step-chip pv-step-chip--easy"
+                            role="listitem"
+                          >
+                            {t('plan.stepCooldown')} {stepBreakdown.cooldownMin}{' '}
+                            min · {stepBreakdown.easyPace}
+                          </span>
                         </div>
-                      );
-                    })
-                  : session.kind !== 'rest' && (
-                      <SessionDistance
-                        distanceKm={
-                          computeSessionVolume(session, paces).distanceKm
-                        }
-                        unit={unit}
-                        locale={locale}
-                      />
-                    )}
-                {pace && (
-                  <span className="pv-day-pace">
-                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
-                  </span>
-                )}
-                {stepBreakdown && (
-                  <div
-                    className="pv-step-chips"
-                    role="list"
-                    aria-label={t('plan.stepBreakdownAria')}
-                  >
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
-                    >
-                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--main"
-                      role="listitem"
-                    >
-                      {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
-                      {stepBreakdown.repPace}
-                      {stepBreakdown.recoveryInterval
-                        ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
-                        : ''}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
-                    >
-                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
-                  </div>
-                )}
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="pv-day-action">
                 <button
@@ -2542,6 +2566,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-weight: var(--font-medium);
           color: var(--color-text-muted);
         }
+        .pv-run {display:flex;flex-direction:column;gap:var(--space-1);}
+        .pv-run + .pv-run {border-top:1px solid var(--color-border);padding-top:var(--space-3);margin-top:var(--space-2);}
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
         .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }

@@ -81,7 +81,7 @@ describe('validateTrainingFormInput', () => {
     customDistanceUnit: 'km',
     marathonDate: '',
   } as const;
-  it.each(['', '0', '-1', '4', '10', '5x', 'Infinity'])(
+  it.each(['', '0', '-1', '4', '10.5', '5x', 'Infinity'])(
     'rejects invalid weekly hours %s',
     (weeklyHoursRaw) => {
       const result = validateTrainingFormInput({ ...tenK, weeklyHoursRaw });

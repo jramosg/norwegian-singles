@@ -1380,3 +1380,31 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     ).toBe(true);
   });
 });
+
+it.each([9, 9.5, 10])(
+  'exports distinct double threshold sessions at %s hours',
+  (hours) => {
+    const plan = buildAdaptedWeeklyPlan(hours, { doubleThreshold: true });
+    const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'mile',
+      locale: 'es',
+    });
+    expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
+      hours * 60,
+    );
+    expect(
+      sessions
+        .filter((s) => s.kind === 'subT')
+        .map((s) => [s.dayOfWeek, s.slot]),
+    ).toEqual([
+      ['tuesday', 'AM'],
+      ['tuesday', 'PM'],
+      ['thursday', 'AM'],
+      ['thursday', 'PM'],
+    ]);
+    const events = buildIntervalsIcuEvents(sessions, { unit: 'mile' });
+    expect(new Set(events.map((e) => e.external_id)).size).toBe(12);
+  },
+);

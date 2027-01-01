@@ -41,6 +41,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
   if (!isRecord(value)) return false;
 
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
+  if (
+    value.doubleThreshold !== undefined &&
+    typeof value.doubleThreshold !== 'boolean'
+  )
+    return false;
   if (!isUnit(value.unit)) return false;
   if (
     value.runDays !== undefined &&

@@ -29,6 +29,7 @@ import {
   type ScheduleOptions,
   type SubTSession,
   type WeeklyPlan,
+  splitThresholdDay,
 } from './training-plans';
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import {
@@ -686,104 +687,109 @@ export function buildWeeklySchedule(
       const date = addDays(start, w * 7 + d);
       const dayIndex = (firstDay + d) % 7;
       const dayOfWeek = DAYS_OF_WEEK[dayIndex];
-      const session = weekly.days[dayIndex];
-
-      if (session.kind === 'rest') {
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: 'rest',
-          title: t(locale, 'session.rest'),
-          notes: '',
-          durationMin: 0,
-        });
-      } else if (session.kind === 'easy') {
-        const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
-        const workout = buildEasyStructuredWorkout(
-          title,
-          session.durationMin,
-          paces,
-          unit,
-        );
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: 'easy',
-          title,
-          notes: workout.notes,
-          durationMin: session.durationMin,
-          workout,
-        });
-      } else if (session.kind === 'double') {
-        const dbl = session as DoubleDaySession;
-        const amLabel = t(locale, 'plan.morning');
-        const pmLabel = t(locale, 'plan.afternoon');
-        const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
-        const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
-        const amWorkout = buildEasyStructuredWorkout(
-          amTitle,
-          dbl.morning.durationMin,
-          paces,
-          unit,
-        );
-        const pmWorkout = buildEasyStructuredWorkout(
-          pmTitle,
-          dbl.afternoon.durationMin,
-          paces,
-          unit,
-        );
-        sessions.push(
-          {
+      const day = weekly.days[dayIndex];
+      for (const { session, part } of splitThresholdDay(day)) {
+        if (session.kind === 'rest') {
+          sessions.push({
+            date,
+            week: w + 1,
+            phase,
+            dayOfWeek,
+            kind: 'rest',
+            title: t(locale, 'session.rest'),
+            notes: '',
+            durationMin: 0,
+          });
+        } else if (session.kind === 'easy') {
+          const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
+          const workout = buildEasyStructuredWorkout(
+            title,
+            session.durationMin,
+            paces,
+            unit,
+          );
+          sessions.push({
             date,
             week: w + 1,
             phase,
             dayOfWeek,
             kind: 'easy',
-            slot: 'AM',
-            title: amTitle,
-            notes: amWorkout.notes,
-            durationMin: dbl.morning.durationMin,
-            workout: amWorkout,
-          },
-          {
+            title,
+            notes: workout.notes,
+            durationMin: session.durationMin,
+            workout,
+          });
+        } else if (session.kind === 'double') {
+          const dbl = session as DoubleDaySession;
+          const amLabel = t(locale, 'plan.morning');
+          const pmLabel = t(locale, 'plan.afternoon');
+          const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
+          const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
+          const amWorkout = buildEasyStructuredWorkout(
+            amTitle,
+            dbl.morning.durationMin,
+            paces,
+            unit,
+          );
+          const pmWorkout = buildEasyStructuredWorkout(
+            pmTitle,
+            dbl.afternoon.durationMin,
+            paces,
+            unit,
+          );
+          sessions.push(
+            {
+              date,
+              week: w + 1,
+              phase,
+              dayOfWeek,
+              kind: 'easy',
+              slot: 'AM',
+              title: amTitle,
+              notes: amWorkout.notes,
+              durationMin: dbl.morning.durationMin,
+              workout: amWorkout,
+            },
+            {
+              date,
+              week: w + 1,
+              phase,
+              dayOfWeek,
+              kind: 'easy',
+              slot: 'PM',
+              title: pmTitle,
+              notes: pmWorkout.notes,
+              durationMin: dbl.afternoon.durationMin,
+              workout: pmWorkout,
+            },
+          );
+        } else {
+          const workout = buildSubTStructuredWorkout(
+            session,
+            paces,
+            unit,
+            locale,
+          );
+          sessions.push({
             date,
             week: w + 1,
             phase,
             dayOfWeek,
-            kind: 'easy',
-            slot: 'PM',
-            title: pmTitle,
-            notes: pmWorkout.notes,
-            durationMin: dbl.afternoon.durationMin,
-            workout: pmWorkout,
-          },
-        );
-      } else {
-        const workout = buildSubTStructuredWorkout(
-          session,
-          paces,
-          unit,
-          locale,
-        );
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: 'subT',
-          title: workout.title,
-          notes: workout.notes,
-          durationMin: session.totalDurationMin,
-          workout,
-        });
+            kind: 'subT',
+            title: part
+              ? `${t(locale, `plan.${part}`)} ${workout.title}`
+              : workout.title,
+            ...(part
+              ? { slot: part === 'morning' ? ('AM' as const) : ('PM' as const) }
+              : {}),
+            notes: workout.notes,
+            durationMin: session.totalDurationMin,
+            workout,
+          });
+        }
       }
     }
   }
-
   return sessions;
 }
 

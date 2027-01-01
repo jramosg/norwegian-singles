@@ -556,8 +556,19 @@ export default function LivePreview({
                 );
 
             return (
-              <div className="tf-session-card" key={row.dayIndex}>
-                <span className="tf-session-day">{dayLabel}</span>
+              <div
+                className="tf-session-card"
+                key={`${row.dayIndex}-${row.part}`}
+              >
+                <span className="tf-session-day">
+                  {dayLabel}
+                  {row.part && (
+                    <>
+                      <br />
+                      {t(`plan.${row.part}`)}
+                    </>
+                  )}
+                </span>
                 <div className="tf-session-main">
                   {row.kind === 'subT' ? (
                     <>

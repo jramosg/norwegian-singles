@@ -46,7 +46,16 @@ function distanceAtPace(minutes: number, secondsPerKm: number): number {
 export function computeSessionVolume(
   session: DaySession,
   paces: TrainingPaces,
-) {
+): { totalMinutes: number; subTMinutes: number; distanceKm: number } {
+  if (session.kind === 'doubleSubT') {
+    const am = computeSessionVolume(session.morning, paces);
+    const pm = computeSessionVolume(session.afternoon, paces);
+    return {
+      totalMinutes: am.totalMinutes + pm.totalMinutes,
+      subTMinutes: am.subTMinutes + pm.subTMinutes,
+      distanceKm: am.distanceKm + pm.distanceKm,
+    };
+  }
   const totalMinutes = getSessionMinutes(session);
   let subTMinutes = 0;
   let workKm = 0;

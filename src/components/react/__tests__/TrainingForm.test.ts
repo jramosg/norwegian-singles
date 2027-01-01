@@ -196,27 +196,27 @@ describe('convertThresholdInputsOnUnitChange', () => {
 });
 
 it.each([true, false])(
-  'explains the weekly limit and associates it with the hours field in compact=%s mode',
+  'keeps nine-hour singles and offers doubles in compact=%s mode',
   (compact) => {
-    const html = renderToStaticMarkup(
-      createElement(TrainingForm, {
-        locale: 'en',
-        compact,
-        initialValues: {
-          raceDistance: '5K',
-          raceTime: '20:00',
-          weeklyHours: 9,
-          unit: 'km',
-        },
-        onSubmitPlan: compact ? vi.fn() : undefined,
-      }),
-    );
-    const description = html.match(
-      /aria-describedby="([^"]+)"[^>]*id="[^"]+"[^>]*type="number"/,
-    );
-    expect(description).not.toBeNull();
-    expect(html).toContain(`id="${description![1]}"`);
-    expect(html).toContain('weekly templates go up to 9 hours');
-    expect(html).toContain('marathon build follows a separate schedule');
+    const render = (weeklyHours: number, doubleThreshold = false) =>
+      renderToStaticMarkup(
+        createElement(TrainingForm, {
+          locale: 'en',
+          compact,
+          initialValues: {
+            raceDistance: '5K',
+            raceTime: '20:00',
+            weeklyHours,
+            doubleThreshold,
+            unit: 'km',
+          },
+        }),
+      );
+    expect(render(8)).not.toContain('Double threshold');
+    expect(render(9)).toContain('Double threshold');
+    expect(render(9)).not.toContain('Long reps');
+    expect(render(9, true)).toContain('Long reps');
+    expect(render(10)).toContain('Long reps');
+    expect(render(10)).not.toContain('role="alert"');
   },
 );

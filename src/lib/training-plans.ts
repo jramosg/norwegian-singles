@@ -63,8 +63,26 @@ export interface SubTSession {
   intensityNote?: string;
 }
 
+interface DoubleThreshold {
+  kind: 'doubleSubT';
+  morning: SubTSession;
+  afternoon: SubTSession;
+}
+
 export type DaySession =
-  EasySession | RestSession | SubTSession | DoubleDaySession;
+  DoubleThreshold | EasySession | RestSession | SubTSession | DoubleDaySession;
+
+export function splitThresholdDay(day: DaySession): Array<{
+  session: Exclude<DaySession, DoubleThreshold>;
+  part?: 'morning' | 'afternoon';
+}> {
+  return day.kind === 'doubleSubT'
+    ? [
+        { session: day.morning, part: 'morning' },
+        { session: day.afternoon, part: 'afternoon' },
+      ]
+    : [{ session: day }];
+}
 
 export interface WeeklyPlan {
   /** Label shown to user */
@@ -435,6 +453,7 @@ export const DEFAULT_DAY_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 export const VALID_RUN_DAYS: readonly RunDays[] = [4, 5, 6, 7];
 
 export interface ScheduleOptions {
+  doubleThreshold?: boolean;
   runDays?: RunDays;
   longRunDay?: LongRunDay;
   dayOrder?: readonly number[];
@@ -532,6 +551,10 @@ export function applyDayOrderWithPinned<T>(
 
 /** Total running minutes for a day session. */
 export function getSessionMinutes(session: DaySession): number {
+  if (session.kind === 'doubleSubT')
+    return (
+      session.morning.totalDurationMin + session.afternoon.totalDurationMin
+    );
   if (session.kind === 'rest') return 0;
   if (session.kind === 'easy') return session.durationMin;
   if (session.kind === 'double') {
@@ -553,6 +576,11 @@ export function getSubTWorkMinutes(
   session: DaySession,
   paces?: TrainingPaces,
 ): number {
+  if (session.kind === 'doubleSubT')
+    return (
+      getSubTWorkMinutes(session.morning, paces) +
+      getSubTWorkMinutes(session.afternoon, paces)
+    );
   if (session.kind !== 'subT') return 0;
   if (
     session.repDistanceM !== undefined &&
@@ -612,6 +640,26 @@ export function applySubTModeToWeeklyPlan(
 ): WeeklyPlan {
   if (subTMode !== 'distance') return plan;
 
+  if (plan.days.some((day) => day.kind === 'doubleSubT')) {
+    // Round down to 50 m so changing display mode never adds quality time.
+    const convert = (run: SubTSession) => ({
+      ...run,
+      repDistanceM:
+        50 * Math.floor((run.repDurationMin * 1200) / paces[run.paceColumn]),
+    });
+    return {
+      ...plan,
+      days: plan.days.map((day) =>
+        day.kind === 'doubleSubT'
+          ? {
+              ...day,
+              morning: convert(day.morning),
+              afternoon: convert(day.afternoon),
+            }
+          : day,
+      ) as WeeklyPlan['days'],
+    };
+  }
   const subTIndices: number[] = [];
   let nonSubTMinutes = 0;
   plan.days.forEach((day, idx) => {
@@ -762,7 +810,7 @@ export function findAdjacentSubTDays(
   const pairs: Array<[number, number]> = [];
   for (let i = 0; i < 7; i++) {
     const next = (i + 1) % 7;
-    if (days[i]?.kind === 'subT' && days[next]?.kind === 'subT') {
+    if (getSubTWorkMinutes(days[i]) && getSubTWorkMinutes(days[next])) {
       pairs.push([i, next]);
     }
   }
@@ -790,7 +838,9 @@ export function buildAdaptedWeeklyPlan(
 
   let adaptedDays: WeeklyPlan['days'];
 
-  if (runDays === 4) {
+  if (options.doubleThreshold && hours >= 9 && hours <= 10) {
+    adaptedDays = doubleThresholdDays(hours, runDays);
+  } else if (runDays === 4) {
     const easy = FOUR_DAY_EASY[tier];
     adaptedDays = [
       { kind: 'rest' }, // Monday
@@ -863,9 +913,50 @@ export function buildAdaptedWeeklyPlan(
   return {
     hours: actualHours,
     label:
-      runDays === defaultDays
+      runDays === defaultDays &&
+      !adaptedDays.some((day) => day.kind === 'doubleSubT')
         ? base.label
         : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,
   };
+}
+
+// Redistribute the 9 h template's 106 quality minutes over two days.
+// Extra time goes only to easy doubles. Short weeks lose easy days first.
+function doubleThresholdDays(hours: number, days: RunDays): WeeklyPlan['days'] {
+  const easy = (durationMin: number): EasySession => ({
+    kind: 'easy',
+    durationMin,
+  });
+  const rest: RestSession = { kind: 'rest' };
+  const extra = Math.round((hours - 9) * 60);
+  function doubles(index: number): DoubleDaySession {
+    const minutes = 60 + Math.floor((extra + index) / 3);
+    return {
+      kind: 'double',
+      morning: easy(Math.ceil(minutes / 2)),
+      afternoon: easy(Math.floor(minutes / 2)),
+    };
+  }
+  function quality(index: 1 | 3): DoubleThreshold {
+    const am = WEEKLY_PLANS[9].days[index] as SubTSession;
+    const pm = WEEKLY_PLANS[9].days[5] as SubTSession;
+    return {
+      kind: 'doubleSubT',
+      morning:
+        days >= 6
+          ? am
+          : { ...am, reps: index === 1 ? 2 : 3, totalDurationMin: 45 },
+      afternoon: { ...pm, reps: 5, totalDurationMin: 40 },
+    };
+  }
+  return [
+    days === 7 ? doubles(0) : rest,
+    quality(1),
+    doubles(1),
+    quality(3),
+    days >= 6 ? doubles(2) : rest,
+    days >= 5 ? easy(55) : rest,
+    easy(90),
+  ];
 }

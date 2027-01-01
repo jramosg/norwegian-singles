@@ -1,20 +1,25 @@
-# Weekly volume limit
+# Double threshold weeks
 
-The weekly planner uses the discrete schedules in Copeland's book, from 4.5
-through 9 hours. Nine hours is the largest implemented template, not a claim
-that the method prohibits more training. The input chooses the nearest template;
-actual duration varies with workout estimates and running-day adaptations.
-Removing days removes easy runs rather than redistributing their time.
+The original weekly templates stop at nine hours. New plans at nine hours
+offer a choice between singles and doubles. Existing links and saved plans
+without the double threshold flag keep their original schedules.
 
-The dated marathon build is a separate, approximately 8-hour book schedule.
-Weekly hours do not scale it. The build adjusts long runs for estimated finish
-time up to three hours and removes weekday easy runs for fewer running days.
-Race weeks, taper, workout spacing and pinned races constrain additional volume.
+[Bakken's base week](https://www.mariusbakken.com/norwegian-model-revisited.html)
+pairs longer morning intervals with shorter afternoon intervals on Tuesday and
+Thursday. He describes easy doubles on Monday, Wednesday and Friday and a
+single Sunday long run. His example covers 180 km and uses lactate monitoring.
+The nine to ten hour range and the workout lengths here are app adaptations.
 
-A higher input limit alone would select the same nine-hour template. New tiers
-would need an explicit prescription for easy mileage and doubles, adaptations
-for four to seven running days, and validation of estimates, marathon weeks,
-sharing, saved plans, exports and sync. The current templates do not establish
-how to allocate that extra time. No additional sub-threshold work is prescribed
-here. PR #114 proposes a broader set of tiers and a distance input; it requires
-separate review of those prescriptions and interactions.
+For seven days, keep the nine-hour template's Tuesday and Thursday intervals.
+Split Saturday's ten three-minute reps equally between the two afternoons.
+This keeps 106 minutes of work at the existing paces. Saturday becomes easy.
+Sunday stays at 90 minutes. Each additional half hour adds five minutes to
+each of the six easy runs on Monday, Wednesday and Friday. The share of
+quality work falls to 17.7% at ten hours. Distance mode rounds repeats down
+to 50 m to avoid increasing quality time.
+
+Six days removes Monday. Five also removes Friday, and four removes Saturday.
+Four and five days shorten the morning workouts to keep quality below the
+corresponding singles plan. The scheduled total falls with fewer days.
+Taper weeks keep at most the morning threshold session. The separate dated
+marathon build still uses its original schedule and three-hour long run cap.

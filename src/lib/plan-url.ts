@@ -66,6 +66,7 @@ export function encodePlanInput(
     if (input.time5K) params.set('t5', input.time5K);
     if (input.time10K) params.set('t10', input.time10K);
   }
+  if (input.doubleThreshold) params.set('dt', '1');
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
   if (input.marathonDate) {
@@ -193,6 +194,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     customDistanceUnit: customDistance ? customDistanceUnit : undefined,
     customDistanceKm:
       customDistance && !params.has('cu') ? customDistance : undefined,
+    ...(params.get('dt') === '1' ? { doubleThreshold: true } : {}),
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
