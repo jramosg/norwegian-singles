@@ -123,6 +123,11 @@ on recovery. The calendar, load limits and substitutions are app decisions.
 
 ## Planner flow
 
+Keep author names and source credits in the technical references above.
+In every language, name the session by its purpose and workout, for example
+"5K X-session · 4 × 800 m". Use the same wording in the plan, print and
+share views, calendar events, watch workouts and Intervals.icu sync.
+
 1. Use the existing training form and edit dialog. Add an optional **Race goal**
    group with a goal distance and a race date. Keep the recent race result or threshold pace under fitness input.
    A recent 5K can set paces for a half marathon goal. Selecting a marathon
@@ -167,6 +172,8 @@ on recovery. The calendar, load limits and substitutions are app decisions.
 
 ## Release checks
 
+- Check that author names are absent from plan headings, workout titles,
+  notes and exported metadata in all seven languages.
 - Cover a close 5K, a Saturday 10K, and a Sunday half over a daylight-saving
   change. Include a four-day week, a nine-hour plan with doubles, custom day
   order, and both week starts. Assert the exact race date, hard-day spacing,
