@@ -1693,11 +1693,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             paces={paces}
             workouts={library.workouts}
             date={picker < 0 ? undefined : dateLabel(picker)}
-            original={
-              picker < 0
-                ? undefined
-                : computeSessionVolume(weekly.days[picker], paces).totalMinutes
-            }
+            session={picker < 0 ? undefined : weekly.days[picker]}
             save={(workouts) => persist({ ...library, workouts })}
             apply={(w) => replace(picker, w)}
             close={() => setPicker(null)}
