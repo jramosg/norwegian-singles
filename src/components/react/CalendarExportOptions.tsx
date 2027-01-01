@@ -164,7 +164,7 @@ export default function CalendarExportOptions({
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate };
+  const options = { locale, unit, startDate, settings: input.workoutSettings };
   const valid =
     marathon ||
     (startDate &&
@@ -175,6 +175,7 @@ export default function CalendarExportOptions({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
+          settings: input.workoutSettings,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
