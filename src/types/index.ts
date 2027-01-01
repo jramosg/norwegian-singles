@@ -75,6 +75,12 @@ export const DISTANCE_METERS: Record<Distance, number> = {
 
 export const MIN_CUSTOM_DISTANCE_METERS = 800;
 
+export type EasyStep = { minutes: number } | { meters: number };
+export interface WorkoutSettings {
+  warmup?: EasyStep;
+  cooldown?: EasyStep;
+}
+
 /** User input from the form */
 export interface UserInput {
   /** Fitness input mode ('race' by default when omitted). */
@@ -116,6 +122,7 @@ export interface UserInput {
   subTMode?: SubTMode;
   /** Optional per-day workout overrides keyed by weekday index ('0'=Mon .. '6'=Sun) */
   workoutOverrides?: WorkoutOverrides;
+  workoutSettings?: WorkoutSettings;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */

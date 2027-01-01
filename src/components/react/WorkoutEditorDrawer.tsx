@@ -10,6 +10,7 @@ import type {
   TrainingPaces,
   Unit,
   WorkoutOverride,
+  WorkoutSettings,
 } from '../../types';
 import { useTranslations } from '../../i18n/ui';
 import {
@@ -44,6 +45,7 @@ export interface WorkoutEditorDrawerProps {
   weeklyPlan: WeeklyPlan;
   paces: TrainingPaces;
   unit: Unit;
+  settings?: WorkoutSettings;
   isCustomized: boolean;
   onSave: (override: WorkoutOverride) => void;
   onResetDay: () => void;
@@ -135,6 +137,7 @@ export default function WorkoutEditorDrawer({
   weeklyPlan,
   paces,
   unit,
+  settings,
   isCustomized,
   onSave,
   onResetDay,
@@ -188,8 +191,8 @@ export default function WorkoutEditorDrawer({
   }, [weeklyPlan, dayIndex, previewSession]);
 
   const previewSummary = useMemo(
-    () => computeWeeklyVolume(previewWeekly, paces),
-    [previewWeekly, paces],
+    () => computeWeeklyVolume(previewWeekly, paces, settings),
+    [previewWeekly, paces, settings],
   );
   const previewSubTPct = Number(previewSummary.subTPercent.toFixed(1));
   const isAboveTarget = previewSubTPct > 25;

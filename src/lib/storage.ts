@@ -1,3 +1,4 @@
+import { validStep } from './workout-settings';
 /**
  * LocalStorage persistence for the user's saved plan.
  */
@@ -44,6 +45,14 @@ function isUnit(value: unknown): value is Unit {
 export function isValidUserInput(value: unknown): value is UserInput {
   if (!isRecord(value)) return false;
 
+  const settings = value.workoutSettings;
+  if (
+    settings !== undefined &&
+    (!isRecord(settings) ||
+      (settings.warmup !== undefined && !validStep(settings.warmup)) ||
+      (settings.cooldown !== undefined && !validStep(settings.cooldown)))
+  )
+    return false;
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
   if (!isUnit(value.unit)) return false;
   if (
