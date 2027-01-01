@@ -1,3 +1,4 @@
+import { loadPlanWithStatus } from '../../lib/storage';
 import { useEffect, useState } from 'react';
 import type { Locale, Unit, RaceDistance } from '../../types';
 import { getLocalTodayISO } from '../../lib/race-validation';
@@ -42,7 +43,8 @@ export default function WorkoutBuilder({ locale }: { locale: Locale }) {
     } catch {
       /* Storage is optional. */
     }
-    const initial = readFitness(location.search, stored);
+    const { plan } = loadPlanWithStatus({ clearCorrupt: false });
+    const initial = readFitness(location.search, stored, plan?.input);
     setState(initial);
     setLast(initial);
     setWorkouts(loadLibrary(builderFitness(initial)!.paces.easy).workouts);
@@ -52,18 +54,18 @@ export default function WorkoutBuilder({ locale }: { locale: Locale }) {
     setState(next);
     if (builderFitness(next)) {
       setLast(next);
+      try {
+        localStorage.setItem(
+          settingsKey,
+          JSON.stringify(encodeVdotQuery(next)),
+        );
+      } catch {
+        /* Keep the current settings in memory. */
+      }
       if (location.search)
         history.replaceState(null, '', location.pathname + location.hash);
     }
   }
-  useEffect(() => {
-    if (!workouts) return;
-    try {
-      localStorage.setItem(settingsKey, JSON.stringify(encodeVdotQuery(last)));
-    } catch {
-      /* Keep the current settings in memory. */
-    }
-  }, [last, workouts]);
   if (!workouts) return null;
   const custom = mode !== 'vdot' && distance === 'custom';
   const invalidDistance =

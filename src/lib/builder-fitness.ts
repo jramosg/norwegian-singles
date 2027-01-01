@@ -1,5 +1,11 @@
 import { getSubTPaces } from './nsa-pace-table';
-import { calculateTimeFromVDOT, formatTime } from './vdot';
+import { resolveInitialFormValues } from './form-defaults';
+import { parseThresholdPace } from './race-validation';
+import {
+  calculateVDOTFromThresholdPace,
+  calculateTimeFromVDOT,
+  formatTime,
+} from './vdot';
 import { formatPace, KM_PER_MILE } from './paces';
 import type { UserInput, TrainingPaces } from '../types';
 import {
@@ -25,9 +31,34 @@ export const defaultFitness: VdotQueryState = {
   unit: 'km',
 };
 
-export function readFitness(query: string, stored: string | null) {
+function planFitness(input: UserInput): VdotQueryState | null {
+  const values = resolveInitialFormValues(input);
+  const state = { ...defaultFitness, unit: values.unit };
+  if (values.inputMode === 'threshold') {
+    const pace = parseThresholdPace(values.thresholdPace ?? '');
+    if (!pace) return null;
+    const perKm =
+      pace / (values.thresholdPaceUnit === 'mile' ? KM_PER_MILE : 1);
+    state.vdot = calculateVDOTFromThresholdPace(perKm).toFixed(1);
+  } else {
+    state.mode = 'time';
+    state.distance = values.raceDistance;
+    state.time = values.raceTime;
+    state.customDistance = values.customDistanceRaw;
+    state.customUnit = values.customDistanceUnit;
+  }
+  return builderFitness(state) ? state : null;
+}
+
+export function readFitness(
+  query: string,
+  stored: string | null,
+  plan?: UserInput,
+) {
   const linked = decodeVdotQuery(new URLSearchParams(query));
   if (linked) return linked;
+  const fromPlan = plan && planFitness(plan);
+  if (fromPlan) return fromPlan;
   try {
     const saved = JSON.parse(stored ?? 'null');
     if (typeof saved === 'string')
