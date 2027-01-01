@@ -22,6 +22,7 @@ const FORBIDDEN_CLIENT_I18N_MODULES = [
   'src/i18n/training-form-errors.ts',
   'src/i18n/marathon-build.ts',
   'src/i18n/vdot-page.ts',
+  'src/i18n/workouts.ts',
   'src/i18n/island-copy.ts',
 ];
 
@@ -34,6 +35,8 @@ const REACT_ISLAND_ENTRIES = [
   'src/components/react/PlanErrorBoundary.tsx',
   'src/components/react/VdotCalculator.tsx',
   'src/components/react/WorkoutControls.tsx',
+  'src/components/react/WorkoutLibrary.tsx',
+  'src/components/react/PacePercent.tsx',
 ];
 
 /**

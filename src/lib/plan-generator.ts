@@ -21,7 +21,7 @@ import {
 
 export { PlanValidationError, type PlanValidationErrorCode };
 
-const metersFromCustomDistance = (input: UserInput): number => {
+export const metersFromCustomDistance = (input: UserInput): number => {
   if (
     typeof input.customDistance === 'number' &&
     Number.isFinite(input.customDistance)

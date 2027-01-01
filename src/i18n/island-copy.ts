@@ -11,6 +11,7 @@ import type { DayOfWeek } from '../lib/training-plans';
 import { defaultLocale, locales, t, type TranslationKey } from './ui';
 import { getTrainingFormErrorCopy } from './training-form-errors';
 import { getMarathonBuildClientCopy } from './marathon-build';
+import { workoutText } from './workouts';
 import {
   PLAN_VIEWER_UI_KEYS,
   WORKOUT_EXPORT_UI_KEYS,
@@ -28,6 +29,7 @@ import {
   type TrueLabsCopy,
   type WorkoutExportCopy,
   type WorkoutExportUiKey,
+  type WorkoutTextCopy,
 } from './island-copy-client';
 
 function resolveLocale(locale: Locale): Locale {
@@ -1174,6 +1176,14 @@ const RECOVERY_COPY: Record<Locale, PlanViewerRecoveryCopy> = {
   },
 };
 
+export function getWorkoutTextCopy(locale: Locale): WorkoutTextCopy {
+  const loc = resolveLocale(locale);
+  return {
+    ...workoutText.en,
+    ...workoutText[loc],
+  };
+}
+
 export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
   const loc = resolveLocale(locale);
   const marathonBuild = getMarathonBuildClientCopy(loc);
@@ -1183,6 +1193,7 @@ export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
     marathonLabels: marathonBuild.labels,
     mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
+    workouts: getWorkoutTextCopy(loc),
   };
 }
 
@@ -1210,5 +1221,6 @@ export function getPlanViewerCopy(locale: Locale): PlanViewerCopy {
     trainingForm: getTrainingFormCopy(loc, { compact: true }),
     trueLabs: getTrueLabsCopy(loc),
     shareCard: getShareCardCopy(loc),
+    workouts: getWorkoutTextCopy(loc),
   };
 }

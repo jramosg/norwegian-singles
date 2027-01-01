@@ -55,6 +55,8 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  replacements?: import('../../lib/custom-workouts').Replacements;
+  selectedWeek?: string;
 }
 
 interface SyncCredentialState {
@@ -192,6 +194,8 @@ function Options({
   unit,
   input,
   tab,
+  replacements,
+  selectedWeek,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = (key: CalendarExportUiKey) => copy.ui[key];
@@ -200,9 +204,15 @@ function Options({
   const [scope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
   );
-  const [monday, setMonday] = useState(getUpcomingMonday);
+  const [monday, setMonday] = useState(() =>
+    selectedWeek && input.weekStart !== 'sunday'
+      ? selectedWeek
+      : getUpcomingMonday(),
+  );
   const [sunday, setSunday] = useState(() =>
-    addDays(monday, new Date().getDay() === 1 ? 6 : -1),
+    selectedWeek && input.weekStart === 'sunday'
+      ? selectedWeek
+      : addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
   const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
   const [startDate, setStart] = sundayFirst
@@ -229,7 +239,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit]);
+  }, [unit, replacements]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -273,6 +283,7 @@ function Options({
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
+            replacements,
             weeks: scope === '1w' ? 1 : 6,
           });
   const workouts = sessions.filter((s) => s.workout);

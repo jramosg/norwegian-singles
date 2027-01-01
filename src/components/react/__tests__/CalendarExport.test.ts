@@ -22,6 +22,7 @@ const calendarCopy = {
   marathonLabels: planCopy.marathonBuild.labels,
   mpSteadyTemplate: planCopy.marathonBuild.mpSteadyTemplate,
   mpAbbr: planCopy.mpAbbr,
+  workouts: planCopy.workouts,
 };
 
 describe('CalendarExport with inline Intervals.icu sync', () => {

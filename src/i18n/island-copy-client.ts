@@ -211,12 +211,63 @@ export const WORKOUT_EXPORT_UI_KEYS = [
 
 export type WorkoutExportUiKey = (typeof WORKOUT_EXPORT_UI_KEYS)[number];
 
+export interface WorkoutTextCopy {
+  threshold: string;
+  reference: string;
+  estimatedPace: string;
+  basePace: string;
+  goalPace: string;
+  reverse: string;
+  usePlan: string;
+  percent: string;
+  hr: string;
+  progression: string;
+  last: string;
+  estimate: string;
+  drag: string;
+  target: string;
+  search: string;
+  quick: string;
+  duplicate: string;
+  up: string;
+  down: string;
+  invalid: string;
+  replaceAll: string;
+  block: string;
+  sets: string;
+  between: string;
+  addBlock: string;
+  addStep: string;
+  rest: string;
+  planned: string;
+  library: string;
+  replace: string;
+  restore: string;
+  custom: string;
+  create: string;
+  name: string;
+  reps: string;
+  work: string;
+  recovery: string;
+  pace: string;
+  save: string;
+  remove: string;
+  apply: string;
+  only: string;
+  local: string;
+  error: string;
+  prev: string;
+  next: string;
+  edit: string;
+}
+
 export interface WorkoutExportCopy {
   locale: Locale;
   ui: Record<WorkoutExportUiKey, string>;
   marathonLabels: Record<string, string>;
   mpSteadyTemplate: string;
   mpAbbr: string;
+  workouts: WorkoutTextCopy;
 }
 
 export const CALENDAR_EXPORT_ONLY_UI_KEYS = [
@@ -279,6 +330,18 @@ export interface CalendarExportCopy {
   marathonLabels: Record<string, string>;
   mpSteadyTemplate: string;
   mpAbbr: string;
+  workouts: WorkoutTextCopy;
+}
+
+export type WorkoutLibraryUiKey =
+  | WorkoutExportUiKey
+  | 'schedule.cancelSwap'
+  | 'schedule.subTTime'
+  | 'schedule.subTDistance'
+  | 'schedule.undo';
+
+export interface WorkoutLibraryCopy extends WorkoutExportCopy {
+  ui: Record<WorkoutLibraryUiKey, string>;
 }
 
 export type WorkoutControlsUiKey =
@@ -427,6 +490,7 @@ export interface PlanViewerCopy {
   trainingForm: TrainingFormCopy;
   trueLabs: TrueLabsCopy;
   shareCard: ShareCardCopy;
+  workouts: WorkoutTextCopy;
 }
 
 export interface WeeklySummaryBarCopy {
