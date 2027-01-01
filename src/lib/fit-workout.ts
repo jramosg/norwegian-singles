@@ -213,8 +213,14 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
       ? paceToSpeedRangeMmPerSec(workout.easyPaceSecPerKm, 10)
       : { low: 0, high: 0 };
     pushStep({
-      durationType: FIT_DURATION_TIME,
-      durationValue: Math.round(workout.warmupSec * 1000),
+      durationType: workout.warmupDistanceM
+        ? FIT_DURATION_DISTANCE
+        : FIT_DURATION_TIME,
+      durationValue: Math.round(
+        workout.warmupDistanceM
+          ? workout.warmupDistanceM * 100
+          : workout.warmupSec * 1000,
+      ),
       targetType: hasEasyPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
       targetValue: 0,
       customTargetLow: easyRange.low,
@@ -287,8 +293,14 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
       ? paceToSpeedRangeMmPerSec(workout.easyPaceSecPerKm, 10)
       : { low: 0, high: 0 };
     pushStep({
-      durationType: FIT_DURATION_TIME,
-      durationValue: Math.round(workout.cooldownSec * 1000),
+      durationType: workout.cooldownDistanceM
+        ? FIT_DURATION_DISTANCE
+        : FIT_DURATION_TIME,
+      durationValue: Math.round(
+        workout.cooldownDistanceM
+          ? workout.cooldownDistanceM * 100
+          : workout.cooldownSec * 1000,
+      ),
       targetType: hasEasyPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
       targetValue: 0,
       customTargetLow: easyRange.low,

@@ -3,6 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
+import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
 import React, {
   useState,
@@ -20,6 +21,7 @@ import type {
   RunDays,
   LongRunDay,
   SubTMode,
+  WorkoutSettings,
   WeekStart,
   DisplayMode,
   PaceRange,
@@ -116,8 +118,6 @@ import {
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getWeekDurationMin,
-  getSubTDurationMin,
-  getMarathonSpecificDurationMin,
 } from '../../lib/marathon-build';
 import {
   getSessionStepBreakdown,
@@ -673,7 +673,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (fromUrl) {
       try {
         saved = createPlan(fromUrl);
-        if (!isTrueLabsPreview()) savePlan(saved);
+        // Opening a shared link must not replace the runner's saved plan.
+        if (!isTrueLabsPreview() && !loadPlanWithStatus().plan) savePlan(saved);
         urlSucceeded = true;
         droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
       } catch {
@@ -732,6 +733,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const paces = plan?.paces ?? null;
   const input = plan?.input ?? null;
+  const settings = input?.workoutSettings;
   const weeklyHours = input?.weeklyHours;
 
   const ranges = useMemo(
@@ -785,8 +787,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     [weekly, locale],
   );
   const weeklySummary = useMemo(
-    () => (weekly && paces ? computeWeeklyVolume(weekly, paces) : null),
-    [weekly, paces],
+    () =>
+      weekly && paces ? computeWeeklyVolume(weekly, paces, settings) : null,
+    [weekly, paces, settings],
   );
   const subTPct = weeklySummary
     ? Number(weeklySummary.subTPercent.toFixed(1))
@@ -823,11 +826,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   unit,
                   locale,
                   displayMode,
+                  settings,
                 )
               : null,
           )
         : [],
-    [weekly, paces, unit, locale, displayMode],
+    [weekly, paces, unit, locale, displayMode, settings],
   );
   const weeklySessionDistances = useMemo<
     Array<{
@@ -842,7 +846,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             if (session.kind === 'rest') return null;
             if (session.kind === 'double') {
               return {
-                distanceKm: computeSessionVolume(session, paces).distanceKm,
+                distanceKm: computeSessionVolume(session, paces, settings)
+                  .distanceKm,
                 morningKm: computeSessionVolume(session.morning, paces)
                   .distanceKm,
                 afternoonKm: computeSessionVolume(session.afternoon, paces)
@@ -850,11 +855,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               };
             }
             return {
-              distanceKm: computeSessionVolume(session, paces).distanceKm,
+              distanceKm: computeSessionVolume(session, paces, settings)
+                .distanceKm,
             };
           })
         : [],
-    [weekly, paces],
+    [weekly, paces, settings],
   );
   const { nextPlan, nextPlanUrl, nextPlanLabel } = useMemo(() => {
     if (!input) return { nextPlan: null, nextPlanUrl: null, nextPlanLabel: '' };
@@ -1000,6 +1006,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ...edited,
       input: {
         ...edited.input,
+        workoutSettings: plan.input.workoutSettings,
         runDays,
         longRunDay,
         weekStart,
@@ -1306,6 +1313,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         ))}
       </div>
 
+      <WorkoutControls
+        locale={locale}
+        unit={unit}
+        settings={settings}
+        onChange={(workoutSettings) =>
+          syncPlanInput({ ...input, workoutSettings })
+        }
+      />
       <CalendarExport
         key={tab + (input.marathonDate ?? '')}
         locale={locale}
@@ -1653,6 +1668,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
               title={t('taper.title.10k')}
               t={t}
@@ -1666,6 +1682,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
               title={t('taper.title.recovery10k')}
               t={t}
@@ -1679,6 +1696,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
               title={t('taper.title.half')}
               t={t}
@@ -1692,6 +1710,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
               title={t('taper.title.recoveryHalf')}
               t={t}
@@ -1717,6 +1736,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
             />
           )}
@@ -2843,7 +2863,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
-  const sessionDesc = (session: DaySession): string => {
+  const sessionDesc = (session: DaySession, minutes?: number): string => {
     if (session.kind === 'rest') return '';
     if (session.kind === 'easy') return `${session.durationMin} min`;
     if (session.kind === 'double') return '';
@@ -2864,7 +2884,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
     const recLabel = text.recovery;
     const duration = t('plan.totalMinutes').replace(
       '{minutes}',
-      String(s.totalDurationMin),
+      String(minutes ?? s.totalDurationMin),
     );
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
@@ -2895,7 +2915,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
         const desc =
           session.kind === 'rest'
             ? t('schedule.restSubtitle')
-            : sessionDesc(session);
+            : sessionDesc(session, stepBreakdown?.totalDurationMin);
 
         return (
           <div
@@ -3010,7 +3030,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                     className="pv-step-chip pv-step-chip--easy"
                     role="listitem"
                   >
-                    {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+                    {t('plan.stepWarmup')} {stepBreakdown.warmupLabel} ·{' '}
                     {stepBreakdown.easyPace}
                   </span>
                   <span className="pv-step-arrow" aria-hidden="true">
@@ -3033,7 +3053,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                     className="pv-step-chip pv-step-chip--easy"
                     role="listitem"
                   >
-                    {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+                    {t('plan.stepCooldown')} {stepBreakdown.cooldownLabel} ·{' '}
                     {stepBreakdown.easyPace}
                   </span>
                 </div>
@@ -3123,6 +3143,7 @@ function PaceCard({
 }
 
 const TaperTable = React.memo(function TaperTable({
+  settings,
   plan,
   weekly,
   scheduleOptions,
@@ -3135,6 +3156,7 @@ const TaperTable = React.memo(function TaperTable({
   title,
   t,
 }: {
+  settings?: WorkoutSettings;
   plan: import('../../lib/tapering').TaperPlan;
   weekly: import('../../lib/training-plans').WeeklyPlan;
   scheduleOptions: ScheduleOptions;
@@ -3170,6 +3192,7 @@ const TaperTable = React.memo(function TaperTable({
             unit,
             locale,
             displayMode,
+            settings,
           );
         }
         if (d.resolvedKind === 'subt_modified') {
@@ -3179,11 +3202,12 @@ const TaperTable = React.memo(function TaperTable({
             unit,
             locale,
             displayMode,
+            settings,
           );
         }
         return null;
       }),
-    [adapted, paces, unit, locale, displayMode],
+    [adapted, paces, unit, locale, displayMode, settings],
   );
   const taperDayLabel = (day: string) =>
     DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
@@ -3235,9 +3259,20 @@ const TaperTable = React.memo(function TaperTable({
                   <div>{descFor(d)}</div>
                   {breakdown && (
                     <div className="pv-taper-steps">
-                      {t('plan.stepWarmup')} {breakdown.warmupMin} min ·{' '}
-                      {t('plan.stepCooldown')} {breakdown.cooldownMin} min ·{' '}
+                      {t('plan.stepWarmup')} {breakdown.warmupLabel} ·{' '}
+                      {t('plan.stepCooldown')} {breakdown.cooldownLabel} ·{' '}
                       {breakdown.easyPace}
+                      {settings && (
+                        <>
+                          {' '}
+                          · {breakdown.totalDurationMin} min ·{' '}
+                          {formatEstimatedDistance(
+                            breakdown.distanceKm,
+                            unit,
+                            locale,
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
                 </td>
@@ -3286,7 +3321,6 @@ function mbSessionLabel(
 
 function mbSessionDetail(
   day: MarathonBuildDay,
-  paces: TrainingPaces,
   ranges: ReturnType<typeof getTrainingPaceRanges>,
   breakdown: SessionStepBreakdown | null,
   unit: 'km' | 'mile',
@@ -3294,6 +3328,7 @@ function mbSessionDetail(
   displayMode: DisplayMode,
   locale: Locale,
   t: (key: TranslationKey) => string,
+  settings?: WorkoutSettings,
 ): React.ReactNode {
   const fmtTarget = (range: PaceRange) =>
     displayMode === 'treadmill'
@@ -3339,16 +3374,18 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
-        <div className="mb-day-meta">
-          {t('plan.totalMinutes').replace(
-            '{minutes}',
-            String(getSubTDurationMin(day, paces[day.paceColumn])),
-          )}
-        </div>
+        {breakdown && (
+          <div className="mb-day-meta">
+            {t('plan.totalMinutes').replace(
+              '{minutes}',
+              String(breakdown.totalDurationMin),
+            )}
+          </div>
+        )}
         {breakdown && (
           <div className="mb-day-steps">
-            {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-            {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+            {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+            {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
             {breakdown.easyPace}
           </div>
         )}
@@ -3358,14 +3395,11 @@ function mbSessionDetail(
 
   if (day.kind === 'marathon_specific') {
     const pace = fmtTarget(ranges.marathonPace);
-    const totalDurationMin = getMarathonSpecificDurationMin(
-      day,
-      paces.marathonPace,
-    );
+
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
-    const paceNote = formatMarathonPaceNote(day, unit, locale);
+    const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
     return (
       <>
         <div className="mb-day-main mb-day-mp">{repLabel}</div>
@@ -3373,17 +3407,19 @@ function mbSessionDetail(
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
         {paceNote && <div className="mb-day-meta">{paceNote}</div>}
-        <div className="mb-day-meta">
-          {day.warmupCooldownMin !== undefined ? '~' : ''}
-          {t('plan.totalMinutes').replace(
-            '{minutes}',
-            String(totalDurationMin),
-          )}
-        </div>
+        {breakdown && (
+          <div className="mb-day-meta">
+            {day.warmupCooldownMin !== undefined ? '~' : ''}
+            {t('plan.totalMinutes').replace(
+              '{minutes}',
+              String(breakdown.totalDurationMin),
+            )}
+          </div>
+        )}
         {breakdown && (
           <div className="mb-day-steps">
-            {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-            {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+            {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+            {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
             {breakdown.easyPace}
           </div>
         )}
@@ -3395,6 +3431,7 @@ function mbSessionDetail(
 }
 
 const MarathonBuildTab = React.memo(function MarathonBuildTab({
+  settings,
   marathonDate,
   availableWeeks,
   weeklyHours,
@@ -3408,6 +3445,7 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
   displayMode,
   locale,
 }: {
+  settings?: WorkoutSettings;
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
@@ -3547,6 +3585,7 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
               unit,
               locale,
               displayMode,
+              settings,
             );
           }
           if (day.kind === 'marathon_specific') {
@@ -3556,12 +3595,13 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
               unit,
               locale,
               displayMode,
+              settings,
             );
           }
           return null;
         }),
       ),
-    [weeks, paces, unit, locale, displayMode],
+    [weeks, paces, unit, locale, displayMode, settings],
   );
 
   const sessionDistancesByWeek = useMemo<number[][]>(
@@ -3570,10 +3610,10 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
         week.days.map((day) =>
           day.kind === 'rest'
             ? 0
-            : estimateMarathonSessionDistanceKm(day, paces),
+            : estimateMarathonSessionDistanceKm(day, paces, settings),
         ),
       ),
-    [weeks, paces],
+    [weeks, paces, settings],
   );
 
   const weekMetaList = useMemo(
@@ -3595,11 +3635,12 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
         return {
           startLabel: shortDateFormatter.format(weekStartDate),
           endLabel: shortDateFormatter.format(weekEnd),
-          weekHours: getWeekDurationMin(week, paces.marathonPace, paces) / 60,
+          weekHours:
+            getWeekDurationMin(week, paces.marathonPace, paces, settings) / 60,
           dayDateLabels,
         };
       }),
-    [weeks, marathonDate, totalWeeks, paces, shortDateFormatter],
+    [weeks, marathonDate, totalWeeks, paces, settings, shortDateFormatter],
   );
 
   if (!marathonDateObj || !startDate) return null;
@@ -3794,7 +3835,6 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
                       <div className="mb-day-card-body">
                         {mbSessionDetail(
                           day,
-                          paces,
                           ranges,
                           weekBreakdowns[i] ?? null,
                           unit,
@@ -3802,6 +3842,7 @@ const MarathonBuildTab = React.memo(function MarathonBuildTab({
                           displayMode,
                           locale,
                           t,
+                          settings,
                         )}
                         {day.kind !== 'rest' && (
                           <SessionDistance
