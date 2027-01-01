@@ -218,7 +218,10 @@ export function adjustPace(secondsPerKm: number, slowdownPct: number): number {
   return secondsPerKm * (1 + slowdownPct / 100);
 }
 
-function adjustPaceRange(range: PaceRange, slowdownPct: number): PaceRange {
+export function adjustPaceRange(
+  range: PaceRange,
+  slowdownPct: number,
+): PaceRange {
   return {
     minSecPerKm: adjustPace(range.minSecPerKm, slowdownPct),
     maxSecPerKm: adjustPace(range.maxSecPerKm, slowdownPct),
