@@ -1,70 +1,140 @@
-# Dated plans for 5K, 10K, and half marathon
+# Race plans with one progressive X-session
 
-[Issue #163][issue] · Proposal for review
+[Issue #163][issue] · Proposed training model for review
 
-## Decision
+## What changes in a training week
 
-Approve a **race calendar for runners already following NSM** as the first
-release. It repeats the runner's current week, then adjusts training around the
-race. The 5K option treats the race as a fitness check. The 10K and half marathon
-options use the existing taper and recovery patterns where the runner's schedule
-can accommodate them.
+Keep the runner's [NSM week][weekly]. Replace the short Sub-T workout with
+one race-specific workout, the **X-session**. Follow that workout when the
+runner moves it to another day. Keep the long and medium reps, easy runs,
+rest days and easy long run as scheduled until race week.
 
-A priority 5K taper or a distance-specific build needs a separate training
-model. If either is required for the first release, agree on who the plan is
-for, how it checks starting load and recovery, and what warrants changing
-volume or intensity.
-The form knows weekly hours and estimated fitness. Those inputs cannot tell us
-how long the runner has sustained that load or how well they recover from races.
+For example, the six-hour plan keeps Tuesday's 3 × 10 min, Thursday's
+5 × 6 min and Sunday's 75 min easy. Saturday's 9 × 3 min becomes the X-session.
+The race takes that slot in race week. A 5K can now be the target race.
 
-## What the sources support
+Four- and five-day plans have only the long and medium workouts. Keep both
+and offer a dated calendar with race week and recovery. Explain why the
+X-session is absent before the runner generates the plan. Replacing either
+workout would change the weekly structure the runner chose.
 
-- **Base week and progression.** The app's weekly templates cite Copeland's
-  book. Copeland describes being ready to race 5K through half marathon while
-  training consistently. The community guide describes holding a manageable
-  workload, making small increases when ready, and updating paces after a
-  representative result. Keep the chosen weekly load and paces in the dated
-  plan until the runner edits them. A race date does not trigger a volume ramp,
-  a longer long run, faster paces, or extra race-pace sessions.
-  [Weekly templates][weekly] · [Copeland's account][copeland] ·
-  [Community guide on progression][progression]
-- **5K.** The community guide describes a routine 5K as a replacement for a
-  quality session, with easy running afterward and room to shorten it. It makes
-  an allowance for freshening up before a priority race. A 5,000 m review found
-  benefits from reducing volume in trained runners, with varied protocols and
-  results. [PR #69][dates] introduces a specific 5K taper and recovery without
-  a source for either. For the first release, schedule a routine 5K as a fitness
-  check and follow it with an easy run.
-  [Community guide on racing][racing] · [5,000 m review][review]
-- **10K and half marathon.** The repository credits the current taper and
-  recovery examples to Copeland's Tables 3.1 and 3.4 (10K) and 3.5 and 3.6
-  (half). The community guide describes a lighter finish to 10K race week, an
-  earlier reduction for the half, and a return to quality guided by recovery.
-  Keep the book attribution on those source examples. Label the generated
-  calendar **Unofficial NSM adaptation**. Moving sessions to another weekday,
-  capping them at the runner's usual load, and assigning workouts to dates are
-  decisions made by the app. Review the book tables before attributing any new
-  prescription to them.
-  [Taper templates][tapers] · [Community guide on racing][racing]
+## Proposed progressions
+
+These are **unofficial NSM adaptations** for runners used to three quality
+days. Each column gives one option for the same weekly slot. Use current
+race fitness for the named distance. Keep pace steady as reps get longer.
+For the half, use the slower of estimated half pace and the usual medium
+Sub-T target. Show the actual target and recovery alongside each workout.
+
+| Weeks to race | 5K pace | 10K pace | Half marathon effort |
+| --- | --- | --- | --- |
+| 7 | 8 × 200 m | 6 × 400 m | 3 × 6 min |
+| 6 | 6 × 400 m | 5 × 600 m | 3 × 7 min |
+| 5 | 4 × 800 m | 4 × 1 km | 3 × 8 min |
+| 4 | 4 × 1 km | 3 × 1,200 m | 2 × 12 min |
+| 3 and 2 | 4 × 1 km | 2 × 2 km | 2 × 12 min |
+| 1 | 4 × 200 m | 4 × 400 m | 2 × 6 min |
+
+Recover between reps only. For 5K use 60, 90, 150 and 180 seconds for
+200, 400, 800 and 1,000 m respectively. For 10K use 60 seconds for 400 m,
+90 for 600 m, 120 for 1,000 or 1,200 m and 180 for 2 km. For the half use
+90 seconds through 8 minutes and 120 for 12 minutes.
+
+Count seven-day windows back from the race. Race week starts six days before
+the race. The preceding window contains the lighter final X-session. Earlier
+weeks use the regular NSM schedule until the progression starts. When time
+is short, start at the first row and reserve the last window for the lighter
+session. With only one window left, keep the usual week and skip the block.
+Never make up missed reps. Offer the usual week when the runner needs to
+repeat or skip a stage.
+
+### How much fits
+
+Budget 10 minutes each for warm-up and cool-down. Calculate work time from
+the actual rep duration or distance and pace. Count recoveries in the session
+total. Cap work time and total time separately at the replaced workout's
+values. Remove whole reps until both fit. If fewer than two fit, repeat the
+most recent shorter set that fits. Use the usual session if there is none.
+Leave unused minutes free. Track X work separately from Sub-T minutes.
+Equal minutes at faster speeds can demand more recovery.
+
+For a 20-minute 5K runner, 4 × 1 km with three 3-minute rests takes 45
+minutes including warm-up and cool-down. That fits the six-hour plan's
+55-minute slot. On the 4.5-hour plan, 3 × 1 km takes 38 minutes and fits
+the 40-minute slot. On that same plan, 2 × 12 minutes exceeds the usual
+21 minutes of work. Repeat 2 × 8 minutes instead.
+
+A calculation check against all eight time-based tiers covered six 5K times
+from 15 to 40 minutes in five-minute steps, six and seven running days, both
+long-run days, three goals and seven stages. Of 4,032 cases, 412 needed fewer
+reps and 188 needed a previous set. This checks time budgets only. It cannot
+establish how well a runner will recover.
+
+## What comes from each source
+
+- **Weekly structure.** Copeland describes training consistently across 5K
+  through half marathon. The community guide describes replacing one quality
+  session with an X-session and adjusting paces after a representative result.
+  [Copeland's account][copeland] · [Progression][progression] · [X-sessions][racing]
+- **5K.** Marius Bakken's *The Norwegian Method Applied*, in the table
+  "Progression of X-session toward 5K competition", lengthens reps before
+  reducing work near the race. The proposal takes the lower rep counts,
+  uses current 5K pace and omits the optional faster finish. His example
+  double-threshold week supplies workout ideas only. The app keeps singles.
+  [Bakken's training model][bakken] · [5,000 m review][review]
+- **10K.** John Davis's 16-week *Full-Spectrum* schedule uses current 10K
+  fitness. Weeks 11 and 13 include 8 and 10 km of work at race pace. At
+  4 min/km that takes 32 and 40 minutes before rests. The largest short
+  Sub-T slot has 30 minutes of work. The proposed sequence keeps the idea
+  of extending reps at race pace and limits the longest set to 4 km.
+  [Davis's schedule and rationale][davis]
+- **Half marathon.** Bakken's examples include 3 × 12 to 15 minutes at
+  threshold. Even the shortest version totals 36 minutes. The proposal
+  lengthens each effort while holding total work at 24 minutes in the
+  six-hour example. The Boston Athletic Association also uses sustained
+  race-pace practice. The weekly doses and placement here are app choices.
+  [Boston Half plans][baa]
+
+### Other ways to progress the same session
+
+Bakken describes two alternatives. Keep each in its own block so it replaces
+the race-specific sequence for those weeks.
+
+- **Hills.** Pages 120 and 121 cycle through short climbs of 60 to 100 m,
+  then about 200 m, then 600 to 800 m. Repeat the cycle over six weeks.
+  The optional short finishes carry earlier work into later weeks. A hill
+  workout needs effort guidance and downhill recovery before watch export.
+- **45/15.** The examples describe 45 seconds of work with 15 seconds
+  of recovery. One progression holds each count for two weeks, starting at
+  15 and adding five up to 30. That changes work time from 11:15 to 22:30.
+  A separate option increases speed in groups of five at fixed volume.
+  Keep these alternatives out of the first release until the app can show
+  and export the changing targets consistently.
+
+## Race week and recovery
+
+For 5K, use the lighter session above when the block fits. The race replaces
+the short workout in race week. Keep the next run easy. For 10K and half, use the existing
+[taper and recovery examples][tapers] where they fit. The repository cites
+Copeland's tables 3.1 and 3.4 for 10K, and 3.5 and 3.6 for half marathon.
+Start recovery with easy running. Treat the return to quality as conditional
+on recovery. The calendar, load limits and substitutions are app decisions.
+[Community guide on racing][racing]
 
 ## Planner flow
 
 1. Use the existing training form and edit dialog. Add an optional **Race goal**
-   group with a goal distance and a race date. Name the 5K option **5K fitness
-   check**. Keep the recent race result or threshold pace under fitness input.
+   group with a goal distance and a race date. Keep the recent race result or threshold pace under fitness input.
    A recent 5K can set paces for a half marathon goal. Selecting a marathon
    continues to use the current build.
 2. With a shorter goal, open **Race plan** in the existing plan tabs. Show the
-   target and local race date, the unofficial adaptation label, and dated weeks
+   target and local race date, the label **Unofficial NSM adaptation**, and dated weeks
    using the existing plan rows. Use the labels **Usual training**, **Race week**
-   and **Recovery**. Beside the 5K race date, say "This 5K replaces a hard
-   workout and can help you update your training paces."
-3. Keep the window small. Let the runner choose a start date for up to six weeks
-   of usual training before the race week, based on the existing six-week
-   export option. Race week covers D−6 through race day. Show the next easy run
+   and **Recovery**. Show the X-session in each week summary so the runner can
+   compare weeks without expanding every day.
+3. Save the start date when the runner creates the plan. Race week covers D−6 through race day. Show the next easy run
    after a 5K and up to seven days of recovery for 10K and half marathon. For a
-   close race, show only the remaining days when creating the plan. Save the
-   selected start date so the schedule does not slide when reopened. Keep the
+   close race, show only the remaining days when creating the plan. Keep the
    undated week and taper reference available.
 
 ## Scheduling and export review
@@ -121,7 +191,8 @@ and one taper resolver if it lands. Keep `m` compatibility and review the 5K
 workouts separately before enabling them. [#36][preferences] and [#68][backup]
 touch saved or shared inputs. [#114][volume] and [#115][editor] change the
 weekly load or individual sessions. [#128][viewer] and [#140][export] change
-where plan rendering and export code live. Recheck those seams when implementing.
+where plan rendering and export code live. Check [#167][double] for changes to
+the number of quality sessions and [#168][pace] for personal pace overrides.
 
 [issue]: https://github.com/jramosg/norwegian-singles/issues/163
 [weekly]: ../src/lib/training-plans.ts
@@ -137,3 +208,9 @@ where plan rendering and export code live. Recheck those seams when implementing
 [editor]: https://github.com/jramosg/norwegian-singles/pull/115
 [viewer]: https://github.com/jramosg/norwegian-singles/pull/128
 [export]: https://github.com/jramosg/norwegian-singles/pull/140
+
+[bakken]: https://www.mariusbakken.com/the-norwegian-model.html
+[davis]: https://runningwritings.com/2024/10/percentage-based-10k-training.html
+[baa]: https://www.baa.org/races/boston-half/info-for-athletes/boston-half-training/
+[double]: https://github.com/jramosg/norwegian-singles/pull/167
+[pace]: https://github.com/jramosg/norwegian-singles/pull/168
