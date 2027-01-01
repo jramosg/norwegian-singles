@@ -452,3 +452,53 @@
   padding: 6px 10px;
   min-height: 44px;
 }
+.builder-body .wl {
+  width: 100%;
+  max-height: none;
+  border: 1px solid var(--color-border);
+  margin-bottom: 16px;
+}
+.builder-body .builder-settings {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: transparent;
+  padding: 0;
+  border: none;
+}
+.builder-settings label {
+  width: 7.5rem;
+}
+.builder-body .wl footer {
+  bottom: 0;
+  padding-block: 12px;
+  margin-bottom: 0;
+}
+.builder-body .calendar-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.builder-body .wl input,
+.builder-body .wl select {
+  scroll-margin-bottom: 180px;
+}
+.builder-body .calendar-export {
+  scroll-margin-top: 84px;
+}
+.builder-body :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  .builder-body .calendar-export {
+    color-scheme: dark;
+    --ink: #fff;
+    --paper: #102335;
+    --slate: #cedbe7;
+    --input-border: #698398;
+    --color-border: #698398;
+    --color-text-muted: #cedbe7;
+    --spruce: #6ce3be;
+    --mist: #233d52;
+  }
+}

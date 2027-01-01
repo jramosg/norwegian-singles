@@ -1,3 +1,5 @@
+import type { Workout } from '../../lib/custom-workouts';
+import { builderText } from '../../i18n/builder';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
@@ -22,6 +24,7 @@ import {
 } from '../../lib/intervals-icu';
 import {
   addDays,
+  scheduleWorkout,
   buildIntervalsIcuEvents,
   buildMarathonSchedule,
   buildTaperSchedule,
@@ -44,17 +47,30 @@ import {
 } from '../../lib/workout-export';
 import './CalendarExport.css';
 
-interface Props {
+type Props = (
+  | {
+      weekly: WeeklyPlan;
+      standalone?: never;
+      day?: never;
+      setDay?: never;
+      tab: string;
+    }
+  | {
+      standalone: Workout;
+      day: string;
+      setDay: (value: string) => void;
+      weekly?: never;
+      tab?: never;
+    }
+) & {
   locale: Locale;
-  weekly: WeeklyPlan;
   paces: TrainingPaces;
   unit: Unit;
   input: UserInput;
-  tab: string;
   defaultOpen?: boolean;
   replacements?: import('../../lib/custom-workouts').Replacements;
   selectedWeek?: string;
-}
+};
 
 interface SyncCredentialState {
   athleteId: string;
@@ -67,7 +83,7 @@ interface SyncCredentialState {
   forgetKey: () => void;
 }
 
-function defaultScopeForTab(tab: string, marathonDate?: string): ExportScope {
+function defaultScopeForTab(tab?: string, marathonDate?: string): ExportScope {
   if (tab === 'marathon' && marathonDate) return 'marathon_15w';
   if (tab === 'taper') return 'taper_10k';
   return '1w';
@@ -176,9 +192,11 @@ export default function CalendarExport(props: Props) {
           <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
         </svg>
         <span>{t('export.button')}</span>
-        <span className="calendar-export-badge">
-          {t('export.includesPaceRanges')}
-        </span>
+        {!props.standalone && (
+          <span className="calendar-export-badge">
+            {t('export.includesPaceRanges')}
+          </span>
+        )}
       </summary>
       {open && <Options {...props} credentials={credentials} />}
     </details>
@@ -192,6 +210,9 @@ interface SyncErrorState {
 
 function Options({
   locale,
+  standalone,
+  day,
+  setDay,
   weekly,
   paces,
   unit,
@@ -208,13 +229,21 @@ function Options({
     defaultScopeForTab(tab, input.marathonDate),
   );
   const [scopeManuallySet, setScopeManuallySet] = useState(false);
-  const [startDate, setStartDate] = useState(
+  const [localStartDate, setLocalStartDate] = useState(
     () =>
       selectedWeek ??
       getUpcomingWeekStart(input.weekStart === 'sunday' ? 'sunday' : 'monday'),
   );
   const [startDateManuallySet, setStartDateManuallySet] = useState(false);
-  const [mode, setMode] = useState<'all' | 'single'>('all');
+  const [startDate, setStartDate] = standalone
+    ? [day, setDay]
+    : [localStartDate, setLocalStartDate];
+  const startLabel = standalone
+    ? builderText[locale].day
+    : t('export.startDate');
+  const [mode, setMode] = useState<'all' | 'single'>(
+    standalone ? 'single' : 'all',
+  );
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -235,8 +264,8 @@ function Options({
   }, [unit, replacements]);
 
   useEffect(() => {
-    if (!startDateManuallySet && selectedWeek) {
-      setStartDate((prev) => {
+    if (!standalone && !startDateManuallySet && selectedWeek) {
+      setLocalStartDate((prev) => {
         if (prev !== selectedWeek) {
           syncRequestRef.current += 1;
           setSyncing(false);
@@ -246,7 +275,7 @@ function Options({
         return selectedWeek;
       });
     }
-  }, [selectedWeek, startDateManuallySet]);
+  }, [standalone, selectedWeek, startDateManuallySet]);
 
   useEffect(() => {
     if (!scopeManuallySet) {
@@ -287,39 +316,46 @@ function Options({
   };
   const options = { locale, unit, startDate, settings: input.workoutSettings };
   const hasValidDate = isValidIsoDate(startDate);
-  const valid = Boolean(marathon) || hasValidDate;
+  const valid = standalone
+    ? startDate >= '1900-01-01' && hasValidDate
+    : Boolean(marathon) || hasValidDate;
   const targetWeekStartDay = sundayFirst ? 0 : 1;
   const currentDay = hasValidDate
     ? new Date(startDate + 'T12:00:00').getDay()
     : targetWeekStartDay;
   const showSnap =
-    !marathon && hasValidDate && currentDay !== targetWeekStartDay;
+    !standalone &&
+    !marathon &&
+    hasValidDate &&
+    currentDay !== targetWeekStartDay;
   const sessions = !valid
     ? []
-    : marathon
-      ? buildMarathonSchedule(paces, {
-          locale,
-          unit,
-          settings: input.workoutSettings,
-          marathonWeeks: input.marathonWeeks,
-          marathonDate: marathon,
-          scheduleOptions,
-        })
-      : effectiveScope === 'taper_10k' || effectiveScope === 'taper_half'
-        ? buildTaperSchedule(
-            effectiveScope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            weekly,
-            paces,
-            {
+    : standalone
+      ? [scheduleWorkout(standalone, paces, unit, locale, day)]
+      : marathon
+        ? buildMarathonSchedule(paces, {
+            locale,
+            unit,
+            settings: input.workoutSettings,
+            marathonWeeks: input.marathonWeeks,
+            marathonDate: marathon,
+            scheduleOptions,
+          })
+        : effectiveScope === 'taper_10k' || effectiveScope === 'taper_half'
+          ? buildTaperSchedule(
+              effectiveScope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+              weekly,
+              paces,
+              {
+                ...options,
+                scheduleOptions,
+              },
+            )
+          : buildWeeklySchedule(weekly, paces, {
               ...options,
-              scheduleOptions,
-            },
-          )
-        : buildWeeklySchedule(weekly, paces, {
-            ...options,
-            replacements,
-            weeks: effectiveScope === '1w' ? 1 : 6,
-          });
+              replacements,
+              weeks: effectiveScope === '1w' ? 1 : 6,
+            });
   const workouts = sessions.filter((s) => s.workout);
   const intervalsEvents = valid
     ? buildIntervalsIcuEvents(sessions, { unit })
@@ -407,9 +443,11 @@ function Options({
 
       if (result.ok) {
         setSyncStatus(
-          t('export.intervalsSyncSuccess')
-            .replace('{count}', String(result.syncedCount))
-            .replace('{range}', intervalsDateRange),
+          standalone
+            ? builderText[locale].sent + ' · ' + date(day)
+            : t('export.intervalsSyncSuccess')
+                .replace('{count}', String(result.syncedCount))
+                .replace('{range}', intervalsDateRange),
         );
         trackEvent('plan_export', {
           format: 'intervals_icu_sync',
@@ -440,7 +478,7 @@ function Options({
   }
 
   async function save(format: ExportFormat) {
-    const file = 'norwegian-singles-' + effectiveScope;
+    const file = 'norwegian-singles-' + (standalone ? day : effectiveScope);
     let promptAction: SupportPromptAction | null = null;
     setStatus('');
     if (format === 'ics') {
@@ -522,35 +560,72 @@ function Options({
       triggerSupportPrompt(promptAction);
     }
   }
+  const actions = (
+    <div className="calendar-other">
+      {mode === 'all' && workouts.length > 0 && (
+        <>
+          <button type="button" onClick={() => save('intervals_icu_all')}>
+            {t('export.intervalsAll')}
+          </button>
+          <button type="button" onClick={() => save('fit_zip')}>
+            {t('export.downloadFitZip')}
+          </button>
+          <button type="button" onClick={() => save('zwo_zip')}>
+            {t('export.downloadZwoZip')}
+          </button>
+        </>
+      )}
+      {mode === 'single' && chosen && (
+        <>
+          <button type="button" onClick={() => save('intervals_icu')}>
+            {t('export.intervalsText')}
+          </button>
+          <button type="button" onClick={() => save('fit')}>
+            {t('export.downloadFit')}
+          </button>
+          <button type="button" onClick={() => save('zwo')}>
+            {t('export.downloadZwo')}
+          </button>
+        </>
+      )}
+      <button type="button" onClick={() => save('csv')}>
+        {t('export.downloadCsv')}
+      </button>
+    </div>
+  );
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>
       <div className="calendar-fields">
-        <label>
-          {t('export.horizon')}
-          <select
-            value={effectiveScope}
-            onChange={(e) => {
-              syncRequestRef.current += 1;
-              setSyncing(false);
-              setScope(e.target.value as ExportScope);
-              setScopeManuallySet(true);
-              setIndex(0);
-              setSyncStatus('');
-              setSyncError(null);
-            }}
-          >
-            <option value="1w">{t('export.scope1w')}</option>
-            <option value="6w">{t('export.scope6w')}</option>
-            {input.marathonDate && (
-              <option value="marathon_15w">{t('marathon.calendarName')}</option>
-            )}
-            <option value="taper_10k">{t('export.scopeTaper10k')}</option>
-            <option value="taper_half">{t('export.scopeTaperHalf')}</option>
-          </select>
-        </label>
+        {!standalone && (
+          <label>
+            {t('export.horizon')}
+            <select
+              value={effectiveScope}
+              onChange={(e) => {
+                syncRequestRef.current += 1;
+                setSyncing(false);
+                setScope(e.target.value as ExportScope);
+                setScopeManuallySet(true);
+                setIndex(0);
+                setSyncStatus('');
+                setSyncError(null);
+              }}
+            >
+              <option value="1w">{t('export.scope1w')}</option>
+              <option value="6w">{t('export.scope6w')}</option>
+              {input.marathonDate && (
+                <option value="marathon_15w">
+                  {t('marathon.calendarName')}
+                </option>
+              )}
+              <option value="taper_10k">{t('export.scopeTaper10k')}</option>
+              <option value="taper_half">{t('export.scopeTaperHalf')}</option>
+            </select>
+          </label>
+        )}
         {!marathon && (
           <label>
-            {t('export.startDate')}
+            {startLabel}
             <input
               type="date"
               required
@@ -576,7 +651,12 @@ function Options({
           {t('export.downloadIcs')}
         </button>
       </div>
-      {valid && sessions.length > 0 ? (
+      {standalone ? (
+        <>
+          <p>{builderText[locale].sync}</p>
+          {valid ? actions : <p role="alert">{t('export.invalidDate')}</p>}
+        </>
+      ) : valid && sessions.length > 0 ? (
         <div className="calendar-range">
           <strong>{dateRange}</strong>
           {showSnap && (
@@ -592,7 +672,7 @@ function Options({
       ) : (
         <p role="alert">{t('export.invalidDate')}</p>
       )}
-      <p>{t('export.help')}</p>
+      {!standalone && <p>{t('export.help')}</p>}
       {valid && (
         <section
           className="intervals-sync"
@@ -695,9 +775,11 @@ function Options({
           </div>
           <div className="intervals-sync-footer">
             <p className="intervals-sync-preview">
-              {t('export.intervalsPreview')
-                .replace('{count}', String(intervalsEvents.length))
-                .replace('{range}', intervalsDateRange)}
+              {standalone
+                ? standalone.name + ' · ' + date(day)
+                : t('export.intervalsPreview')
+                    .replace('{count}', String(intervalsEvents.length))
+                    .replace('{range}', intervalsDateRange)}
             </p>
             <button
               type="button"
@@ -707,10 +789,12 @@ function Options({
             >
               {syncing
                 ? t('export.intervalsSyncing')
-                : t('export.intervalsSyncButton').replace(
-                    '{count}',
-                    String(intervalsEvents.length),
-                  )}
+                : standalone
+                  ? builderText[locale].send
+                  : t('export.intervalsSyncButton').replace(
+                      '{count}',
+                      String(intervalsEvents.length),
+                    )}
             </button>
           </div>
           <div
@@ -743,7 +827,7 @@ function Options({
           )}
         </section>
       )}
-      {valid && (
+      {valid && !standalone && (
         <details>
           <summary>{t('export.more')}</summary>
           {workouts.length > 0 && (
@@ -789,37 +873,7 @@ function Options({
               </select>
             </label>
           )}
-          <div className="calendar-other">
-            {mode === 'all' && workouts.length > 0 && (
-              <>
-                <button type="button" onClick={() => save('intervals_icu_all')}>
-                  {t('export.intervalsAll')}
-                </button>
-                <button type="button" onClick={() => save('fit_zip')}>
-                  {t('export.downloadFitZip')}
-                </button>
-                <button type="button" onClick={() => save('zwo_zip')}>
-                  {t('export.downloadZwoZip')}
-                </button>
-              </>
-            )}
-            {mode === 'single' && chosen && (
-              <>
-                <button type="button" onClick={() => save('intervals_icu')}>
-                  {t('export.intervalsText')}
-                </button>
-                <button type="button" onClick={() => save('fit')}>
-                  {t('export.downloadFit')}
-                </button>
-                <button type="button" onClick={() => save('zwo')}>
-                  {t('export.downloadZwo')}
-                </button>
-              </>
-            )}
-            <button type="button" onClick={() => save('csv')}>
-              {t('export.downloadCsv')}
-            </button>
-          </div>
+          {actions}
         </details>
       )}
       <div role="status" aria-live="polite">
