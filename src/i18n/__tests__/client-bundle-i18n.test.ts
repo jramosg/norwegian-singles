@@ -10,6 +10,7 @@ import {
   getShareCardCopy,
   getTrainingFormCopy,
   getTrueLabsCopy,
+  getWorkoutBuilderCopy,
   getWorkoutExportCopy,
 } from '../island-copy';
 import type { Locale } from '../../types';
@@ -23,6 +24,7 @@ const FORBIDDEN_CLIENT_I18N_MODULES = [
   'src/i18n/marathon-build.ts',
   'src/i18n/vdot-page.ts',
   'src/i18n/workouts.ts',
+  'src/i18n/builder.ts',
   'src/i18n/island-copy.ts',
 ];
 
@@ -34,6 +36,7 @@ const REACT_ISLAND_ENTRIES = [
   'src/components/react/CalendarExport.tsx',
   'src/components/react/PlanErrorBoundary.tsx',
   'src/components/react/VdotCalculator.tsx',
+  'src/components/react/WorkoutBuilder.tsx',
   'src/components/react/WorkoutControls.tsx',
   'src/components/react/WorkoutLibrary.tsx',
   'src/components/react/PacePercent.tsx',
@@ -179,6 +182,7 @@ describe('single-locale island copy builders', () => {
         getTrainingFormCopy(locale),
         getTrainingFormCopy(locale, { compact: true }),
         getWorkoutExportCopy(locale),
+        getWorkoutBuilderCopy(locale),
         getPlanViewerCopy(locale),
       ];
 
@@ -201,6 +205,9 @@ describe('single-locale island copy builders', () => {
     );
     expect(getWorkoutExportCopy(unknownLocale)).toEqual(
       getWorkoutExportCopy('en'),
+    );
+    expect(getWorkoutBuilderCopy(unknownLocale)).toEqual(
+      getWorkoutBuilderCopy('en'),
     );
     expect(getPlanViewerCopy(unknownLocale)).toEqual(getPlanViewerCopy('en'));
   });

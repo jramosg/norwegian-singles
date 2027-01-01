@@ -12,9 +12,12 @@ import { defaultLocale, locales, t, type TranslationKey } from './ui';
 import { getTrainingFormErrorCopy } from './training-form-errors';
 import { getMarathonBuildClientCopy } from './marathon-build';
 import { workoutText } from './workouts';
+import { builderText } from './builder';
 import {
   PLAN_VIEWER_UI_KEYS,
+  WORKOUT_BUILDER_UI_KEYS,
   WORKOUT_EXPORT_UI_KEYS,
+  type BuilderCopy,
   type LivePreviewCopy,
   type LivePreviewLabels,
   type PlanErrorBoundaryCopy,
@@ -27,6 +30,8 @@ import {
   type TrainingFormLabels,
   type TrainingFormRaceOption,
   type TrueLabsCopy,
+  type WorkoutBuilderCopy,
+  type WorkoutBuilderUiKey,
   type WorkoutExportCopy,
   type WorkoutExportUiKey,
   type WorkoutTextCopy,
@@ -1184,6 +1189,20 @@ export function getWorkoutTextCopy(locale: Locale): WorkoutTextCopy {
   };
 }
 
+export function getBuilderCopy(locale: Locale): BuilderCopy {
+  const loc = resolveLocale(locale);
+  const entry = {
+    ...builderText.en,
+    ...builderText[loc],
+  };
+  return {
+    day: entry.day,
+    send: entry.send,
+    sent: entry.sent,
+    sync: entry.sync,
+  };
+}
+
 export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
   const loc = resolveLocale(locale);
   const marathonBuild = getMarathonBuildClientCopy(loc);
@@ -1194,6 +1213,20 @@ export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
     mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
     workouts: getWorkoutTextCopy(loc),
+  };
+}
+
+export function getWorkoutBuilderCopy(locale: Locale): WorkoutBuilderCopy {
+  const loc = resolveLocale(locale);
+  const marathonBuild = getMarathonBuildClientCopy(loc);
+  return {
+    locale: loc,
+    ui: pickUiKeys<WorkoutBuilderUiKey>(loc, WORKOUT_BUILDER_UI_KEYS),
+    marathonLabels: marathonBuild.labels,
+    mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
+    mpAbbr: loc === 'fr' ? 'AM' : 'MP',
+    workouts: getWorkoutTextCopy(loc),
+    builder: getBuilderCopy(loc),
   };
 }
 

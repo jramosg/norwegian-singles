@@ -324,6 +324,13 @@ export const CALENDAR_EXPORT_ONLY_UI_KEYS = [
 export type CalendarExportUiKey =
   WorkoutExportUiKey | (typeof CALENDAR_EXPORT_ONLY_UI_KEYS)[number];
 
+export interface BuilderCopy {
+  day: string;
+  send: string;
+  sent: string;
+  sync: string;
+}
+
 export interface CalendarExportCopy {
   locale: Locale;
   ui: Record<CalendarExportUiKey, string>;
@@ -333,15 +340,32 @@ export interface CalendarExportCopy {
   workouts: WorkoutTextCopy;
 }
 
+export const WORKOUT_LIBRARY_ONLY_UI_KEYS = [
+  'schedule.cancelSwap',
+  'schedule.subTTime',
+  'schedule.subTDistance',
+  'schedule.undo',
+] as const;
+
 export type WorkoutLibraryUiKey =
-  | WorkoutExportUiKey
-  | 'schedule.cancelSwap'
-  | 'schedule.subTTime'
-  | 'schedule.subTDistance'
-  | 'schedule.undo';
+  WorkoutExportUiKey | (typeof WORKOUT_LIBRARY_ONLY_UI_KEYS)[number];
 
 export interface WorkoutLibraryCopy extends WorkoutExportCopy {
   ui: Record<WorkoutLibraryUiKey, string>;
+}
+
+export const WORKOUT_BUILDER_UI_KEYS = [
+  ...WORKOUT_EXPORT_UI_KEYS,
+  ...CALENDAR_EXPORT_ONLY_UI_KEYS,
+  ...WORKOUT_LIBRARY_ONLY_UI_KEYS,
+] as const;
+
+export type WorkoutBuilderUiKey = (typeof WORKOUT_BUILDER_UI_KEYS)[number];
+
+export interface WorkoutBuilderCopy
+  extends CalendarExportCopy, WorkoutLibraryCopy {
+  ui: Record<WorkoutBuilderUiKey, string>;
+  builder: BuilderCopy;
 }
 
 export type WorkoutControlsUiKey =
