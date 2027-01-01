@@ -5,7 +5,7 @@
 import type { UserInput, TrainingPaces, SavedPlan } from '../types';
 import { DISTANCE_METERS, MIN_CUSTOM_DISTANCE_METERS } from '../types';
 import { getSubTPaces, estimate5KFrom10K } from './nsa-pace-table';
-import { KM_PER_MILE, parseTime } from './paces';
+import { KM_PER_MILE, parseTime, getSubTPaceRange } from './paces';
 import {
   isValidRaceSpeed,
   isValidThresholdPace,
@@ -53,6 +53,26 @@ export function createPlan(input: UserInput): SavedPlan {
     marathonPace: subT.marathonPace,
     ranges: subT.ranges,
   };
+
+  if (input.personalEasy) {
+    const { minSecPerKm, maxSecPerKm } = input.personalEasy;
+    if (
+      Number.isFinite(minSecPerKm) &&
+      Number.isFinite(maxSecPerKm) &&
+      minSecPerKm >= 120 &&
+      maxSecPerKm <= 1200 &&
+      minSecPerKm <= maxSecPerKm
+    ) {
+      paces.easy = (minSecPerKm + maxSecPerKm) / 2;
+      paces.ranges!.easy = { minSecPerKm, maxSecPerKm };
+    }
+  }
+  if (input.subTSlowPercent === 5) {
+    for (const key of ['rep3min', 'rep6min', 'rep10min'] as const) {
+      paces[key] = Math.round(paces[key] * 1.05);
+      paces.ranges![key] = getSubTPaceRange(paces[key]);
+    }
+  }
 
   const now = new Date().toISOString();
   return { input, paces, createdAt: now, updatedAt: now };
