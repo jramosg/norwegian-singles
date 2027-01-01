@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import LivePreview from '../LivePreview';
 import TrainingForm from '../TrainingForm';
 import { locales, useTranslations } from '../../../i18n/ui';
+import { buildBuyMeACoffeeUrl } from '../../../lib/support';
 import type { Locale } from '../../../types';
 
 const EXPECTED_CTA_LABELS: Record<Locale, string> = {
@@ -54,7 +55,11 @@ describe('LivePreview footer CTA and support cue', () => {
       expect(html).toContain('class="tf-output-cta-caption"');
       expect(html).toContain('data-monetization-block="live-preview-support"');
       expect(html).toContain('data-placement="live-preview"');
-      expect(html).toContain('href="https://buymeacoffee.com/jramosg"');
+      const expectedCoffeeHref = buildBuyMeACoffeeUrl(
+        'live-preview',
+        locale,
+      ).replaceAll('&', '&amp;');
+      expect(html).toContain(`href="${expectedCoffeeHref}"`);
       expect(html).toContain('target="_blank"');
       expect(html).toContain('rel="noopener noreferrer"');
       expect(html).toContain('data-monetization="support"');

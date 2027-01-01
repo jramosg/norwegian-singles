@@ -56,6 +56,14 @@ import {
 import { trackEvent } from '../../lib/analytics';
 import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
+  buildBuyMeACoffeeUrl,
+  dismissGratitude,
+  GRATITUDE_COPY,
+  GRATITUDE_PLACEMENT,
+  isGratitudeDismissed,
+  type GratitudeTrigger,
+} from '../../lib/support';
+import {
   formatPaceRange,
   formatSpeedRange,
   getTrainingPaceRanges,
@@ -633,12 +641,29 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     {},
   );
   const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
+  const [gratitudeTrigger, setGratitudeTrigger] =
+    useState<GratitudeTrigger | null>(null);
+  const [gratitudeDismissed, setGratitudeDismissed] = useState(false);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const afterPrintRef = useRef<(() => void) | null>(null);
+
+  const revealGratitude = (trigger: GratitudeTrigger): void => {
+    if (gratitudeDismissed || isGratitudeDismissed()) {
+      setGratitudeDismissed(true);
+      return;
+    }
+    setGratitudeTrigger(trigger);
+  };
+
+  const handleDismissGratitude = (): void => {
+    dismissGratitude();
+    setGratitudeDismissed(true);
+    setGratitudeTrigger(null);
+  };
 
   const showShareStatus = (
     message: string,
@@ -655,6 +680,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   };
 
   useEffect(() => {
+    if (isGratitudeDismissed()) {
+      setGratitudeDismissed(true);
+    }
     return () => {
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
@@ -869,6 +897,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const method = await sharePlanLink(url);
       if (method === 'cancelled') return;
       trackEvent('plan_share', { locale, method, tab });
+      revealGratitude('share');
       if (method === 'native') return;
       setCopied(true);
       if (copiedTimerRef.current !== null) {
@@ -978,6 +1007,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           locale,
           weeklyHours: plan.input.weeklyHours,
         });
+        revealGratitude('image');
         showShareStatus(
           outcome === 'shared' ? text.imageShared : text.imageDownloaded,
           'success',
@@ -1311,6 +1341,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     tabRefs.current[nextTab]?.focus();
   };
 
+  const gratitudeCopy = GRATITUDE_COPY[locale] ?? GRATITUDE_COPY.en;
+  const showGratitude = !gratitudeDismissed && gratitudeTrigger !== null;
+
   return (
     <div className="pv">
       {recoveryReason === 'invalid-link-fallback' && (
@@ -1549,6 +1582,70 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </button>
         ))}
       </div>
+
+      {showGratitude && (
+        <aside
+          className="pv-gratitude"
+          aria-label={t('support.floatingAria')}
+          data-gratitude-trigger={gratitudeTrigger}
+        >
+          <div className="pv-gratitude-copy">
+            <svg
+              className="pv-gratitude-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+            </svg>
+            <p className="pv-gratitude-text">
+              {gratitudeCopy[gratitudeTrigger]}
+            </p>
+          </div>
+          <div className="pv-gratitude-actions">
+            <a
+              className="pv-gratitude-cta"
+              href={buildBuyMeACoffeeUrl(
+                GRATITUDE_PLACEMENT[gratitudeTrigger],
+                locale,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-monetization="support"
+              data-placement={GRATITUDE_PLACEMENT[gratitudeTrigger]}
+              data-item="buy-me-a-coffee"
+            >
+              {t('support.floatingButton')}
+            </a>
+            <button
+              type="button"
+              className="pv-gratitude-close"
+              onClick={handleDismissGratitude}
+              aria-label={gratitudeCopy.dismiss}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        </aside>
+      )}
 
       <CalendarExport
         key={tab + (input.marathonDate ?? '')}
@@ -2306,6 +2403,75 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
+        .pv-gratitude {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
+          margin: calc(-1 * var(--space-1)) 0 var(--space-5);
+          padding: 0.625rem 1rem;
+          background: #fdf9ee;
+          border: 1px solid #efe3c2;
+          border-radius: var(--radius-lg);
+        }
+        .pv-gratitude-copy {
+          display: flex;
+          align-items: center;
+          gap: 0.625rem;
+          min-width: 0;
+        }
+        .pv-gratitude-icon {
+          width: 1rem;
+          height: 1rem;
+          color: #b45309;
+          flex-shrink: 0;
+        }
+        .pv-gratitude-text {
+          margin: 0;
+          font-size: 0.8125rem;
+          line-height: 1.4;
+          color: var(--ink);
+        }
+        .pv-gratitude-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          flex-shrink: 0;
+        }
+        .pv-gratitude-cta {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.375rem 0.75rem;
+          color: var(--ink);
+          background: #ffdd00;
+          border-radius: var(--radius-full);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          white-space: nowrap;
+          text-decoration: none;
+          transition: background var(--transition-fast), transform var(--transition-fast);
+        }
+        .pv-gratitude-cta:hover {
+          color: var(--ink);
+          background: #f5d000;
+          transform: translateY(-1px);
+        }
+        .pv-gratitude-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.25rem;
+          color: var(--slate);
+          background: none;
+          border: none;
+          border-radius: var(--radius-sm);
+          cursor: pointer;
+          transition: color var(--transition-fast), background var(--transition-fast);
+        }
+        .pv-gratitude-close:hover {
+          color: var(--ink);
+          background: rgba(13, 34, 54, 0.06);
+        }
         .pv-week { display: grid; gap: var(--space-3); }
         .pv-summary {
           padding: var(--space-5);
@@ -2705,6 +2871,18 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             padding: var(--space-2) var(--space-3);
             font-size: var(--text-xs);
           }
+          .pv-gratitude {
+            flex-wrap: wrap;
+            padding: 0.5rem 0.75rem;
+            gap: var(--space-2);
+          }
+          .pv-gratitude-copy {
+            flex: 1 1 100%;
+          }
+          .pv-gratitude-actions {
+            width: 100%;
+            justify-content: space-between;
+          }
           .pv-week {
             gap: var(--space-2);
           }
@@ -2788,7 +2966,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           .pv-header { margin-bottom: var(--space-4); }
           .pv-header-actions,
           .pv-tabs,
-          .pv-schedule-toolbar, .pv-drag-handle, .pv-day-action, .pv-next { display: none; }
+          .pv-gratitude,
+          .pv-schedule-toolbar,
+          .pv-drag-handle,
+          .pv-day-action,
+          .pv-next { display: none; }
           .pv-day {
             grid-template-columns: 110px 1fr;
             gap: var(--space-4);
