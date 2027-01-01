@@ -1,3 +1,4 @@
+import { workoutVolume, type Workout } from './custom-workouts';
 /**
  * Deterministic weekly volume and Sub-T quality share calculator.
  *
@@ -124,23 +125,33 @@ export function computeWeeklyVolume(
   plan: WeeklyPlan,
   paces: TrainingPaces,
   settings?: WorkoutSettings,
+  replacements: (Workout | undefined)[] = [],
 ): WeeklyVolumeSummary {
   let totalMinutes = 0;
   let subTMinutes = 0;
   let distanceKm = 0;
+  let customMinutes = 0;
 
-  for (const session of plan.days) {
-    const volume = computeSessionVolume(session, paces, settings);
+  for (const [i, session] of plan.days.entries()) {
+    const w = replacements[i];
+    const volume =
+      w && session.kind === 'subT'
+        ? workoutVolume(w, paces)
+        : computeSessionVolume(session, paces, settings);
+    if ('workMinutes' in volume) customMinutes += Number(volume.workMinutes);
     totalMinutes += volume.totalMinutes;
     subTMinutes += volume.subTMinutes;
     distanceKm += volume.distanceKm;
   }
 
-  const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
+  const easyMinutes = Math.max(0, totalMinutes - subTMinutes - customMinutes);
 
   const distanceMi = distanceKm / KM_PER_MILE;
   const subTPercent = totalMinutes ? (subTMinutes / totalMinutes) * 100 : 0;
-  const easyPercent = totalMinutes > 0 ? 100 - subTPercent : 0;
+  const easyPercent =
+    totalMinutes > 0
+      ? 100 - subTPercent - (customMinutes / totalMinutes) * 100
+      : 0;
 
   return {
     totalMinutes,
