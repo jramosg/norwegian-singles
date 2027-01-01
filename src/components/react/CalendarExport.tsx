@@ -232,7 +232,7 @@ function Options({
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate };
+  const options = { locale, unit, startDate, settings: input.workoutSettings };
   const valid =
     marathon ||
     (startDate &&
@@ -243,6 +243,7 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
+          settings: input.workoutSettings,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
