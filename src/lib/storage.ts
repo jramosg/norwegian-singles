@@ -9,8 +9,16 @@ import {
   type Unit,
   type UserInput,
 } from '../types';
-import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
+import {
+  isLongRunDay,
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+} from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
+import {
+  discardUnsafeAlternatingSwaps,
+  isAlternatingSchedule,
+} from './alternating-schedule';
 
 const KEY = 'nsm-plan-v2';
 const VALID_RACE_DISTANCES = new Set<string>([
@@ -55,10 +63,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     value.weekStart !== 'sunday'
   )
     return false;
+  if (value.longRunDay !== undefined && !isLongRunDay(value.longRunDay))
+    return false;
   if (
-    value.longRunDay !== undefined &&
-    value.longRunDay !== 'saturday' &&
-    value.longRunDay !== 'sunday'
+    value.alternating !== undefined &&
+    !isAlternatingSchedule(value.alternating, value.weekStart)
   )
     return false;
   if (
@@ -203,7 +212,10 @@ export function loadPlanWithStatus(): LoadPlanResult {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (isValidSavedPlan(parsed)) {
-      return { plan: parsed, reason: null };
+      return {
+        plan: { ...parsed, input: discardUnsafeAlternatingSwaps(parsed.input) },
+        reason: null,
+      };
     }
   } catch {
     // Invalid JSON in storage; fall through to clear broken entry.

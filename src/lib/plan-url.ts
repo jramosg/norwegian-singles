@@ -5,7 +5,6 @@
 
 import {
   DISTANCE_METERS,
-  type LongRunDay,
   type RunDays,
   type SubTMode,
   type Unit,
@@ -15,9 +14,14 @@ import {
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
   isDefaultDayOrder,
+  isLongRunDay,
   isValidDayOrder,
   VALID_RUN_DAYS,
 } from './training-plans';
+import {
+  discardUnsafeAlternatingSwaps,
+  isAlternatingSchedule,
+} from './alternating-schedule';
 
 export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
 
@@ -78,6 +82,8 @@ export function encodePlanInput(
   }
   if (input.longRunDay === 'saturday') {
     params.set('lr', 'sat');
+  } else if (input.longRunDay && input.longRunDay !== 'sunday') {
+    params.set('lr', input.longRunDay);
   }
   if (input.weekStart === 'sunday') {
     params.set('ws', 'sun');
@@ -91,6 +97,20 @@ export function encodePlanInput(
   }
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
+  }
+  const alternating = input.alternating;
+  if (alternating) {
+    params.set('as', alternating.startDate);
+    params.set('aw', alternating.firstWeek);
+    params.set('la', alternating.longRunDays.A);
+    params.set('lb', alternating.longRunDays.B);
+    for (const [letter, key] of [
+      ['A', 'oa'],
+      ['B', 'ob'],
+    ] as const) {
+      const order = alternating.dayOrders?.[letter];
+      if (order && !isDefaultDayOrder(order)) params.set(key, order.join(''));
+    }
   }
   const hasValidMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
@@ -154,12 +174,14 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ? (rawRunDays as RunDays)
     : undefined;
   const rawLongRun = params.get('lr');
-  const longRunDay: LongRunDay | undefined =
-    rawLongRun === 'sat' || rawLongRun === 'saturday'
+  const longRunDay =
+    rawLongRun === 'sat'
       ? 'saturday'
-      : rawLongRun === 'sun' || rawLongRun === 'sunday'
+      : rawLongRun === 'sun'
         ? 'sunday'
-        : undefined;
+        : isLongRunDay(rawLongRun)
+          ? rawLongRun
+          : undefined;
   const rawWeekStart = params.get('ws');
   const weekStart: WeekStart | undefined =
     rawWeekStart === 'sun' || rawWeekStart === 'sunday'
@@ -168,6 +190,21 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'monday'
         : undefined;
   const dayOrder = parseDayOrderParam(params.get('o'));
+  const orderA = parseDayOrderParam(params.get('oa'));
+  const orderB = parseDayOrderParam(params.get('ob'));
+  const alternating = {
+    startDate: params.get('as'),
+    firstWeek: params.get('aw'),
+    longRunDays: { A: params.get('la'), B: params.get('lb') },
+    ...(orderA || orderB
+      ? {
+          dayOrders: {
+            ...(orderA && { A: orderA }),
+            ...(orderB && { B: orderB }),
+          },
+        }
+      : {}),
+  };
   const rawSubTMode = params.get('st');
   const subTMode: SubTMode | undefined =
     rawSubTMode === 'dist' || rawSubTMode === 'distance'
@@ -176,7 +213,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'time'
         : undefined;
 
-  return {
+  return discardUnsafeAlternatingSwaps({
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     ...(thresholdPace
       ? {
@@ -201,5 +238,6 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(weekStart !== undefined ? { weekStart } : {}),
     ...(dayOrder !== undefined ? { dayOrder } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
-  };
+    ...(isAlternatingSchedule(alternating, weekStart) ? { alternating } : {}),
+  });
 }

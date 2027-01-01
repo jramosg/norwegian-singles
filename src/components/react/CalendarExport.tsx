@@ -1,7 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
+import {
+  alternatingCopy,
+  weekLetterLabel,
+} from '../../i18n/alternating-schedule';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
-import type { WeeklyPlan } from '../../lib/training-plans';
+import {
+  getRaceScheduleOptions,
+  type WeeklyPlan,
+} from '../../lib/training-plans';
+import type { AlternatingWeek } from '../../lib/alternating-schedule';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -22,6 +30,7 @@ import {
 } from '../../lib/intervals-icu';
 import {
   addDays,
+  buildAlternatingSchedule,
   buildIntervalsIcuEvents,
   buildMarathonSchedule,
   buildTaperSchedule,
@@ -46,6 +55,9 @@ import './CalendarExport.css';
 interface Props {
   locale: Locale;
   weekly: WeeklyPlan;
+  taperWeekly?: WeeklyPlan;
+  cycle?: [AlternatingWeek, AlternatingWeek];
+  longRunIndex?: number;
   paces: TrainingPaces;
   unit: Unit;
   input: UserInput;
@@ -184,6 +196,9 @@ interface SyncErrorState {
 function Options({
   locale,
   weekly,
+  taperWeekly = weekly,
+  cycle,
+  longRunIndex,
   paces,
   unit,
   input,
@@ -193,17 +208,26 @@ function Options({
   const t = useTranslations(locale);
   const athleteIdInputId = useId();
   const apiKeyInputId = useId();
-  const [scope, setScope] = useState<ExportScope>(
+  const [selectedScope, setScope] = useState<ExportScope>(
     tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
   );
+  const scope =
+    selectedScope === '1w' && cycle
+      ? '2w'
+      : selectedScope === '2w' && !cycle
+        ? '1w'
+        : selectedScope;
+  const datedCycle = scope === '2w' || scope === '6w' ? cycle : undefined;
+  const copy = alternatingCopy(locale);
   const [monday, setMonday] = useState(getUpcomingMonday);
   const [sunday, setSunday] = useState(() =>
     addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
   const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
-  const [startDate, setStart] = sundayFirst
+  const [exportDate, setStart] = sundayFirst
     ? [sunday, setSunday]
     : [monday, setMonday];
+  const startDate = datedCycle?.[0].startDate ?? exportDate;
   const startLabel = t(
     sundayFirst ? 'export.startSunday' : 'export.startMonday',
   );
@@ -219,22 +243,19 @@ function Options({
 
   useEffect(() => {
     syncRequestRef.current += 1;
-    setSyncing(false);
+    setStatus('');
     setSyncStatus('');
     setSyncError(null);
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit]);
+  }, [input, unit]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
-  const scheduleOptions = {
-    runDays: input.runDays,
-    longRunDay: input.longRunDay,
-    dayOrder: input.dayOrder,
-  };
+  const scheduleOptions = getRaceScheduleOptions(input);
   const options = { locale, unit, startDate };
   const valid =
     marathon ||
+    datedCycle ||
     (startDate &&
       new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
   const sessions = !valid
@@ -250,17 +271,24 @@ function Options({
       : scope === 'taper_10k' || scope === 'taper_half'
         ? buildTaperSchedule(
             scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-            weekly,
+            taperWeekly,
             paces,
             {
               ...options,
               scheduleOptions,
             },
           )
-        : buildWeeklySchedule(weekly, paces, {
-            ...options,
-            weeks: scope === '1w' ? 1 : 6,
-          });
+        : datedCycle
+          ? buildAlternatingSchedule(datedCycle, paces, {
+              unit,
+              locale,
+              weeks: scope === '6w' ? 6 : 2,
+            })
+          : buildWeeklySchedule(weekly, paces, {
+              ...options,
+              weeks: scope === '1w' ? 1 : 6,
+              longRunIndex,
+            });
   const workouts = sessions.filter((s) => s.workout);
   const intervalsEvents = valid
     ? buildIntervalsIcuEvents(sessions, { unit })
@@ -319,6 +347,7 @@ function Options({
   }
 
   async function handleIntervalsSync() {
+    if (inFlightSyncRef.current > 0) return;
     const requestId = ++syncRequestRef.current;
     inFlightSyncRef.current += 1;
     setSyncStatus('');
@@ -361,7 +390,6 @@ function Options({
 
   function handleForgetKey() {
     syncRequestRef.current += 1;
-    setSyncing(false);
     credentials.forgetKey();
     setShowKey(false);
     setSyncError(null);
@@ -453,21 +481,30 @@ function Options({
   }
   return (
     <div className="calendar-body" onChange={() => setStatus('')}>
-      <div className="calendar-fields">
+      <div
+        className={
+          datedCycle
+            ? 'calendar-fields calendar-fields--anchored'
+            : 'calendar-fields'
+        }
+      >
         <label>
           {t('export.horizon')}
           <select
             value={scope}
             onChange={(e) => {
               syncRequestRef.current += 1;
-              setSyncing(false);
               setScope(e.target.value as ExportScope);
               setIndex(0);
               setSyncStatus('');
               setSyncError(null);
             }}
           >
-            <option value="1w">{t('export.scope1w')}</option>
+            {cycle ? (
+              <option value="2w">{copy.twoWeeks}</option>
+            ) : (
+              <option value="1w">{t('export.scope1w')}</option>
+            )}
             <option value="6w">{t('export.scope6w')}</option>
             {input.marathonDate && (
               <option value="marathon_15w">{t('marathon.calendarName')}</option>
@@ -476,7 +513,7 @@ function Options({
             <option value="taper_half">{t('export.scopeTaperHalf')}</option>
           </select>
         </label>
-        {!marathon && (
+        {!marathon && !datedCycle && (
           <label>
             {startLabel}
             <input
@@ -488,7 +525,6 @@ function Options({
               aria-invalid={!valid}
               onChange={(e) => {
                 syncRequestRef.current += 1;
-                setSyncing(false);
                 setStart(e.target.value);
                 setSyncStatus('');
                 setSyncError(null);
@@ -505,6 +541,13 @@ function Options({
           {t('export.downloadIcs')}
         </button>
       </div>
+      {datedCycle && (
+        <p>
+          {copy.exportStart
+            .replace('{date}', date(startDate))
+            .replace('{week}', weekLetterLabel(locale, datedCycle[0].letter))}
+        </p>
+      )}
       {valid ? (
         <p>
           <strong>{dateRange}</strong>

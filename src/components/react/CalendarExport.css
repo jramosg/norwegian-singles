@@ -53,6 +53,11 @@
   align-items: end;
   gap: 0.7rem;
 }
+@media (min-width: 721px) {
+  .calendar-fields--anchored {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 .calendar-body
   :is(input:not([type='checkbox']), select, .calendar-other button) {
   border: 1px solid var(--input-border);

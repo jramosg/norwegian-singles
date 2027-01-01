@@ -17,14 +17,7 @@ import type {
 
 export type { LongRunDay, RunDays, SubTMode, WeekStart };
 
-export type DayOfWeek =
-  | 'monday'
-  | 'tuesday'
-  | 'wednesday'
-  | 'thursday'
-  | 'friday'
-  | 'saturday'
-  | 'sunday';
+export type DayOfWeek = LongRunDay;
 
 export type SessionKind = 'rest' | 'easy' | 'subT';
 
@@ -431,6 +424,32 @@ export const DAYS_OF_WEEK: DayOfWeek[] = [
   'sunday',
 ];
 
+export function isLongRunDay(value: unknown): value is LongRunDay {
+  return DAYS_OF_WEEK.some((day) => day === value);
+}
+
+/** Template order before the runner's manual swaps. */
+export function getLongRunDayOrder(day: LongRunDay = 'sunday'): number[] {
+  if (day === 'saturday') return [0, 1, 2, 3, 4, 6, 5];
+  const shift = DAYS_OF_WEEK.indexOf(day) + 1;
+  return DEFAULT_DAY_ORDER.map((index) => (index + 7 - shift) % 7);
+}
+
+export function getLongRunIndex(options: ScheduleOptions): number {
+  const index = getLongRunDayOrder(options.longRunDay).indexOf(6);
+  return options.dayOrder?.indexOf(index) ?? index;
+}
+
+/** Keep weekday-only weekly edits out of race-specific schedules. */
+export function getRaceScheduleOptions(
+  options: ScheduleOptions,
+): ScheduleOptions {
+  const { runDays, longRunDay, dayOrder } = options;
+  return !longRunDay || longRunDay === 'saturday' || longRunDay === 'sunday'
+    ? { runDays, longRunDay, dayOrder }
+    : { runDays };
+}
+
 export const DEFAULT_DAY_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 export const VALID_RUN_DAYS: readonly RunDays[] = [4, 5, 6, 7];
 
@@ -776,7 +795,7 @@ export function hasAdjacentSubT(days: readonly DaySession[]): boolean {
 
 /**
  * Derive an adapted weekly plan for the requested hours tier, run frequency
- * (4, 5, 6, or 7 days), long-run day (Saturday or Sunday), and optional custom
+ * (4, 5, 6, or 7 days), long-run day, and optional custom
  * 7-day permutation.
  */
 export function buildAdaptedWeeklyPlan(
@@ -841,12 +860,10 @@ export function buildAdaptedWeeklyPlan(
           ];
   }
 
-  // Apply Saturday long-run swap (Sat index 5 <-> Sun index 6)
-  if (options.longRunDay === 'saturday') {
-    const sat = adaptedDays[5];
-    adaptedDays[5] = adaptedDays[6];
-    adaptedDays[6] = sat;
-  }
+  const longRunOrder = getLongRunDayOrder(options.longRunDay);
+  adaptedDays = longRunOrder.map(
+    (index) => adaptedDays[index],
+  ) as WeeklyPlan['days'];
 
   // Apply custom day permutation if valid
   if (options.dayOrder && isValidDayOrder(options.dayOrder)) {

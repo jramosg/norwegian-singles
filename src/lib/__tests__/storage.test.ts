@@ -177,6 +177,23 @@ describe('loadPlan and loadPlanWithStatus', () => {
     expect(loadPlan()).not.toBeNull();
   });
 
+  it('restores a dated two-week plan with its units and safe swaps', () => {
+    const input: UserInput = {
+      ...validInput,
+      unit: 'mile',
+      weekStart: 'sunday',
+      longRunDay: 'monday',
+      alternating: {
+        startDate: '2027-01-03',
+        firstWeek: 'B',
+        longRunDays: { A: 'sunday', B: 'wednesday' },
+        dayOrders: { A: [0, 1, 2, 3, 4, 5, 6] },
+      },
+    };
+    savePlan({ ...validPlan, input });
+    expect(loadPlan()?.input).toEqual(input);
+  });
+
   it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {
     for (const payload of [
       '{}',
@@ -220,7 +237,7 @@ it('accepts only valid saved weekly schedule settings', () => {
   ).toBe(true);
   for (const invalid of [
     { runDays: 3 },
-    { longRunDay: 'monday' },
+    { longRunDay: 'weekend' },
     { weekStart: 'friday' },
     { dayOrder: [0, 1, 2, 3, 4, 5, 5] },
     { subTMode: 'meters' },

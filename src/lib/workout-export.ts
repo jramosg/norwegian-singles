@@ -11,9 +11,12 @@ import type {
   PaceRange,
   TrainingPaces,
   Unit,
+  WeekLetter,
 } from '../types';
 import { formatWeeklyPlanLabel, t, type TranslationKey } from '../i18n/ui';
 import { localizeMarathonBuildText } from '../i18n/marathon-build';
+import { weekLetterLabel } from '../i18n/alternating-schedule';
+import type { AlternatingWeek } from './alternating-schedule';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -56,7 +59,7 @@ export type ExportFormat =
   | 'fit_zip'
   | 'csv';
 export type ExportScope =
-  '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
+  '1w' | '2w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
 
 export type StepIntensity = 'warmup' | 'active' | 'rest' | 'cooldown';
 
@@ -93,6 +96,7 @@ export interface ScheduledSession {
   date: string;
   /** 1-based week index */
   week: number;
+  weekLetter?: WeekLetter;
   /** Localized phase or plan tier label */
   phase: string;
   dayOfWeek: DayOfWeek;
@@ -672,6 +676,7 @@ export function buildWeeklySchedule(
     weeks: number;
     unit: Unit;
     locale: Locale;
+    longRunIndex?: number;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
@@ -687,6 +692,10 @@ export function buildWeeklySchedule(
       const dayIndex = (firstDay + d) % 7;
       const dayOfWeek = DAYS_OF_WEEK[dayIndex];
       const session = weekly.days[dayIndex];
+      const longRun =
+        dayIndex === options.longRunIndex
+          ? t(locale, 'schedule.longRun')
+          : undefined;
 
       if (session.kind === 'rest') {
         sessions.push({
@@ -700,7 +709,7 @@ export function buildWeeklySchedule(
           durationMin: 0,
         });
       } else if (session.kind === 'easy') {
-        const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
+        const title = `${longRun ?? t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
         const workout = buildEasyStructuredWorkout(
           title,
           session.durationMin,
@@ -722,7 +731,7 @@ export function buildWeeklySchedule(
         const dbl = session as DoubleDaySession;
         const amLabel = t(locale, 'plan.morning');
         const pmLabel = t(locale, 'plan.afternoon');
-        const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
+        const amTitle = `${amLabel} ${longRun ?? t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
         const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
         const amWorkout = buildEasyStructuredWorkout(
           amTitle,
@@ -785,6 +794,29 @@ export function buildWeeklySchedule(
   }
 
   return sessions;
+}
+
+export function buildAlternatingSchedule(
+  cycle: [AlternatingWeek, AlternatingWeek],
+  paces: TrainingPaces,
+  options: { weeks: 2 | 6; unit: Unit; locale: Locale },
+): ScheduledSession[] {
+  const { weeks, unit, locale } = options;
+  return Array.from({ length: weeks }, (_, index) => {
+    const week = cycle[index % 2];
+    return buildWeeklySchedule(week.weekly, paces, {
+      startDate: addDays(cycle[0].startDate, index * 7),
+      weeks: 1,
+      unit,
+      locale,
+      longRunIndex: week.longRunIndex,
+    }).map((session) => ({
+      ...session,
+      week: index + 1,
+      weekLetter: week.letter,
+      phase: weekLetterLabel(locale, week.letter),
+    }));
+  }).flat();
 }
 
 /** Build a 1-week dated schedule for a TaperPlan (10K or Half Marathon). */
@@ -1244,7 +1276,8 @@ export function generateIcs(
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
 
-    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
+    const uidScope = session.weekLetter ? 'alternating' : scope;
+    const uid = `nsm-${uidScope}-${session.date}-${slotIdx}@norwegian-singles.app`;
     const dtStart = compactIsoDate(session.date);
     const dtEnd = compactIsoDate(addDays(session.date, 1));
 
