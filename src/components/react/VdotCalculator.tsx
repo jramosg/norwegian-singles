@@ -1,3 +1,4 @@
+import { builderText } from '../../i18n/builder';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
@@ -904,6 +905,13 @@ export default function VdotCalculator({
         <div>
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
+          {report && (
+            <a
+              href={`/${locale}/workout-builder/?${encodeVdotQuery({ mode, distance, customDistance, customUnit, time, pace: paceInput, vdot: vdotInput, unit })}`}
+            >
+              {builderText[locale].title}
+            </a>
+          )}
         </div>
         <a
           className="btn btn-primary btn-lg"
