@@ -14,6 +14,8 @@ export interface CalendarExportProps {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  replacements?: import('../../lib/custom-workouts').Replacements;
+  selectedWeek?: string;
 }
 
 export default function CalendarExport(props: CalendarExportProps) {
