@@ -17,8 +17,10 @@ const samplePlan = createPlan({
 const weekly = buildAdaptedWeeklyPlan(samplePlan.input.weeklyHours, {});
 const planCopy = getPlanViewerCopy('en');
 const calendarCopy = {
+  locale: 'en' as const,
   ui: planCopy.ui,
   marathonLabels: planCopy.marathonBuild.labels,
+  mpSteadyTemplate: planCopy.marathonBuild.mpSteadyTemplate,
   mpAbbr: planCopy.mpAbbr,
 };
 

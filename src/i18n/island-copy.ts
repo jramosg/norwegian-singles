@@ -1178,8 +1178,10 @@ export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
   const loc = resolveLocale(locale);
   const marathonBuild = getMarathonBuildClientCopy(loc);
   return {
+    locale: loc,
     ui: pickUiKeys<WorkoutExportUiKey>(loc, WORKOUT_EXPORT_UI_KEYS),
     marathonLabels: marathonBuild.labels,
+    mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
   };
 }

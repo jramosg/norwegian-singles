@@ -33,6 +33,7 @@ const REACT_ISLAND_ENTRIES = [
   'src/components/react/CalendarExport.tsx',
   'src/components/react/PlanErrorBoundary.tsx',
   'src/components/react/VdotCalculator.tsx',
+  'src/components/react/WorkoutControls.tsx',
 ];
 
 /**

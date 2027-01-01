@@ -203,14 +203,17 @@ export function formatMarathonPaceNote(
   day: MBMarathonSpecificDay,
   unit: 'km' | 'mile',
   locale: Locale,
+  custom = false,
 ): string | undefined {
   if (!day.paceNote) return undefined;
   if (day.warmupCooldownMin !== undefined && day.reps === 1) {
     const wuCd = Math.round(day.warmupCooldownMin / 2);
     const dist = formatBuildDistance(day.distanceM, unit, false);
-    return mpSteadyTemplates[locale](wuCd, dist);
+    const note = mpSteadyTemplates[locale](wuCd, dist);
+    return custom ? note.split(' + ')[1] : note;
   }
-  return localizeMarathonBuildText(day.paceNote, locale);
+  const note = localizeMarathonBuildText(day.paceNote, locale);
+  return custom ? note.split('. ')[0] : note;
 }
 
 export interface MarathonBuildUICopy {

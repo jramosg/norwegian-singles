@@ -1,3 +1,5 @@
+import { computeWeeklyVolume } from '../weekly-volume';
+import { encodePlanInput, decodePlanInput } from '../plan-url';
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
@@ -1116,7 +1118,9 @@ describe('session step breakdown helper', () => {
       'km',
       getWorkoutExportCopy('en'),
     );
-    expect(kmBreakdown).toEqual({
+    expect(kmBreakdown).toMatchObject({
+      warmupLabel: '10 min',
+      cooldownLabel: '7 min',
       warmupMin: 10,
       cooldownMin: 7,
       mainSetSummary: '3 × 10 min',
@@ -1400,4 +1404,106 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       marathonEvents.every((e) => e.description.includes('intensity=')),
     ).toBe(true);
   });
+});
+
+describe('plan-wide warm-up and cool-down', () => {
+  const enCopy = getWorkoutExportCopy('en');
+  const weekly = getPlanByHours(6);
+  const options = {
+    startDate: '2026-12-21',
+    unit: 'km',
+    locale: 'en',
+    copy: enCopy,
+    weeks: 1,
+  } as const;
+  const settings = { warmup: { meters: 2000 }, cooldown: { minutes: 12 } };
+  it('keeps the other default, reps and recovery when only one step changes', () => {
+    const original = buildWeeklySchedule(weekly, SAMPLE_PACES, options);
+    const changed = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+      ...options,
+      settings: { warmup: { minutes: 15 } },
+    });
+    for (const [i, session] of changed.entries()) {
+      if (session.kind !== 'subT') {
+        expect(session).toEqual(original[i]);
+        continue;
+      }
+      expect(session.durationMin).toBe(original[i].durationMin + 5);
+      expect(session.workout!.steps.slice(1)).toEqual(
+        original[i].workout!.steps.slice(1),
+      );
+    }
+    const volume = computeWeeklyVolume(weekly, SAMPLE_PACES, {
+      warmup: { minutes: 15 },
+    });
+    expect(volume.totalMinutes).toBe(375);
+    expect(volume.subTPercent).toBeCloseTo((87 / 375) * 100);
+    expect(volume.distanceKm).toBeCloseTo(
+      computeWeeklyVolume(weekly, SAMPLE_PACES).distanceKm + 900 / 326,
+    );
+  });
+  it('keeps physical distances when reopening a link in miles', () => {
+    const query = new URLSearchParams(
+      encodePlanInput({
+        time5K: '20:00',
+        unit: 'km',
+        weeklyHours: 6,
+        workoutSettings: settings,
+      }),
+    );
+    query.set('u', 'mile');
+    expect(decodePlanInput(query)?.workoutSettings).toEqual(settings);
+    query.set('warmup', '-3min');
+    query.delete('cooldown');
+    expect(decodePlanInput(query)?.workoutSettings).toBeUndefined();
+  });
+  it.each(['km', 'mile'] as const)(
+    'uses the same steps in every export in %s',
+    (unit) => {
+      const opts = { ...options, unit, settings };
+      const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, opts);
+      const workout = sessions[1].workout!;
+      expect(sessions[1].durationMin).toBe(56);
+      const fit = decodeFitFile(generateFitWorkout(workout)).messages.filter(
+        (m) => m.globalMesgNum === 27,
+      );
+      expect(fit[0].fields.get(1)).toBe(FIT_DURATION_DISTANCE);
+      expect(fit[0].fields.get(2)).toBe(200000);
+      expect(fit.at(-1)?.fields.get(2)).toBe(720000);
+      expect(generateZwo(workout, unit)).toContain('Warmup Duration="652"');
+      const event = buildIntervalsIcuEvents([sessions[1]], { unit })[0];
+      expect(event.description).toMatch(/2km .*intensity=warmup/);
+      expect(event.description).toMatch(/12m .*intensity=cooldown/);
+      for (const file of [
+        generateCsv(sessions, enCopy),
+        generateIcs(sessions, {
+          unit,
+          copy: enCopy,
+          scope: '1w',
+        }).replace(/\r?\n /g, ''),
+      ]) {
+        expect(file).toContain(
+          unit === 'km' ? 'Warm-up 2 km' : 'Warm-up 1.24 mi',
+        );
+        expect(file).toContain('Cool-down 12 min');
+      }
+      for (const schedule of [
+        buildTaperSchedule(TAPER_10K, weekly, SAMPLE_PACES, opts),
+        buildMarathonSchedule(SAMPLE_PACES, {
+          ...opts,
+          marathonDate: '2027-04-04',
+        }),
+      ]) {
+        const structured = schedule.filter(
+          (s) => s.kind === 'subT' || s.kind === 'marathon_specific',
+        );
+        expect(structured.length).toBeGreaterThan(0);
+        for (const s of structured) {
+          expect(s.workout?.steps[0].distanceM).toBe(2000);
+          expect(s.workout?.steps.at(-1)?.durationSec).toBe(720);
+          expect(s.durationMin).toBe(s.workout?.totalDurationMin);
+        }
+      }
+    },
+  );
 });

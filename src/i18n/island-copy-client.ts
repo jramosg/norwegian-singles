@@ -198,6 +198,8 @@ export const WORKOUT_EXPORT_UI_KEYS = [
   'plan.gatewayIntensity',
   'plan.hoursPerWeek',
   'plan.morning',
+  'plan.stepCooldown',
+  'plan.stepWarmup',
   'plan.totalMinutes',
   'plan.week',
   'session.easy',
@@ -210,8 +212,10 @@ export const WORKOUT_EXPORT_UI_KEYS = [
 export type WorkoutExportUiKey = (typeof WORKOUT_EXPORT_UI_KEYS)[number];
 
 export interface WorkoutExportCopy {
+  locale: Locale;
   ui: Record<WorkoutExportUiKey, string>;
   marathonLabels: Record<string, string>;
+  mpSteadyTemplate: string;
   mpAbbr: string;
 }
 
@@ -270,10 +274,23 @@ export type CalendarExportUiKey =
   WorkoutExportUiKey | (typeof CALENDAR_EXPORT_ONLY_UI_KEYS)[number];
 
 export interface CalendarExportCopy {
+  locale: Locale;
   ui: Record<CalendarExportUiKey, string>;
   marathonLabels: Record<string, string>;
+  mpSteadyTemplate: string;
   mpAbbr: string;
 }
+
+export type WorkoutControlsUiKey =
+  | 'plan.stepWarmup'
+  | 'plan.stepCooldown'
+  | 'plan.stepDefault'
+  | 'plan.stepScope'
+  | 'schedule.subTTime'
+  | 'schedule.subTDistance'
+  | 'schedule.reset';
+
+export type WorkoutControlsCopy = Record<WorkoutControlsUiKey, string>;
 
 export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'day.mon',
@@ -307,11 +324,11 @@ export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'plan.reps6Title',
   'plan.roadLabel',
   'plan.stepBreakdownAria',
-  'plan.stepCooldown',
   'plan.stepCooldownShort',
+  'plan.stepDefault',
   'plan.stepMain',
   'plan.stepRecoveryShort',
-  'plan.stepWarmup',
+  'plan.stepScope',
   'plan.stepWarmupShort',
   'plan.summaryAtTargetPaces',
   'plan.summaryBarAria',
@@ -504,17 +521,20 @@ export function localizeMarathonTextWithCopy(
 export function formatMarathonPaceNoteWithCopy(
   day: MBMarathonSpecificDay,
   unit: 'km' | 'mile',
-  copy: MarathonBuildClientCopy,
+  copy: Pick<MarathonBuildClientCopy, 'labels' | 'mpSteadyTemplate'>,
+  custom = false,
 ): string | undefined {
   if (!day.paceNote) return undefined;
   if (day.warmupCooldownMin !== undefined && day.reps === 1) {
     const wuCd = Math.round(day.warmupCooldownMin / 2);
     const dist = formatBuildDistance(day.distanceM, unit, false);
-    return copy.mpSteadyTemplate
+    const note = copy.mpSteadyTemplate
       .replaceAll('{wuCd}', String(wuCd))
       .replace('{dist}', dist);
+    return custom ? note.split(' + ')[1] : note;
   }
-  return localizeMarathonTextWithCopy(day.paceNote, copy.labels);
+  const note = localizeMarathonTextWithCopy(day.paceNote, copy.labels);
+  return custom ? note.split('. ')[0] : note;
 }
 
 export function formatMarathonShortenedBanner(
