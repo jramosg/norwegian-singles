@@ -2,7 +2,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
 import { triggerSupportPrompt } from '../../lib/support-prompt';
-import { convertPaceString, formatTimeInput } from '../../lib/paces';
+import {
+  convertPaceString,
+  formatPaceRange,
+  formatSpeedRange,
+  formatTimeInput,
+  paceUnitLabel,
+  speedUnitLabel,
+} from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
 import {
@@ -13,6 +20,7 @@ import {
   computeVdotReportFromVdot,
   decodeVdotQuery,
   encodeVdotQuery,
+  NSM_REP_KEYS,
   parseCustomDistance,
   parsePaceTime,
   parseRaceTime,
@@ -677,105 +685,139 @@ export default function VdotCalculator({
         </span>
       </output>
 
-      <section className="vc-block" aria-labelledby={`${id}-paces`}>
-        <div className="vc-block-head vc-block-head-row">
-          <div>
-            <h2 id={`${id}-paces`}>{copy.pacesTitle}</h2>
-            <p>{copy.pacesIntro}</p>
+      <div className="vc-block">
+        <section className="vc-nsm" aria-labelledby={`${id}-nsm`}>
+          <div className="vc-block-head">
+            <h2 id={`${id}-nsm`}>{copy.nsm.title}</h2>
+            <p>{copy.nsm.intro}</p>
           </div>
-          <div
-            className="vc-segmented vc-segmented-compact"
-            role="tablist"
-            aria-label={copy.pacesViewLabel}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'paces'}
-              className={`vc-segmented-btn ${pacesTab === 'paces' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('paces')}
-            >
-              {copy.pacesTab}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'splits'}
-              className={`vc-segmented-btn ${pacesTab === 'splits' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('splits')}
-            >
-              {copy.trackSplitsTab}
-            </button>
-          </div>
-        </div>
-
-        {pacesTab === 'paces' ? (
-          <table className="vc-table">
+          <table className="vc-nsm-table" aria-labelledby={`${id}-nsm`}>
             <thead>
               <tr>
-                <th scope="col">{copy.zoneCol}</th>
-                <th scope="col" className="vc-num">
-                  {copy.paceCol} {unitLabel}
+                <th scope="col">{copy.nsm.duration}</th>
+                <th scope="col">
+                  {copy.nsm.road} <span>{paceUnitLabel(unit)}</span>
                 </th>
-                <th scope="col" className="vc-num">
-                  {copy.per400Col}
+                <th scope="col">
+                  {copy.nsm.treadmill} <span>{speedUnitLabel(unit)}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {zones.map((zone) => (
-                <tr key={zone.key} className={`vc-zone vc-zone-${zone.key}`}>
-                  <th scope="row">
-                    <span className="vc-zone-name">{zone.name}</span>
-                    <span className="vc-zone-use">{zone.use}</span>
-                  </th>
-                  <td className="vc-num vc-strong">{zone.pace}</td>
-                  <td className="vc-num">{zone.rep}</td>
+              {NSM_REP_KEYS.map((key) => (
+                <tr key={key}>
+                  <th scope="row">{copy.nsm.reps[key]}</th>
+                  <td>{formatPaceRange(shown.nsmRanges[key], unit)}</td>
+                  <td>{formatSpeedRange(shown.nsmRanges[key], unit)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        ) : (
-          <div
-            className="vc-table-scroll"
-            role="region"
-            tabIndex={0}
-            aria-label={copy.trackSplitsTab}
-          >
-            <table className="vc-table vc-splits-table">
+        </section>
+
+        <section aria-labelledby={`${id}-paces`}>
+          <div className="vc-block-head vc-block-head-row">
+            <div>
+              <h2 id={`${id}-paces`}>{copy.pacesTitle}</h2>
+              <p>{copy.pacesIntro}</p>
+            </div>
+            <div
+              className="vc-segmented vc-segmented-compact"
+              role="tablist"
+              aria-label={copy.pacesViewLabel}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pacesTab === 'paces'}
+                className={`vc-segmented-btn ${pacesTab === 'paces' ? 'is-active' : ''}`}
+                onClick={() => setPacesTab('paces')}
+              >
+                {copy.pacesTab}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pacesTab === 'splits'}
+                className={`vc-segmented-btn ${pacesTab === 'splits' ? 'is-active' : ''}`}
+                onClick={() => setPacesTab('splits')}
+              >
+                {copy.trackSplitsTab}
+              </button>
+            </div>
+          </div>
+
+          {pacesTab === 'paces' ? (
+            <table className="vc-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.zoneCol}</th>
-                  {TRACK_SPLIT_DISTANCES.map((meters) => (
-                    <th key={meters} scope="col" className="vc-num">
-                      {meters} m
-                    </th>
-                  ))}
+                  <th scope="col" className="vc-num">
+                    {copy.paceCol} {unitLabel}
+                  </th>
+                  <th scope="col" className="vc-num">
+                    {copy.per400Col}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {trackSplitRows.map((row) => (
-                  <tr key={row.zone} className={`vc-zone vc-zone-${row.zone}`}>
+                {zones.map((zone) => (
+                  <tr key={zone.key} className={`vc-zone vc-zone-${zone.key}`}>
                     <th scope="row">
-                      <span className="vc-zone-name">
-                        {copy.zones[row.zone].name}
-                      </span>
+                      <span className="vc-zone-name">{zone.name}</span>
+                      <span className="vc-zone-use">{zone.use}</span>
                     </th>
-                    {TRACK_SPLIT_DISTANCES.map((meters) => (
-                      <td
-                        key={meters}
-                        className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
-                      >
-                        {formatTime(row.splits[meters])}
-                      </td>
-                    ))}
+                    <td className="vc-num vc-strong">{zone.pace}</td>
+                    <td className="vc-num">{zone.rep}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </section>
+          ) : (
+            <div
+              className="vc-table-scroll"
+              role="region"
+              tabIndex={0}
+              aria-label={copy.trackSplitsTab}
+            >
+              <table className="vc-table vc-splits-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{copy.zoneCol}</th>
+                    {TRACK_SPLIT_DISTANCES.map((meters) => (
+                      <th key={meters} scope="col" className="vc-num">
+                        {meters} m
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {trackSplitRows.map((row) => (
+                    <tr
+                      key={row.zone}
+                      className={`vc-zone vc-zone-${row.zone}`}
+                    >
+                      <th scope="row">
+                        <span className="vc-zone-name">
+                          {copy.zones[row.zone].name}
+                        </span>
+                      </th>
+                      {TRACK_SPLIT_DISTANCES.map((meters) => (
+                        <td
+                          key={meters}
+                          className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
+                        >
+                          {formatTime(row.splits[meters])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
 
       <section className="vc-block" aria-labelledby={`${id}-equiv`}>
         <div className="vc-block-head">

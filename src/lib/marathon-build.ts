@@ -510,6 +510,11 @@ function scaleLongRunByExpectedMarathonTime(
   );
 }
 
+/** Easy minutes budgeted around tune-up races in the marathon build. */
+export function getRaceWarmupCooldownMin(day: MBRaceDay): number {
+  return day.distanceM <= 10000 ? 15 : day.distanceM <= 22000 ? 10 : 0;
+}
+
 function estimateRaceDurationMin(
   day: MBRaceDay,
   marathonPaceSecondsPerKm?: number,
@@ -526,8 +531,7 @@ function estimateRaceDurationMin(
             : 1.0;
     const raceMin =
       ((day.distanceM / 1000) * marathonPaceSecondsPerKm * paceFactor) / 60;
-    const wuCd = day.distanceM <= 10000 ? 15 : day.distanceM <= 22000 ? 10 : 0;
-    return Math.round(raceMin + wuCd);
+    return Math.round(raceMin + getRaceWarmupCooldownMin(day));
   }
   if (day.distanceM <= 5000) return 35;
   if (day.distanceM <= 10000) return 55;
