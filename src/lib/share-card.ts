@@ -35,10 +35,11 @@ export interface PlanCardData {
   schedule?: PlanCardScheduleDay[];
   /** Optional schedule section title. */
   scheduleTitle?: string;
+  secondSchedule?: { days: PlanCardScheduleDay[]; title: string };
 }
 
 const W = 1080;
-const H = 1350;
+const CARD_HEIGHT = 1350;
 
 const COLORS = {
   bgTop: '#f2f5f8',
@@ -159,12 +160,14 @@ const T = {
   },
 } as const;
 
-/** Draw the card onto a 1080×1350 canvas. */
+/** Draw the card onto a portrait canvas. */
 export function renderPlanCard(
   canvas: HTMLCanvasElement,
   data: PlanCardData,
   locale: Locale,
 ): void {
+  const second = data.secondSchedule;
+  const H = second ? CARD_HEIGHT + 216 : CARD_HEIGHT;
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -288,9 +291,11 @@ export function renderPlanCard(
     }
   });
 
-  // Optional customized weekly schedule strip
-  if (hasSchedule && data.schedule) {
-    const schedY = panelY + panelH + 28;
+  const drawSchedule = (
+    days: PlanCardScheduleDay[],
+    title: string | undefined,
+    schedY: number,
+  ) => {
     const schedH = 192;
     ctx.fillStyle = COLORS.surface;
     roundRect(ctx, panelX, schedY, panelW, schedH, 32);
@@ -299,17 +304,17 @@ export function renderPlanCard(
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    if (data.scheduleTitle) {
+    if (title) {
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.textMuted;
       ctx.font = `600 24px ${FONT}`;
-      ctx.fillText(data.scheduleTitle.toUpperCase(), panelX + 36, schedY + 42);
+      ctx.fillText(title.toUpperCase(), panelX + 36, schedY + 42, panelW - 72);
     }
 
     const colW = (panelW - 40) / 7;
-    const baseColY = data.scheduleTitle ? schedY + 86 : schedY + 64;
-    data.schedule.forEach((day, idx) => {
+    const baseColY = title ? schedY + 86 : schedY + 64;
+    days.forEach((day, idx) => {
       const cx = panelX + 20 + colW * idx + colW / 2;
       const dotColor =
         day.kind === 'subT'
@@ -335,6 +340,11 @@ export function renderPlanCard(
       ctx.fillText(day.label, cx, baseColY + 68, colW - 8);
     });
     ctx.textAlign = 'left';
+  };
+  if (hasSchedule && data.schedule) {
+    const scheduleY = panelY + panelH + 28;
+    drawSchedule(data.schedule, data.scheduleTitle, scheduleY);
+    if (second) drawSchedule(second.days, second.title, scheduleY + 216);
   }
 
   // Footer

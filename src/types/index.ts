@@ -18,9 +18,24 @@ export type Locale = 'en' | 'es' | 'ko' | 'de' | 'fr' | 'it' | 'pt-BR';
 export type Unit = 'km' | 'mile';
 export type DisplayMode = 'road' | 'treadmill';
 export type RunDays = 4 | 5 | 6 | 7;
-export type LongRunDay = 'saturday' | 'sunday';
+export type LongRunDay =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type WeekLetter = 'A' | 'B';
+
+export interface AlternatingSchedule {
+  startDate: string;
+  firstWeek: WeekLetter;
+  longRunDays: Record<WeekLetter, LongRunDay>;
+  dayOrders?: Partial<Record<WeekLetter, number[]>>;
+}
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -69,8 +84,9 @@ export interface UserInput {
   marathonWeeks?: number;
   /** Weekly run frequency (4, 5, 6, or 7 days), optional */
   runDays?: RunDays;
-  /** Preferred long-run day ('saturday' or 'sunday'), optional */
+  /** Preferred long-run day for a single repeating week. */
   longRunDay?: LongRunDay;
+  alternating?: AlternatingSchedule;
   /** First day of the week in calendar views ('monday' or 'sunday'), optional */
   weekStart?: WeekStart;
   /** Custom 7-day permutation (indices 0..6 for Mon..Sun), optional */

@@ -4,7 +4,8 @@
  */
 
 import CalendarExport from './CalendarExport';
-import React, { useState, useEffect, useId, useRef } from 'react';
+import './AlternatingSchedule.css';
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
   SavedPlan,
@@ -17,12 +18,18 @@ import type {
   DisplayMode,
   PaceRange,
   Unit,
+  UserInput,
+  WeekLetter,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
   useTranslations,
   type TranslationKey,
 } from '../../i18n/ui';
+import {
+  alternatingCopy,
+  weekLetterLabel,
+} from '../../i18n/alternating-schedule';
 import {
   formatMarathonPaceNote,
   getMarathonBuildCopy,
@@ -78,7 +85,9 @@ import {
   findAdjacentSubTDays,
   getDefaultRunDays,
   getDisplayDayIndices,
+  getLongRunIndex,
   getPlanByHours,
+  getRaceScheduleOptions,
   isDefaultDayOrder,
   isValidDayOrder,
   PLAN_HOURS,
@@ -89,7 +98,17 @@ import type {
   SubTSession,
   PlanHours,
   ScheduleOptions,
+  WeeklyPlan,
 } from '../../lib/training-plans';
+import {
+  alternatingSwapsAreSafe,
+  buildAlternatingWeeks,
+  isAlternatingStartDate,
+  longRunsHaveRecovery,
+  nextScheduleStart,
+  scheduleDate,
+  type AlternatingWeek,
+} from '../../lib/alternating-schedule';
 import {
   TAPER_10K,
   REVERSE_TAPER_10K,
@@ -221,12 +240,27 @@ export function normalizeRunDaysPreference(
   return runDays;
 }
 
-interface ScheduleSnapshot {
-  runDays?: RunDays;
-  longRunDay?: LongRunDay;
-  weekStart?: WeekStart;
-  dayOrder?: number[];
-  subTMode?: SubTMode;
+type ScheduleSnapshot = Pick<
+  UserInput,
+  | 'runDays'
+  | 'longRunDay'
+  | 'weekStart'
+  | 'dayOrder'
+  | 'subTMode'
+  | 'alternating'
+>;
+
+interface DaySelection {
+  day: number;
+  week?: WeekLetter;
+}
+
+function sameDay(
+  selection: DaySelection | null,
+  day: number,
+  week?: WeekLetter,
+) {
+  return selection?.day === day && selection.week === week;
 }
 
 const SHORT_DAY_KEYS: TranslationKey[] = [
@@ -445,6 +479,12 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'as',
+  'aw',
+  'la',
+  'lb',
+  'oa',
+  'ob',
 ];
 
 const RECOVERY_COPY: Record<
@@ -610,6 +650,7 @@ export default function PlanViewer({ locale, initialPlan }: Props) {
 function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
   const text = PLAN_VIEWER_TEXT[locale];
+  const cycleCopy = alternatingCopy(locale);
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
   const [unit, setUnit] = useState<'km' | 'mile'>(
@@ -620,9 +661,18 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
-  const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
-  const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
-  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
+  const [swapSourceDay, setSwapSourceDay] = useState<DaySelection | null>(null);
+  const [dragSourceDay, setDragSourceDay] = useState<DaySelection | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<DaySelection | null>(null);
+  const [scheduleError, setScheduleError] = useState('');
+  const [failedSwap, setFailedSwap] = useState<DaySelection | null>(null);
+  const cycle = useMemo(
+    () =>
+      plan?.input.alternating
+        ? buildAlternatingWeeks(plan.input, plan.input.alternating, plan.paces)
+        : undefined,
+    [plan],
+  );
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('road');
   const editing = draftUnit !== null;
@@ -768,8 +818,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     commitPlanEdit(updated, { tab });
   };
 
-  const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
+  const applyScheduleChange = (
+    changes: ScheduleSnapshot,
+    pushHistory = true,
+  ) => {
     if (!plan) return;
+    const next = { ...plan.input, ...changes };
     const basePlan = getPlanByHours(plan.input.weeklyHours);
     const defaultRunDays = getDefaultRunDays(basePlan);
 
@@ -782,6 +836,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekStart: plan.input.weekStart,
           dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
           subTMode: plan.input.subTMode,
+          alternating: plan.input.alternating,
         },
       ]);
     }
@@ -791,7 +846,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       defaultRunDays,
     );
     const normalizedLongRun =
-      next.longRunDay === 'saturday' ? 'saturday' : undefined;
+      next.longRunDay === 'sunday' ? undefined : next.longRunDay;
     const normalizedWeekStart =
       next.weekStart === 'sunday' ? 'sunday' : undefined;
     const normalizedDayOrder =
@@ -804,7 +859,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       next.subTMode === 'distance' ? 'distance' : undefined;
 
     syncPlanInput({
-      ...plan.input,
+      ...next,
       runDays: normalizedRunDays,
       longRunDay: normalizedLongRun,
       weekStart: normalizedWeekStart,
@@ -812,6 +867,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       subTMode: normalizedSubTMode,
     });
     setSwapSourceDay(null);
+    setScheduleError('');
+    setFailedSwap(null);
   };
 
   const handleUnitChange = (nextUnit: 'km' | 'mile') => {
@@ -828,7 +885,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
+    const { runDays, longRunDay, weekStart, dayOrder, subTMode, alternating } =
+      plan.input;
     const updatedPlan = {
       ...edited,
       input: {
@@ -838,6 +896,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         weekStart,
         dayOrder,
         subTMode,
+        alternating: alternating && {
+          ...alternating,
+          dayOrders:
+            edited.input.weeklyHours === plan.input.weeklyHours
+              ? alternating.dayOrders
+              : undefined,
+        },
       },
     };
     const hadMarathon = Boolean(
@@ -901,22 +966,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       );
       const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
       const displayIndices = getDisplayDayIndices(activeWeekStart);
-      const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
-        const s = adapted.days[idx];
-        let label = t('session.rest');
-        if (s.kind === 'easy') label = `${s.durationMin}m`;
-        else if (s.kind === 'double')
-          label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
-        else if (s.kind === 'subT')
-          label = s.repDistanceM
-            ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
-            : `${s.reps}×${s.repDurationMin}'`;
-        return {
-          dayShort: t(SHORT_DAY_KEYS[idx]),
-          label,
-          kind: s.kind,
-        };
-      });
+      const scheduleStrip = (weekly: WeeklyPlan): PlanCardScheduleDay[] =>
+        displayIndices.map((idx) => {
+          const s = weekly.days[idx];
+          let label = t('session.rest');
+          if (s.kind === 'easy') label = `${s.durationMin}m`;
+          else if (s.kind === 'double')
+            label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
+          else if (s.kind === 'subT')
+            label = s.repDistanceM
+              ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
+              : `${s.reps}×${s.repDurationMin}'`;
+          return {
+            dayShort: t(SHORT_DAY_KEYS[idx]),
+            label,
+            kind: s.kind,
+          };
+        });
       const activeDays =
         planInput.runDays ??
         getDefaultRunDays(getPlanByHours(planInput.weeklyHours));
@@ -937,12 +1003,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           ? formatSpeedRange(range, unit)
           : formatPaceRange(range, unit);
 
+      const cardWeek = (week: AlternatingWeek) => {
+        const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+        return `${weekLetterLabel(locale, week.letter)} · ${dates.formatRange(
+          parseIsoDate(week.startDate)!,
+          parseIsoDate(scheduleDate(week.startDate, 6))!,
+        )}`;
+      };
       const card: PlanCardData = {
         planLabel: cardPlanLabel,
         fiveKLabel: formatTime(paces.fiveKSeconds),
         unitLabel: shareUnitLabel,
-        schedule: scheduleStrip,
-        scheduleTitle: t('schedule.cardTitle'),
+        schedule: scheduleStrip(cycle?.[0].weekly ?? adapted),
+        scheduleTitle: cycle ? cardWeek(cycle[0]) : t('schedule.cardTitle'),
+        secondSchedule: cycle && {
+          days: scheduleStrip(cycle[1].weekly),
+          title: cardWeek(cycle[1]),
+        },
         rows: [
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
@@ -1113,8 +1190,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     maximumFractionDigits: 1,
   }).format(subTPct / 100);
   const displayDayIndices = getDisplayDayIndices(activeWeekStart);
-  const adjacentSubTPairs = findAdjacentSubTDays(weekly.days);
+  const alternating = input.alternating;
+  const longRunIndex = getLongRunIndex(scheduleOptions);
+  const usesWeekdayLongRun =
+    activeLongRunDay !== 'saturday' && activeLongRunDay !== 'sunday';
+  const raceOptions = getRaceScheduleOptions(scheduleOptions);
+  const raceWeekly = usesWeekdayLongRun
+    ? applySubTModeToWeeklyPlan(
+        buildAdaptedWeeklyPlan(input.weeklyHours, raceOptions),
+        paces,
+        activeSubTMode,
+      )
+    : weekly;
+  const adjacentSubTPairs = cycle ? [] : findAdjacentSubTDays(weekly.days);
   const isDefaultSchedule =
+    !alternating &&
     normalizeRunDaysPreference(input.runDays, defaultRunDays) === undefined &&
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
@@ -1126,72 +1216,102 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (days === activeRunDays && nextRunDays === input.runDays) return;
     applyScheduleChange({
       runDays: days,
-      longRunDay: activeLongRunDay,
-      weekStart: activeWeekStart,
       dayOrder: days === activeRunDays ? input.dayOrder : undefined,
-      subTMode: activeSubTMode,
+      alternating: alternating && {
+        ...alternating,
+        dayOrders: days === activeRunDays ? alternating.dayOrders : undefined,
+      },
     });
   };
 
-  const longRunIndex = activeDayOrder.indexOf(
-    activeLongRunDay === 'saturday' ? 5 : 6,
-  );
   const handleLongRunChange = (day: LongRunDay) => {
-    const target = day === 'saturday' ? 5 : 6;
+    const target = DAYS_OF_WEEK.indexOf(day);
     if (target === longRunIndex) return;
+    if (usesWeekdayLongRun || target < 5) {
+      applyScheduleChange({ longRunDay: day, dayOrder: undefined });
+      return;
+    }
     const order = [...activeDayOrder];
     [order[target], order[longRunIndex]] = [order[longRunIndex], order[target]];
     if (day !== activeLongRunDay) {
       for (let i = 0; i < order.length; i++)
         if (order[i] >= 5) order[i] = 11 - order[i];
     }
+    applyScheduleChange({ longRunDay: day, dayOrder: order });
+  };
+
+  const handleAlternatingChange = (enabled: boolean) => {
+    if (enabled === Boolean(alternating)) return;
+    const day = DAYS_OF_WEEK[longRunIndex];
     applyScheduleChange({
-      runDays: input.runDays,
-      longRunDay: day,
-      weekStart: activeWeekStart,
-      dayOrder: order,
-      subTMode: activeSubTMode,
+      alternating: enabled
+        ? {
+            startDate: nextScheduleStart(activeWeekStart),
+            firstWeek: 'A',
+            longRunDays: { A: day, B: day },
+          }
+        : undefined,
+    });
+  };
+
+  const handleAlternatingLongRun = (week: WeekLetter, day: LongRunDay) => {
+    if (!alternating || day === alternating.longRunDays[week]) return;
+    const longRunDays = { ...alternating.longRunDays, [week]: day };
+    if (!longRunsHaveRecovery(longRunDays, activeWeekStart)) {
+      setScheduleError(cycleCopy.longRunSpacing);
+      return;
+    }
+    applyScheduleChange({
+      alternating: { ...alternating, longRunDays, dayOrders: undefined },
     });
   };
 
   const handleWeekStartChange = (ws: WeekStart) => {
     if (ws === activeWeekStart) return;
+    if (alternating && !longRunsHaveRecovery(alternating.longRunDays, ws)) {
+      setScheduleError(cycleCopy.longRunSpacing);
+      return;
+    }
     applyScheduleChange({
-      runDays: input.runDays,
-      longRunDay: activeLongRunDay,
       weekStart: ws,
-      dayOrder: activeDayOrder,
-      subTMode: activeSubTMode,
+      alternating: alternating && {
+        ...alternating,
+        startDate: nextScheduleStart(ws, parseIsoDate(alternating.startDate)!),
+        dayOrders: undefined,
+      },
     });
   };
 
   const handleSubTModeChange = (mode: SubTMode) => {
     if (mode === activeSubTMode) return;
-    applyScheduleChange({
-      runDays: input.runDays,
-      longRunDay: activeLongRunDay,
-      weekStart: activeWeekStart,
-      dayOrder: activeDayOrder,
-      subTMode: mode,
-    });
+    applyScheduleChange({ subTMode: mode });
   };
 
-  const handleSwapDays = (dayA: number, dayB: number) => {
+  const handleSwapDays = (dayA: number, dayB: number, week?: WeekLetter) => {
     if (dayA === dayB) {
       setSwapSourceDay(null);
       return;
     }
-    const nextOrder = [...activeDayOrder];
-    const tmp = nextOrder[dayA];
-    nextOrder[dayA] = nextOrder[dayB];
-    nextOrder[dayB] = tmp;
-    applyScheduleChange({
-      runDays: input.runDays,
-      longRunDay: activeLongRunDay,
-      weekStart: activeWeekStart,
-      dayOrder: nextOrder,
-      subTMode: activeSubTMode,
-    });
+    const nextOrder = [
+      ...(week
+        ? (alternating?.dayOrders?.[week] ?? DEFAULT_DAY_ORDER)
+        : activeDayOrder),
+    ];
+    [nextOrder[dayA], nextOrder[dayB]] = [nextOrder[dayB], nextOrder[dayA]];
+    if (alternating && week) {
+      const proposed = {
+        ...alternating,
+        dayOrders: { ...alternating.dayOrders, [week]: nextOrder },
+      };
+      if (!alternatingSwapsAreSafe(input, proposed)) {
+        setFailedSwap({ day: dayB, week });
+        setSwapSourceDay(null);
+        return;
+      }
+      applyScheduleChange({ alternating: proposed });
+    } else {
+      applyScheduleChange({ dayOrder: nextOrder });
+    }
   };
 
   const handleUndo = () => {
@@ -1209,6 +1329,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: undefined,
       dayOrder: undefined,
       subTMode: undefined,
+      alternating: undefined,
     });
   };
   const { nextPlan, nextPlanUrl } = (() => {
@@ -1280,6 +1401,242 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     );
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
+
+  const shortDate = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+  });
+  const weekRange = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const renderDays = (shownWeekly: WeeklyPlan, week?: AlternatingWeek) =>
+    displayDayIndices.map((weekdayIdx, dayOffset) => {
+      const day = DAYS_OF_WEEK[weekdayIdx];
+      const session = shownWeekly.days[weekdayIdx];
+      const letter = week?.letter;
+      const isLong =
+        (week?.longRunIndex ?? (usesWeekdayLongRun ? longRunIndex : -1)) ===
+        weekdayIdx;
+      const date = week && scheduleDate(week.startDate, dayOffset);
+      const canSwap = !week || !isLong;
+      const selection = { day: weekdayIdx, week: letter };
+      const pace = paceForSession(session);
+      const stepBreakdown: SessionStepBreakdown | null =
+        session.kind === 'subT'
+          ? getSessionStepBreakdown(
+              { kind: 'weekly_subT', session },
+              paces,
+              unit,
+              locale,
+              displayMode,
+            )
+          : null;
+      const isSelected = sameDay(swapSourceDay, weekdayIdx, letter);
+      const isSwapTarget =
+        swapSourceDay !== null && swapSourceDay.week === letter && !isSelected;
+      const isDragging = sameDay(dragSourceDay, weekdayIdx, letter);
+      const isDropTarget =
+        sameDay(dragOverDay, weekdayIdx, letter) && !isDragging;
+      const desc =
+        session.kind === 'rest'
+          ? t('schedule.restSubtitle')
+          : sessionDesc(session);
+
+      const steps = stepBreakdown && (
+        <div
+          className="pv-step-chips"
+          role="list"
+          aria-label={t('plan.stepBreakdownAria')}
+        >
+          <span className="pv-step-chip pv-step-chip--easy" role="listitem">
+            {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+            {stepBreakdown.easyPace}
+          </span>
+          <span className="pv-step-arrow" aria-hidden="true">
+            →
+          </span>
+          <span className="pv-step-chip pv-step-chip--main" role="listitem">
+            {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
+            {stepBreakdown.repPace}
+            {stepBreakdown.recoveryInterval
+              ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+              : ''}
+          </span>
+          <span className="pv-step-arrow" aria-hidden="true">
+            →
+          </span>
+          <span className="pv-step-chip pv-step-chip--easy" role="listitem">
+            {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+            {stepBreakdown.easyPace}
+          </span>
+        </div>
+      );
+
+      return (
+        <div
+          key={day}
+          draggable={canSwap}
+          onDragStart={(e) => {
+            setDragSourceDay(selection);
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(weekdayIdx));
+          }}
+          onDragOver={(e) => {
+            if (!canSwap || !dragSourceDay || dragSourceDay.week !== letter)
+              return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (!isDropTarget) setDragOverDay(selection);
+          }}
+          onDragLeave={() => {
+            if (isDropTarget) setDragOverDay(null);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const source = dragSourceDay;
+            setDragSourceDay(null);
+            setDragOverDay(null);
+            if (canSwap && source && source.week === letter) {
+              handleSwapDays(source.day, weekdayIdx, letter);
+            }
+          }}
+          onDragEnd={() => {
+            setDragSourceDay(null);
+            setDragOverDay(null);
+          }}
+          className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+        >
+          <div className="pv-day-lead">
+            {canSwap && (
+              <span
+                className="pv-drag-handle"
+                aria-hidden="true"
+                title={t('schedule.reorderAria').replace(
+                  '{day}',
+                  dayLabel(day),
+                )}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                >
+                  <circle cx="5.5" cy="3.5" r="1.2" />
+                  <circle cx="10.5" cy="3.5" r="1.2" />
+                  <circle cx="5.5" cy="8" r="1.2" />
+                  <circle cx="10.5" cy="8" r="1.2" />
+                  <circle cx="5.5" cy="12.5" r="1.2" />
+                  <circle cx="10.5" cy="12.5" r="1.2" />
+                </svg>
+              </span>
+            )}
+            <div>
+              <div className="pv-day-name">{dayLabel(day)}</div>
+              {date && (
+                <time className="pv-day-date" dateTime={date}>
+                  {shortDate.format(parseIsoDate(date)!)}
+                </time>
+              )}
+            </div>
+          </div>
+          <div className="pv-day-content">
+            <span
+              className="pv-day-title"
+              style={{
+                color: isLong ? 'var(--color-long)' : sessionColor(session),
+              }}
+            >
+              {isLong && session.kind === 'easy'
+                ? t('schedule.longRun')
+                : sessionTitle(session)}
+            </span>
+            {desc && <span className="pv-day-desc">{desc}</span>}
+            {session.kind === 'double'
+              ? (['morning', 'afternoon'] as const).map((part) => {
+                  const run = session[part];
+                  return (
+                    <div className="pv-double-session" key={part}>
+                      <span className="pv-day-desc">
+                        {t(`plan.${part}`)}{' '}
+                        {isLong && part === 'morning' && t('schedule.longRun')}{' '}
+                        {run.durationMin} min
+                      </span>{' '}
+                      <SessionDistance
+                        distanceKm={computeSessionVolume(run, paces).distanceKm}
+                        unit={unit}
+                        locale={locale}
+                      />
+                    </div>
+                  );
+                })
+              : session.kind !== 'rest' && (
+                  <SessionDistance
+                    distanceKm={computeSessionVolume(session, paces).distanceKm}
+                    unit={unit}
+                    locale={locale}
+                  />
+                )}
+            {pace && (
+              <span className="pv-day-pace">
+                {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
+              </span>
+            )}
+            {week && steps ? (
+              <details className="pv-cycle-steps">
+                <summary>{t('plan.stepBreakdownAria')}</summary>
+                {steps}
+              </details>
+            ) : (
+              steps
+            )}
+          </div>
+          {canSwap && (
+            <div className="pv-day-action">
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={
+                  isSelected
+                    ? t('schedule.cancelSwap')
+                    : isSwapTarget
+                      ? t('schedule.swapWithAria')
+                          .replace(
+                            '{from}',
+                            dayLabel(DAYS_OF_WEEK[swapSourceDay!.day]),
+                          )
+                          .replace('{to}', dayLabel(day))
+                      : t('schedule.selectSwapAria').replace(
+                          '{day}',
+                          dayLabel(day),
+                        )
+                }
+                className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
+                onClick={() => {
+                  if (!swapSourceDay || swapSourceDay.week !== letter) {
+                    setFailedSwap(null);
+                    setSwapSourceDay(selection);
+                  } else if (isSelected) {
+                    setSwapSourceDay(null);
+                  } else {
+                    handleSwapDays(swapSourceDay.day, weekdayIdx, letter);
+                  }
+                }}
+              >
+                {isSelected
+                  ? t('schedule.cancelSwap')
+                  : isSwapTarget
+                    ? t('schedule.swapHere')
+                    : t('schedule.swap')}
+              </button>
+            </div>
+          )}
+          {sameDay(failedSwap, weekdayIdx, letter) && (
+            <p className="pv-cycle-error" role="alert">
+              {cycleCopy.swapSpacing}
+            </p>
+          )}
+        </div>
+      );
+    });
 
   const hasMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
@@ -1554,6 +1911,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         key={tab + (input.marathonDate ?? '')}
         locale={locale}
         weekly={weekly}
+        taperWeekly={raceWeekly}
+        cycle={cycle}
+        longRunIndex={usesWeekdayLongRun ? longRunIndex : undefined}
         paces={paces}
         unit={unit}
         input={input}
@@ -1561,7 +1921,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
-        <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
+        <section
+          hidden={Boolean(cycle)}
+          className="pv-summary"
+          aria-label={t('plan.summaryRegion')}
+        >
           <div className="pv-summary-metrics">
             <div className="pv-summary-metric">
               <span className="pv-summary-label">
@@ -1642,34 +2006,28 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               </div>
             </div>
 
-            {/* Long run segmented control */}
-            <div className="pv-toolbar-group">
-              <span className="pv-toolbar-label">{t('schedule.longRun')}</span>
-              <div
-                className="pv-seg"
-                role="group"
-                aria-label={t('schedule.longRunAria')}
-              >
-                {(
-                  [
-                    { value: 'saturday' as const, label: t('day.sat') },
-                    { value: 'sunday' as const, label: t('day.sun') },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={
-                      longRunIndex === (opt.value === 'saturday' ? 5 : 6)
-                    }
-                    className={`pv-seg-btn ${longRunIndex === (opt.value === 'saturday' ? 5 : 6) ? 'is-active' : ''}`}
-                    onClick={() => handleLongRunChange(opt.value)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {!alternating && (
+              <label className="pv-toolbar-group">
+                <span className="pv-toolbar-label">
+                  {t('schedule.longRun')}
+                </span>
+                <select
+                  className="pv-schedule-input"
+                  value={DAYS_OF_WEEK[longRunIndex]}
+                  onChange={(e) =>
+                    handleLongRunChange(e.target.value as LongRunDay)
+                  }
+                >
+                  {displayDayIndices
+                    .map((index) => DAYS_OF_WEEK[index])
+                    .map((day) => (
+                      <option key={day} value={day}>
+                        {dayLabel(day)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
 
             {/* Week start segmented control */}
             <div className="pv-toolbar-group">
@@ -1729,8 +2087,88 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 ))}
               </div>
             </div>
+            <div className="pv-toolbar-group">
+              <span className="pv-toolbar-label">{cycleCopy.repeat}</span>
+              <div
+                className="pv-seg"
+                role="group"
+                aria-label={cycleCopy.repeat}
+              >
+                {[false, true].map((enabled) => (
+                  <button
+                    key={String(enabled)}
+                    type="button"
+                    className={`pv-seg-btn ${Boolean(alternating) === enabled ? 'is-active' : ''}`}
+                    aria-pressed={Boolean(alternating) === enabled}
+                    onClick={() => handleAlternatingChange(enabled)}
+                  >
+                    {enabled ? cycleCopy.twoWeeks : t('export.scope1w')}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
+          {alternating && (
+            <div className="pv-cycle-fields">
+              <ScheduleStartDate
+                startDate={alternating.startDate}
+                weekStart={activeWeekStart}
+                copy={cycleCopy}
+                onChange={(startDate) =>
+                  applyScheduleChange({
+                    alternating: { ...alternating, startDate },
+                  })
+                }
+              />
+              <label>
+                {cycleCopy.firstWeek}
+                <select
+                  className="pv-schedule-input"
+                  value={alternating.firstWeek}
+                  onChange={(e) =>
+                    applyScheduleChange({
+                      alternating: {
+                        ...alternating,
+                        firstWeek: e.target.value as WeekLetter,
+                      },
+                    })
+                  }
+                >
+                  <option value="A">{weekLetterLabel(locale, 'A')}</option>
+                  <option value="B">{weekLetterLabel(locale, 'B')}</option>
+                </select>
+              </label>
+              {(['A', 'B'] as const).map((letter) => (
+                <label key={letter}>
+                  {cycleCopy.longRunInWeek.replace('{week}', letter)}
+                  <select
+                    className="pv-schedule-input"
+                    value={alternating.longRunDays[letter]}
+                    onChange={(e) =>
+                      handleAlternatingLongRun(
+                        letter,
+                        e.target.value as LongRunDay,
+                      )
+                    }
+                  >
+                    {displayDayIndices
+                      .map((index) => DAYS_OF_WEEK[index])
+                      .map((day) => (
+                        <option key={day} value={day}>
+                          {dayLabel(day)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+              {scheduleError && (
+                <p className="pv-cycle-error" role="alert">
+                  {scheduleError}
+                </p>
+              )}
+            </div>
+          )}
           <div className="pv-toolbar-actions">
             <button
               type="button"
@@ -1789,214 +2227,62 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </div>
         )}
 
-        {displayDayIndices.map((weekdayIdx) => {
-          const day = DAYS_OF_WEEK[weekdayIdx];
-          const session = weekly.days[weekdayIdx];
-          const pace = paceForSession(session);
-          const stepBreakdown: SessionStepBreakdown | null =
-            session.kind === 'subT'
-              ? getSessionStepBreakdown(
-                  { kind: 'weekly_subT', session },
-                  paces,
-                  unit,
-                  locale,
-                  displayMode,
-                )
-              : null;
-          const isSelected = swapSourceDay === weekdayIdx;
-          const isSwapTarget =
-            swapSourceDay !== null && swapSourceDay !== weekdayIdx;
-          const isDragging = dragSourceDay === weekdayIdx;
-          const isDropTarget =
-            dragOverDay === weekdayIdx &&
-            dragSourceDay !== null &&
-            dragSourceDay !== weekdayIdx;
-          const desc =
-            session.kind === 'rest'
-              ? t('schedule.restSubtitle')
-              : sessionDesc(session);
-
-          return (
-            <div
-              key={day}
-              draggable
-              onDragStart={(e) => {
-                setDragSourceDay(weekdayIdx);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', String(weekdayIdx));
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (dragOverDay !== weekdayIdx) setDragOverDay(weekdayIdx);
-              }}
-              onDragLeave={() => {
-                if (dragOverDay === weekdayIdx) setDragOverDay(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const sourceIdx = dragSourceDay;
-                setDragSourceDay(null);
-                setDragOverDay(null);
-                if (
-                  sourceIdx !== null &&
-                  Number.isInteger(sourceIdx) &&
-                  sourceIdx >= 0 &&
-                  sourceIdx <= 6
-                ) {
-                  handleSwapDays(sourceIdx, weekdayIdx);
-                }
-              }}
-              onDragEnd={() => {
-                setDragSourceDay(null);
-                setDragOverDay(null);
-              }}
-              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
-            >
-              <div className="pv-day-lead">
-                <span
-                  className="pv-drag-handle"
-                  aria-hidden="true"
-                  title={t('schedule.reorderAria').replace(
-                    '{day}',
-                    dayLabel(day),
-                  )}
+        {cycle?.some((week) => week.easyReplacements > 0) && (
+          <p className="pv-cycle-note">{cycleCopy.easyReplacements}</p>
+        )}
+        {cycle && hasMarathon && (
+          <p className="pv-cycle-note">{cycleCopy.raceSchedule}</p>
+        )}
+        {cycle ? (
+          <div className="pv-cycle-weeks">
+            {cycle.map((week) => {
+              const summary = computeWeeklyVolume(week.weekly, paces);
+              const headingId = `${tabIdPrefix}-week-${week.letter}`;
+              return (
+                <section
+                  key={week.letter}
+                  className="pv-cycle-week"
+                  aria-labelledby={headingId}
                 >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    fill="currentColor"
-                  >
-                    <circle cx="5.5" cy="3.5" r="1.2" />
-                    <circle cx="10.5" cy="3.5" r="1.2" />
-                    <circle cx="5.5" cy="8" r="1.2" />
-                    <circle cx="10.5" cy="8" r="1.2" />
-                    <circle cx="5.5" cy="12.5" r="1.2" />
-                    <circle cx="10.5" cy="12.5" r="1.2" />
-                  </svg>
-                </span>
-                <div className="pv-day-name">{dayLabel(day)}</div>
-              </div>
-              <div className="pv-day-content">
-                <span
-                  className="pv-day-title"
-                  style={{ color: sessionColor(session) }}
-                >
-                  {sessionTitle(session)}
-                </span>
-                {desc && <span className="pv-day-desc">{desc}</span>}
-                {session.kind === 'double'
-                  ? (['morning', 'afternoon'] as const).map((part) => {
-                      const run = session[part];
-                      return (
-                        <div className="pv-double-session" key={part}>
-                          <span className="pv-day-desc">
-                            {t(`plan.${part}`)} {run.durationMin} min
-                          </span>{' '}
-                          <SessionDistance
-                            distanceKm={
-                              computeSessionVolume(run, paces).distanceKm
-                            }
-                            unit={unit}
-                            locale={locale}
-                          />
-                        </div>
-                      );
-                    })
-                  : session.kind !== 'rest' && (
-                      <SessionDistance
-                        distanceKm={
-                          computeSessionVolume(session, paces).distanceKm
-                        }
-                        unit={unit}
-                        locale={locale}
-                      />
-                    )}
-                {pace && (
-                  <span className="pv-day-pace">
-                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
-                  </span>
-                )}
-                {stepBreakdown && (
-                  <div
-                    className="pv-step-chips"
-                    role="list"
-                    aria-label={t('plan.stepBreakdownAria')}
-                  >
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
-                    >
-                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--main"
-                      role="listitem"
-                    >
-                      {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
-                      {stepBreakdown.repPace}
-                      {stepBreakdown.recoveryInterval
-                        ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
-                        : ''}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
-                    >
-                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="pv-day-action">
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={
-                    isSelected
-                      ? t('schedule.cancelSwap')
-                      : isSwapTarget
-                        ? t('schedule.swapWithAria')
-                            .replace(
-                              '{from}',
-                              dayLabel(DAYS_OF_WEEK[swapSourceDay]),
-                            )
-                            .replace('{to}', dayLabel(day))
-                        : t('schedule.selectSwapAria').replace(
-                            '{day}',
-                            dayLabel(day),
-                          )
-                  }
-                  className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
-                  onClick={() => {
-                    if (swapSourceDay === null) {
-                      setSwapSourceDay(weekdayIdx);
-                    } else if (swapSourceDay === weekdayIdx) {
-                      setSwapSourceDay(null);
-                    } else {
-                      handleSwapDays(swapSourceDay, weekdayIdx);
-                    }
-                  }}
-                >
-                  {isSelected
-                    ? t('schedule.cancelSwap')
-                    : isSwapTarget
-                      ? t('schedule.swapHere')
-                      : t('schedule.swap')}
-                </button>
-              </div>
-            </div>
-          );
-        })}
+                  <header className="pv-cycle-heading">
+                    <div className="pv-cycle-heading-line">
+                      <h3 id={headingId}>
+                        {weekLetterLabel(locale, week.letter)}
+                      </h3>
+                      <span>
+                        {weekRange.formatRange(
+                          parseIsoDate(week.startDate)!,
+                          parseIsoDate(scheduleDate(week.startDate, 6))!,
+                        )}
+                      </span>
+                    </div>
+                    <div className="pv-cycle-metrics">
+                      <div>
+                        <span>{t('plan.summaryWeeklyTime')}</span>
+                        <strong>
+                          {formatWeeklyDuration(summary.totalMinutes)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>{t('plan.summaryEstDistance')}</span>
+                        <strong>
+                          {formatEstimatedDistance(
+                            summary.distanceKm,
+                            unit,
+                            locale,
+                          )}
+                        </strong>
+                      </div>
+                    </div>
+                  </header>
+                  {renderDays(week.weekly, week)}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          renderDays(weekly)
+        )}
         {nextPlan && nextPlanUrl && nextPlan.hours > weekly.hours && (
           <a href={nextPlanUrl} className="pv-next">
             <div className="pv-next-content">
@@ -2088,8 +2374,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
         <TaperTable
           plan={TAPER_10K}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
+          weekly={raceWeekly}
+          scheduleOptions={raceOptions}
           weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
@@ -2101,8 +2387,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         />
         <TaperTable
           plan={REVERSE_TAPER_10K}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
+          weekly={raceWeekly}
+          scheduleOptions={raceOptions}
           weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
@@ -2114,8 +2400,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         />
         <TaperTable
           plan={TAPER_HALF}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
+          weekly={raceWeekly}
+          scheduleOptions={raceOptions}
           weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
@@ -2127,8 +2413,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         />
         <TaperTable
           plan={REVERSE_TAPER_HALF}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
+          weekly={raceWeekly}
+          scheduleOptions={raceOptions}
           weekStart={activeWeekStart}
           paces={paces}
           unit={unit}
@@ -2150,8 +2436,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               weeklyHours={input.weeklyHours}
               availableWeeks={input.marathonWeeks}
               runDays={input.runDays}
-              longRunDay={activeLongRunDay}
-              dayOrder={activeDayOrder}
+              longRunDay={raceOptions.longRunDay ?? 'sunday'}
+              dayOrder={raceOptions.dayOrder ?? DEFAULT_DAY_ORDER}
               weekStart={activeWeekStart}
               paces={paces}
               unit={unit}
@@ -2809,6 +3095,60 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
       `}</style>
     </div>
+  );
+}
+
+function ScheduleStartDate({
+  startDate,
+  weekStart,
+  copy,
+  onChange,
+}: {
+  startDate: string;
+  weekStart: WeekStart;
+  copy: ReturnType<typeof alternatingCopy>;
+  onChange: (date: string) => void;
+}) {
+  const [date, setDate] = useState(startDate);
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
+  useEffect(() => {
+    setDate(startDate);
+    setInvalid(false);
+  }, [startDate]);
+  return (
+    <label>
+      {copy.startDate}
+      <input
+        className="pv-schedule-input"
+        type="date"
+        min={weekStart === 'sunday' ? '1900-01-07' : '1900-01-01'}
+        max="9999-11-20"
+        step={7}
+        value={date}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
+        onChange={(e) => {
+          const value = e.target.value;
+          const valid = isAlternatingStartDate(value, weekStart);
+          setDate(value);
+          setInvalid(Boolean(value) && !valid);
+          if (valid && value !== startDate) onChange(value);
+        }}
+        onBlur={() => setInvalid(!isAlternatingStartDate(date, weekStart))}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setDate(startDate);
+            setInvalid(false);
+          }
+        }}
+      />
+      {invalid && (
+        <span id={errorId} className="pv-cycle-error" role="alert">
+          {weekStart === 'sunday' ? copy.sundayDate : copy.mondayDate}
+        </span>
+      )}
+    </label>
   );
 }
 
