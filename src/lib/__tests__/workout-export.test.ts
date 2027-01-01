@@ -1,5 +1,6 @@
 import { computeWeeklyVolume } from '../weekly-volume';
 import { encodePlanInput, decodePlanInput } from '../plan-url';
+import { createPlan } from '../plan-generator';
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
@@ -742,6 +743,35 @@ function decodeZipArchive(bytes: Uint8Array): Array<{
 }
 
 describe('native FIT binary workout export', () => {
+  it('encodes the Bakken work and easy bands as speed targets', () => {
+    const { paces } = createPlan({
+      raceDistance: '10K',
+      raceTime: '35:40',
+      unit: 'km',
+      weeklyHours: 6,
+      paceModel: 'bakken',
+    });
+    const session = getPlanByHours(6).days[5];
+    if (session.kind !== 'subT') throw new Error('Expected Saturday reps');
+    const workout = buildSubTStructuredWorkout(session, paces, 'km', 'en');
+    const { messages } = decodeFitFile(generateFitWorkout(workout));
+    const steps = messages.filter((m) => m.globalMesgNum === 27);
+    for (const [step, range] of [
+      [steps[0], paces.ranges!.easy],
+      [steps[1], paces.ranges!.rep3min],
+      [steps[4], paces.ranges!.easy],
+    ] as const) {
+      expect(step.fields.get(3)).toBe(FIT_TARGET_SPEED);
+      expect(step.fields.get(5)).toBe(
+        Math.round(1_000_000 / range.maxSecPerKm),
+      );
+      expect(step.fields.get(6)).toBe(
+        Math.round(1_000_000 / range.minSecPerKm),
+      );
+    }
+    expect(steps[2].fields.get(3)).toBe(FIT_TARGET_OPEN);
+  });
+
   it('encodes valid FIT header, CRCs, file_id, workout, and repeat steps for time-based Sub-T sessions', () => {
     const plan6h = getPlanByHours(6);
     const tuesday = plan6h.days[1] as SubTSession;

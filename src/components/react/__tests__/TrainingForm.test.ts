@@ -54,7 +54,8 @@ it.each([true, false])(
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('value="4:15"');
     expect(html).toContain('Calculate from 30-min time trial');
-    expect(html).not.toContain('<select');
+    expect(html).not.toContain('Race distance');
+    expect(html).toContain('Training pace model');
   },
 );
 
