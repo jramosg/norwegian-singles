@@ -1,0 +1,107 @@
+.workout-controls {
+  margin: 0 0 var(--space-3);
+  border-block: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+.workout-controls summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 48px;
+  padding: 8px 4px;
+  list-style: none;
+}
+.workout-controls summary::-webkit-details-marker {
+  display: none;
+}
+.workout-controls summary span:first-child {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+.workout-controls summary span + span {
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--text-xs);
+}
+.workout-controls summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 6px 4px;
+}
+.workout-controls[open] summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -4px;
+}
+.workout-controls summary:hover span:first-child {
+  color: var(--color-accent-primary);
+}
+.workout-controls p {
+  margin: 0 4px 12px;
+  font-size: inherit;
+  color: inherit;
+}
+.workout-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px 32px;
+  padding: 0 4px 16px;
+}
+.workout-fields fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.workout-fields legend {
+  font-weight: var(--font-semibold);
+  margin-bottom: 6px;
+  color: var(--color-text-primary);
+}
+.workout-fields fieldset div,
+.workout-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workout-fields select,
+.workout-fields input {
+  font: inherit;
+  font-size: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  min-height: 44px;
+  padding: 6px 10px;
+  min-width: 0;
+}
+.workout-fields select {
+  flex: 1;
+}
+.workout-fields input {
+  width: 5.8em;
+  font-variant-numeric: tabular-nums;
+}
+.workout-fields input:invalid {
+  border-color: var(--color-accent-primary);
+}
+.workout-controls :focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: 3px;
+}
+.workout-controls button {
+  margin: 0 4px 16px;
+  min-height: 36px;
+}
+@media print {
+  .workout-controls {
+    display: none;
+  }
+}
