@@ -99,24 +99,19 @@ describe('plan editor session', () => {
     expect(loadPlanWithStatus().plan?.input).toEqual(original.input);
   });
 
-  it('preserves active tab and original marathon view in URL and language links', () => {
+  it('preserves active tab in URL and language links', () => {
     const marathonPlan = createPlan({
       ...original.input,
       marathonDate: '2027-04-18',
     });
-    syncPlanLinks(marathonPlan, true, {
-      tab: 'marathon',
-      marathonOriginal: true,
-    });
+    syncPlanLinks(marathonPlan, true, { tab: 'marathon' });
     for (const url of [location, ...links]) {
       expect(url.searchParams.get('tab')).toBe('marathon');
-      expect(url.searchParams.get('mo')).toBe('1');
     }
 
-    syncPlanLinks(marathonPlan, true, { tab: 'week', marathonOriginal: false });
+    syncPlanLinks(marathonPlan, true, { tab: 'week' });
     for (const url of [location, ...links]) {
       expect(url.searchParams.has('tab')).toBe(false);
-      expect(url.searchParams.has('mo')).toBe(false);
     }
   });
 });

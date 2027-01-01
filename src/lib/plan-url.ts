@@ -1,3 +1,4 @@
+import { validStep } from './workout-settings';
 /**
  * Shareable plan URLs — encode/decode UserInput to and from query params.
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
@@ -14,7 +15,6 @@ import {
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
-  getPlanByHours,
   isDefaultDayOrder,
   isValidDayOrder,
   VALID_RUN_DAYS,
@@ -24,8 +24,6 @@ export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
 
 export interface PlanViewState {
   tab?: PlanTab;
-  /** When true, show the original 8 h/week marathon build instead of the scaled tier. */
-  marathonOriginal?: boolean;
 }
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
@@ -69,6 +67,14 @@ export function encodePlanInput(
     if (input.time5K) params.set('t5', input.time5K);
     if (input.time10K) params.set('t10', input.time10K);
   }
+  for (const key of ['warmup', 'cooldown'] as const) {
+    const step = input.workoutSettings?.[key];
+    if (step)
+      params.set(
+        key,
+        'minutes' in step ? step.minutes + 'min' : step.meters + 'm',
+      );
+  }
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
   if (input.marathonDate) {
@@ -102,14 +108,6 @@ export function encodePlanInput(
   if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
     params.set('tab', tab);
   }
-  if (
-    view?.marathonOriginal &&
-    tab === 'marathon' &&
-    hasValidMarathon &&
-    getPlanByHours(input.weeklyHours).hours !== 8
-  ) {
-    params.set('mo', '1');
-  }
   return params.toString();
 }
 
@@ -124,27 +122,22 @@ export function decodePlanTab(
   return 'week';
 }
 
-/** Decode whether the original 8 h/week marathon build should be shown. */
-export function decodeMarathonOriginal(
-  params: URLSearchParams,
-  hasMarathon: boolean,
-  weeklyHours: number,
-): boolean {
-  if (
-    decodePlanTab(params, hasMarathon) !== 'marathon' ||
-    getPlanByHours(weeklyHours).hours === 8
-  ) {
-    return false;
-  }
-  const raw = params.get('mo');
-  return raw === '1' || raw === 'true';
-}
-
 /**
  * Parse a UserInput from query params. Returns null when neither a race time
  * nor a threshold pace is present (the minimum needed to compute a plan).
  */
 export function decodePlanInput(params: URLSearchParams): UserInput | null {
+  function readStep(key: string) {
+    const match = params.get(key)?.match(/^(\d+(?:\.\d+)?)(min|m)$/);
+    if (!match) return;
+    const step =
+      match[2] === 'min'
+        ? { minutes: Number(match[1]) }
+        : { meters: Number(match[1]) };
+    return validStep(step) ? step : undefined;
+  }
+  const warmup = readStep('warmup'),
+    cooldown = readStep('cooldown');
   const time5K = params.get('t5') ?? undefined;
   const time10K = params.get('t10') ?? undefined;
   const rawRaceDistance = params.get('d');
@@ -227,6 +220,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(longRunDay !== undefined ? { longRunDay } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),
     ...(dayOrder !== undefined ? { dayOrder } : {}),
+    ...(warmup || cooldown ? { workoutSettings: { warmup, cooldown } } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
   };
 }

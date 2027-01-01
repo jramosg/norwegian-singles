@@ -40,6 +40,8 @@ export const appUiEn = {
   'plan.summaryBarAria': 'Sub-T vs Easy distribution',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Easy {percent}%',
+  'plan.stepDefault': 'Plan default',
+  'plan.stepScope': 'Applies to all structured workouts.',
   'plan.stepWarmup': 'Warm-up',
   'plan.stepMain': 'Main',
   'plan.stepCooldown': 'Cool-down',
@@ -199,6 +201,22 @@ export const appUiEn = {
   'export.intervalsErrorGeneric':
     'Intervals.icu sync failed (HTTP {status}). Check your settings or use a fallback export below.',
   'export.intervalsFallbackHint': 'Immediate fallback:',
+  'supportPrompt.aria': 'Support Norwegian Singles',
+  'supportPrompt.dismiss': 'Dismiss',
+  'supportPrompt.body':
+    'Norwegian Singles is free and ad-free. A coffee helps keep it running.',
+  'supportPrompt.title.intervals_sync':
+    'Synced to Intervals.icu. Finding this useful?',
+  'supportPrompt.title.calendar_download':
+    'Calendar downloaded. Finding this useful?',
+  'supportPrompt.title.workout_export':
+    'Workout file ready. Finding this useful?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu plan ready. Finding this useful?',
+  'supportPrompt.title.plan_share': 'Plan link ready. Finding this useful?',
+  'supportPrompt.title.plan_image': 'Pace card ready. Finding this useful?',
+  'supportPrompt.title.plan_print': 'Plan ready to print. Finding this useful?',
+  'supportPrompt.title.vdot_copy': 'VDOT link copied. Finding this useful?',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -245,6 +263,8 @@ export const appUiEs = {
   'plan.summaryBarAria': 'Distribución Sub-T frente a Fácil',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Fácil {percent}%',
+  'plan.stepDefault': 'Según el plan',
+  'plan.stepScope': 'Se aplica a todos los entrenamientos estructurados.',
   'plan.stepWarmup': 'Calentamiento',
   'plan.stepMain': 'Bloque',
   'plan.stepCooldown': 'Enfriamiento',
@@ -358,6 +378,23 @@ export const appUiEs = {
   'export.intervalsErrorGeneric':
     'Error al sincronizar con Intervals.icu (HTTP {status}). Revisa tus datos o usa una alternativa abajo.',
   'export.intervalsFallbackHint': 'Alternativa inmediata:',
+  'supportPrompt.aria': 'Apoyar a Norwegian Singles',
+  'supportPrompt.dismiss': 'Cerrar',
+  'supportPrompt.body':
+    'Norwegian Singles es gratis y sin anuncios. Un café ayuda a mantenerlo en marcha.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizado con Intervals.icu. ¿Te resulta útil?',
+  'supportPrompt.title.calendar_download':
+    'Calendario descargado. ¿Te resulta útil?',
+  'supportPrompt.title.workout_export': 'Archivo listo. ¿Te resulta útil?',
+  'supportPrompt.title.intervals_copy':
+    'Plan para Intervals.icu listo. ¿Te resulta útil?',
+  'supportPrompt.title.plan_share': 'Enlace del plan listo. ¿Te resulta útil?',
+  'supportPrompt.title.plan_image':
+    'Tarjeta de ritmos lista. ¿Te resulta útil?',
+  'supportPrompt.title.plan_print':
+    'Plan listo para imprimir. ¿Te resulta útil?',
+  'supportPrompt.title.vdot_copy': 'Enlace VDOT copiado. ¿Te resulta útil?',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -402,6 +439,8 @@ export const appUiDe = {
   'plan.summaryBarAria': 'Verteilung Sub-T zu Locker',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Locker {percent}%',
+  'plan.stepDefault': 'Laut Plan',
+  'plan.stepScope': 'Gilt für alle strukturierten Einheiten.',
   'plan.stepWarmup': 'Einlaufen',
   'plan.stepMain': 'Hauptteil',
   'plan.stepCooldown': 'Auslaufen',
@@ -565,6 +604,22 @@ export const appUiDe = {
   'export.intervalsErrorGeneric':
     'Intervals.icu-Synchronisierung fehlgeschlagen (HTTP {status}). Prüfe deine Einstellungen oder nutze unten einen direkten Export.',
   'export.intervalsFallbackHint': 'Sofortige Alternative:',
+  'supportPrompt.aria': 'Norwegian Singles unterstützen',
+  'supportPrompt.dismiss': 'Schließen',
+  'supportPrompt.body':
+    'Norwegian Singles ist kostenlos und werbefrei. Ein Kaffee hilft, es am Laufen zu halten.',
+  'supportPrompt.title.intervals_sync':
+    'Mit Intervals.icu synchronisiert. Hilfreich für dich?',
+  'supportPrompt.title.calendar_download':
+    'Kalender heruntergeladen. Hilfreich für dich?',
+  'supportPrompt.title.workout_export':
+    'Trainingsdatei bereit. Hilfreich für dich?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu-Plan bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_share': 'Planlink bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_image': 'Pace-Karte bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_print': 'Druckansicht bereit. Hilfreich für dich?',
+  'supportPrompt.title.vdot_copy': 'VDOT-Link kopiert. Hilfreich für dich?',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -610,6 +665,8 @@ export const appUiFr = {
   'plan.summaryBarAria': 'Répartition Sub-T et Facile',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Facile {percent}%',
+  'plan.stepDefault': 'Selon le plan',
+  'plan.stepScope': 'Pour toutes les séances structurées.',
   'plan.stepWarmup': 'Échauffement',
   'plan.stepMain': 'Corps',
   'plan.stepCooldown': 'Retour au calme',
@@ -770,6 +827,21 @@ export const appUiFr = {
   'export.intervalsErrorGeneric':
     'Échec de la synchronisation Intervals.icu (HTTP {status}). Vérifiez vos paramètres ou utilisez une alternative ci-dessous.',
   'export.intervalsFallbackHint': 'Alternative immédiate :',
+  'supportPrompt.aria': 'Soutenir Norwegian Singles',
+  'supportPrompt.dismiss': 'Fermer',
+  'supportPrompt.body':
+    'Norwegian Singles est gratuit et sans pub. Un café aide à le faire tourner.',
+  'supportPrompt.title.intervals_sync':
+    'Synchronisé avec Intervals.icu. Utile pour toi ?',
+  'supportPrompt.title.calendar_download':
+    'Calendrier téléchargé. Utile pour toi ?',
+  'supportPrompt.title.workout_export': 'Fichier prêt. Utile pour toi ?',
+  'supportPrompt.title.intervals_copy':
+    'Plan Intervals.icu prêt. Utile pour toi ?',
+  'supportPrompt.title.plan_share': 'Lien du plan prêt. Utile pour toi ?',
+  'supportPrompt.title.plan_image': "Carte d'allures prête. Utile pour toi ?",
+  'supportPrompt.title.plan_print': 'Plan prêt à imprimer. Utile pour toi ?',
+  'supportPrompt.title.vdot_copy': 'Lien VDOT copié. Utile pour toi ?',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -814,6 +886,8 @@ export const appUiIt = {
   'plan.summaryBarAria': 'Distribuzione Sub-T rispetto a Lento',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Lento {percent}%',
+  'plan.stepDefault': 'Da piano',
+  'plan.stepScope': 'Vale per tutti gli allenamenti strutturati.',
   'plan.stepWarmup': 'Riscaldamento',
   'plan.stepMain': 'Principale',
   'plan.stepCooldown': 'Defaticamento',
@@ -976,6 +1050,20 @@ export const appUiIt = {
   'export.intervalsErrorGeneric':
     "Sincronizzazione Intervals.icu non riuscita (HTTP {status}). Controlla i dati o usa un'alternativa qui sotto.",
   'export.intervalsFallbackHint': 'Alternativa immediata:',
+  'supportPrompt.aria': 'Sostieni Norwegian Singles',
+  'supportPrompt.dismiss': 'Chiudi',
+  'supportPrompt.body':
+    'Norwegian Singles è gratuito e senza pubblicità. Un caffè aiuta a tenerlo attivo.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizzato con Intervals.icu. Ti è utile?',
+  'supportPrompt.title.calendar_download': 'Calendario scaricato. Ti è utile?',
+  'supportPrompt.title.workout_export': 'File pronto. Ti è utile?',
+  'supportPrompt.title.intervals_copy':
+    'Piano per Intervals.icu pronto. Ti è utile?',
+  'supportPrompt.title.plan_share': 'Link del piano pronto. Ti è utile?',
+  'supportPrompt.title.plan_image': 'Scheda ritmi pronta. Ti è utile?',
+  'supportPrompt.title.plan_print': 'Piano pronto per la stampa. Ti è utile?',
+  'supportPrompt.title.vdot_copy': 'Link VDOT copiato. Ti è utile?',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -1020,6 +1108,8 @@ export const appUiPtBr = {
   'plan.summaryBarAria': 'Distribuição Sub-T versus Leve',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Leve {percent}%',
+  'plan.stepDefault': 'Padrão do plano',
+  'plan.stepScope': 'Vale para todos os treinos estruturados.',
   'plan.stepWarmup': 'Aquecimento',
   'plan.stepMain': 'Principal',
   'plan.stepCooldown': 'Desaquecimento',
@@ -1183,6 +1273,20 @@ export const appUiPtBr = {
   'export.intervalsErrorGeneric':
     'Falha ao sincronizar com Intervals.icu (HTTP {status}). Verifique suas configurações ou use uma alternativa abaixo.',
   'export.intervalsFallbackHint': 'Alternativa imediata:',
+  'supportPrompt.aria': 'Apoiar o Norwegian Singles',
+  'supportPrompt.dismiss': 'Fechar',
+  'supportPrompt.body':
+    'O Norwegian Singles é gratuito e sem anúncios. Um café ajuda a mantê-lo no ar.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizado com o Intervals.icu. Achou útil?',
+  'supportPrompt.title.calendar_download': 'Calendário baixado. Achou útil?',
+  'supportPrompt.title.workout_export': 'Arquivo pronto. Achou útil?',
+  'supportPrompt.title.intervals_copy':
+    'Plano para Intervals.icu pronto. Achou útil?',
+  'supportPrompt.title.plan_share': 'Link do plano pronto. Achou útil?',
+  'supportPrompt.title.plan_image': 'Imagem dos ritmos pronta. Achou útil?',
+  'supportPrompt.title.plan_print': 'Plano pronto para imprimir. Achou útil?',
+  'supportPrompt.title.vdot_copy': 'Link VDOT copiado. Achou útil?',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -1226,6 +1330,8 @@ export const appUiKo = {
   'plan.summaryBarAria': 'Sub-T 대 이지런 비율',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': '이지 {percent}%',
+  'plan.stepDefault': '계획 기본값',
+  'plan.stepScope': '모든 구조화된 훈련에 적용됩니다.',
   'plan.stepWarmup': '워밍업',
   'plan.stepMain': '메인',
   'plan.stepCooldown': '쿨다운',
@@ -1385,4 +1491,23 @@ export const appUiKo = {
   'export.intervalsErrorGeneric':
     'Intervals.icu 동기화에 실패했습니다(HTTP {status}). 설정을 확인하거나 아래 대체 내보내기를 사용하세요.',
   'export.intervalsFallbackHint': '바로 사용할 대체 방법:',
+  'supportPrompt.aria': 'Norwegian Singles 후원하기',
+  'supportPrompt.dismiss': '닫기',
+  'supportPrompt.body':
+    'Norwegian Singles는 광고 없는 무료 도구입니다. 커피 한 잔이 계속 운영하는 데 큰 힘이 됩니다.',
+  'supportPrompt.title.intervals_sync':
+    'Intervals.icu에 동기화했습니다. 도움이 되셨나요?',
+  'supportPrompt.title.calendar_download':
+    '캘린더를 다운로드했습니다. 도움이 되셨나요?',
+  'supportPrompt.title.workout_export':
+    '훈련 파일이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu 플랜이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_share':
+    '플랜 링크가 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_image':
+    '페이스 카드가 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_print':
+    '인쇄용 플랜이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.vdot_copy': 'VDOT 링크를 복사했습니다. 도움이 되셨나요?',
 } satisfies AppUi;

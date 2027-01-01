@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { formatPaceRange, formatSpeedRange } from '../paces';
+import { createPlan } from '../plan-generator';
 import {
   buildVdotChart,
   computeRaceSplits,
@@ -135,6 +137,58 @@ describe('custom distances, pace mode, and direct VDOT mode', () => {
 
     expect(computeVdotReportFromVdot(0)).toBeNull();
     expect(computeVdotReportFromVdot(150)).toBeNull();
+  });
+});
+
+describe('Norwegian Singles repetition ranges', () => {
+  it('uses the exact 5K result and formats the same band in road and treadmill units', () => {
+    const report = computeVdotReportFromTime('5K', '20:00')!;
+
+    expect(report.nsmRanges).toEqual({
+      rep3min: { minSecPerKm: 251, maxSecPerKm: 257 },
+      rep6min: { minSecPerKm: 257, maxSecPerKm: 263 },
+      rep10min: { minSecPerKm: 266, maxSecPerKm: 272 },
+    });
+    const range = report.nsmRanges.rep3min;
+    expect(formatPaceRange(range, 'km')).toBe('4:11–4:17');
+    expect(formatPaceRange(range, 'mile')).toBe('6:44–6:54');
+    expect(formatSpeedRange(range, 'km')).toBe('14.0–14.3');
+    expect(formatSpeedRange(range, 'mile')).toBe('8.7–8.9');
+  });
+
+  it('interpolates the same ranges from a 5K result or its race pace', () => {
+    const time = computeVdotReportFromTime('5K', '17:30')!;
+    const pace = computeVdotReportFromPace('5K', '3:30', 'km')!;
+    const milePace = computeVdotReportFromPace('5K', '5:38', 'mile')!;
+
+    expect(time.nsmRanges.rep3min).toEqual({
+      minSecPerKm: 221,
+      maxSecPerKm: 227,
+    });
+    expect(pace.nsmRanges).toEqual(time.nsmRanges);
+    expect(milePace.nsmRanges).toEqual(time.nsmRanges);
+  });
+
+  it('matches the planner for longer race results and the chart for direct VDOT', () => {
+    const report = computeVdotReportFromTime('10K', '43:23')!;
+    const plan = createPlan({
+      raceDistance: '10K',
+      raceTime: '43:23',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+    expect(plan.paces.ranges).toMatchObject(report.nsmRanges);
+
+    const chart = buildVdotChart();
+    for (const vdot of [30, 50, 85]) {
+      expect(chart.find((row) => row.vdot === vdot)?.nsmRanges).toEqual(
+        computeVdotReportFromVdot(vdot)?.nsmRanges,
+      );
+    }
+    expect(chart.find((row) => row.vdot === 50)?.nsmRanges.rep10min).toEqual({
+      minSecPerKm: 265,
+      maxSecPerKm: 271,
+    });
   });
 });
 
