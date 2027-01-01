@@ -82,7 +82,7 @@ export interface SubTPaces {
    */
   marathonPace: number;
   /** Target pace ranges per zone (s/km). */
-  ranges?: TrainingPaceRanges;
+  ranges: TrainingPaceRanges;
 }
 
 /**
