@@ -334,6 +334,7 @@ export default function TrainingForm({
   const marathonDateRef = useRef<HTMLInputElement>(null);
   const hoursRef = useRef<HTMLInputElement>(null);
   const hoursErrorId = useId();
+  const hoursLimitId = useId();
   const hoursId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
@@ -576,6 +577,8 @@ export default function TrainingForm({
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
+      hoursLimit:
+        'The book-based weekly templates go up to 9 hours. The marathon build follows a separate schedule.',
       submit: 'Generate plan',
       updatePlan: 'Update plan',
       cancel: 'Cancel',
@@ -603,6 +606,8 @@ export default function TrainingForm({
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
+      hoursLimit:
+        'I modelli settimanali basati sul libro arrivano a 9 ore. La preparazione per la maratona segue un programma distinto.',
       submit: 'Genera il piano',
       updatePlan: 'Aggiorna piano',
       cancel: 'Annulla',
@@ -630,6 +635,8 @@ export default function TrainingForm({
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
+      hoursLimit:
+        'Os modelos semanais baseados no livro vão até 9 horas. A preparação para maratona segue um plano separado.',
       submit: 'Gerar plano',
       updatePlan: 'Atualizar plano',
       cancel: 'Cancelar',
@@ -657,6 +664,8 @@ export default function TrainingForm({
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
+      hoursLimit:
+        'Los planes semanales basados en el libro llegan hasta 9 horas. La preparación para maratón sigue un programa distinto.',
       submit: 'Generar plan',
       updatePlan: 'Actualizar plan',
       cancel: 'Cancelar',
@@ -684,6 +693,8 @@ export default function TrainingForm({
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
+      hoursLimit:
+        '책에 기반한 주간 플랜은 최대 9시간입니다. 마라톤 준비는 별도의 일정을 따릅니다.',
       submit: '플랜 생성',
       updatePlan: '플랜 업데이트',
       cancel: '취소',
@@ -711,6 +722,8 @@ export default function TrainingForm({
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
+      hoursLimit:
+        'Die Wochenpläne aus dem Buch reichen bis 9 Stunden. Der Marathonaufbau folgt einem eigenen Plan.',
       submit: 'Plan generieren',
       updatePlan: 'Plan aktualisieren',
       cancel: 'Abbrechen',
@@ -738,6 +751,8 @@ export default function TrainingForm({
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
+      hoursLimit:
+        "Les plans hebdomadaires tirés du livre vont jusqu'à 9 heures. La préparation marathon suit un programme distinct.",
       submit: 'Générer le plan',
       updatePlan: 'Mettre à jour',
       cancel: 'Annuler',
@@ -1096,7 +1111,9 @@ export default function TrainingForm({
               <input
                 ref={hoursRef}
                 aria-invalid={hoursError ? 'true' : undefined}
-                aria-describedby={hoursError ? hoursErrorId : undefined}
+                aria-describedby={
+                  hoursError ? `${hoursLimitId} ${hoursErrorId}` : hoursLimitId
+                }
                 id={hoursId}
                 type="number"
                 className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
@@ -1112,23 +1129,29 @@ export default function TrainingForm({
               />
               <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
             </div>
-            {hoursError ? (
-              <p className="form-error" id={hoursErrorId} role="alert">
-                {hoursError}
+            <div>
+              <p className="form-hint tf-hours-hint" id={hoursLimitId}>
+                {T.hoursLimit}
               </p>
-            ) : (
-              <p className="form-hint tf-hours-hint">
-                {T.hoursHint}{' '}
-                <strong>
-                  {formatWeeklyPlanLabel(
-                    compact && initialValues?.runDays
-                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
-                      : matchedPlan.label,
-                    locale,
-                  )}
-                </strong>
-              </p>
-            )}
+              {hoursError ? (
+                <p className="form-error" id={hoursErrorId} role="alert">
+                  {hoursError}
+                </p>
+              ) : (
+                <p className="form-hint tf-hours-hint">
+                  {T.hoursHint}{' '}
+                  <strong>
+                    {formatWeeklyPlanLabel(
+                      compact && initialValues?.runDays
+                        ? buildAdaptedWeeklyPlan(weeklyHours, initialValues)
+                            .label
+                        : matchedPlan.label,
+                      locale,
+                    )}
+                  </strong>
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Marathon date */}

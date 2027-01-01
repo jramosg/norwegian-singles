@@ -194,3 +194,29 @@ describe('convertThresholdInputsOnUnitChange', () => {
     });
   });
 });
+
+it.each([true, false])(
+  'explains the weekly limit and associates it with the hours field in compact=%s mode',
+  (compact) => {
+    const html = renderToStaticMarkup(
+      createElement(TrainingForm, {
+        locale: 'en',
+        compact,
+        initialValues: {
+          raceDistance: '5K',
+          raceTime: '20:00',
+          weeklyHours: 9,
+          unit: 'km',
+        },
+        onSubmitPlan: compact ? vi.fn() : undefined,
+      }),
+    );
+    const description = html.match(
+      /aria-describedby="([^"]+)"[^>]*id="[^"]+"[^>]*type="number"/,
+    );
+    expect(description).not.toBeNull();
+    expect(html).toContain(`id="${description![1]}"`);
+    expect(html).toContain('weekly templates go up to 9 hours');
+    expect(html).toContain('marathon build follows a separate schedule');
+  },
+);
