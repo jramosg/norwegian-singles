@@ -14,6 +14,7 @@ import {
   type ScheduleOptions,
   type WeeklyPlan,
 } from '../../../lib/training-plans';
+import { formatEstimatedDistance } from '../../../lib/weekly-volume';
 import {
   formatDistanceForUnit,
   getSessionStepBreakdown,
@@ -25,6 +26,7 @@ import type {
   PaceRange,
   TrainingPaces,
   WeekStart,
+  WorkoutSettings,
 } from '../../../types';
 
 const FULL_DAY_KEYS: Record<string, TranslationKey> = {
@@ -38,6 +40,7 @@ const FULL_DAY_KEYS: Record<string, TranslationKey> = {
 };
 
 export interface TaperTableProps {
+  settings?: WorkoutSettings;
   plan: TaperPlan;
   weekly: WeeklyPlan;
   scheduleOptions: ScheduleOptions;
@@ -52,6 +55,7 @@ export interface TaperTableProps {
 }
 
 export default function TaperTable({
+  settings,
   plan,
   weekly,
   scheduleOptions,
@@ -118,6 +122,7 @@ export default function TaperTable({
         unit,
         locale,
         displayMode,
+        settings,
       );
     }
     if (d.resolvedKind === 'subt_modified') {
@@ -127,6 +132,7 @@ export default function TaperTable({
         unit,
         locale,
         displayMode,
+        settings,
       );
     }
     return null;
@@ -147,9 +153,20 @@ export default function TaperTable({
                   <div>{descFor(d)}</div>
                   {breakdown && (
                     <div className="pv-taper-steps">
-                      {t('plan.stepWarmup')} {breakdown.warmupMin} min ·{' '}
-                      {t('plan.stepCooldown')} {breakdown.cooldownMin} min ·{' '}
+                      {t('plan.stepWarmup')} {breakdown.warmupLabel} ·{' '}
+                      {t('plan.stepCooldown')} {breakdown.cooldownLabel} ·{' '}
                       {breakdown.easyPace}
+                      {settings && (
+                        <>
+                          {' '}
+                          · {breakdown.totalDurationMin} min ·{' '}
+                          {formatEstimatedDistance(
+                            breakdown.distanceKm,
+                            unit,
+                            locale,
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
                 </td>

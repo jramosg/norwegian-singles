@@ -3,6 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
+import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import './PlanViewer.css';
@@ -21,6 +22,7 @@ import type {
   RunDays,
   LongRunDay,
   SubTMode,
+  WorkoutSettings,
   WeekStart,
   DisplayMode,
   PaceRange,
@@ -552,7 +554,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (fromUrl) {
       try {
         saved = createPlan(fromUrl);
-        if (!isTrueLabsPreview()) savePlan(saved);
+        // Opening a shared link must not replace the runner's saved plan.
+        if (!isTrueLabsPreview() && !loadPlanWithStatus().plan) savePlan(saved);
         urlSucceeded = true;
         droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
       } catch {
@@ -692,6 +695,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ...edited,
       input: {
         ...edited.input,
+        workoutSettings: plan.input.workoutSettings,
         runDays,
         longRunDay,
         weekStart,
@@ -926,6 +930,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   }
 
   const { paces, input } = plan;
+  const settings = input.workoutSettings;
   const ranges = getTrainingPaceRanges(paces);
   const roadUnitLabel = paceUnitLabel(unit);
   const treadmillUnitLabel =
@@ -962,7 +967,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     paces,
     activeSubTMode,
   );
-  const weeklySummary = computeWeeklyVolume(weekly, paces);
+  const weeklySummary = computeWeeklyVolume(weekly, paces, settings);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number((100 - subTPct).toFixed(1));
   const subTPctDisplay = new Intl.NumberFormat(locale, {
@@ -1116,7 +1121,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
-  const sessionDesc = (session: DaySession): string => {
+  const sessionDesc = (session: DaySession, minutes?: number): string => {
     if (session.kind === 'rest') return '';
     if (session.kind === 'easy') return `${session.durationMin} min`;
     if (session.kind === 'double') return '';
@@ -1137,7 +1142,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     const recLabel = text.recovery;
     const duration = t('plan.totalMinutes').replace(
       '{minutes}',
-      String(s.totalDurationMin),
+      String(minutes ?? s.totalDurationMin),
     );
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
@@ -1411,6 +1416,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         ))}
       </div>
 
+      <WorkoutControls
+        locale={locale}
+        unit={unit}
+        settings={settings}
+        onChange={(workoutSettings) =>
+          syncPlanInput({ ...input, workoutSettings })
+        }
+      />
       <CalendarExport
         key={tab + (input.marathonDate ?? '')}
         locale={locale}
@@ -1662,6 +1675,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   unit,
                   locale,
                   displayMode,
+                  settings,
                 )
               : null;
           const isSelected = swapSourceDay === weekdayIdx;
@@ -1675,7 +1689,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           const desc =
             session.kind === 'rest'
               ? t('schedule.restSubtitle')
-              : sessionDesc(session);
+              : sessionDesc(session, stepBreakdown?.totalDurationMin);
 
           return (
             <div
@@ -1768,7 +1782,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   : session.kind !== 'rest' && (
                       <SessionDistance
                         distanceKm={
-                          computeSessionVolume(session, paces).distanceKm
+                          computeSessionVolume(session, paces, settings)
+                            .distanceKm
                         }
                         unit={unit}
                         locale={locale}
@@ -1789,7 +1804,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       className="pv-step-chip pv-step-chip--easy"
                       role="listitem"
                     >
-                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+                      {t('plan.stepWarmup')} {stepBreakdown.warmupLabel} ·{' '}
                       {stepBreakdown.easyPace}
                     </span>
                     <span className="pv-step-arrow" aria-hidden="true">
@@ -1812,7 +1827,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       className="pv-step-chip pv-step-chip--easy"
                       role="listitem"
                     >
-                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+                      {t('plan.stepCooldown')} {stepBreakdown.cooldownLabel} ·{' '}
                       {stepBreakdown.easyPace}
                     </span>
                   </div>
@@ -1956,6 +1971,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.10k')}
           t={t}
@@ -1969,6 +1985,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.recovery10k')}
           t={t}
@@ -1982,6 +1999,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.half')}
           t={t}
@@ -1995,6 +2013,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
           t={t}
@@ -2018,6 +2037,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
             />
           )}

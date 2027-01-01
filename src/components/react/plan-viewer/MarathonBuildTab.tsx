@@ -13,8 +13,6 @@ import {
   formatBuildDistance,
   getBuildStartDate,
   getCurrentBuildWeek,
-  getMarathonSpecificDurationMin,
-  getSubTDurationMin,
   getTargetPeakLongRunMin,
   getWeekDurationMin,
   getWeekStartDate,
@@ -39,6 +37,7 @@ import type {
   RunDays,
   TrainingPaces,
   WeekStart,
+  WorkoutSettings,
 } from '../../../types';
 
 function mbSessionColor(day: MarathonBuildDay): string {
@@ -77,6 +76,7 @@ function mbSessionDetail(
   unitLabel: string,
   displayMode: DisplayMode,
   locale: Locale,
+  settings?: WorkoutSettings,
 ): React.ReactNode {
   const t = useTranslations(locale);
   const ranges = getTrainingPaceRanges(paces);
@@ -119,6 +119,7 @@ function mbSessionDetail(
       unit,
       locale,
       displayMode,
+      settings,
     );
     return (
       <>
@@ -134,12 +135,12 @@ function mbSessionDetail(
         <div className="mb-day-meta">
           {t('plan.totalMinutes').replace(
             '{minutes}',
-            String(getSubTDurationMin(day, paces[day.paceColumn])),
+            String(breakdown.totalDurationMin),
           )}
         </div>
         <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
           {breakdown.easyPace}
         </div>
       </>
@@ -148,20 +149,18 @@ function mbSessionDetail(
 
   if (day.kind === 'marathon_specific') {
     const pace = fmtTarget(ranges.marathonPace);
-    const totalDurationMin = getMarathonSpecificDurationMin(
-      day,
-      paces.marathonPace,
-    );
+
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
-    const paceNote = formatMarathonPaceNote(day, unit, locale);
+    const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
     const breakdown = getSessionStepBreakdown(
       { kind: 'marathon_specific', day },
       paces,
       unit,
       locale,
       displayMode,
+      settings,
     );
     return (
       <>
@@ -174,12 +173,12 @@ function mbSessionDetail(
           {day.warmupCooldownMin !== undefined ? '~' : ''}
           {t('plan.totalMinutes').replace(
             '{minutes}',
-            String(totalDurationMin),
+            String(breakdown.totalDurationMin),
           )}
         </div>
         <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
           {breakdown.easyPace}
         </div>
       </>
@@ -190,6 +189,7 @@ function mbSessionDetail(
 }
 
 export interface MarathonBuildTabProps {
+  settings?: WorkoutSettings;
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
@@ -205,6 +205,7 @@ export interface MarathonBuildTabProps {
 }
 
 export default function MarathonBuildTab({
+  settings,
   marathonDate,
   availableWeeks,
   weeklyHours,
@@ -413,7 +414,7 @@ export default function MarathonBuildTab({
           const weekEnd = new Date(weekStartDate);
           weekEnd.setDate(weekEnd.getDate() + 6);
           const weekHours =
-            getWeekDurationMin(week, paces.marathonPace, paces) / 60;
+            getWeekDurationMin(week, paces.marathonPace, paces, settings) / 60;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -505,12 +506,14 @@ export default function MarathonBuildTab({
                           unitLabel,
                           displayMode,
                           locale,
+                          settings,
                         )}
                         {day.kind !== 'rest' && (
                           <SessionDistance
                             distanceKm={estimateMarathonSessionDistanceKm(
                               day,
                               paces,
+                              settings,
                             )}
                             unit={unit}
                             locale={locale}
