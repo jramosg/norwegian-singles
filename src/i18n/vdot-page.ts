@@ -51,6 +51,16 @@ export interface VdotCopy {
     custom: string;
   };
   pacesTitle: string;
+  nsm: {
+    title: string;
+    intro: string;
+    duration: string;
+    reps: Record<'rep3min' | 'rep6min' | 'rep10min', string>;
+    road: string;
+    treadmill: string;
+    chartView: string;
+    chartDaniels: string;
+  };
   pacesIntro: string;
   pacesViewLabel: string;
   pacesTab: string;
@@ -146,7 +156,17 @@ const en: VdotCopy = {
     '42K': 'Marathon',
     custom: 'Custom distance…',
   },
-  pacesTitle: 'Training paces',
+  pacesTitle: 'Daniels training paces',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: 'Sub-threshold ranges by repetition length.',
+    duration: 'Rep',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Road pace',
+    treadmill: 'Treadmill',
+    chartView: 'Chart view',
+    chartDaniels: 'Races & Daniels',
+  },
   pacesIntro: 'The five Daniels zones for your current fitness.',
   pacesViewLabel: 'Training pace view',
   pacesTab: 'Paces',
@@ -293,7 +313,17 @@ const es: VdotCopy = {
     '42K': 'Maratón',
     custom: 'Distancia personalizada…',
   },
-  pacesTitle: 'Ritmos de entrenamiento',
+  pacesTitle: 'Ritmos de Daniels',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: 'Rangos de ritmo subumbral por duración de la repetición.',
+    duration: 'Rep.',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Ritmo',
+    treadmill: 'Cinta',
+    chartView: 'Vista de la tabla',
+    chartDaniels: 'Carreras y Daniels',
+  },
   pacesIntro: 'Las cinco zonas de Daniels para tu forma actual.',
   pacesViewLabel: 'Vista de ritmos de entrenamiento',
   pacesTab: 'Ritmos',
@@ -449,7 +479,17 @@ const ko: VdotCopy = {
     '42K': '마라톤',
     custom: '직접 입력…',
   },
-  pacesTitle: '훈련 페이스',
+  pacesTitle: '다니엘스 훈련 페이스',
+  nsm: {
+    title: '노르웨이 싱글',
+    intro: '반복 시간별 역치 이하 페이스 범위예요.',
+    duration: '반복',
+    reps: { rep3min: '3분', rep6min: '6분', rep10min: '10분' },
+    road: '페이스',
+    treadmill: '트레드밀',
+    chartView: '표 보기',
+    chartDaniels: '대회 및 다니엘스',
+  },
   pacesIntro: '현재 체력에 맞는 다니엘스의 다섯 가지 훈련 구간이에요.',
   pacesViewLabel: '훈련 페이스 보기',
   pacesTab: '페이스',
@@ -601,7 +641,17 @@ const de: VdotCopy = {
     '42K': 'Marathon',
     custom: 'Eigene Distanz…',
   },
-  pacesTitle: 'Trainingstempos',
+  pacesTitle: 'Daniels-Trainingstempos',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: 'Tempobereiche unterhalb der Schwelle nach Intervalllänge.',
+    duration: 'Intervall',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Tempo',
+    treadmill: 'Laufband',
+    chartView: 'Tabellenansicht',
+    chartDaniels: 'Wettkampf & Daniels',
+  },
   pacesIntro: 'Die fünf Daniels-Zonen für deine aktuelle Form.',
   pacesViewLabel: 'Ansicht Trainingstempos',
   pacesTab: 'Tempos',
@@ -757,7 +807,17 @@ const fr: VdotCopy = {
     '42K': 'Marathon',
     custom: 'Distance personnalisée…',
   },
-  pacesTitle: "Allures d'entraînement",
+  pacesTitle: 'Allures de Daniels',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: "Plages d'allure sous le seuil selon la durée de la répétition.",
+    duration: 'Rép.',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Allure',
+    treadmill: 'Tapis',
+    chartView: 'Vue du tableau',
+    chartDaniels: 'Courses et Daniels',
+  },
   pacesIntro: 'Les cinq zones de Daniels pour ta forme actuelle.',
   pacesViewLabel: "Vue des allures d'entraînement",
   pacesTab: 'Allures',
@@ -913,7 +973,17 @@ const it: VdotCopy = {
     '42K': 'Maratona',
     custom: 'Distanza personalizzata…',
   },
-  pacesTitle: 'Passi di allenamento',
+  pacesTitle: 'Ritmi di Daniels',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: 'Intervalli di ritmo sotto soglia per durata della ripetuta.',
+    duration: 'Rip.',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Ritmo',
+    treadmill: 'Tapis roulant',
+    chartView: 'Vista della tabella',
+    chartDaniels: 'Gare e Daniels',
+  },
   pacesIntro: 'Le cinque zone di Daniels per la tua forma attuale.',
   pacesViewLabel: 'Vista passi di allenamento',
   pacesTab: 'Passi',
@@ -1070,7 +1140,17 @@ const ptBR: VdotCopy = {
     '42K': 'Maratona',
     custom: 'Distância personalizada…',
   },
-  pacesTitle: 'Paces de treino',
+  pacesTitle: 'Paces de Daniels',
+  nsm: {
+    title: 'Norwegian Singles',
+    intro: 'Faixas de pace abaixo do limiar por duração da repetição.',
+    duration: 'Rep.',
+    reps: { rep3min: '3 min', rep6min: '6 min', rep10min: '10 min' },
+    road: 'Pace',
+    treadmill: 'Esteira',
+    chartView: 'Visualização da tabela',
+    chartDaniels: 'Provas e Daniels',
+  },
   pacesIntro: 'As cinco zonas de Daniels para o seu condicionamento atual.',
   pacesViewLabel: 'Visualização dos paces de treino',
   pacesTab: 'Paces',

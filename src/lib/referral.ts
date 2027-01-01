@@ -3,7 +3,7 @@
  * Never encodes user IDs or personal data in query parameters.
  */
 
-import type { SavedPlan, UserInput } from '../types';
+import type { EasyStep, SavedPlan, UserInput } from '../types';
 import { decodePlanInput, encodePlanInput } from './plan-url';
 
 export const REFERRAL_SOURCES = [
@@ -36,6 +36,8 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'warmup',
+  'cooldown',
 ];
 
 export function parseReferralSource(
@@ -103,6 +105,14 @@ function sameDayOrder(a?: number[], b?: number[]): boolean {
   return a.every((val, idx) => val === b[idx]);
 }
 
+function sameEasyStep(a?: EasyStep, b?: EasyStep): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  if ('minutes' in a && 'minutes' in b) return a.minutes === b.minutes;
+  if ('meters' in a && 'meters' in b) return a.meters === b.meters;
+  return false;
+}
+
 export function arePlansEquivalent(a: SavedPlan, b: SavedPlan): boolean {
   if (encodePlanInput(a.input) === encodePlanInput(b.input)) return true;
 
@@ -116,7 +126,15 @@ export function arePlansEquivalent(a: SavedPlan, b: SavedPlan): boolean {
     (a.input.longRunDay ?? 'sunday') === (b.input.longRunDay ?? 'sunday') &&
     (a.input.weekStart ?? 'monday') === (b.input.weekStart ?? 'monday') &&
     (a.input.subTMode ?? 'time') === (b.input.subTMode ?? 'time') &&
-    sameDayOrder(a.input.dayOrder, b.input.dayOrder)
+    sameDayOrder(a.input.dayOrder, b.input.dayOrder) &&
+    sameEasyStep(
+      a.input.workoutSettings?.warmup,
+      b.input.workoutSettings?.warmup,
+    ) &&
+    sameEasyStep(
+      a.input.workoutSettings?.cooldown,
+      b.input.workoutSettings?.cooldown,
+    )
   );
 }
 
