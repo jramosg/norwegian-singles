@@ -6,6 +6,7 @@ import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
+import { getTimedMarathonWorkOptions } from '../../lib/marathon-build';
 import { trackEvent } from '../../lib/analytics';
 import {
   triggerSupportPrompt,
@@ -262,7 +263,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements, input.datedOverrides]);
+  }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -286,6 +287,7 @@ function Options({
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
+            timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })
         : scope === 'taper_10k' || scope === 'taper_half'
