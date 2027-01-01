@@ -1,3 +1,4 @@
+import { workoutVolume, type Workout } from './custom-workouts';
 /**
  * Deterministic weekly volume and Sub-T quality share calculator.
  *
@@ -5,14 +6,20 @@
  * and estimated weekly distance from a WeeklyPlan and TrainingPaces.
  */
 
-import type { TrainingPaces, Unit } from '../types';
+import type { TrainingPaces, Unit, WorkoutSettings } from '../types';
 import {
   getSessionMinutes,
-  getSubTVolumeRatio,
   getSubTWorkMinutes,
+  type DaySession,
   type WeeklyPlan,
 } from './training-plans';
 import { KM_PER_MILE } from './paces';
+import {
+  marathonTiming,
+  getRaceWarmupCooldownMin,
+  type MarathonBuildDay,
+} from './marathon-build';
+import { workoutTiming } from './workout-settings';
 
 export interface WeeklyVolumeSummary {
   /** Total weekly running duration in minutes */
@@ -31,6 +38,82 @@ export interface WeeklyVolumeSummary {
   distanceMi: number;
 }
 
+function distanceAtPace(minutes: number, secondsPerKm: number): number {
+  return secondsPerKm > 0 ? (minutes * 60) / secondsPerKm : 0;
+}
+
+export function computeSessionVolume(
+  session: DaySession,
+  paces: TrainingPaces,
+  settings?: WorkoutSettings,
+) {
+  const totalMinutes = getSessionMinutes(session);
+  let subTMinutes = 0;
+  let workKm = 0;
+  if (session.kind === 'subT') {
+    const repPace = paces[session.paceColumn];
+    if (session.repDistanceM !== undefined && session.repDistanceM > 0) {
+      workKm = (session.reps * session.repDistanceM) / 1000;
+      if (repPace > 0) subTMinutes = getSubTWorkMinutes(session, paces);
+    } else {
+      subTMinutes = getSubTWorkMinutes(session);
+      workKm = distanceAtPace(subTMinutes, repPace);
+    }
+  }
+  if (settings && session.kind === 'subT') {
+    const recovery = (session.reps - 1) * session.recoverySeconds;
+    const timing = workoutTiming(
+      totalMinutes,
+      subTMinutes * 60,
+      recovery,
+      paces.easy,
+      settings,
+    );
+    return {
+      totalMinutes: timing.totalDurationMin,
+      subTMinutes,
+      distanceKm:
+        workKm +
+        (timing.warmupSec + timing.cooldownSec + recovery) / paces.easy,
+    };
+  }
+  // The portion outside the work reps includes warm-up, recovery and cool-down.
+  const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
+  return {
+    totalMinutes,
+    subTMinutes,
+    distanceKm: workKm + distanceAtPace(easyMinutes, paces.easy),
+  };
+}
+
+export function estimateMarathonSessionDistanceKm(
+  day: MarathonBuildDay,
+  paces: TrainingPaces,
+  settings?: WorkoutSettings,
+): number {
+  if (day.kind === 'rest') return 0;
+  if (day.kind === 'easy') return distanceAtPace(day.durationMin, paces.easy);
+  if (day.kind === 'race') {
+    return (
+      day.distanceM / 1000 +
+      distanceAtPace(getRaceWarmupCooldownMin(day), paces.easy)
+    );
+  }
+
+  const workKm = (day.reps * day.distanceM) / 1000;
+  const repPace =
+    day.kind === 'subT' ? paces[day.paceColumn] : paces.marathonPace;
+  const recoverySec = Math.max(0, day.reps - 1) * day.recoverySeconds;
+  const { warmupSec, cooldownSec } = marathonTiming(
+    day,
+    repPace,
+    paces.easy,
+    settings,
+  );
+  const easyMinutes = (warmupSec + recoverySec + cooldownSec) / 60;
+  return workKm + distanceAtPace(easyMinutes, paces.easy);
+}
+
 /**
  * Compute weekly duration, Sub-T share, and estimated distance from a weekly plan
  * and the runner's target training paces.
@@ -38,40 +121,34 @@ export interface WeeklyVolumeSummary {
 export function computeWeeklyVolume(
   plan: WeeklyPlan,
   paces: TrainingPaces,
+  settings?: WorkoutSettings,
+  replacements: (Workout | undefined)[] = [],
 ): WeeklyVolumeSummary {
   let totalMinutes = 0;
   let subTMinutes = 0;
   let distanceKm = 0;
+  let customMinutes = 0;
 
-  for (const session of plan.days) {
-    totalMinutes += getSessionMinutes(session);
-
-    if (session.kind === 'subT') {
-      const repPace = paces[session.paceColumn];
-      if (session.repDistanceM !== undefined && session.repDistanceM > 0) {
-        const subTDistanceKm = (session.reps * session.repDistanceM) / 1000;
-        distanceKm += subTDistanceKm;
-        if (repPace > 0) {
-          subTMinutes += (subTDistanceKm * repPace) / 60;
-        }
-      } else {
-        const workMinutes = getSubTWorkMinutes(session);
-        subTMinutes += workMinutes;
-        if (workMinutes > 0 && repPace > 0) {
-          distanceKm += (workMinutes * 60) / repPace;
-        }
-      }
-    }
+  for (const [i, session] of plan.days.entries()) {
+    const w = replacements[i];
+    const volume =
+      w && session.kind === 'subT'
+        ? workoutVolume(w, paces)
+        : computeSessionVolume(session, paces, settings);
+    if ('workMinutes' in volume) customMinutes += Number(volume.workMinutes);
+    totalMinutes += volume.totalMinutes;
+    subTMinutes += volume.subTMinutes;
+    distanceKm += volume.distanceKm;
   }
 
-  const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
-  if (paces.easy > 0) {
-    distanceKm += (easyMinutes * 60) / paces.easy;
-  }
+  const easyMinutes = Math.max(0, totalMinutes - subTMinutes - customMinutes);
 
   const distanceMi = distanceKm / KM_PER_MILE;
-  const subTPercent = getSubTVolumeRatio(plan.days, paces) * 100;
-  const easyPercent = totalMinutes > 0 ? 100 - subTPercent : 0;
+  const subTPercent = totalMinutes ? (subTMinutes / totalMinutes) * 100 : 0;
+  const easyPercent =
+    totalMinutes > 0
+      ? 100 - subTPercent - (customMinutes / totalMinutes) * 100
+      : 0;
 
   return {
     totalMinutes,
@@ -108,15 +185,15 @@ export function formatVolumePercent(
 }
 
 /**
- * Format estimated weekly distance with a "~" prefix in the chosen unit
+ * Format an estimated distance with a "~" prefix in the chosen unit
  * using locale-specific decimal separators (e.g. "~67.7 km" or "~67,7 km").
  */
 export function formatEstimatedDistance(
-  summary: Pick<WeeklyVolumeSummary, 'distanceKm' | 'distanceMi'>,
+  distanceKm: number,
   unit: Unit,
   locale: string = 'en',
 ): string {
-  const value = unit === 'mile' ? summary.distanceMi : summary.distanceKm;
+  const value = unit === 'mile' ? distanceKm / KM_PER_MILE : distanceKm;
   const suffix = unit === 'mile' ? 'mi' : 'km';
   const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,

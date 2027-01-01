@@ -42,6 +42,7 @@ export const FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT = 6;
 
 // FIT workout_step target_type enum
 export const FIT_TARGET_SPEED = 0;
+export const FIT_TARGET_HEART_RATE = 1;
 export const FIT_TARGET_OPEN = 2;
 export const FIT_ENUM_INVALID = 0xff;
 
@@ -213,8 +214,14 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
       ? paceToSpeedRangeMmPerSec(workout.easyPaceSecPerKm, 10)
       : { low: 0, high: 0 };
     pushStep({
-      durationType: FIT_DURATION_TIME,
-      durationValue: Math.round(workout.warmupSec * 1000),
+      durationType: workout.warmupDistanceM
+        ? FIT_DURATION_DISTANCE
+        : FIT_DURATION_TIME,
+      durationValue: Math.round(
+        workout.warmupDistanceM
+          ? workout.warmupDistanceM * 100
+          : workout.warmupSec * 1000,
+      ),
       targetType: hasEasyPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
       targetValue: 0,
       customTargetLow: easyRange.low,
@@ -223,63 +230,94 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
     });
   }
 
-  // 2. Active work step
-  let workDurationType = FIT_DURATION_OPEN;
-  let workDurationValue = 0;
-  if (workout.repDurationSec !== undefined && workout.repDurationSec > 0) {
-    workDurationType = FIT_DURATION_TIME;
-    workDurationValue = Math.round(workout.repDurationSec * 1000);
-  } else if (workout.repDistanceM !== undefined && workout.repDistanceM > 0) {
-    workDurationType = FIT_DURATION_DISTANCE;
-    workDurationValue = Math.round(workout.repDistanceM * 100);
-  }
-
-  const hasWorkPace = workout.repPaceSecPerKm > 0;
-  const isEasyOnly =
-    workout.reps <= 1 &&
-    workout.warmupSec === 0 &&
-    workout.cooldownSec === 0 &&
-    workout.steps.length === 1 &&
-    workout.steps[0].kind === 'easy';
-  const workRange = hasWorkPace
-    ? paceToSpeedRangeMmPerSec(workout.repPaceSecPerKm, isEasyOnly ? 10 : 5)
-    : { low: 0, high: 0 };
-
-  const workStepIndex = pushStep({
-    durationType: workDurationType,
-    durationValue: workDurationValue,
-    targetType: hasWorkPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
-    targetValue: 0,
-    customTargetLow: workRange.low,
-    customTargetHigh: workRange.high,
-    intensity: FIT_INTENSITY_ACTIVE,
-  });
-
-  // 3. Recovery + Repeat step (for multi-rep interval workouts)
-  if (workout.reps > 1) {
-    if (workout.recoverySec > 0) {
-      pushStep({
-        durationType: FIT_DURATION_TIME,
-        durationValue: Math.round(workout.recoverySec * 1000),
-        targetType: FIT_TARGET_OPEN,
-        targetValue: 0,
-        customTargetLow: 0,
-        customTargetHigh: 0,
-        intensity: FIT_INTENSITY_REST,
-      });
+  if (workout.groups) {
+    for (const group of workout.groups) {
+      const start = steps.length;
+      for (const s of group.steps) {
+        const range = paceToSpeedRangeMmPerSec(s.pace, 5);
+        pushStep({
+          durationType:
+            s.meters === undefined ? FIT_DURATION_TIME : FIT_DURATION_DISTANCE,
+          durationValue: Math.round(
+            s.meters === undefined ? s.seconds * 1000 : s.meters * 100,
+          ),
+          targetType: s.hrZone ? FIT_TARGET_HEART_RATE : FIT_TARGET_SPEED,
+          targetValue: s.hrZone ?? 0,
+          customTargetLow: s.hrZone ? 0 : range.low,
+          customTargetHigh: s.hrZone ? 0 : range.high,
+          intensity:
+            s.kind === 'work' ? FIT_INTENSITY_ACTIVE : FIT_INTENSITY_REST,
+        });
+      }
+      if (group.reps > 1)
+        pushStep({
+          durationType: FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT,
+          durationValue: start,
+          targetType: FIT_ENUM_INVALID,
+          targetValue: group.reps,
+          customTargetLow: 0,
+          customTargetHigh: 0,
+          intensity: FIT_ENUM_INVALID,
+        });
+    }
+  } else {
+    // 2. Active work step
+    let workDurationType = FIT_DURATION_OPEN;
+    let workDurationValue = 0;
+    if (workout.repDurationSec !== undefined && workout.repDurationSec > 0) {
+      workDurationType = FIT_DURATION_TIME;
+      workDurationValue = Math.round(workout.repDurationSec * 1000);
+    } else if (workout.repDistanceM !== undefined && workout.repDistanceM > 0) {
+      workDurationType = FIT_DURATION_DISTANCE;
+      workDurationValue = Math.round(workout.repDistanceM * 100);
     }
 
-    pushStep({
-      durationType: FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT,
-      durationValue: workStepIndex,
-      targetType: FIT_ENUM_INVALID,
-      targetValue: Math.round(workout.reps),
-      customTargetLow: 0,
-      customTargetHigh: 0,
-      intensity: FIT_ENUM_INVALID,
-    });
-  }
+    const hasWorkPace = workout.repPaceSecPerKm > 0;
+    const isEasyOnly =
+      workout.reps <= 1 &&
+      workout.warmupSec === 0 &&
+      workout.cooldownSec === 0 &&
+      workout.steps.length === 1 &&
+      workout.steps[0].kind === 'easy';
+    const workRange = hasWorkPace
+      ? paceToSpeedRangeMmPerSec(workout.repPaceSecPerKm, isEasyOnly ? 10 : 5)
+      : { low: 0, high: 0 };
 
+    const workStepIndex = pushStep({
+      durationType: workDurationType,
+      durationValue: workDurationValue,
+      targetType: hasWorkPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
+      targetValue: 0,
+      customTargetLow: workRange.low,
+      customTargetHigh: workRange.high,
+      intensity: FIT_INTENSITY_ACTIVE,
+    });
+
+    // 3. Recovery + Repeat step (for multi-rep interval workouts)
+    if (workout.reps > 1) {
+      if (workout.recoverySec > 0) {
+        pushStep({
+          durationType: FIT_DURATION_TIME,
+          durationValue: Math.round(workout.recoverySec * 1000),
+          targetType: FIT_TARGET_OPEN,
+          targetValue: 0,
+          customTargetLow: 0,
+          customTargetHigh: 0,
+          intensity: FIT_INTENSITY_REST,
+        });
+      }
+
+      pushStep({
+        durationType: FIT_DURATION_REPEAT_UNTIL_STEPS_CMPLT,
+        durationValue: workStepIndex,
+        targetType: FIT_ENUM_INVALID,
+        targetValue: Math.round(workout.reps),
+        customTargetLow: 0,
+        customTargetHigh: 0,
+        intensity: FIT_ENUM_INVALID,
+      });
+    }
+  }
   // 4. Cooldown
   if (workout.cooldownSec > 0) {
     const hasEasyPace = workout.easyPaceSecPerKm > 0;
@@ -287,8 +325,14 @@ function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
       ? paceToSpeedRangeMmPerSec(workout.easyPaceSecPerKm, 10)
       : { low: 0, high: 0 };
     pushStep({
-      durationType: FIT_DURATION_TIME,
-      durationValue: Math.round(workout.cooldownSec * 1000),
+      durationType: workout.cooldownDistanceM
+        ? FIT_DURATION_DISTANCE
+        : FIT_DURATION_TIME,
+      durationValue: Math.round(
+        workout.cooldownDistanceM
+          ? workout.cooldownDistanceM * 100
+          : workout.cooldownSec * 1000,
+      ),
       targetType: hasEasyPace ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
       targetValue: 0,
       customTargetLow: easyRange.low,
