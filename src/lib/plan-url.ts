@@ -92,6 +92,11 @@ export function encodePlanInput(
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
   }
+  if (input.personalEasy) {
+    params.set('ef', String(input.personalEasy.minSecPerKm));
+    params.set('es', String(input.personalEasy.maxSecPerKm));
+  }
+  if (input.subTSlowPercent === 5) params.set('sp', '5');
   const hasValidMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
@@ -176,7 +181,20 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'time'
         : undefined;
 
+  const easyFast = Number(params.get('ef'));
+  const easySlow = Number(params.get('es'));
+  const personalEasy =
+    easyFast >= 120 &&
+    easySlow <= 1200 &&
+    easyFast <= easySlow &&
+    Number.isFinite(easyFast) &&
+    Number.isFinite(easySlow)
+      ? { minSecPerKm: easyFast, maxSecPerKm: easySlow }
+      : undefined;
+
   return {
+    ...(personalEasy ? { personalEasy } : {}),
+    ...(params.get('sp') === '5' ? { subTSlowPercent: 5 as const } : {}),
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     ...(thresholdPace
       ? {

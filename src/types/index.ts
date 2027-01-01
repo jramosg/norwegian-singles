@@ -77,6 +77,10 @@ export interface UserInput {
   dayOrder?: number[];
   /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
   subTMode?: SubTMode;
+  /** Personal easy range in seconds per kilometer. */
+  personalEasy?: PaceRange;
+  /** Optional percentage added to Sub-T seconds per kilometer. */
+  subTSlowPercent?: 5;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */

@@ -4,6 +4,7 @@
  */
 
 import CalendarExport from './CalendarExport';
+import PersonalPaces from './PersonalPaces';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
@@ -828,17 +829,28 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
+    const {
+      runDays,
+      longRunDay,
+      weekStart,
+      dayOrder,
+      subTMode,
+      personalEasy,
+      subTSlowPercent,
+    } = plan.input;
+    const updatedInput = {
+      ...edited.input,
+      runDays,
+      longRunDay,
+      weekStart,
+      dayOrder,
+      subTMode,
+      personalEasy,
+      subTSlowPercent,
+    };
     const updatedPlan = {
-      ...edited,
-      input: {
-        ...edited.input,
-        runDays,
-        longRunDay,
-        weekStart,
-        dayOrder,
-        subTMode,
-      },
+      ...createPlan(updatedInput),
+      createdAt: plan.createdAt,
     };
     const hadMarathon = Boolean(
       plan.input.marathonDate && parseIsoDate(plan.input.marathonDate),
@@ -2023,13 +2035,28 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       {/* Tab: Paces */}
       <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <PersonalPaces
+          key={`${unit}-${input.personalEasy?.minSecPerKm}-${input.personalEasy?.maxSecPerKm}-${input.subTSlowPercent}`}
+          locale={locale}
+          unit={unit}
+          range={input.personalEasy}
+          slow={input.subTSlowPercent}
+          onSave={(personalEasy, subTSlowPercent) => {
+            const updated = {
+              ...createPlan({ ...input, personalEasy, subTSlowPercent }),
+              createdAt: plan.createdAt,
+            };
+            setPlan(updated);
+            commitPlanEdit(updated, { tab });
+          }}
+        />
         <PaceCard
           label={t('plan.reps3Title')}
           pace={formatDisplayRange(ranges.rep3min)}
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
-          note={t('plan.reps3Note')}
+          note={input.subTSlowPercent ? '' : t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2037,7 +2064,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
-          note={t('plan.reps6Note')}
+          note={input.subTSlowPercent ? '' : t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2045,7 +2072,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
-          note={t('plan.reps10Note')}
+          note={input.subTSlowPercent ? '' : t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}

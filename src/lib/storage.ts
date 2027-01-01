@@ -40,6 +40,22 @@ function isUnit(value: unknown): value is Unit {
 export function isValidUserInput(value: unknown): value is UserInput {
   if (!isRecord(value)) return false;
 
+  if (value.personalEasy !== undefined) {
+    if (!isRecord(value.personalEasy)) return false;
+    const { minSecPerKm, maxSecPerKm } = value.personalEasy;
+    if (
+      typeof minSecPerKm !== 'number' ||
+      typeof maxSecPerKm !== 'number' ||
+      !Number.isFinite(minSecPerKm) ||
+      !Number.isFinite(maxSecPerKm) ||
+      minSecPerKm < 120 ||
+      maxSecPerKm > 1200 ||
+      minSecPerKm > maxSecPerKm
+    )
+      return false;
+  }
+  if (value.subTSlowPercent !== undefined && value.subTSlowPercent !== 5)
+    return false;
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
   if (!isUnit(value.unit)) return false;
   if (
