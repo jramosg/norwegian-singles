@@ -34,6 +34,19 @@ function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+function isFiniteNumberInRange(
+  value: unknown,
+  min: number,
+  max: number,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max
+  );
+}
+
 function isUnit(value: unknown): value is Unit {
   return value === 'km' || value === 'mile';
 }
@@ -145,6 +158,22 @@ export function isValidUserInput(value: unknown): value is UserInput {
     (typeof value.marathonDate !== 'string' ||
       parseIsoDate(value.marathonDate) === null)
   ) {
+    return false;
+  }
+
+  if (value.temp !== undefined && !isFiniteNumberInRange(value.temp, -20, 55)) {
+    return false;
+  }
+
+  if (value.dew !== undefined && !isFiniteNumberInRange(value.dew, -30, 40)) {
+    return false;
+  }
+
+  if (value.hum !== undefined && !isFiniteNumberInRange(value.hum, 0, 100)) {
+    return false;
+  }
+
+  if (value.alt !== undefined && !isFiniteNumberInRange(value.alt, 0, 6000)) {
     return false;
   }
 

@@ -20,9 +20,11 @@ import {
 
 import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
-import React, { useState, useEffect, useId, useRef } from 'react';
+import React, { useId, useMemo, useRef, useState, useEffect } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
+  ConditionUnitSystem,
+  EnvironmentConditions,
   SavedPlan,
   Locale,
   TrainingPaces,
@@ -40,6 +42,7 @@ import {
   useTranslations,
   type TranslationKey,
 } from '../../i18n/ui';
+import { getConditionsTranslations } from '../../i18n/conditions';
 import {
   formatMarathonPaceNote,
   getMarathonBuildCopy,
@@ -62,6 +65,13 @@ import {
   type PlanTab,
   type PlanViewState,
 } from '../../lib/plan-url';
+import {
+  applyEnvironmentToPaces,
+  calculateEnvironmentSlowdownPct,
+  conditionsFromUserInput,
+  conditionsToUserInputFields,
+  createDefaultConditions,
+} from '../../lib/environment';
 import { applyUnitToPlan } from '../../lib/form-defaults';
 import TrainingForm from './TrainingForm';
 import {
@@ -70,6 +80,7 @@ import {
   type PlanCardData,
   type PlanCardScheduleDay,
 } from '../../lib/share-card';
+import ConditionsDrawer, { ConditionsToggleButton } from './ConditionsDrawer';
 import { trackEvent } from '../../lib/analytics';
 import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
@@ -460,6 +471,10 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'temp',
+  'hum',
+  'dew',
+  'alt',
 ];
 
 const RECOVERY_COPY: Record<
@@ -624,6 +639,8 @@ export default function PlanViewer({ locale, initialPlan }: Props) {
 
 function PlanViewerContent({ locale, initialPlan }: Props) {
   const t = useTranslations(locale);
+  const condCopy = getConditionsTranslations(locale);
+  const drawerId = useId();
   const text = PLAN_VIEWER_TEXT[locale];
   const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
@@ -631,6 +648,16 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     initialPlan?.input.unit ?? 'km',
   );
   const [tab, setTab] = useState<PlanTab>('week');
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const [conditions, setConditions] = useState<EnvironmentConditions>(() =>
+    initialPlan
+      ? conditionsFromUserInput(initialPlan.input)
+      : createDefaultConditions(),
+  );
+  const [conditionUnitSystem, setConditionUnitSystem] =
+    useState<ConditionUnitSystem>(
+      initialPlan?.input.unit === 'mile' ? 'imperial' : 'metric',
+    );
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
@@ -748,6 +775,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       setPlan(saved);
       setUnit(saved.input.unit);
+      setConditions(conditionsFromUserInput(saved.input));
+      setConditionUnitSystem(
+        saved.input.unit === 'mile' ? 'imperial' : 'metric',
+      );
       setTab(initialTabFromUrl);
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
@@ -775,6 +806,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setLoading(false);
   }, []);
 
+  const slowdownPct = useMemo(
+    () => calculateEnvironmentSlowdownPct(conditions),
+    [conditions],
+  );
+
   const selectTab = (nextTab: PlanTab) => {
     setTab(nextTab);
     if (plan) {
@@ -791,6 +827,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     };
     setPlan(updated);
     commitPlanEdit(updated, { tab });
+  };
+
+  const persistConditions = (nextConditions: EnvironmentConditions) => {
+    setConditions(nextConditions);
+    if (!plan) return;
+    const envFields = conditionsToUserInputFields(nextConditions);
+    syncPlanInput({
+      ...plan.input,
+      temp: envFields.temp,
+      hum: envFields.hum,
+      dew: envFields.dew,
+      alt: envFields.alt,
+    });
+  };
+
+  const handleConditionsReset = () => {
+    persistConditions(createDefaultConditions());
   };
 
   const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
@@ -840,6 +893,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   };
 
   const handleUnitChange = (nextUnit: 'km' | 'mile') => {
+    setConditionUnitSystem(nextUnit === 'mile' ? 'imperial' : 'metric');
     if (editing) {
       setDraftUnit(nextUnit);
       return;
@@ -852,26 +906,36 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   };
 
   const handlePlanUpdate = (edited: SavedPlan) => {
-    if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
-    const updatedPlan = {
+    const {
+      runDays,
+      longRunDay,
+      weekStart,
+      dayOrder,
+      subTMode,
+      workoutSettings,
+    } = plan?.input ?? {};
+    const envFields = conditionsToUserInputFields(conditions);
+    const nextPlan: SavedPlan = {
       ...edited,
       input: {
         ...edited.input,
-        workoutSettings: plan.input.workoutSettings,
+        workoutSettings,
         runDays,
         longRunDay,
         weekStart,
         dayOrder,
         subTMode,
+        temp: envFields.temp,
+        hum: envFields.hum,
+        dew: envFields.dew,
+        alt: envFields.alt,
       },
     };
     const hadMarathon = Boolean(
-      plan.input.marathonDate && parseIsoDate(plan.input.marathonDate),
+      plan?.input.marathonDate && parseIsoDate(plan.input.marathonDate),
     );
     const nextHasMarathon = Boolean(
-      updatedPlan.input.marathonDate &&
-      parseIsoDate(updatedPlan.input.marathonDate),
+      nextPlan.input.marathonDate && parseIsoDate(nextPlan.input.marathonDate),
     );
     const nextTab: PlanTab =
       !nextHasMarathon && tab === 'marathon'
@@ -881,10 +945,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           : tab;
     setHistory([]);
     setSwapSourceDay(null);
-    setPlan(updatedPlan);
-    setUnit(updatedPlan.input.unit);
+    setPlan(nextPlan);
+    setUnit(nextPlan.input.unit);
+    setConditionUnitSystem(
+      nextPlan.input.unit === 'mile' ? 'imperial' : 'metric',
+    );
     setTab(nextTab);
-    commitPlanEdit(updatedPlan, { tab: nextTab });
+    commitPlanEdit(nextPlan, { tab: nextTab });
     setRecoveryReason(null);
     setDraftUnit(null);
   };
@@ -916,13 +983,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setImgBusy(true);
     try {
       const { paces, input: planInput } = plan;
+      const activePaces = applyEnvironmentToPaces(paces, slowdownPct);
       const adapted = applySubTModeToWeeklyPlan(
         buildAdaptedWeeklyPlan(planInput.weeklyHours, {
           runDays: planInput.runDays,
           longRunDay: planInput.longRunDay,
           dayOrder: planInput.dayOrder,
         }),
-        paces,
+        activePaces,
         planInput.subTMode,
       );
       const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
@@ -940,7 +1008,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         return {
           dayShort: t(SHORT_DAY_KEYS[idx]),
           label: chosen[idx]
-            ? duration(workoutVolume(chosen[idx], paces).totalMinutes)
+            ? duration(workoutVolume(chosen[idx], activePaces).totalMinutes)
             : label,
           kind: s.kind,
         };
@@ -952,8 +1020,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const cardPlanLabel = planInput.runDays
         ? `${basePlanLabel} · ${t('schedule.daysShort').replace('{days}', String(activeDays))}`
         : basePlanLabel;
+      const shiftSuffix =
+        slowdownPct > 0
+          ? ` · +${slowdownPct.toLocaleString(locale, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            })}%`
+          : '';
 
-      const shareRanges = getTrainingPaceRanges(paces);
+      const shareRanges = getTrainingPaceRanges(activePaces);
       const shareUnitLabel =
         displayMode === 'treadmill'
           ? unit === 'km'
@@ -966,8 +1041,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           : formatPaceRange(range, unit);
 
       const card: PlanCardData = {
-        planLabel: cardPlanLabel,
-        fiveKLabel: formatTime(paces.fiveKSeconds),
+        planLabel: `${cardPlanLabel}${shiftSuffix}`,
+        fiveKLabel: formatTime(activePaces.fiveKSeconds),
         unitLabel: shareUnitLabel,
         schedule: scheduleStrip,
         scheduleTitle: t('schedule.cardTitle'),
@@ -1097,7 +1172,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const { paces, input } = plan;
   const settings = input.workoutSettings;
-  const ranges = getTrainingPaceRanges(paces);
+  const adjustedPaces = applyEnvironmentToPaces(paces, slowdownPct);
+  const ranges = getTrainingPaceRanges(adjustedPaces);
+  const seaLevelRanges = getTrainingPaceRanges(paces);
   const roadUnitLabel = paceUnitLabel(unit);
   const treadmillUnitLabel =
     unit === 'km' ? t('plan.unitKmh') : t('plan.unitMph');
@@ -1111,6 +1188,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     displayMode === 'treadmill'
       ? `${t('plan.roadLabel')}: ${formatPaceRange(range, unit)} ${roadUnitLabel}`
       : `${t('plan.treadmillLabel')}: ${formatSpeedRange(range, unit)} ${treadmillUnitLabel}`;
+  const formatSeaLevel = (seaLevelPace: string) =>
+    condCopy.seaLevelPace.replace('{pace}', seaLevelPace);
   const baseWeekly = getPlanByHours(input.weeklyHours);
   const defaultRunDays = getDefaultRunDays(baseWeekly);
   const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
@@ -1130,7 +1209,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   };
   const weekly = applySubTModeToWeeklyPlan(
     buildAdaptedWeeklyPlan(input.weeklyHours, scheduleOptions),
-    paces,
+    adjustedPaces,
     activeSubTMode,
   );
   const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
@@ -1174,7 +1253,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       day: 'numeric',
       year: 'numeric',
     });
-  const weeklySummary = computeWeeklyVolume(weekly, paces, settings, chosen);
+  const weeklySummary = computeWeeklyVolume(
+    weekly,
+    adjustedPaces,
+    settings,
+    chosen,
+  );
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number((100 - subTPct).toFixed(1));
   const subTPctDisplay = new Intl.NumberFormat(locale, {
@@ -1298,13 +1382,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
 
-  const paceForSession = (session: DaySession): string | null => {
+  const paceForSession = (
+    session: DaySession,
+  ): { adjusted: string; seaLevel: string } | null => {
     if (session.kind === 'rest') return null;
     if (session.kind === 'easy' || session.kind === 'double') {
-      return formatDisplayRange(ranges.easy);
+      return {
+        adjusted: formatDisplayRange(ranges.easy),
+        seaLevel: formatDisplayRange(seaLevelRanges.easy),
+      };
     }
     const s = session as SubTSession;
-    return formatDisplayRange(ranges[s.paceColumn]);
+    return {
+      adjusted: formatDisplayRange(ranges[s.paceColumn]),
+      seaLevel: formatDisplayRange(seaLevelRanges[s.paceColumn]),
+    };
   };
 
   const sessionColor = (session: DaySession) => {
@@ -1411,6 +1503,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </p>
         </div>
         <div className="pv-header-actions">
+          <ConditionsToggleButton
+            locale={locale}
+            isOpen={conditionsOpen}
+            slowdownPct={slowdownPct}
+            drawerId={drawerId}
+            onToggle={() => setConditionsOpen((open) => !open)}
+          />
           <button
             type="button"
             className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
@@ -1620,6 +1719,20 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         ))}
       </div>
 
+      {conditionsOpen && (
+        <ConditionsDrawer
+          locale={locale}
+          conditions={conditions}
+          unitSystem={conditionUnitSystem}
+          slowdownPct={slowdownPct}
+          drawerId={drawerId}
+          variant="card"
+          onChange={persistConditions}
+          onUnitSystemChange={setConditionUnitSystem}
+          onReset={handleConditionsReset}
+        />
+      )}
+
       <WorkoutControls
         locale={locale}
         unit={unit}
@@ -1634,7 +1747,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         replacements={replacements}
         locale={locale}
         weekly={weekly}
-        paces={paces}
+        paces={adjustedPaces}
         unit={unit}
         input={input}
         tab={tab}
@@ -1690,13 +1803,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             input={input}
             locale={locale}
             unit={unit}
-            paces={paces}
+            paces={adjustedPaces}
             workouts={library.workouts}
             date={picker < 0 ? undefined : dateLabel(picker)}
             original={
               picker < 0
                 ? undefined
-                : computeSessionVolume(weekly.days[picker], paces).totalMinutes
+                : computeSessionVolume(
+                    weekly.days[picker],
+                    adjustedPaces,
+                    settings,
+                  ).totalMinutes
             }
             save={(workouts) => persist({ ...library, workouts })}
             apply={(w) => replace(picker, w)}
@@ -1937,13 +2054,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           const day = DAYS_OF_WEEK[weekdayIdx];
           const session = weekly.days[weekdayIdx];
           const custom = chosen[weekdayIdx];
-          const volume = custom && workoutVolume(custom, paces);
+          const volume = custom && workoutVolume(custom, adjustedPaces);
           const pace = paceForSession(session);
           const stepBreakdown: SessionStepBreakdown | null =
             session.kind === 'subT'
               ? getSessionStepBreakdown(
                   { kind: 'weekly_subT', session },
-                  paces,
+                  adjustedPaces,
                   unit,
                   locale,
                   displayMode,
@@ -2040,7 +2157,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       locale={locale}
                     />
                     <span className="pv-day-desc">
-                      {buildCustomWorkout(custom, paces, unit, locale).notes}
+                      {
+                        buildCustomWorkout(custom, adjustedPaces, unit, locale)
+                          .notes
+                      }
                     </span>
                   </>
                 ) : (
@@ -2062,7 +2182,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                               </span>{' '}
                               <SessionDistance
                                 distanceKm={
-                                  computeSessionVolume(run, paces).distanceKm
+                                  computeSessionVolume(run, adjustedPaces)
+                                    .distanceKm
                                 }
                                 unit={unit}
                                 locale={locale}
@@ -2073,8 +2194,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       : session.kind !== 'rest' && (
                           <SessionDistance
                             distanceKm={
-                              computeSessionVolume(session, paces, settings)
-                                .distanceKm
+                              computeSessionVolume(
+                                session,
+                                adjustedPaces,
+                                settings,
+                              ).distanceKm
                             }
                             unit={unit}
                             locale={locale}
@@ -2082,8 +2206,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                         )}
                     {pace && (
                       <span className="pv-day-pace">
-                        {pace}{' '}
+                        {pace.adjusted}{' '}
                         <span className="pv-day-pace-unit">{unitLabel}</span>
+                        {slowdownPct > 0 && (
+                          <span className="pv-day-pace-base">
+                            ({formatSeaLevel(pace.seaLevel)})
+                          </span>
+                        )}
                       </span>
                     )}
                     {stepBreakdown && (
@@ -2216,6 +2345,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
           note={t('plan.reps3Note')}
+          baseline={
+            slowdownPct > 0
+              ? formatSeaLevel(formatDisplayRange(seaLevelRanges.rep3min))
+              : undefined
+          }
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2224,6 +2358,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
           note={t('plan.reps6Note')}
+          baseline={
+            slowdownPct > 0
+              ? formatSeaLevel(formatDisplayRange(seaLevelRanges.rep6min))
+              : undefined
+          }
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2232,6 +2371,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
           note={t('plan.reps10Note')}
+          baseline={
+            slowdownPct > 0
+              ? formatSeaLevel(formatDisplayRange(seaLevelRanges.rep10min))
+              : undefined
+          }
         />
         <PaceCard
           label={t('plan.mpTitle')}
@@ -2240,6 +2384,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.marathonPace)}
           color="var(--color-threshold)"
           note={t('plan.mpNote')}
+          baseline={
+            slowdownPct > 0
+              ? formatSeaLevel(formatDisplayRange(seaLevelRanges.marathonPace))
+              : undefined
+          }
         />
         <PaceCard
           label={t('plan.easyRun')}
@@ -2248,6 +2397,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.easy)}
           color="var(--color-easy)"
           note={t('plan.easyNote')}
+          baseline={
+            slowdownPct > 0
+              ? formatSeaLevel(formatDisplayRange(seaLevelRanges.easy))
+              : undefined
+          }
         />
         <div className="pv-recovery-note">
           <svg
@@ -2277,7 +2431,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekly={weekly}
           scheduleOptions={scheduleOptions}
           weekStart={activeWeekStart}
-          paces={paces}
+          paces={adjustedPaces}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
@@ -2291,7 +2445,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekly={weekly}
           scheduleOptions={scheduleOptions}
           weekStart={activeWeekStart}
-          paces={paces}
+          paces={adjustedPaces}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
@@ -2305,7 +2459,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekly={weekly}
           scheduleOptions={scheduleOptions}
           weekStart={activeWeekStart}
-          paces={paces}
+          paces={adjustedPaces}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
@@ -2319,7 +2473,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekly={weekly}
           scheduleOptions={scheduleOptions}
           weekStart={activeWeekStart}
-          paces={paces}
+          paces={adjustedPaces}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
@@ -2343,7 +2497,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               longRunDay={activeLongRunDay}
               dayOrder={activeDayOrder}
               weekStart={activeWeekStart}
-              paces={paces}
+              paces={adjustedPaces}
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
@@ -2755,6 +2909,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
         .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
+        .pv-day-pace-base { font-family: var(--font-sans); font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); margin-left: var(--space-2); }
         .pv-step-chips {
           display: flex;
           flex-wrap: wrap;
@@ -2867,6 +3022,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); font-variant-numeric: tabular-nums; line-height: 1.1; }
         .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 4px; }
         .pv-pace-secondary { font-size: 0.72rem; color: var(--color-text-muted); opacity: 0.85; font-variant-numeric: tabular-nums; margin-top: 2px; }
+        .pv-pace-base { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
         .pv-recovery-note {
           display: flex;
           align-items: flex-start;
@@ -3017,6 +3173,7 @@ function PaceCard({
   secondary,
   color,
   note,
+  baseline,
 }: {
   label: string;
   pace: string;
@@ -3024,6 +3181,7 @@ function PaceCard({
   secondary?: string;
   color: string;
   note: string;
+  baseline?: string;
 }) {
   return (
     <div className="pv-pace-card">
@@ -3037,6 +3195,7 @@ function PaceCard({
         </div>
         <div className="pv-pace-unit-label">{unit}</div>
         {secondary && <div className="pv-pace-secondary">{secondary}</div>}
+        {baseline && <div className="pv-pace-base">({baseline})</div>}
       </div>
     </div>
   );
