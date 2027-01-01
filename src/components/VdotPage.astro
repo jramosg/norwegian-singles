@@ -7,7 +7,13 @@ import VdotCalculator from './react/VdotCalculator';
 import { useTranslations } from '../i18n/ui';
 import { vdotCopy } from '../i18n/vdot-page';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
-import { buildVdotChart } from '../lib/vdot-report';
+import { buildVdotChart, NSM_REP_KEYS } from '../lib/vdot-report';
+import {
+  formatPaceRange,
+  formatSpeedRange,
+  paceUnitLabel,
+  speedUnitLabel,
+} from '../lib/paces';
 import { encodePlanInput } from '../lib/plan-url';
 import { formatPace, formatTime } from '../lib/vdot';
 import type { Locale } from '../types';
@@ -104,11 +110,44 @@ const pageData = [
       </div>
 
       <div class="vp-chart-toolbar">
-        <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
-          <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
-          <label for="vdot-unit-km">km</label>
-          <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
-          <label for="vdot-unit-mi">mi</label>
+        <div
+          class="vp-chart-switch vp-chart-view"
+          role="radiogroup"
+          aria-label={copy.nsm.chartView}
+        >
+          <input type="radio" name="vdot-view" id="vdot-view-daniels" checked />
+          <label for="vdot-view-daniels">{copy.nsm.chartDaniels}</label>
+          <input type="radio" name="vdot-view" id="vdot-view-nsm" />
+          <label for="vdot-view-nsm">{copy.nsm.title}</label>
+        </div>
+
+        <div class="vp-chart-options">
+          <div
+            class="vp-chart-switch vp-chart-surface"
+            role="radiogroup"
+            aria-label={copy.pacesViewLabel}
+          >
+            <input
+              type="radio"
+              name="vdot-surface"
+              id="vdot-surface-road"
+              checked
+            />
+            <label for="vdot-surface-road">{copy.nsm.road}</label>
+            <input
+              type="radio"
+              name="vdot-surface"
+              id="vdot-surface-treadmill"
+            />
+            <label for="vdot-surface-treadmill">{copy.nsm.treadmill}</label>
+          </div>
+
+          <div class="vp-chart-switch" role="radiogroup" aria-label={copy.unit}>
+            <input type="radio" name="vdot-unit" id="vdot-unit-km" checked />
+            <label for="vdot-unit-km">km</label>
+            <input type="radio" name="vdot-unit" id="vdot-unit-mi" />
+            <label for="vdot-unit-mi">mi</label>
+          </div>
         </div>
 
         <p class="vp-chart-scroll-hint" data-vdot-chart-hint aria-hidden="true">
@@ -128,7 +167,10 @@ const pageData = [
           aria-labelledby="vdot-chart-title"
           data-vdot-chart-scroll
         >
-          <table class="vp-chart-table">
+          <table
+            class="vp-chart-table vp-chart-daniels"
+            aria-label={copy.nsm.chartDaniels}
+          >
             <thead>
               <tr>
                 <th scope="col">{copy.chartVdotCol}</th>
@@ -167,6 +209,54 @@ const pageData = [
                   <span class="u-km">{formatPace(secondsPerKm, 'km')}</span>
                   <span class="u-mi">
                     {formatPace(secondsPerKm, 'mile')}
+                  </span>
+                </td>)}
+              </tr>)}
+            </tbody>
+          </table>
+          <table
+            class="vp-chart-table vp-chart-nsm"
+            aria-label={copy.nsm.title}
+          >
+            <thead>
+              <tr>
+                <th scope="col">{copy.chartVdotCol}</th>
+                {NSM_REP_KEYS.map((key) => <th scope="col">
+                  {copy.nsm.reps[key]}
+                  <span class="vp-chart-nsm-unit">
+                    <span class="vp-road"
+                      ><span class="u-km">{paceUnitLabel('km')}</span
+                      ><span class="u-mi">{paceUnitLabel('mile')}</span></span
+                    >
+                    <span class="vp-speed"
+                      ><span class="u-km">{speedUnitLabel('km')}</span
+                      ><span class="u-mi">{speedUnitLabel('mile')}</span></span
+                    >
+                  </span>
+                </th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {chart.map((row) => <tr
+                class:list={{ 'is-major': row.vdot % 5 === 0 }}
+              >
+                <th scope="row">{row.vdot}</th>
+                {NSM_REP_KEYS.map((key) => <td>
+                  <span class="vp-road">
+                    <span class="u-km"
+                      >{formatPaceRange(row.nsmRanges[key], 'km')}</span
+                    >
+                    <span class="u-mi"
+                      >{formatPaceRange(row.nsmRanges[key], 'mile')}</span
+                    >
+                  </span>
+                  <span class="vp-speed">
+                    <span class="u-km"
+                      >{formatSpeedRange(row.nsmRanges[key], 'km')}</span
+                    >
+                    <span class="u-mi"
+                      >{formatSpeedRange(row.nsmRanges[key], 'mile')}</span
+                    >
                   </span>
                 </td>)}
               </tr>)}
@@ -303,6 +393,7 @@ const pageData = [
   const unitMiInput = document.querySelector(
     '#vdot-unit-mi',
   ) as HTMLInputElement | null;
+  const chartView = document.querySelector('.vp-chart-view');
   const chartPlanLink = document.querySelector(
     '[data-vdot-chart-plan-link]',
   ) as HTMLAnchorElement | null;
@@ -341,11 +432,18 @@ const pageData = [
     window.addEventListener('resize', updateScrollCues, { passive: true });
     document.fonts?.ready?.then(updateScrollCues);
 
+    chartView?.addEventListener('change', () => {
+      scroller.scrollLeft = 0;
+      updateScrollCues();
+    });
+
     if (typeof ResizeObserver !== 'undefined') {
       const resizeObserver = new ResizeObserver(updateScrollCues);
       resizeObserver.observe(scroller);
       const table = scroller.querySelector('table');
       if (table) resizeObserver.observe(table);
+      const nsmTable = scroller.querySelector('.vp-chart-nsm');
+      if (nsmTable) resizeObserver.observe(nsmTable);
     }
 
     toggleBtn?.addEventListener('click', () => {

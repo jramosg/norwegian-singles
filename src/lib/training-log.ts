@@ -18,10 +18,12 @@ import {
   type UserInput,
   type WeekStart,
   type WorkoutLog,
+  type WorkoutSettings,
 } from '../types';
 import { RETEST_AFTER_DAYS } from './newsletter';
 import { KM_PER_MILE } from './paces';
 import { createPlan, resolve5KSeconds } from './plan-generator';
+import { validStep } from './workout-settings';
 import {
   isValidDayOrder,
   VALID_RUN_DAYS,
@@ -441,6 +443,7 @@ export function mergeMatchingUrlPlan(
       weekStart: fromUrl.weekStart,
       dayOrder: fromUrl.dayOrder,
       subTMode: fromUrl.subTMode,
+      workoutSettings: fromUrl.workoutSettings,
       ...(nextMarathonWeeks !== undefined
         ? { marathonWeeks: nextMarathonWeeks }
         : { marathonWeeks: undefined }),
@@ -455,7 +458,9 @@ export function mergeMatchingUrlPlan(
     fromUrl.subTMode !== existing.input.subTMode ||
     nextMarathonWeeks !== existing.input.marathonWeeks ||
     JSON.stringify(fromUrl.dayOrder) !==
-      JSON.stringify(existing.input.dayOrder);
+      JSON.stringify(existing.input.dayOrder) ||
+    JSON.stringify(fromUrl.workoutSettings) !==
+      JSON.stringify(existing.input.workoutSettings);
 
   return { plan: nextPlan, changed };
 }
@@ -468,7 +473,14 @@ export function mergePlanEdit(
   existing: SavedPlan,
   edited: SavedPlan,
 ): SavedPlan {
-  const { runDays, longRunDay, weekStart, dayOrder, subTMode } = existing.input;
+  const {
+    runDays,
+    longRunDay,
+    weekStart,
+    dayOrder,
+    subTMode,
+    workoutSettings,
+  } = existing.input;
   return {
     ...edited,
     createdAt: existing.createdAt,
@@ -476,6 +488,7 @@ export function mergePlanEdit(
     retestHistory: existing.retestHistory,
     input: {
       ...edited.input,
+      workoutSettings,
       runDays,
       longRunDay,
       weekStart,
@@ -531,6 +544,9 @@ export function applyRetest(
       : {}),
     ...(plan.input.subTMode !== undefined
       ? { subTMode: plan.input.subTMode }
+      : {}),
+    ...(plan.input.workoutSettings !== undefined
+      ? { workoutSettings: plan.input.workoutSettings }
       : {}),
   };
 
@@ -985,6 +1001,25 @@ export function parseAndValidateBackup(
   ) {
     return { ok: false, errorCode: 'invalid_schema' };
   }
+  let workoutSettings: WorkoutSettings | undefined;
+  if (rawInput.workoutSettings !== undefined) {
+    if (!isPlainObject(rawInput.workoutSettings)) {
+      return { ok: false, errorCode: 'invalid_schema' };
+    }
+    const { warmup, cooldown } = rawInput.workoutSettings;
+    if (
+      (warmup !== undefined && !validStep(warmup)) ||
+      (cooldown !== undefined && !validStep(cooldown))
+    ) {
+      return { ok: false, errorCode: 'invalid_schema' };
+    }
+    if (warmup || cooldown) {
+      workoutSettings = {
+        ...(warmup ? { warmup } : {}),
+        ...(cooldown ? { cooldown } : {}),
+      };
+    }
+  }
 
   const paces = validatePaces(candidate.paces);
   if (!paces) {
@@ -1059,6 +1094,7 @@ export function parseAndValidateBackup(
     ...(rawInput.thresholdPaceUnit !== undefined
       ? { thresholdPaceUnit: rawInput.thresholdPaceUnit as Unit }
       : {}),
+    ...(workoutSettings ? { workoutSettings } : {}),
   };
 
   return {
