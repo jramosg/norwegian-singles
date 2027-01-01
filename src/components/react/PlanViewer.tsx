@@ -3,6 +3,7 @@
  * Displays the weekly training plan, paces, and taper reference.
  */
 
+import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
 import React, {
   useState,
@@ -20,9 +21,11 @@ import type {
   RunDays,
   LongRunDay,
   SubTMode,
+  WorkoutSettings,
   WeekStart,
   DisplayMode,
   PaceRange,
+  Unit,
 } from '../../types';
 import {
   formatWeeklyPlanLabel,
@@ -68,7 +71,9 @@ import {
   paceUnitLabel,
 } from '../../lib/paces';
 import {
+  computeSessionVolume,
   computeWeeklyVolume,
+  estimateMarathonSessionDistanceKm,
   formatEstimatedDistance,
   formatVolumePercent,
   formatWeeklyDuration,
@@ -91,7 +96,6 @@ import { formatDistanceForUnit } from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,
-  DoubleDaySession,
   PlanHours,
   ScheduleOptions,
 } from '../../lib/training-plans';
@@ -114,8 +118,6 @@ import {
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getWeekDurationMin,
-  getSubTDurationMin,
-  getMarathonSpecificDurationMin,
 } from '../../lib/marathon-build';
 import {
   getSessionStepBreakdown,
@@ -126,6 +128,24 @@ import type { MarathonBuildDay } from '../../lib/marathon-build';
 interface Props {
   locale: Locale;
   initialPlan?: SavedPlan;
+}
+
+function SessionDistance({
+  distanceKm,
+  unit,
+  locale,
+}: {
+  distanceKm: number;
+  unit: Unit;
+  locale: Locale;
+}) {
+  const t = useTranslations(locale);
+  return (
+    <span className="pv-session-distance">
+      <span>{t('plan.summaryEstDistance')}</span>{' '}
+      <strong>{formatEstimatedDistance(distanceKm, unit, locale)}</strong>
+    </span>
+  );
 }
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
@@ -772,7 +792,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     } = initialState;
 
     if (saved) {
-      if (urlSucceeded && !isTrueLabsPreview()) {
+      // Opening a shared link must not replace the runner's saved plan.
+      if (urlSucceeded && !isTrueLabsPreview() && !loadPlanWithStatus().plan) {
         savePlan(saved);
       }
       const initialView: PlanViewState = { tab: initialTab };
@@ -876,6 +897,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       ...edited,
       input: {
         ...edited.input,
+        workoutSettings: plan.input.workoutSettings,
         runDays,
         longRunDay,
         weekStart,
@@ -1111,6 +1133,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   }
 
   const { paces, input } = plan;
+  const settings = input.workoutSettings;
   const ranges = getTrainingPaceRanges(paces);
   const roadUnitLabel = paceUnitLabel(unit);
   const treadmillUnitLabel =
@@ -1147,7 +1170,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     paces,
     activeSubTMode,
   );
-  const weeklySummary = computeWeeklyVolume(weekly, paces);
+  const weeklySummary = computeWeeklyVolume(weekly, paces, settings);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number((100 - subTPct).toFixed(1));
   const subTPctDisplay = new Intl.NumberFormat(locale, {
@@ -1298,13 +1321,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
-  const sessionDesc = (session: DaySession): string => {
+  const sessionDesc = (session: DaySession, minutes?: number): string => {
     if (session.kind === 'rest') return '';
     if (session.kind === 'easy') return `${session.durationMin} min`;
-    if (session.kind === 'double') {
-      const d = session as DoubleDaySession;
-      return `${t('plan.morning')} ${d.morning.durationMin} min · ${t('plan.afternoon')} ${d.afternoon.durationMin} min`;
-    }
+    if (session.kind === 'double') return '';
     const s = session as SubTSession;
     const fmtSec = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -1322,7 +1342,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     const recLabel = text.recovery;
     const duration = t('plan.totalMinutes').replace(
       '{minutes}',
-      String(s.totalDurationMin),
+      String(minutes ?? s.totalDurationMin),
     );
     return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
   };
@@ -1596,6 +1616,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         ))}
       </div>
 
+      <WorkoutControls
+        locale={locale}
+        unit={unit}
+        settings={settings}
+        onChange={(workoutSettings) =>
+          syncPlanInput({ ...input, workoutSettings })
+        }
+      />
       <CalendarExport
         key={tab + (input.marathonDate ?? '')}
         locale={locale}
@@ -1628,7 +1656,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 {t('plan.summaryEstDistance')}
               </span>
               <span className="pv-summary-val">
-                {formatEstimatedDistance(weeklySummary, unit, locale)}
+                {formatEstimatedDistance(
+                  weeklySummary.distanceKm,
+                  unit,
+                  locale,
+                )}
               </span>
               <span className="pv-summary-sub">
                 {t('plan.summaryAtTargetPaces')}
@@ -1843,6 +1875,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   unit,
                   locale,
                   displayMode,
+                  settings,
                 )
               : null;
           const isSelected = swapSourceDay === weekdayIdx;
@@ -1856,7 +1889,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           const desc =
             session.kind === 'rest'
               ? t('schedule.restSubtitle')
-              : sessionDesc(session);
+              : sessionDesc(session, stepBreakdown?.totalDurationMin);
 
           return (
             <div
@@ -1928,6 +1961,34 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   {sessionTitle(session)}
                 </span>
                 {desc && <span className="pv-day-desc">{desc}</span>}
+                {session.kind === 'double'
+                  ? (['morning', 'afternoon'] as const).map((part) => {
+                      const run = session[part];
+                      return (
+                        <div className="pv-double-session" key={part}>
+                          <span className="pv-day-desc">
+                            {t(`plan.${part}`)} {run.durationMin} min
+                          </span>{' '}
+                          <SessionDistance
+                            distanceKm={
+                              computeSessionVolume(run, paces).distanceKm
+                            }
+                            unit={unit}
+                            locale={locale}
+                          />
+                        </div>
+                      );
+                    })
+                  : session.kind !== 'rest' && (
+                      <SessionDistance
+                        distanceKm={
+                          computeSessionVolume(session, paces, settings)
+                            .distanceKm
+                        }
+                        unit={unit}
+                        locale={locale}
+                      />
+                    )}
                 {pace && (
                   <span className="pv-day-pace">
                     {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
@@ -1943,7 +2004,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       className="pv-step-chip pv-step-chip--easy"
                       role="listitem"
                     >
-                      {t('plan.stepWarmup')} {stepBreakdown.warmupMin} min ·{' '}
+                      {t('plan.stepWarmup')} {stepBreakdown.warmupLabel} ·{' '}
                       {stepBreakdown.easyPace}
                     </span>
                     <span className="pv-step-arrow" aria-hidden="true">
@@ -1966,7 +2027,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       className="pv-step-chip pv-step-chip--easy"
                       role="listitem"
                     >
-                      {t('plan.stepCooldown')} {stepBreakdown.cooldownMin} min ·{' '}
+                      {t('plan.stepCooldown')} {stepBreakdown.cooldownLabel} ·{' '}
                       {stepBreakdown.easyPace}
                     </span>
                   </div>
@@ -2110,6 +2171,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.10k')}
           t={t}
@@ -2123,6 +2185,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.recovery10k')}
           t={t}
@@ -2136,6 +2199,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.half')}
           t={t}
@@ -2149,6 +2213,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          settings={settings}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
           t={t}
@@ -2172,6 +2237,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              settings={settings}
               locale={locale}
             />
           )}
@@ -2560,6 +2626,23 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
         .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-session-distance {
+          color: var(--color-text-secondary);
+          font-size: var(--text-xs);
+          line-height: 1.4;
+        }
+        .pv-session-distance strong {
+          color: var(--color-text-primary);
+          font-weight: var(--font-semibold);
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+        }
+        .pv-double-session {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 0 var(--space-2);
+        }
         .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
         .pv-step-chips {
@@ -2850,6 +2933,7 @@ function PaceCard({
 }
 
 function TaperTable({
+  settings,
   plan,
   weekly,
   scheduleOptions,
@@ -2862,6 +2946,7 @@ function TaperTable({
   title,
   t,
 }: {
+  settings?: WorkoutSettings;
   plan: import('../../lib/tapering').TaperPlan;
   weekly: import('../../lib/training-plans').WeeklyPlan;
   scheduleOptions: ScheduleOptions;
@@ -2926,6 +3011,7 @@ function TaperTable({
         unit,
         locale,
         displayMode,
+        settings,
       );
     }
     if (d.resolvedKind === 'subt_modified') {
@@ -2935,6 +3021,7 @@ function TaperTable({
         unit,
         locale,
         displayMode,
+        settings,
       );
     }
     return null;
@@ -2955,9 +3042,20 @@ function TaperTable({
                   <div>{descFor(d)}</div>
                   {breakdown && (
                     <div className="pv-taper-steps">
-                      {t('plan.stepWarmup')} {breakdown.warmupMin} min ·{' '}
-                      {t('plan.stepCooldown')} {breakdown.cooldownMin} min ·{' '}
+                      {t('plan.stepWarmup')} {breakdown.warmupLabel} ·{' '}
+                      {t('plan.stepCooldown')} {breakdown.cooldownLabel} ·{' '}
                       {breakdown.easyPace}
+                      {settings && (
+                        <>
+                          {' '}
+                          · {breakdown.totalDurationMin} min ·{' '}
+                          {formatEstimatedDistance(
+                            breakdown.distanceKm,
+                            unit,
+                            locale,
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
                 </td>
@@ -3012,6 +3110,7 @@ function mbSessionDetail(
   displayMode: DisplayMode,
   locale: Locale,
   t: ReturnType<typeof useTranslations>,
+  settings?: WorkoutSettings,
 ): React.ReactNode {
   const ranges = getTrainingPaceRanges(paces);
   const fmtTarget = (range: PaceRange) =>
@@ -3019,7 +3118,7 @@ function mbSessionDetail(
       ? formatSpeedRange(range, unit)
       : formatPaceRange(range, unit);
   if (day.kind === 'rest')
-    return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
+    return <div className="mb-day-meta">{t('session.rest')}</div>;
 
   if (day.kind === 'easy') {
     return (
@@ -3053,6 +3152,7 @@ function mbSessionDetail(
       unit,
       locale,
       displayMode,
+      settings,
     );
     return (
       <>
@@ -3068,12 +3168,12 @@ function mbSessionDetail(
         <div className="mb-day-meta">
           {t('plan.totalMinutes').replace(
             '{minutes}',
-            String(getSubTDurationMin(day, paces[day.paceColumn])),
+            String(breakdown.totalDurationMin),
           )}
         </div>
         <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
           {breakdown.easyPace}
         </div>
       </>
@@ -3082,20 +3182,18 @@ function mbSessionDetail(
 
   if (day.kind === 'marathon_specific') {
     const pace = fmtTarget(ranges.marathonPace);
-    const totalDurationMin = getMarathonSpecificDurationMin(
-      day,
-      paces.marathonPace,
-    );
+
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
-    const paceNote = formatMarathonPaceNote(day, unit, locale);
+    const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
     const breakdown = getSessionStepBreakdown(
       { kind: 'marathon_specific', day },
       paces,
       unit,
       locale,
       displayMode,
+      settings,
     );
     return (
       <>
@@ -3108,12 +3206,12 @@ function mbSessionDetail(
           {day.warmupCooldownMin !== undefined ? '~' : ''}
           {t('plan.totalMinutes').replace(
             '{minutes}',
-            String(totalDurationMin),
+            String(breakdown.totalDurationMin),
           )}
         </div>
         <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupMin}m ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownMin}m ·{' '}
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
           {breakdown.easyPace}
         </div>
       </>
@@ -3124,6 +3222,7 @@ function mbSessionDetail(
 }
 
 function MarathonBuildTab({
+  settings,
   marathonDate,
   availableWeeks,
   weeklyHours,
@@ -3137,6 +3236,7 @@ function MarathonBuildTab({
   displayMode,
   locale,
 }: {
+  settings?: WorkoutSettings;
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
@@ -3345,7 +3445,7 @@ function MarathonBuildTab({
           const weekEnd = new Date(weekStartDate);
           weekEnd.setDate(weekEnd.getDate() + 6);
           const weekHours =
-            getWeekDurationMin(week, paces.marathonPace, paces) / 60;
+            getWeekDurationMin(week, paces.marathonPace, paces, settings) / 60;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -3438,6 +3538,18 @@ function MarathonBuildTab({
                           displayMode,
                           locale,
                           t,
+                          settings,
+                        )}
+                        {day.kind !== 'rest' && (
+                          <SessionDistance
+                            distanceKm={estimateMarathonSessionDistanceKm(
+                              day,
+                              paces,
+                              settings,
+                            )}
+                            unit={unit}
+                            locale={locale}
+                          />
                         )}
                       </div>
                     </div>
@@ -3635,11 +3747,12 @@ function MarathonBuildTab({
         }
         .mb-week:not(.is-open) .mb-day-grid { display: none; }
         .mb-day-card {
+          display: flex;
+          flex-direction: column;
           padding: var(--space-3) var(--space-2);
           border-right: 1px solid var(--color-border);
         }
         .mb-day-card:last-child { border-right: none; }
-        .mb-day-card--rest { opacity: 0.4; }
         .mb-day-card-header {
           display: flex;
           align-items: center;
@@ -3666,7 +3779,16 @@ function MarathonBuildTab({
           border-radius: 50%;
           flex-shrink: 0;
         }
-        .mb-day-card-body { display: flex; flex-direction: column; gap: 2px; }
+        .mb-day-card-body { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+        .mb-day-card-body .pv-session-distance {
+          display: flex;
+          flex-direction: column;
+          margin-top: auto;
+          padding-top: var(--space-1);
+        }
+        @media (min-width: 601px) {
+          .mb-day-card-body .pv-session-distance > span { font-size: 10px; }
+        }
         .mb-day-main {
           font-size: var(--text-xs);
           font-weight: var(--font-semibold);
@@ -3718,8 +3840,7 @@ function MarathonBuildTab({
             break-inside: avoid;
             page-break-inside: avoid;
           }
-          .mb-week--past,
-          .mb-day-card--rest { opacity: 1; }
+          .mb-week--past { opacity: 1; }
           .mb-week-header { cursor: default; }
           .mb-week-chevron,
           .mb-day-strip { display: none; }
