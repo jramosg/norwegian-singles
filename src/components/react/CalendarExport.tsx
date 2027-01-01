@@ -56,6 +56,8 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  replacements?: import('../../lib/custom-workouts').Replacements;
+  selectedWeek?: string;
 }
 
 interface SyncCredentialState {
@@ -193,6 +195,8 @@ function Options({
   unit,
   input,
   tab,
+  replacements,
+  selectedWeek,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
@@ -226,9 +230,15 @@ function Options({
         ? defaultTaperScope
         : '1w',
   );
-  const [monday, setMonday] = useState(getUpcomingMonday);
+  const [monday, setMonday] = useState(() =>
+    selectedWeek && input.weekStart !== 'sunday'
+      ? selectedWeek
+      : getUpcomingMonday(),
+  );
   const [sunday, setSunday] = useState(() =>
-    addDays(monday, new Date().getDay() === 1 ? 6 : -1),
+    selectedWeek && input.weekStart === 'sunday'
+      ? selectedWeek
+      : addDays(monday, new Date().getDay() === 1 ? 6 : -1),
   );
   const isTaperScope =
     scope === 'taper_5k' || scope === 'taper_10k' || scope === 'taper_half';
@@ -260,13 +270,13 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit]);
+  }, [unit, replacements]);
   const scheduleOptions = {
     runDays: input.runDays,
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate };
+  const options = { locale, unit, startDate, settings: input.workoutSettings };
   const valid =
     usesAnchoredDate ||
     (startDate &&
@@ -277,6 +287,7 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
+          settings: input.workoutSettings,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
@@ -298,6 +309,7 @@ function Options({
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
+            replacements,
             weeks: scope === '1w' ? 1 : 6,
           });
   const workouts = sessions.filter((s) => s.workout);
