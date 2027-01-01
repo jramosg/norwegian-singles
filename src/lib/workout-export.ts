@@ -103,6 +103,7 @@ export interface StructuredWorkout {
 }
 
 export interface ScheduledSession {
+  standalone?: boolean;
   /** Local ISO date YYYY-MM-DD */
   date: string;
   /** 1-based week index */
@@ -733,6 +734,28 @@ export function getSessionStepBreakdown(
 // Schedule builders
 // ---------------------------------------------------------------------------
 
+export function scheduleWorkout(
+  w: Workout,
+  paces: TrainingPaces,
+  unit: Unit,
+  locale: Locale,
+  date: string,
+): ScheduledSession {
+  const workout = buildCustomWorkout(w, paces, unit, locale);
+  return {
+    standalone: true,
+    date,
+    week: 1,
+    phase: '',
+    dayOfWeek: DAYS_OF_WEEK[(new Date(date + 'T12:00:00').getDay() + 6) % 7],
+    kind: 'custom',
+    title: workout.title,
+    notes: workout.notes,
+    durationMin: workout.totalDurationMin,
+    workout,
+  };
+}
+
 export function buildCustomWorkout(
   w: Workout,
   paces: TrainingPaces,
@@ -1324,7 +1347,9 @@ export function buildIntervalsIcuEvents(
     dateSlotCounts.set(session.date, slotIdx + 1);
 
     const slotTag = session.slot ? session.slot.toLowerCase() : String(slotIdx);
-    let externalId = `nsm-${session.date}-${slotTag}`;
+    let externalId = session.standalone
+      ? `nsm-builder-${session.date}`
+      : `nsm-${session.date}-${slotTag}`;
     if (usedIds.has(externalId)) {
       let suffix = 2;
       while (usedIds.has(`${externalId}-${suffix}`)) {
@@ -1434,7 +1459,7 @@ export function generateIcs(
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
 
-    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
+    const uid = `nsm-${session.standalone ? 'builder' : scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
     const dtStart = compactIsoDate(session.date);
     const dtEnd = compactIsoDate(addDays(session.date, 1));
 

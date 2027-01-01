@@ -1,0 +1,40 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import WorkoutBuilder from '../../components/react/WorkoutBuilder';
+import { locales } from '../../i18n/ui';
+import { builderText } from '../../i18n/builder';
+export function getStaticPaths() {
+  return locales.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+const c = builderText[locale];
+---
+
+<AppLayout
+  title={c.title + ' | Norwegian Singles'}
+  description={c.intro}
+  locale={locale}
+>
+  <div class="container section builder">
+    <h1>{c.title}</h1>
+    <p>{c.intro}</p>
+    <WorkoutBuilder locale={locale} client:load />
+  </div>
+</AppLayout>
+<style>
+  .builder {
+    max-width: 860px;
+    padding-inline: clamp(14px, 3vw, 24px);
+    padding-block: var(--space-8);
+  }
+  h1 {
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  p {
+    margin: 12px 0 20px;
+    max-width: 65ch;
+    color: var(--color-text-secondary);
+  }
+</style>
