@@ -13,6 +13,7 @@ import { getTrainingFormErrorCopy } from './training-form-errors';
 import { getMarathonBuildClientCopy } from './marathon-build';
 import { workoutText } from './workouts';
 import { builderText } from './builder';
+import { vdotCopy } from './vdot-page';
 import {
   PLAN_VIEWER_UI_KEYS,
   WORKOUT_BUILDER_UI_KEYS,
@@ -32,6 +33,7 @@ import {
   type TrueLabsCopy,
   type WorkoutBuilderCopy,
   type WorkoutBuilderUiKey,
+  type WorkoutBuilderVdotCopy,
   type WorkoutExportCopy,
   type WorkoutExportUiKey,
   type WorkoutTextCopy,
@@ -1216,6 +1218,34 @@ export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
   };
 }
 
+function getWorkoutBuilderVdotCopy(locale: Locale): WorkoutBuilderVdotCopy {
+  const loc = resolveLocale(locale);
+  const entry = vdotCopy[loc];
+  return {
+    calcTitle: entry.calcTitle,
+    modes: { ...entry.modes },
+    distance: entry.distance,
+    customDistance: entry.customDistance,
+    customDistancePlaceholder: entry.customDistancePlaceholder,
+    invalidCustomDistance: entry.invalidCustomDistance,
+    time: entry.time,
+    timePlaceholder: entry.timePlaceholder,
+    pace: entry.pace,
+    pacePlaceholder: entry.pacePlaceholder,
+    invalidPace: entry.invalidPace,
+    vdotInput: entry.vdotInput,
+    vdotPlaceholder: entry.vdotPlaceholder,
+    invalidVdot: entry.invalidVdot,
+    unit: entry.unit,
+    invalidTime: entry.invalidTime,
+    outOfRange: entry.outOfRange,
+    distances: { ...entry.distances },
+    zones: {
+      threshold: { name: entry.zones.threshold.name },
+    },
+  };
+}
+
 export function getWorkoutBuilderCopy(locale: Locale): WorkoutBuilderCopy {
   const loc = resolveLocale(locale);
   const marathonBuild = getMarathonBuildClientCopy(loc);
@@ -1227,6 +1257,7 @@ export function getWorkoutBuilderCopy(locale: Locale): WorkoutBuilderCopy {
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
     workouts: getWorkoutTextCopy(loc),
     builder: getBuilderCopy(loc),
+    vdot: getWorkoutBuilderVdotCopy(loc),
   };
 }
 

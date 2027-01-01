@@ -41,6 +41,7 @@ import {
 interface Props {
   locale: Locale;
   copy: VdotCopy;
+  builderTitle?: string;
   defaultDistance?: VdotDistance;
   defaultTime?: string;
 }
@@ -77,6 +78,7 @@ export function syncPostChartPlanLinks(
 export default function VdotCalculator({
   locale,
   copy,
+  builderTitle,
   defaultDistance = '5K',
   defaultTime = '20:00',
 }: Props) {
@@ -904,6 +906,13 @@ export default function VdotCalculator({
         <div>
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
+          {report && builderTitle && (
+            <a
+              href={`/${locale}/workout-builder/?${encodeVdotQuery({ mode, distance, customDistance, customUnit, time, pace: paceInput, vdot: vdotInput, unit })}`}
+            >
+              {builderTitle}
+            </a>
+          )}
         </div>
         <a
           className="btn btn-primary btn-lg"

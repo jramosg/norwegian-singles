@@ -362,10 +362,53 @@ export const WORKOUT_BUILDER_UI_KEYS = [
 
 export type WorkoutBuilderUiKey = (typeof WORKOUT_BUILDER_UI_KEYS)[number];
 
+export interface WorkoutBuilderVdotCopy {
+  calcTitle: string;
+  modes: {
+    label: string;
+    time: string;
+    pace: string;
+    vdot: string;
+  };
+  distance: string;
+  customDistance: string;
+  customDistancePlaceholder: string;
+  invalidCustomDistance: string;
+  time: string;
+  timePlaceholder: string;
+  pace: string;
+  pacePlaceholder: string;
+  invalidPace: string;
+  vdotInput: string;
+  vdotPlaceholder: string;
+  invalidVdot: string;
+  unit: string;
+  invalidTime: string;
+  outOfRange: string;
+  distances: {
+    '1500M': string;
+    '1600M': string;
+    '1MI': string;
+    '3K': string;
+    '3200M': string;
+    '2MI': string;
+    '5K': string;
+    '10K': string;
+    '15K': string;
+    '21K': string;
+    '42K': string;
+    custom: string;
+  };
+  zones: {
+    threshold: { name: string };
+  };
+}
+
 export interface WorkoutBuilderCopy
   extends CalendarExportCopy, WorkoutLibraryCopy {
   ui: Record<WorkoutBuilderUiKey, string>;
   builder: BuilderCopy;
+  vdot: WorkoutBuilderVdotCopy;
 }
 
 export type WorkoutControlsUiKey =

@@ -51,8 +51,11 @@ export function planReference(input: UserInput) {
   );
 }
 
-export function referencePaces(paces: TrainingPaces, input?: UserInput) {
-  const vdot = calculateVDOT(5000, paces.fiveKSeconds);
+export function referencePaces(
+  paces: TrainingPaces,
+  input?: UserInput,
+  vdot = calculateVDOT(5000, paces.fiveKSeconds),
+) {
   const race = (meters: number) =>
     (calculateTimeFromVDOT(vdot, meters) * 1000) / meters;
   const values: Record<Reference, number> = {

@@ -35,6 +35,7 @@ export function duration(minutes: number) {
 
 interface Props {
   input: UserInput;
+  vdot?: number;
   locale: Locale;
   copy: WorkoutLibraryCopy;
   unit: Unit;
@@ -54,6 +55,7 @@ export default function WorkoutLibrary({
   copy,
   unit,
   paces,
+  vdot,
   workouts: templates,
   input,
   date,
@@ -67,7 +69,7 @@ export default function WorkoutLibrary({
   const original =
     session &&
     computeSessionVolume(session, paces, input.workoutSettings).totalMinutes;
-  const values = referencePaces(paces, input);
+  const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
   const t = (key: WorkoutLibraryUiKey) => copy.ui[key],
     c = copy.workouts;
@@ -616,7 +618,7 @@ export default function WorkoutLibrary({
                     <fieldset
                       key={
                         unit +
-                        (storedDraft ? '' : input.raceTime) +
+                        (storedDraft ? '' : paces.fiveKSeconds.toString()) +
                         revision +
                         '-' +
                         i
