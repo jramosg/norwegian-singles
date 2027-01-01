@@ -52,6 +52,8 @@ interface Props {
   input: UserInput;
   tab: string;
   defaultOpen?: boolean;
+  replacements?: import('../../lib/custom-workouts').Replacements;
+  selectedWeek?: string;
 }
 
 interface SyncCredentialState {
@@ -195,6 +197,8 @@ function Options({
   unit,
   input,
   tab,
+  replacements,
+  selectedWeek,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
   const t = useTranslations(locale);
@@ -204,9 +208,12 @@ function Options({
     defaultScopeForTab(tab, input.marathonDate),
   );
   const [scopeManuallySet, setScopeManuallySet] = useState(false);
-  const [startDate, setStartDate] = useState(() =>
-    getUpcomingWeekStart(input.weekStart === 'sunday' ? 'sunday' : 'monday'),
+  const [startDate, setStartDate] = useState(
+    () =>
+      selectedWeek ??
+      getUpcomingWeekStart(input.weekStart === 'sunday' ? 'sunday' : 'monday'),
   );
+  const [startDateManuallySet, setStartDateManuallySet] = useState(false);
   const [mode, setMode] = useState<'all' | 'single'>('all');
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
@@ -225,7 +232,21 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit]);
+  }, [unit, replacements]);
+
+  useEffect(() => {
+    if (!startDateManuallySet && selectedWeek) {
+      setStartDate((prev) => {
+        if (prev !== selectedWeek) {
+          syncRequestRef.current += 1;
+          setSyncing(false);
+          setSyncStatus('');
+          setSyncError(null);
+        }
+        return selectedWeek;
+      });
+    }
+  }, [selectedWeek, startDateManuallySet]);
 
   useEffect(() => {
     if (!scopeManuallySet) {
@@ -264,7 +285,7 @@ function Options({
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate };
+  const options = { locale, unit, startDate, settings: input.workoutSettings };
   const hasValidDate = isValidIsoDate(startDate);
   const valid = Boolean(marathon) || hasValidDate;
   const targetWeekStartDay = sundayFirst ? 0 : 1;
@@ -279,6 +300,7 @@ function Options({
       ? buildMarathonSchedule(paces, {
           locale,
           unit,
+          settings: input.workoutSettings,
           marathonWeeks: input.marathonWeeks,
           marathonDate: marathon,
           scheduleOptions,
@@ -295,6 +317,7 @@ function Options({
           )
         : buildWeeklySchedule(weekly, paces, {
             ...options,
+            replacements,
             weeks: effectiveScope === '1w' ? 1 : 6,
           });
   const workouts = sessions.filter((s) => s.workout);
@@ -323,6 +346,7 @@ function Options({
     syncRequestRef.current += 1;
     setSyncing(false);
     setStartDate(addDays(startDate, delta));
+    setStartDateManuallySet(true);
     setStatus('');
     setSyncStatus('');
     setSyncError(null);
@@ -536,6 +560,7 @@ function Options({
                 syncRequestRef.current += 1;
                 setSyncing(false);
                 setStartDate(e.target.value);
+                setStartDateManuallySet(true);
                 setSyncStatus('');
                 setSyncError(null);
               }}
