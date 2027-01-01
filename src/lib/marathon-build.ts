@@ -1,3 +1,5 @@
+import { workoutTiming } from './workout-settings';
+import type { WorkoutSettings } from '../types';
 /**
  * 15-week marathon build plan.
  * Source: "NSM: Subthreshold Running Kept Simple" by James Copeland
@@ -545,11 +547,25 @@ function estimateRaceDurationMin(
 export function getWeekDurationMin(
   week: MarathonBuildWeek,
   marathonPaceSecondsPerKm?: number,
-  paces?: Record<MBSubTDay['paceColumn'], number>,
+  paces?: Record<MBSubTDay['paceColumn'], number> & { easy?: number },
+  settings?: WorkoutSettings,
 ): number {
   return week.days.reduce((total, day) => {
     if (day.kind === 'rest') return total;
     if (day.kind === 'easy') return total + day.durationMin;
+    if (
+      settings &&
+      paces?.easy &&
+      (day.kind === 'subT' || day.kind === 'marathon_specific')
+    ) {
+      const pace =
+        day.kind === 'subT' ? paces[day.paceColumn] : marathonPaceSecondsPerKm;
+      if (pace)
+        return (
+          total +
+          marathonTiming(day, pace, paces.easy, settings).totalDurationMin
+        );
+    }
     if (day.kind === 'subT')
       return (
         total +
@@ -900,4 +916,22 @@ export function getWeeksToMarathon(
   if (!marathon) return 0;
   const diffDays = diffCalendarDays(marathon, today);
   return Math.max(0, Math.floor(diffDays / 7));
+}
+
+export function marathonTiming(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  pace: number,
+  easy: number,
+  settings?: WorkoutSettings,
+) {
+  return workoutTiming(
+    day.kind === 'subT'
+      ? getSubTDurationMin(day, pace)
+      : getMarathonSpecificDurationMin(day, pace),
+    ((day.reps * day.distanceM) / 1000) * pace,
+    (day.reps - 1) * day.recoverySeconds,
+    easy,
+    settings,
+    day.kind === 'marathon_specific' ? day.warmupCooldownMin : undefined,
+  );
 }
