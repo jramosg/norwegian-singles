@@ -1,3 +1,4 @@
+import { raceText } from '../../i18n/race';
 import type { Workout } from '../../lib/custom-workouts';
 import { parseIsoDate } from '../../lib/marathon-build';
 import { builderText } from '../../i18n/builder';
@@ -67,6 +68,7 @@ type Props = (
   paces: TrainingPaces;
   unit: Unit;
   input: UserInput;
+  raceSessions?: import('../../lib/race-plan').RaceSession[];
   defaultOpen?: boolean;
   replacements?: import('../../lib/custom-workouts').Replacements;
   selectedWeek?: string;
@@ -212,6 +214,7 @@ function Options({
   unit,
   input,
   tab,
+  raceSessions,
   replacements,
   selectedWeek,
   credentials,
@@ -220,7 +223,13 @@ function Options({
   const athleteIdInputId = useId();
   const apiKeyInputId = useId();
   const [scope, setScope] = useState<ExportScope>(
-    tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
+    tab === 'race'
+      ? 'race'
+      : tab === 'marathon'
+        ? 'marathon_15w'
+        : tab === 'taper'
+          ? 'taper_10k'
+          : '1w',
   );
 
   const [monday, setMonday] = useState(() =>
@@ -272,37 +281,40 @@ function Options({
   const options = { locale, unit, startDate, settings: input.workoutSettings };
   const valid = standalone
     ? day >= '1900-01-01' && !!parseIsoDate(day)
-    : marathon ||
+    : scope === 'race' ||
+      marathon ||
       (startDate &&
         new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
   const sessions = !valid
     ? []
     : standalone
       ? [scheduleWorkout(standalone, paces, unit, locale, day)]
-      : marathon
-        ? buildMarathonSchedule(paces, {
-            locale,
-            unit,
-            settings: input.workoutSettings,
-            marathonWeeks: input.marathonWeeks,
-            marathonDate: marathon,
-            scheduleOptions,
-          })
-        : scope === 'taper_10k' || scope === 'taper_half'
-          ? buildTaperSchedule(
-              scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
-              weekly,
-              paces,
-              {
+      : scope === 'race'
+        ? (raceSessions ?? [])
+        : marathon
+          ? buildMarathonSchedule(paces, {
+              locale,
+              unit,
+              settings: input.workoutSettings,
+              marathonWeeks: input.marathonWeeks,
+              marathonDate: marathon,
+              scheduleOptions,
+            })
+          : scope === 'taper_10k' || scope === 'taper_half'
+            ? buildTaperSchedule(
+                scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+                weekly,
+                paces,
+                {
+                  ...options,
+                  scheduleOptions,
+                },
+              )
+            : buildWeeklySchedule(weekly, paces, {
                 ...options,
-                scheduleOptions,
-              },
-            )
-          : buildWeeklySchedule(weekly, paces, {
-              ...options,
-              replacements,
-              weeks: scope === '1w' ? 1 : 6,
-            });
+                replacements,
+                weeks: scope === '1w' ? 1 : 6,
+              });
   const workouts = sessions.filter((s) => s.workout);
   const intervalsEvents = valid
     ? buildIntervalsIcuEvents(sessions, { unit })
@@ -545,6 +557,9 @@ function Options({
                 setSyncError(null);
               }}
             >
+              {raceSessions?.length ? (
+                <option value="race">{raceText[locale].plan}</option>
+              ) : null}
               <option value="1w">{t('export.scope1w')}</option>
               <option value="6w">{t('export.scope6w')}</option>
               {input.marathonDate && (
@@ -557,7 +572,7 @@ function Options({
             </select>
           </label>
         )}
-        {!marathon && (
+        {!marathon && scope !== 'race' && (
           <label>
             {startLabel}
             <input
@@ -611,6 +626,7 @@ function Options({
             {t('export.intervalsSyncTitle')}
           </h3>
           <p className="intervals-sync-desc">{t('export.intervalsSyncDesc')}</p>
+          {scope === 'race' && <small>{raceText[locale].sync}</small>}
           <div className="intervals-sync-grid">
             <div className="intervals-field">
               <label htmlFor={athleteIdInputId}>

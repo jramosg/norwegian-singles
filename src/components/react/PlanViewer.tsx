@@ -1,3 +1,4 @@
+import { raceText } from '../../i18n/race';
 import WorkoutLibrary, { duration } from './WorkoutLibrary';
 import { workoutText } from '../../i18n/workouts';
 import {
@@ -19,6 +20,8 @@ import {
  */
 
 import WorkoutControls from './WorkoutControls';
+import { buildRaceSchedule, type RaceSession } from '../../lib/race-plan';
+import RacePlan from './RacePlan';
 import CalendarExport from './CalendarExport';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
@@ -640,6 +643,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (easyPace) setLibrary(loadLibrary(easyPace));
   }, [easyPace]);
   const [anchor, setAnchor] = useState('');
+  const [racePicker, setRacePicker] = useState<RaceSession>();
   const [picker, setPicker] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const copy = workoutText[locale];
@@ -738,7 +742,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const hasValidMarathon = Boolean(
         saved.input.marathonDate && parseIsoDate(saved.input.marathonDate),
       );
-      const initialTabFromUrl = decodePlanTab(params, hasValidMarathon);
+      const initialTabFromUrl =
+        saved.input.goal && !params.has('tab') && !fromUrl
+          ? 'race'
+          : decodePlanTab(params, hasValidMarathon, !!saved.input.goal);
       const initialView: PlanViewState = { tab: initialTabFromUrl };
       const droppedTab =
         params.has('tab') &&
@@ -873,12 +880,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       updatedPlan.input.marathonDate &&
       parseIsoDate(updatedPlan.input.marathonDate),
     );
-    const nextTab: PlanTab =
-      !nextHasMarathon && tab === 'marathon'
-        ? 'week'
-        : !hadMarathon && nextHasMarathon
+    const nextTab: PlanTab = updatedPlan.input.goal
+      ? 'race'
+      : tab === 'race'
+        ? nextHasMarathon
           ? 'marathon'
-          : tab;
+          : 'week'
+        : !nextHasMarathon && tab === 'marathon'
+          ? 'week'
+          : !hadMarathon && nextHasMarathon
+            ? 'marathon'
+            : tab;
     setHistory([]);
     setSwapSourceDay(null);
     setPlan(updatedPlan);
@@ -1153,16 +1165,26 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (ok) setLibrary(next);
     return ok;
   }
-  function replace(i: number, w?: Workout) {
+  const raceSessions = buildRaceSchedule(
+    weekly,
+    paces,
+    input,
+    unit,
+    locale,
+    replacements,
+  );
+  function replace(i: number | string, w?: Workout) {
+    const date = typeof i === 'string' ? i : dateFor(i);
     const dates = { ...replacements };
-    if (w) dates[dateFor(i)] = w;
-    else delete dates[dateFor(i)];
+    if (w) dates[date] = w;
+    else delete dates[date];
     const ok = persist({
       ...library,
       plans: { ...library.plans, [id]: dates },
     });
     if (ok) {
-      setAnchor(start);
+      if (typeof i === 'number') setAnchor(start);
+      setRacePicker(undefined);
       setPicker(null);
     }
     return ok;
@@ -1357,6 +1379,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const tabs = [
     { id: 'week' as const, label: t('plan.week') },
+    ...(input.goal
+      ? [{ id: 'race' as const, label: raceText[locale].plan }]
+      : []),
     { id: 'paces' as const, label: text.paces },
     { id: 'taper' as const, label: t('taper.tab') },
     ...(hasMarathon
@@ -1629,7 +1654,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
       />
       <CalendarExport
-        key={tab + (input.marathonDate ?? '') + (selectedWeek ?? '')}
+        raceSessions={raceSessions}
+        key={
+          tab +
+          (input.goal?.date ?? input.marathonDate ?? '') +
+          (selectedWeek ?? '')
+        }
         selectedWeek={tab === 'week' ? selectedWeek : undefined}
         replacements={replacements}
         locale={locale}
@@ -1639,6 +1669,34 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         input={input}
         tab={tab}
       />
+      {input.goal && (
+        <div {...panelProps(tabIdPrefix, 'race', tab)}>
+          <RacePlan
+            rows={raceSessions}
+            locale={locale}
+            pick={setRacePicker}
+            restore={(date) => replace(date)}
+          />
+          {failed && !racePicker && <p role="alert">{copy.error}</p>}
+          {racePicker && (
+            <WorkoutLibrary
+              input={input}
+              locale={locale}
+              unit={unit}
+              paces={paces}
+              workouts={library.workouts}
+              date={new Date(racePicker.date + 'T12:00:00').toLocaleDateString(
+                locale,
+                { dateStyle: 'long' },
+              )}
+              plannedMinutes={racePicker.originalMin}
+              save={(workouts) => persist({ ...library, workouts })}
+              apply={(w) => replace(racePicker.date, w)}
+              close={() => setRacePicker(undefined)}
+            />
+          )}
+        </div>
+      )}
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
         <div className="wl-week">

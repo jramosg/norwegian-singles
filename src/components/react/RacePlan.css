@@ -1,0 +1,80 @@
+.race-plan {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.race-plan h2 {
+  font-size: var(--text-xl);
+}
+.race-plan h2 time {
+  display: inline-block;
+  font: 500 var(--text-base) var(--font-body, sans-serif);
+  margin-inline-start: 0.35rem;
+}
+.race-plan p,
+.race-plan time {
+  color: var(--color-text-secondary);
+}
+.race-plan > p {
+  margin: 0.4rem 0 1.25rem;
+}
+.race-plan details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: 0.65rem;
+  background: var(--color-surface);
+}
+.race-plan summary {
+  cursor: pointer;
+  padding: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.race-plan summary span {
+  display: inline-block;
+  min-width: 12rem;
+}
+.race-plan summary strong,
+.race-row[data-focus='true'] strong {
+  color: var(--color-easy);
+}
+.race-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr auto;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  gap: 0.25rem 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.race-row p {
+  font-size: var(--text-xs);
+  margin: 0.2rem 0 0;
+}
+.race-row[data-focus='true'] {
+  background: var(--color-bg-secondary);
+}
+@media (max-width: 680px) {
+  .race-plan h2 time {
+    display: block;
+    margin: 0.2rem 0;
+  }
+  .race-plan summary strong {
+    display: block;
+    margin-left: 1rem;
+  }
+  .race-row {
+    grid-template-columns: 1fr;
+  }
+  .race-row time {
+    font-size: var(--text-xs);
+  }
+}
+@media print {
+  .race-plan details::details-content {
+    content-visibility: visible;
+  }
+  .race-plan details {
+    break-inside: avoid;
+  }
+  .race-plan .wl-actions {
+    display: none;
+  }
+}

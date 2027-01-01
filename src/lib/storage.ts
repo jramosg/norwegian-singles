@@ -1,3 +1,4 @@
+import { isRaceGoal } from './race-goal';
 import { validStep } from './workout-settings';
 /**
  * LocalStorage persistence for the user's saved plan.
@@ -140,6 +141,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     return false;
   }
 
+  if (
+    value.goal !== undefined &&
+    (value.marathonDate || !isRaceGoal(value.goal))
+  )
+    return false;
   if (
     value.marathonDate !== undefined &&
     (typeof value.marathonDate !== 'string' ||

@@ -70,6 +70,7 @@ export interface UserInput {
   weeklyHours: number;
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
+  goal?: import('../lib/race-goal').RaceGoal;
   marathonDate?: string;
   /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
   marathonWeeks?: number;

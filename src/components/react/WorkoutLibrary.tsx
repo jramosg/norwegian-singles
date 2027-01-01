@@ -40,6 +40,7 @@ interface Props {
   workouts: Workout[];
   date?: string;
   session?: DaySession;
+  plannedMinutes?: number;
   renderExport?: (workout: Workout) => React.ReactNode;
   save: (items: Workout[]) => boolean;
   disabled?: boolean;
@@ -56,15 +57,16 @@ export default function WorkoutLibrary({
   input,
   date,
   session,
+  plannedMinutes,
   disabled,
   renderExport,
   save,
   apply,
   close,
 }: Props) {
-  const original =
-    session &&
-    computeSessionVolume(session, paces, input.workoutSettings).totalMinutes;
+  const original = session
+    ? computeSessionVolume(session, paces, input.workoutSettings).totalMinutes
+    : plannedMinutes;
   const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
   const t = useTranslations(locale),
