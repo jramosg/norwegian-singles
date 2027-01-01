@@ -1,3 +1,4 @@
+import { workoutVolume, type Workout } from './custom-workouts';
 /**
  * Deterministic weekly volume and Sub-T quality share calculator.
  *
@@ -5,22 +6,20 @@
  * and estimated weekly distance from a WeeklyPlan and TrainingPaces.
  */
 
-import type { TrainingPaces, Unit } from '../types';
+import type { TrainingPaces, Unit, WorkoutSettings } from '../types';
 import {
   getSessionMinutes,
-  getSubTVolumeRatio,
   getSubTWorkMinutes,
   type DaySession,
   type WeeklyPlan,
 } from './training-plans';
 import { KM_PER_MILE } from './paces';
 import {
-  getMarathonSpecificDurationMin,
+  marathonTiming,
   getRaceWarmupCooldownMin,
-  getSubTDurationMin,
   type MarathonBuildDay,
 } from './marathon-build';
-import { splitWarmupCooldownSec } from './workout-export';
+import { workoutTiming } from './workout-settings';
 
 export interface WeeklyVolumeSummary {
   /** Total weekly running duration in minutes */
@@ -46,10 +45,11 @@ function distanceAtPace(minutes: number, secondsPerKm: number): number {
 export function computeSessionVolume(
   session: DaySession,
   paces: TrainingPaces,
+  settings?: WorkoutSettings,
 ): { totalMinutes: number; subTMinutes: number; distanceKm: number } {
   if (session.kind === 'doubleSubT') {
-    const am = computeSessionVolume(session.morning, paces);
-    const pm = computeSessionVolume(session.afternoon, paces);
+    const am = computeSessionVolume(session.morning, paces, settings);
+    const pm = computeSessionVolume(session.afternoon, paces, settings);
     return {
       totalMinutes: am.totalMinutes + pm.totalMinutes,
       subTMinutes: am.subTMinutes + pm.subTMinutes,
@@ -69,6 +69,23 @@ export function computeSessionVolume(
       workKm = distanceAtPace(subTMinutes, repPace);
     }
   }
+  if (settings && session.kind === 'subT') {
+    const recovery = (session.reps - 1) * session.recoverySeconds;
+    const timing = workoutTiming(
+      totalMinutes,
+      subTMinutes * 60,
+      recovery,
+      paces.easy,
+      settings,
+    );
+    return {
+      totalMinutes: timing.totalDurationMin,
+      subTMinutes,
+      distanceKm:
+        workKm +
+        (timing.warmupSec + timing.cooldownSec + recovery) / paces.easy,
+    };
+  }
   // The portion outside the work reps includes warm-up, recovery and cool-down.
   const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
   return {
@@ -81,6 +98,7 @@ export function computeSessionVolume(
 export function estimateMarathonSessionDistanceKm(
   day: MarathonBuildDay,
   paces: TrainingPaces,
+  settings?: WorkoutSettings,
 ): number {
   if (day.kind === 'rest') return 0;
   if (day.kind === 'easy') return distanceAtPace(day.durationMin, paces.easy);
@@ -94,16 +112,12 @@ export function estimateMarathonSessionDistanceKm(
   const workKm = (day.reps * day.distanceM) / 1000;
   const repPace =
     day.kind === 'subT' ? paces[day.paceColumn] : paces.marathonPace;
-  const totalMinutes =
-    day.kind === 'subT'
-      ? getSubTDurationMin(day, repPace)
-      : getMarathonSpecificDurationMin(day, repPace);
   const recoverySec = Math.max(0, day.reps - 1) * day.recoverySeconds;
-  const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
-    totalMinutes,
-    workKm * repPace,
-    recoverySec,
-    day.kind === 'marathon_specific' ? day.warmupCooldownMin : undefined,
+  const { warmupSec, cooldownSec } = marathonTiming(
+    day,
+    repPace,
+    paces.easy,
+    settings,
   );
   const easyMinutes = (warmupSec + recoverySec + cooldownSec) / 60;
   return workKm + distanceAtPace(easyMinutes, paces.easy);
@@ -116,23 +130,34 @@ export function estimateMarathonSessionDistanceKm(
 export function computeWeeklyVolume(
   plan: WeeklyPlan,
   paces: TrainingPaces,
+  settings?: WorkoutSettings,
+  replacements: (Workout | undefined)[] = [],
 ): WeeklyVolumeSummary {
   let totalMinutes = 0;
   let subTMinutes = 0;
   let distanceKm = 0;
+  let customMinutes = 0;
 
-  for (const session of plan.days) {
-    const volume = computeSessionVolume(session, paces);
+  for (const [i, session] of plan.days.entries()) {
+    const w = replacements[i];
+    const volume =
+      w && session.kind === 'subT'
+        ? workoutVolume(w, paces)
+        : computeSessionVolume(session, paces, settings);
+    if ('workMinutes' in volume) customMinutes += Number(volume.workMinutes);
     totalMinutes += volume.totalMinutes;
     subTMinutes += volume.subTMinutes;
     distanceKm += volume.distanceKm;
   }
 
-  const easyMinutes = Math.max(0, totalMinutes - subTMinutes);
+  const easyMinutes = Math.max(0, totalMinutes - subTMinutes - customMinutes);
 
   const distanceMi = distanceKm / KM_PER_MILE;
-  const subTPercent = getSubTVolumeRatio(plan.days, paces) * 100;
-  const easyPercent = totalMinutes > 0 ? 100 - subTPercent : 0;
+  const subTPercent = totalMinutes ? (subTMinutes / totalMinutes) * 100 : 0;
+  const easyPercent =
+    totalMinutes > 0
+      ? 100 - subTPercent - (customMinutes / totalMinutes) * 100
+      : 0;
 
   return {
     totalMinutes,

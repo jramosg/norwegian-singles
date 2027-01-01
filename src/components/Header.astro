@@ -1,4 +1,5 @@
 ---
+import { builderText } from '../i18n/builder';
 import type { Locale } from '../types';
 import {
   getPathInLocale,
@@ -33,6 +34,7 @@ const isVdotActive =
   isVdotPage(locale, currentSlug);
 const isGuideChild =
   Boolean(currentSlug) &&
+  currentSlug !== 'workout-builder' &&
   currentSlug !== 'plan' &&
   currentSlug !== 'privacy' &&
   currentSlug !== 'guides' &&
@@ -50,6 +52,12 @@ const navItems = [
     label: t('nav.plan'),
     currentPage: normalizedPath === `/${locale}/plan`,
     active: normalizedPath === `/${locale}/plan`,
+  },
+  {
+    href: `/${locale}/workout-builder/`,
+    label: builderText[locale].nav,
+    active: currentSlug === 'workout-builder',
+    currentPage: currentSlug === 'workout-builder',
   },
   ...(vdotPage
     ? [
@@ -505,7 +513,7 @@ const languageMenuLabel = {
     }
 
     .nav-link {
-      padding: 0.5rem 0.85rem;
+      padding: 0.5rem 0.65rem;
       font-size: 0.9375rem;
     }
 

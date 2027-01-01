@@ -1,3 +1,12 @@
+import { workoutTiming, stepLabel } from './workout-settings';
+import type { WorkoutSettings } from '../types';
+import {
+  workoutVolume,
+  type Workout,
+  type Replacements,
+} from './custom-workouts';
+import { workoutText } from '../i18n/workouts';
+import { formatPace } from './paces';
 /**
  * Client-side calendar and GPS watch workout export module.
  * Generates RFC 5545 .ics calendars, Intervals.icu workout text with intensity=
@@ -13,7 +22,10 @@ import type {
   Unit,
 } from '../types';
 import { formatWeeklyPlanLabel, t, type TranslationKey } from '../i18n/ui';
-import { localizeMarathonBuildText } from '../i18n/marathon-build';
+import {
+  formatMarathonPaceNote,
+  localizeMarathonBuildText,
+} from '../i18n/marathon-build';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -34,9 +46,8 @@ import {
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import {
   buildMarathonPlan,
-  getSubTDurationMin,
+  marathonTiming,
   getBuildStartDate,
-  getMarathonSpecificDurationMin,
   type MBMarathonSpecificDay,
   type MBSubTDay,
   type MarathonBuildDay,
@@ -70,8 +81,11 @@ export interface WorkoutStep {
 }
 
 export interface StructuredWorkout {
+  groups?: ReturnType<typeof workoutVolume>['groups'];
   title: string;
   notes: string;
+  warmupDistanceM?: number;
+  cooldownDistanceM?: number;
   warmupSec: number;
   cooldownSec: number;
   reps: number;
@@ -90,6 +104,7 @@ export interface StructuredWorkout {
 }
 
 export interface ScheduledSession {
+  standalone?: boolean;
   /** Local ISO date YYYY-MM-DD */
   date: string;
   /** 1-based week index */
@@ -97,7 +112,7 @@ export interface ScheduledSession {
   /** Localized phase or plan tier label */
   phase: string;
   dayOfWeek: DayOfWeek;
-  kind: 'easy' | 'subT' | 'marathon_specific' | 'race' | 'rest';
+  kind: 'custom' | 'easy' | 'subT' | 'marathon_specific' | 'race' | 'rest';
   /** Optional AM/PM tag for double easy days */
   slot?: 'AM' | 'PM';
   title: string;
@@ -178,6 +193,13 @@ function formatSecMinSec(seconds: number): string {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
+function formatEasyDistance(meters: number, unit: Unit) {
+  const miles = meters / METERS_PER_MILE;
+  if (unit === 'mile' && Math.abs(miles - Number(miles.toFixed(2))) < 0.000001)
+    return Number(miles.toFixed(2)) + 'mi';
+  return Number((meters / 1000).toFixed(6)) + 'km';
+}
+
 function formatIntervalsDuration(seconds: number): string {
   const rounded = Math.max(1, Math.round(seconds));
   if (rounded % 60 === 0) return `${rounded / 60}m`;
@@ -212,6 +234,7 @@ function localizedKindLabel(
   kind: ScheduledSession['kind'],
   locale: Locale,
 ): string {
+  if (kind === 'custom') return workoutText[locale].custom;
   if (kind === 'easy') return t(locale, 'session.easy');
   if (kind === 'subT' || kind === 'marathon_specific')
     return t(locale, 'session.threshold');
@@ -219,28 +242,26 @@ function localizedKindLabel(
   return t(locale, 'session.rest');
 }
 
-export function splitWarmupCooldownSec(
-  totalDurationMin: number,
-  workSec: number,
-  totalRecoverySec: number,
-  explicitWuCdMin?: number,
-): { warmupSec: number; cooldownSec: number } {
-  if (explicitWuCdMin !== undefined && explicitWuCdMin > 0) {
-    const wuMin = Math.ceil(explicitWuCdMin / 2);
-    const cdMin = Math.max(5, explicitWuCdMin - wuMin);
-    return { warmupSec: wuMin * 60, cooldownSec: cdMin * 60 };
-  }
-  const remainingMin = Math.max(
-    10,
-    Math.round((totalDurationMin * 60 - workSec - totalRecoverySec) / 60),
-  );
-  const wuMin =
-    remainingMin >= 16 && remainingMin <= 22 ? 10 : Math.ceil(remainingMin / 2);
-  const cdMin = Math.max(5, remainingMin - wuMin);
-  return { warmupSec: wuMin * 60, cooldownSec: cdMin * 60 };
+export { splitWarmupCooldownSec } from './workout-settings';
+
+function stepNotes(
+  timing: ReturnType<typeof workoutTiming>,
+  unit: Unit,
+  locale: Locale,
+) {
+  return [
+    t(locale, 'plan.stepWarmup') +
+      ' ' +
+      stepLabel(timing.warmupSec, timing.warmupDistanceM, unit, locale),
+    t(locale, 'plan.stepCooldown') +
+      ' ' +
+      stepLabel(timing.cooldownSec, timing.cooldownDistanceM, unit, locale),
+  ].join(' · ');
 }
 
 function buildSteps(params: {
+  warmupDistanceM?: number;
+  cooldownDistanceM?: number;
   warmupSec: number;
   cooldownSec: number;
   reps: number;
@@ -255,7 +276,9 @@ function buildSteps(params: {
     steps.push({
       kind: 'warmup',
       intensity: 'warmup',
-      durationSec: params.warmupSec,
+      ...(params.warmupDistanceM
+        ? { distanceM: params.warmupDistanceM }
+        : { durationSec: params.warmupSec }),
       paceSecPerKm: params.easyPaceSecPerKm,
     });
   }
@@ -266,7 +289,7 @@ function buildSteps(params: {
     distanceM: params.repDistanceM,
     paceSecPerKm: params.repPaceSecPerKm,
   });
-  if (params.reps > 1 && params.recoverySec > 0) {
+  if (params.recoverySec > 0 && params.reps > 1) {
     steps.push({
       kind: 'recovery',
       intensity: 'rest',
@@ -278,7 +301,9 @@ function buildSteps(params: {
     steps.push({
       kind: 'cooldown',
       intensity: 'cooldown',
-      durationSec: params.cooldownSec,
+      ...(params.cooldownDistanceM
+        ? { distanceM: params.cooldownDistanceM }
+        : { durationSec: params.cooldownSec }),
       paceSecPerKm: params.easyPaceSecPerKm,
     });
   }
@@ -299,6 +324,7 @@ export function buildSubTStructuredWorkout(
   paces: TrainingPaces,
   unit: Unit,
   locale: Locale,
+  settings?: WorkoutSettings,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces[session.paceColumn];
@@ -313,10 +339,12 @@ export function buildSubTStructuredWorkout(
     : session.reps * repDurationSec!;
   const totalRecoverySec =
     Math.max(0, session.reps - 1) * session.recoverySeconds;
-  const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
+  const timing = workoutTiming(
     session.totalDurationMin,
     workSec,
     totalRecoverySec,
+    paces.easy,
+    settings,
   );
 
   const recStr = session.recoverySecondsMax
@@ -325,7 +353,7 @@ export function buildSubTStructuredWorkout(
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
   const totalStr = t(locale, 'plan.totalMinutes').replace(
     '{minutes}',
-    String(session.totalDurationMin),
+    String(timing.totalDurationMin),
   );
   const noteExtra = session.intensityNote
     ? ` · ${
@@ -340,9 +368,10 @@ export function buildSubTStructuredWorkout(
 
   return {
     title,
-    notes: `${paceStr} · ${totalStr} · ${recStr} rec${noteExtra}`,
-    warmupSec,
-    cooldownSec,
+    notes:
+      `${paceStr} · ${totalStr} · ${recStr} rec${noteExtra}` +
+      (settings ? ' · ' + stepNotes(timing, unit, locale) : ''),
+    ...timing,
     reps: session.reps,
     ...(repDurationSec !== undefined ? { repDurationSec } : {}),
     ...(repDistanceM !== undefined ? { repDistanceM } : {}),
@@ -353,10 +382,8 @@ export function buildSubTStructuredWorkout(
     easyPaceSecPerKm: paces.easy,
     easyPaceRange,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
-    totalDurationMin: session.totalDurationMin,
     steps: buildSteps({
-      warmupSec,
-      cooldownSec,
+      ...timing,
       reps: session.reps,
       repDurationSec,
       repDistanceM,
@@ -407,24 +434,18 @@ function buildMarathonSubTWorkout(
   paces: TrainingPaces,
   unit: Unit,
   locale: Locale,
+  settings?: WorkoutSettings,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces[day.paceColumn];
   const repPaceRange = ranges[day.paceColumn];
-  const totalDurationMin = getSubTDurationMin(day, repPace);
-  const workSec = ((day.reps * day.distanceM) / 1000) * repPace;
-  const totalRecoverySec = Math.max(0, day.reps - 1) * day.recoverySeconds;
-  const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
-    totalDurationMin,
-    workSec,
-    totalRecoverySec,
-  );
+  const timing = marathonTiming(day, repPace, paces.easy, settings);
   const distLabel = formatDistanceForUnit(day.distanceM, unit);
   const title = day.reps === 1 ? distLabel : `${day.reps} × ${distLabel}`;
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
   const totalStr = t(locale, 'plan.totalMinutes').replace(
     '{minutes}',
-    String(totalDurationMin),
+    String(timing.totalDurationMin),
   );
   const recNote =
     day.reps > 1 && day.recoverySeconds > 0
@@ -433,9 +454,10 @@ function buildMarathonSubTWorkout(
 
   return {
     title,
-    notes: `${paceStr} · ${totalStr}${recNote}`,
-    warmupSec,
-    cooldownSec,
+    notes:
+      `${paceStr} · ${totalStr}${recNote}` +
+      (settings ? ' · ' + stepNotes(timing, unit, locale) : ''),
+    ...timing,
     reps: day.reps,
     repDistanceM: day.distanceM,
     repPaceSecPerKm: repPace,
@@ -444,10 +466,8 @@ function buildMarathonSubTWorkout(
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
-    totalDurationMin,
     steps: buildSteps({
-      warmupSec,
-      cooldownSec,
+      ...timing,
       reps: day.reps,
       repDistanceM: day.distanceM,
       repPaceSecPerKm: repPace,
@@ -462,36 +482,30 @@ function buildMarathonSpecificWorkout(
   paces: TrainingPaces,
   unit: Unit,
   locale: Locale,
+  settings?: WorkoutSettings,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const repPace = paces.marathonPace;
   const repPaceRange = ranges.marathonPace;
-  const totalDurationMin = getMarathonSpecificDurationMin(day, repPace);
-  const workSec = ((day.reps * day.distanceM) / 1000) * repPace;
-  const totalRecoverySec = Math.max(0, day.reps - 1) * day.recoverySeconds;
-  const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
-    totalDurationMin,
-    workSec,
-    totalRecoverySec,
-    day.warmupCooldownMin,
-  );
+  const timing = marathonTiming(day, repPace, paces.easy, settings);
   const distLabel = formatDistanceForUnit(day.distanceM, unit);
   const title =
     day.reps === 1 ? `${distLabel} @ MP` : `${day.reps} × ${distLabel} @ MP`;
   const paceStr = formatPaceAndSpeedNote(repPaceRange, unit);
   const totalStr = t(locale, 'plan.totalMinutes').replace(
     '{minutes}',
-    String(totalDurationMin),
+    String(timing.totalDurationMin),
   );
   const localizedNote = day.paceNote
-    ? ` · ${localizeMarathonBuildText(day.paceNote, locale)}`
+    ? ` · ${settings ? formatMarathonPaceNote(day, unit, locale, true) : localizeMarathonBuildText(day.paceNote, locale)}`
     : '';
 
   return {
     title,
-    notes: `${paceStr} · ${totalStr}${localizedNote}`,
-    warmupSec,
-    cooldownSec,
+    notes:
+      `${paceStr} · ${totalStr}${localizedNote}` +
+      (settings ? ' · ' + stepNotes(timing, unit, locale) : ''),
+    ...timing,
     reps: day.reps,
     repDistanceM: day.distanceM,
     repPaceSecPerKm: repPace,
@@ -500,10 +514,8 @@ function buildMarathonSpecificWorkout(
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
-    totalDurationMin,
     steps: buildSteps({
-      warmupSec,
-      cooldownSec,
+      ...timing,
       reps: day.reps,
       repDistanceM: day.distanceM,
       repPaceSecPerKm: repPace,
@@ -518,6 +530,7 @@ function buildModifiedTaperWorkout(
   paces: TrainingPaces,
   unit: Unit,
   locale: Locale,
+  settings?: WorkoutSettings,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
   const mpLabel = formatPaceAndSpeedNote(ranges.marathonPace, unit);
@@ -559,17 +572,28 @@ function buildModifiedTaperWorkout(
   const repDurationSec = repMin * 60;
   const workSec = reps * repDurationSec;
   const totalRecoverySec = Math.max(0, reps - 1) * recoverySec;
-  const { warmupSec, cooldownSec } = splitWarmupCooldownSec(
+  const timing = workoutTiming(
     totalDurationMin,
     workSec,
     totalRecoverySec,
+    paces.easy,
+    settings,
   );
 
   return {
     title: `${reps} × ${repMin} min`,
-    notes: localizedDesc,
-    warmupSec,
-    cooldownSec,
+    notes:
+      localizedDesc +
+      (settings
+        ? ' · ' +
+          t(locale, 'plan.totalMinutes').replace(
+            '{minutes}',
+            String(timing.totalDurationMin),
+          ) +
+          ' · ' +
+          stepNotes(timing, unit, locale)
+        : ''),
+    ...timing,
     reps,
     repDurationSec,
     repPaceSecPerKm: repPace,
@@ -578,10 +602,8 @@ function buildModifiedTaperWorkout(
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
-    totalDurationMin,
     steps: buildSteps({
-      warmupSec,
-      cooldownSec,
+      ...timing,
       reps,
       repDurationSec,
       repPaceSecPerKm: repPace,
@@ -598,6 +620,9 @@ export type StepBreakdownSource =
   | { kind: 'taper_modified'; day: TaperDay };
 
 export interface SessionStepBreakdown {
+  warmupLabel: string;
+  cooldownLabel: string;
+  distanceKm: number;
   warmupMin: number;
   cooldownMin: number;
   mainSetSummary: string;
@@ -617,20 +642,45 @@ export function getSessionStepBreakdown(
   unit: Unit,
   locale: Locale,
   displayMode: DisplayMode = 'road',
+  settings?: WorkoutSettings,
 ): SessionStepBreakdown {
   let workout: StructuredWorkout;
   switch (source.kind) {
     case 'weekly_subT':
-      workout = buildSubTStructuredWorkout(source.session, paces, unit, locale);
+      workout = buildSubTStructuredWorkout(
+        source.session,
+        paces,
+        unit,
+        locale,
+        settings,
+      );
       break;
     case 'marathon_subT':
-      workout = buildMarathonSubTWorkout(source.day, paces, unit, locale);
+      workout = buildMarathonSubTWorkout(
+        source.day,
+        paces,
+        unit,
+        locale,
+        settings,
+      );
       break;
     case 'marathon_specific':
-      workout = buildMarathonSpecificWorkout(source.day, paces, unit, locale);
+      workout = buildMarathonSpecificWorkout(
+        source.day,
+        paces,
+        unit,
+        locale,
+        settings,
+      );
       break;
     case 'taper_modified':
-      workout = buildModifiedTaperWorkout(source.day, paces, unit, locale);
+      workout = buildModifiedTaperWorkout(
+        source.day,
+        paces,
+        unit,
+        locale,
+        settings,
+      );
       break;
   }
 
@@ -650,6 +700,27 @@ export function getSessionStepBreakdown(
       : null;
 
   return {
+    warmupLabel: stepLabel(
+      workout.warmupSec,
+      workout.warmupDistanceM,
+      unit,
+      locale,
+    ),
+    cooldownLabel: stepLabel(
+      workout.cooldownSec,
+      workout.cooldownDistanceM,
+      unit,
+      locale,
+    ),
+    distanceKm:
+      workout.reps *
+        (workout.repDistanceM
+          ? workout.repDistanceM / 1000
+          : (workout.repDurationSec ?? 0) / workout.repPaceSecPerKm) +
+      (workout.warmupSec +
+        workout.cooldownSec +
+        (workout.reps - 1) * workout.recoverySec) /
+        paces.easy,
     warmupMin: Math.round(workout.warmupSec / 60),
     cooldownMin: Math.round(workout.cooldownSec / 60),
     mainSetSummary: workout.title,
@@ -664,6 +735,96 @@ export function getSessionStepBreakdown(
 // Schedule builders
 // ---------------------------------------------------------------------------
 
+export function scheduleWorkout(
+  w: Workout,
+  paces: TrainingPaces,
+  unit: Unit,
+  locale: Locale,
+  date: string,
+): ScheduledSession {
+  const workout = buildCustomWorkout(w, paces, unit, locale);
+  return {
+    standalone: true,
+    date,
+    week: 1,
+    phase: '',
+    dayOfWeek: DAYS_OF_WEEK[(new Date(date + 'T12:00:00').getDay() + 6) % 7],
+    kind: 'custom',
+    title: workout.title,
+    notes: workout.notes,
+    durationMin: workout.totalDurationMin,
+    workout,
+  };
+}
+
+export function buildCustomWorkout(
+  w: Workout,
+  paces: TrainingPaces,
+  unit: Unit,
+  locale: Locale,
+): StructuredWorkout {
+  const { groups, totalMinutes } = workoutVolume(w, paces);
+  const first = groups[0].steps[0];
+  const c = workoutText[locale];
+  const describe = (s: import('./custom-workouts').Segment) =>
+    s.amount +
+    ' ' +
+    s.measure +
+    ' @ ' +
+    (s.relative
+      ? s.relative.percent +
+        '% ' +
+        (s.relative.reference === 'LT' ? c.threshold : s.relative.reference) +
+        ' · '
+      : '') +
+    (s.hrZone
+      ? c.hr + ' Z' + s.hrZone
+      : formatPace(s.pace, unit) +
+        (s.endPace ? ' → ' + formatPace(s.endPace, unit) : '') +
+        paceUnitSuffix(unit));
+  const notes = [
+    w.warmup && t(locale, 'plan.stepWarmup') + ' ' + w.warmup + ' min',
+    ...w.blocks.map(
+      (b) =>
+        (b.sets > 1 ? b.sets + ' × ' : '') +
+        b.reps +
+        ' × (' +
+        b.steps
+          .map((s) => (s.kind === 'recovery' ? c.rest + ' ' : '') + describe(s))
+          .join(' / ') +
+        ')' +
+        (b.sets > 1 && b.gap.amount
+          ? ' · ' + c.between + ' ' + describe(b.gap)
+          : ''),
+    ),
+    w.cooldown && t(locale, 'plan.stepCooldown') + ' ' + w.cooldown + ' min',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    groups,
+    title: w.name,
+    notes,
+    totalDurationMin: totalMinutes,
+    warmupSec: w.warmup * 60,
+    cooldownSec: w.cooldown * 60,
+    reps: groups[0].reps,
+    repPaceSecPerKm: first.pace,
+    easyPaceSecPerKm: paces.easy,
+    recoverySec: 0,
+    fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
+    steps: groups.flatMap((g) =>
+      g.steps.map((s) => ({
+        kind: s.kind,
+        intensity: s.kind === 'work' ? ('active' as const) : ('rest' as const),
+        paceSecPerKm: s.pace,
+        distanceM: s.meters,
+        durationSec: s.meters === undefined ? s.seconds : undefined,
+      })),
+    ),
+  };
+}
+
 /** Build a dated schedule for a repeating weekly plan (1 week or 6 weeks). */
 export function buildWeeklySchedule(
   weekly: WeeklyPlan,
@@ -671,8 +832,10 @@ export function buildWeeklySchedule(
   options: {
     startDate: string;
     weeks: number;
+    replacements?: Replacements;
     unit: Unit;
     locale: Locale;
+    settings?: WorkoutSettings;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
@@ -764,18 +927,22 @@ export function buildWeeklySchedule(
             },
           );
         } else {
-          const workout = buildSubTStructuredWorkout(
-            session,
-            paces,
-            unit,
-            locale,
-          );
+          const replacement = part ? undefined : options.replacements?.[date];
+          const workout = replacement
+            ? buildCustomWorkout(replacement, paces, unit, locale)
+            : buildSubTStructuredWorkout(
+                session,
+                paces,
+                unit,
+                locale,
+                options.settings,
+              );
           sessions.push({
             date,
             week: w + 1,
             phase,
             dayOfWeek,
-            kind: 'subT',
+            kind: replacement ? 'custom' : 'subT',
             title: part
               ? `${t(locale, `plan.${part}`)} ${workout.title}`
               : workout.title,
@@ -783,7 +950,7 @@ export function buildWeeklySchedule(
               ? { slot: part === 'morning' ? ('AM' as const) : ('PM' as const) }
               : {}),
             notes: workout.notes,
-            durationMin: session.totalDurationMin,
+            durationMin: workout.totalDurationMin,
             workout,
           });
         }
@@ -802,6 +969,7 @@ export function buildTaperSchedule(
     startDate: string;
     unit: Unit;
     locale: Locale;
+    settings?: WorkoutSettings;
     scheduleOptions?: ScheduleOptions;
   },
 ): ScheduledSession[] {
@@ -863,6 +1031,7 @@ export function buildTaperSchedule(
         paces,
         unit,
         locale,
+        options.settings,
       );
       return {
         date,
@@ -872,13 +1041,19 @@ export function buildTaperSchedule(
         kind: 'subT',
         title: workout.title,
         notes: workout.notes,
-        durationMin: d.subTSession.totalDurationMin,
+        durationMin: workout.totalDurationMin,
         workout,
       };
     }
 
     if (d.resolvedKind === 'subt_modified') {
-      const workout = buildModifiedTaperWorkout(d, paces, unit, locale);
+      const workout = buildModifiedTaperWorkout(
+        d,
+        paces,
+        unit,
+        locale,
+        options.settings,
+      );
       return {
         date,
         week: 1,
@@ -921,6 +1096,7 @@ export function buildMarathonSchedule(
     scheduleOptions?: ScheduleOptions;
     unit: Unit;
     locale: Locale;
+    settings?: WorkoutSettings;
   },
 ): ScheduledSession[] {
   const { unit, locale } = options;
@@ -975,7 +1151,13 @@ export function buildMarathonSchedule(
           workout,
         });
       } else if (day.kind === 'subT') {
-        const workout = buildMarathonSubTWorkout(day, paces, unit, locale);
+        const workout = buildMarathonSubTWorkout(
+          day,
+          paces,
+          unit,
+          locale,
+          options.settings,
+        );
         sessions.push({
           date,
           week: week.weekNumber,
@@ -988,7 +1170,13 @@ export function buildMarathonSchedule(
           workout,
         });
       } else if (day.kind === 'marathon_specific') {
-        const workout = buildMarathonSpecificWorkout(day, paces, unit, locale);
+        const workout = buildMarathonSpecificWorkout(
+          day,
+          paces,
+          unit,
+          locale,
+          options.settings,
+        );
         sessions.push({
           date,
           week: week.weekNumber,
@@ -1047,7 +1235,7 @@ export function generateIntervalsIcuWorkout(
   if (workout.warmupSec > 0) {
     lines.push('Warmup');
     lines.push(
-      `- ${formatIntervalsDuration(workout.warmupSec)} ${easyPace} intensity=warmup`,
+      `- ${workout.warmupDistanceM ? formatEasyDistance(workout.warmupDistanceM, unit) : formatIntervalsDuration(workout.warmupSec)} ${easyPace} intensity=warmup`,
     );
     lines.push('');
   }
@@ -1057,24 +1245,49 @@ export function generateIntervalsIcuWorkout(
       ? formatDistanceForUnit(workout.repDistanceM, unit, true)
       : formatIntervalsDuration(workout.repDurationSec ?? 600);
 
-  if (workout.reps > 1) {
-    lines.push(`Main Set ${workout.reps - 1}x`);
-    lines.push(`- ${workTarget} ${workPace} intensity=active`);
-    if (workout.recoverySec > 0) {
-      lines.push(
-        `- ${formatIntervalsDuration(workout.recoverySec)} intensity=rest`,
-      );
+  if (workout.groups) {
+    for (const g of workout.groups) {
+      lines.push(g.reps > 1 ? 'Main Set ' + g.reps + 'x' : 'Main Set');
+      for (const s of g.steps) {
+        const target =
+          s.meters === undefined
+            ? formatIntervalsDuration(s.seconds)
+            : s.measure === 'mi'
+              ? s.amount + 'mi'
+              : s.amount / 1000 + 'km';
+        lines.push(
+          '- ' +
+            target +
+            ' ' +
+            (s.hrZone
+              ? 'Z' + s.hrZone + ' HR'
+              : formatPace(s.pace, unit) + suffix) +
+            ' intensity=' +
+            (s.kind === 'work' ? 'active' : 'rest'),
+        );
+      }
+      lines.push('');
     }
-    lines.push('');
+    lines.pop();
+  } else {
+    if (workout.reps > 1) {
+      lines.push(`Main Set ${workout.reps - 1}x`);
+      lines.push(`- ${workTarget} ${workPace} intensity=active`);
+      if (workout.recoverySec > 0) {
+        lines.push(
+          `- ${formatIntervalsDuration(workout.recoverySec)} intensity=rest`,
+        );
+      }
+      lines.push('');
+    }
+    lines.push('Main Set');
+    lines.push(`- ${workTarget} ${workPace} intensity=active`);
   }
-  lines.push('Main Set');
-  lines.push(`- ${workTarget} ${workPace} intensity=active`);
-
   if (workout.cooldownSec > 0) {
     lines.push('');
     lines.push('Cooldown');
     lines.push(
-      `- ${formatIntervalsDuration(workout.cooldownSec)} ${easyPace} intensity=cooldown`,
+      `- ${workout.cooldownDistanceM ? formatEasyDistance(workout.cooldownDistanceM, unit) : formatIntervalsDuration(workout.cooldownSec)} ${easyPace} intensity=cooldown`,
     );
   }
 
@@ -1140,7 +1353,9 @@ export function buildIntervalsIcuEvents(
     dateSlotCounts.set(session.date, slotIdx + 1);
 
     const slotTag = session.slot ? session.slot.toLowerCase() : String(slotIdx);
-    let externalId = `nsm-${session.date}-${slotTag}`;
+    let externalId = session.standalone
+      ? `nsm-builder-${session.date}`
+      : `nsm-${session.date}-${slotTag}`;
     if (usedIds.has(externalId)) {
       let suffix = 2;
       while (usedIds.has(`${externalId}-${suffix}`)) {
@@ -1250,14 +1465,15 @@ export function generateIcs(
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
 
-    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
+    const uid = `nsm-${session.standalone ? 'builder' : scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
     const dtStart = compactIsoDate(session.date);
     const dtEnd = compactIsoDate(addDays(session.date, 1));
 
-    const summaryRange = session.workout
-      ? (session.workout.repPaceRange ??
-        getSubTPaceRange(session.workout.repPaceSecPerKm))
-      : null;
+    const summaryRange =
+      session.workout && !session.workout.groups
+        ? (session.workout.repPaceRange ??
+          getSubTPaceRange(session.workout.repPaceSecPerKm))
+        : null;
     const summaryPace = summaryRange
       ? ` @ ${formatPaceRange(summaryRange, unit)}${paceUnitSuffix(unit)}`
       : '';
@@ -1324,7 +1540,9 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     workout.repPaceRange ?? getSubTPaceRange(workout.repPaceSecPerKm);
   const repPaceStr = `${formatPaceRange(repRange, unit)}${paceUnitSuffix(unit)}`;
   const repSpeedStr = `${formatSpeedRange(repRange, unit)} ${speedUnitLabel(unit)}`;
-  const name = `${workout.title} (${repPaceStr} · ${repSpeedStr})`;
+  const name = workout.groups
+    ? workout.title
+    : `${workout.title} (${repPaceStr} · ${repSpeedStr})`;
   const easyPower = paceToRelativePower(
     workout.easyPaceSecPerKm,
     workout.fiveKPaceSecPerKm,
@@ -1352,15 +1570,33 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     );
   }
 
-  if (workout.reps > 1) {
+  if (workout.groups) {
+    for (const g of workout.groups) {
+      const power = (pace: number) =>
+        paceToRelativePower(pace, workout.fiveKPaceSecPerKm);
+      const [a, b] = g.steps;
+      if (g.steps.length === 2) {
+        stepLines.push(
+          `    <IntervalsT Repeat="${g.reps}" OnDuration="${Math.round(a.seconds)}" OffDuration="${Math.round(b.seconds)}" OnPower="${power(a.pace)}" OffPower="${power(b.pace)}" pace="1"/>`,
+        );
+      } else
+        for (let i = 0; i < g.reps; i++)
+          for (const s of g.steps)
+            stepLines.push(
+              `    <SteadyState Duration="${Math.round(s.seconds)}" Power="${power(s.pace)}" pace="1"/>`,
+            );
+    }
+  } else {
+    if (workout.reps > 1) {
+      stepLines.push(
+        `    <IntervalsT Repeat="${workout.reps - 1}" OnDuration="${onDuration}" OffDuration="${Math.max(0, Math.round(workout.recoverySec))}" OnPower="${workPower}" OffPower="${offPower}" pace="1"/>`,
+      );
+    }
+
     stepLines.push(
-      `    <IntervalsT Repeat="${workout.reps - 1}" OnDuration="${onDuration}" OffDuration="${Math.max(0, Math.round(workout.recoverySec))}" OnPower="${workPower}" OffPower="${offPower}" pace="1"/>`,
+      `    <SteadyState Duration="${onDuration}" Power="${workPower}" pace="1"/>`,
     );
   }
-  stepLines.push(
-    `    <SteadyState Duration="${onDuration}" Power="${workPower}" pace="1"/>`,
-  );
-
   if (workout.cooldownSec > 0) {
     stepLines.push(
       `    <Cooldown Duration="${Math.round(workout.cooldownSec)}" PowerLow="${easyPower}" PowerHigh="${offPower}" pace="1"/>`,
@@ -1378,7 +1614,9 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
     `  <thresholdSecPerKm>${workout.fiveKPaceSecPerKm}</thresholdSecPerKm>`,
     '  <tags>',
     '    <tag name="NSM"/>',
-    '    <tag name="Sub-Threshold"/>',
+    workout.groups
+      ? '    <tag name="Intervals"/>'
+      : '    <tag name="Sub-Threshold"/>',
     '  </tags>',
     '  <workout>',
     ...stepLines,
@@ -1397,7 +1635,11 @@ export function selectPrimaryWorkoutForZwo(
 ): StructuredWorkout | null {
   const keySession =
     sessions.find(
-      (s) => (s.kind === 'subT' || s.kind === 'marathon_specific') && s.workout,
+      (s) =>
+        (s.kind === 'custom' ||
+          s.kind === 'subT' ||
+          s.kind === 'marathon_specific') &&
+        s.workout,
     ) ?? sessions.find((s) => s.workout);
   return keySession?.workout ?? null;
 }

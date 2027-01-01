@@ -1,8 +1,20 @@
-# Double threshold weeks
+# Weekly budgets and threshold sessions
 
-The original weekly templates stop at nine hours. New plans at nine hours
-offer a choice between singles and doubles. Existing links and saved plans
-without the double threshold flag keep their original schedules.
+The original weekly templates stop at nine hours. Below nine hours the
+calculator matches the nearest preset. At nine hours the original singles
+week still totals 530 minutes. A seven-day singles target of 9 h 15 min
+schedules 555 minutes, so the first increase adds 25 easy minutes. Further
+increases up to ten hours go to Monday, Wednesday and Friday. The existing
+Sunday double and threshold workouts stay intact. The preview shows the
+target and scheduled time separately. Fewer running days, distance repeats,
+warm-ups, cool-downs and dated replacements can change the scheduled total.
+
+Singles remain the default. Dated Workout Builder replacements use the
+same nine-hour singles schedule key throughout this range. They stay local
+and do not transfer to double threshold days. Editing individual morning
+or afternoon workouts and optional 4:1 progression belong to #183.
+
+## Optional double threshold
 
 [Bakken's base week](https://www.mariusbakken.com/norwegian-model-revisited.html)
 pairs longer morning intervals with shorter afternoon intervals on Tuesday and

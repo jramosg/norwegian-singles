@@ -216,7 +216,9 @@ it.each([true, false])(
     expect(render(9)).toContain('Double threshold');
     expect(render(9)).not.toContain('Long reps');
     expect(render(9, true)).toContain('Long reps');
-    expect(render(10)).toContain('Long reps');
+    expect(render(10)).toContain('Single threshold');
+    expect(render(9.25)).toContain('value="15"');
+    expect(render(10, true)).toContain('Long reps');
     expect(render(10)).not.toContain('role="alert"');
   },
 );

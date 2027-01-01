@@ -1,3 +1,7 @@
+import {
+  formatWeeklyDuration,
+  formatVolumePercent,
+} from '../../lib/weekly-volume';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
@@ -383,7 +387,7 @@ export default function LivePreview({
 
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${inputSummary} · ${formattedPlanLabel}`;
+  } · ${inputSummary} · ${validHours && input.weeklyHours >= 9 ? t('plan.weeklyTarget') + ' ' + formatWeeklyDuration(input.weeklyHours * 60) : formattedPlanLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 
@@ -401,6 +405,15 @@ export default function LivePreview({
             }`}
           >
             {badgeText}
+            {validHours && input.weeklyHours >= 9 && (
+              <>
+                <br />
+                {t('plan.summaryWeeklyTime')}{' '}
+                {formatWeeklyDuration(livePreview.volume.totalMinutes)} · Sub-T{' '}
+                {livePreview.volume.subTMinutes} min (
+                {formatVolumePercent(livePreview.volume.subTPercent, locale)}%)
+              </>
+            )}
           </span>
 
           <div

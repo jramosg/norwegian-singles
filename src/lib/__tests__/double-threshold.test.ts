@@ -1,3 +1,4 @@
+import { planKey } from '../custom-workouts';
 import { it, expect } from 'vitest';
 import { createPlan } from '../plan-generator';
 import { computeLivePreview } from '../live-preview';
@@ -65,3 +66,49 @@ it.each(['15:00', '20:00', '30:00'])(
     expect(volume.distanceKm).toBeGreaterThan(0);
   },
 );
+
+it.each([541, 555, 577, 600])(
+  'keeps singles at a %i minute target across sharing and preview',
+  (minutes) => {
+    const next = { ...input, weeklyHours: minutes / 60, raceTime: '17:00' };
+    const decoded = decodePlanInput(
+      new URLSearchParams(encodePlanInput(next)),
+    )!;
+    expect(decoded.weeklyHours).toBe(next.weeklyHours);
+    const preview = computeLivePreview(decoded);
+    expect(preview.volume).toMatchObject({
+      totalMinutes: minutes,
+      subTMinutes: 106,
+      easyMinutes: minutes - 106,
+    });
+    expect(preview.weekSessions).toEqual(
+      computeLivePreview({ ...next, weeklyHours: 9 }).weekSessions,
+    );
+    expect(preview.weeklyPlan.days[6]).toEqual(
+      buildAdaptedWeeklyPlan(9).days[6],
+    );
+  },
+);
+it.each([4, 5, 6, 7] as const)(
+  'leaves distance workouts unchanged over nine hours on %i days',
+  (runDays) => {
+    const quality = (weeklyHours: number) =>
+      computeLivePreview({
+        ...input,
+        runDays,
+        weeklyHours,
+        subTMode: 'distance',
+      }).weeklyPlan.days.filter((day) => day.kind === 'subT');
+    expect(quality(9.25)).toEqual(quality(10));
+    const before = buildAdaptedWeeklyPlan(9, { runDays });
+    const after = buildAdaptedWeeklyPlan(9.25, { runDays });
+    expect(after.days.map((d) => d.kind)).toEqual(
+      before.days.map((d) => d.kind),
+    );
+    expect(after.days[6]).toEqual(before.days[6]);
+  },
+);
+it('keeps dated singles edits across budget changes and isolates double days', () => {
+  expect(planKey({ ...input, weeklyHours: 9.25 })).toBe(planKey(input));
+  expect(planKey({ ...input, doubleThreshold: true })).not.toBe(planKey(input));
+});

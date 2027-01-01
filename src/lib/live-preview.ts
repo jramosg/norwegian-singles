@@ -14,6 +14,7 @@ import {
   type UserInput,
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
+import { computeWeeklyVolume, type WeeklyVolumeSummary } from './weekly-volume';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import {
   formatPace,
@@ -95,6 +96,7 @@ export interface LiveCalculatorPreview {
   effectiveThresholdPace?: string;
   effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
+  volume: WeeklyVolumeSummary;
   subTMode: SubTMode;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
@@ -175,7 +177,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     input.subTMode === 'distance' ? 'distance' : 'time';
   const paceSuffix: '/km' | '/mi' = unit === 'km' ? '/km' : '/mi';
   const baseWeeklyPlan =
-    input.doubleThreshold && input.weeklyHours >= 9
+    input.weeklyHours > 9 || (input.doubleThreshold && input.weeklyHours === 9)
       ? buildAdaptedWeeklyPlan(input.weeklyHours, input)
       : getPlanByHours(input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS);
 
@@ -326,6 +328,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
+    volume: computeWeeklyVolume(weeklyPlan, paces, input.workoutSettings),
     subTMode,
     unit,
     paceSuffix,

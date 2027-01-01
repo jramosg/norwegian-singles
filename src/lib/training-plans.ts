@@ -85,6 +85,7 @@ export function splitThresholdDay(day: DaySession): Array<{
 }
 
 export interface WeeklyPlan {
+  extraEasyMinutes?: number;
   /** Label shown to user */
   label: string;
   /** Total weekly hours (approximate) */
@@ -679,7 +680,12 @@ export function applySubTModeToWeeklyPlan(
     return plan;
   }
 
-  const baseRatio = getSubTVolumeRatio(plan.days);
+  // Select distance repeats against the original template, before extra easy time.
+  nonSubTMinutes -= plan.extraEasyMinutes ?? 0;
+  const baseRatio =
+    plan.days.reduce((sum, d) => sum + getSubTWorkMinutes(d), 0) /
+    (nonSubTMinutes +
+      subTIndices.reduce((sum, i) => sum + getSessionMinutes(plan.days[i]), 0));
   const candidatesPerSession: DistanceSessionCandidate[][] = subTIndices.map(
     (idx) => {
       const session = plan.days[idx] as SubTSession;
@@ -891,6 +897,33 @@ export function buildAdaptedWeeklyPlan(
           ];
   }
 
+  let extraEasyMinutes = 0;
+  if (hours > 9 && hours <= 10 && !options.doubleThreshold) {
+    // Leave rest days and the long run intact, even on shorter schedules.
+    const extra =
+      Math.round(hours * 60) -
+      WEEKLY_PLANS[9].days.reduce((sum, d) => sum + getSessionMinutes(d), 0);
+    for (const [index, offset] of [
+      [0, 0],
+      [2, 1],
+      [4, 2],
+    ]) {
+      const day = adaptedDays[index];
+      const add = Math.floor((extra + offset) / 3);
+      if (day.kind === 'easy')
+        adaptedDays[index] = { ...day, durationMin: day.durationMin + add };
+      else if (day.kind === 'double')
+        adaptedDays[index] = {
+          ...day,
+          afternoon: {
+            ...day.afternoon,
+            durationMin: day.afternoon.durationMin + add,
+          },
+        };
+      else continue;
+      extraEasyMinutes += add;
+    }
+  }
   // Apply Saturday long-run swap (Sat index 5 <-> Sun index 6)
   if (options.longRunDay === 'saturday') {
     const sat = adaptedDays[5];
@@ -912,11 +945,14 @@ export function buildAdaptedWeeklyPlan(
   const actualHours = minutes / 60;
   return {
     hours: actualHours,
+    ...(extraEasyMinutes ? { extraEasyMinutes } : {}),
     label:
-      runDays === defaultDays &&
-      !adaptedDays.some((day) => day.kind === 'doubleSubT')
-        ? base.label
-        : `${Number(actualHours.toFixed(2))} h/week`,
+      hours >= 9 && hours <= 10 && (extraEasyMinutes || options.doubleThreshold)
+        ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+        : runDays === defaultDays &&
+            !adaptedDays.some((day) => day.kind === 'doubleSubT')
+          ? base.label
+          : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,
   };
 }

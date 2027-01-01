@@ -54,7 +54,7 @@ import {
 } from '../../lib/training-plans';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
-import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { formatWeeklyPlanLabel } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
 import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
@@ -286,7 +286,6 @@ export default function TrainingForm({
   title,
   compact = false,
 }: Props) {
-  const t = useTranslations(locale);
   const initial = resolveInitialFormValues(initialValues);
   const [inputMode, setInputMode] = useState<FitnessInputMode>(
     initial.inputMode ?? 'race',
@@ -310,7 +309,11 @@ export default function TrainingForm({
   const [showTimeTrial, setShowTimeTrial] = useState(false);
   const [timeTrialDistanceRaw, setTimeTrialDistanceRaw] = useState('');
   const [conversionNote, setConversionNote] = useState('');
-  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
+  const initialMinutes = Math.round(Number(initial.weeklyHoursRaw) * 60);
+  const [hoursRaw, setHoursRaw] = useState(
+    String(Math.floor(initialMinutes / 60)),
+  );
+  const [minutesRaw, setMinutesRaw] = useState(String(initialMinutes % 60));
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
@@ -356,16 +359,25 @@ export default function TrainingForm({
       : getAvailableBuildWeeks(marathonDate)
     : undefined;
 
-  const weeklyHours = Number(weeklyHoursRaw);
+  const minutes = Number(minutesRaw);
+  const weeklyHours =
+    hoursRaw &&
+    Number.isInteger(Number(hoursRaw)) &&
+    Number.isInteger(minutes) &&
+    minutes >= 0 &&
+    minutes < 60
+      ? (Number(hoursRaw) * 60 + minutes) / 60
+      : NaN;
+  const weeklyHoursRaw = String(weeklyHours);
   const validHours = isValidWeeklyHours(weeklyHours);
   const [useDoubles, setUseDoubles] = useState(
-    initialValues?.doubleThreshold ?? !compact,
+    initialValues?.doubleThreshold ?? false,
   );
-  const doubleThreshold =
-    validHours && (weeklyHours > 9 || (weeklyHours === 9 && useDoubles));
-  const matchedPlan = doubleThreshold
-    ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold: true })
-    : getPlanByHours(weeklyHours);
+  const doubleThreshold = validHours && weeklyHours >= 9 && useDoubles;
+  const matchedPlan =
+    validHours && (weeklyHours > 9 || doubleThreshold)
+      ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold })
+      : getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
   const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
   const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
@@ -588,7 +600,8 @@ export default function TrainingForm({
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
       doubleLabel: 'Double threshold',
-      hoursLimit: 'Above 9 hours, the weekly plan uses double threshold.',
+      minutes: 'Minutes',
+      hoursLimit: 'Single threshold. Extra time goes to easy runs.',
       doubleHint:
         'Long reps in the morning, short reps in the afternoon. Easy doubles between days. The marathon plan stays separate.',
       submit: 'Generate plan',
@@ -619,7 +632,8 @@ export default function TrainingForm({
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
       doubleLabel: 'Doppia soglia',
-      hoursLimit: 'Oltre 9 ore il piano settimanale prevede la doppia soglia.',
+      minutes: 'Minuti',
+      hoursLimit: 'Soglia singola. Il tempo in più va alle corse facili.',
       doubleHint:
         'Ripetute lunghe al mattino e brevi al pomeriggio. Due corse facili nei giorni intermedi. Il piano maratona resta separato.',
       submit: 'Genera il piano',
@@ -650,7 +664,8 @@ export default function TrainingForm({
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
       doubleLabel: 'Limiar duplo',
-      hoursLimit: 'Acima de 9 horas, o plano semanal usa limiar duplo.',
+      minutes: 'Minutos',
+      hoursLimit: 'Limiar simples. O tempo extra vai para os treinos leves.',
       doubleHint:
         'Repetições longas de manhã e curtas à tarde. Dois treinos leves nos dias intermediários. O plano de maratona é separado.',
       submit: 'Gerar plano',
@@ -681,8 +696,9 @@ export default function TrainingForm({
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
       doubleLabel: 'Doble umbral',
+      minutes: 'Minutos',
       hoursLimit:
-        'Por encima de 9 horas, el plan semanal incluye doble umbral.',
+        'Umbral simple. El tiempo extra se suma a los rodajes suaves.',
       doubleHint:
         'Series largas por la mañana y cortas por la tarde. Dos rodajes suaves entre días de umbral. El plan de maratón es independiente.',
       submit: 'Generar plan',
@@ -713,7 +729,9 @@ export default function TrainingForm({
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
       doubleLabel: '더블 역치',
-      hoursLimit: '주 9시간을 넘으면 더블 역치 훈련을 적용합니다.',
+      minutes: '분',
+      hoursLimit:
+        '싱글 역치 훈련입니다. 추가 시간은 가벼운 달리기에 배분합니다.',
       doubleHint:
         '오전에는 긴 반복주, 오후에는 짧은 반복주를 합니다. 그 사이에는 가볍게 두 번 달립니다. 마라톤 계획은 별도입니다.',
       submit: '플랜 생성',
@@ -744,8 +762,9 @@ export default function TrainingForm({
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
       doubleLabel: 'Doppeltes Schwellentraining',
+      minutes: 'Minuten',
       hoursLimit:
-        'Über 9 Stunden enthält der Wochenplan doppelte Schwellentage.',
+        'Eine Schwelleneinheit pro Trainingstag. Die zusätzliche Zeit entfällt auf lockere Läufe.',
       doubleHint:
         'Morgens lange, nachmittags kurze Intervalle. Dazwischen zwei lockere Läufe. Der Marathonplan bleibt separat.',
       submit: 'Plan generieren',
@@ -776,8 +795,9 @@ export default function TrainingForm({
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
       doubleLabel: 'Double seuil',
+      minutes: 'Minutes',
       hoursLimit:
-        'Au-delà de 9 heures, le plan hebdomadaire inclut le double seuil.',
+        'Seuil simple. Le temps supplémentaire est réparti entre les footings.',
       doubleHint:
         "Intervalles longs le matin et courts l'après-midi. Deux footings entre les jours de seuil. Le plan marathon reste indépendant.",
       submit: 'Générer le plan',
@@ -1134,30 +1154,52 @@ export default function TrainingForm({
             <label className="form-label" htmlFor={hoursId}>
               {T.hours}
             </label>
-            <div className="tf-hours-input-wrap">
-              <input
-                ref={hoursRef}
-                aria-invalid={hoursError ? 'true' : undefined}
-                aria-describedby={
-                  hoursError ? `${hoursLimitId} ${hoursErrorId}` : hoursLimitId
-                }
-                id={hoursId}
-                type="number"
-                className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
-                min={MIN_PLAN_HOURS}
-                max={MAX_PLAN_HOURS}
-                step={0.5}
-                value={weeklyHoursRaw}
-                onChange={(e) => {
-                  clearFieldError('weeklyHours');
-                  setWeeklyHoursRaw(e.target.value);
-                }}
-                placeholder="6"
-              />
-              <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
+            <div className="tf-budget">
+              <div className="tf-hours-input-wrap">
+                <input
+                  ref={hoursRef}
+                  aria-invalid={hoursError ? 'true' : undefined}
+                  aria-describedby={
+                    hoursError
+                      ? `${hoursLimitId} ${hoursErrorId}`
+                      : hoursLimitId
+                  }
+                  id={hoursId}
+                  type="number"
+                  className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
+                  min={Math.floor(MIN_PLAN_HOURS)}
+                  max={MAX_PLAN_HOURS}
+                  step={1}
+                  value={hoursRaw}
+                  onChange={(e) => {
+                    clearFieldError('weeklyHours');
+                    setHoursRaw(e.target.value);
+                  }}
+                  placeholder="6"
+                />
+                <span className="tf-hours-unit">h</span>
+              </div>
+              <div className="tf-hours-input-wrap">
+                <input
+                  type="number"
+                  className="form-input tf-hours-input"
+                  min={0}
+                  max={59}
+                  step={1}
+                  aria-label={T.minutes}
+                  aria-describedby={hoursError ? hoursErrorId : hoursLimitId}
+                  aria-invalid={hoursError ? 'true' : undefined}
+                  value={minutesRaw}
+                  onChange={(event) => {
+                    clearFieldError('weeklyHours');
+                    setMinutesRaw(event.target.value);
+                  }}
+                />
+                <span className="tf-hours-unit">min</span>
+              </div>
             </div>
             <div>
-              {weeklyHours === 9 && (
+              {validHours && weeklyHours >= 9 && (
                 <label className="tf-double">
                   <input
                     type="checkbox"
@@ -1169,7 +1211,10 @@ export default function TrainingForm({
                 </label>
               )}
               <p className="form-hint tf-hours-hint" id={hoursLimitId}>
-                {weeklyHours > 9 && validHours && T.hoursLimit}{' '}
+                {weeklyHours >= 9 &&
+                  validHours &&
+                  !doubleThreshold &&
+                  T.hoursLimit}{' '}
                 {doubleThreshold && T.doubleHint}
               </p>
               {hoursError ? (
@@ -1178,7 +1223,7 @@ export default function TrainingForm({
                 </p>
               ) : (
                 <p className="form-hint tf-hours-hint">
-                  {!doubleThreshold && T.hoursHint}{' '}
+                  {weeklyHours < 9 && T.hoursHint}{' '}
                   <strong>
                     {formatWeeklyPlanLabel(
                       compact && initialValues?.runDays
