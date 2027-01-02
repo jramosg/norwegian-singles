@@ -55,6 +55,7 @@ import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
   applySubTModeToWeeklyPlan,
   MAX_DOUBLE_HOURS,
+  PLAN_HOURS,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
 } from '../../lib/training-plans';
@@ -482,6 +483,9 @@ export default function TrainingForm({
   }, [doubleThreshold]);
   const xSession =
     doubleThreshold && useX && (initialValues?.runDays ?? 7) >= 6;
+  const isExactPreset = PLAN_HOURS.some(
+    (h) => Math.abs(h - weeklyHours) < 1e-6,
+  );
   const matchedPlan =
     volumeMode === 'distance'
       ? doubleThreshold
@@ -490,7 +494,7 @@ export default function TrainingForm({
             xSession,
           })
         : distanceMatchedPlan
-      : validHours && (weeklyHours > 9 || doubleThreshold)
+      : validHours && (!isExactPreset || weeklyHours > 9 || doubleThreshold)
         ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold, xSession })
         : getPlanByHours(weeklyHours);
 
@@ -1551,13 +1555,15 @@ export default function TrainingForm({
                 </p>
               ) : (
                 <p className="form-hint tf-hours-hint">
-                  {(volumeMode === 'distance' || effectiveHours < 9) &&
+                  {(volumeMode === 'distance' ||
+                    (effectiveHours < 9 && !matchedPlan.extraEasyMinutes)) &&
                     T.hoursHint}{' '}
                   <strong>
                     {formatWeeklyPlanLabel(hintPlan.label, locale)} (
                     {hintEstimatedDistance})
                   </strong>
-                  {volumeMode === 'distance' || effectiveHours < 9
+                  {volumeMode === 'distance' ||
+                  (effectiveHours < 9 && !matchedPlan.extraEasyMinutes)
                     ? ` · ${T.tiersRange}`
                     : ''}
                 </p>

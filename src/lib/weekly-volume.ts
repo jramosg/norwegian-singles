@@ -18,6 +18,8 @@ import {
 import { KM_PER_MILE } from './paces';
 import {
   marathonTiming,
+  marathonRepPace,
+  marathonWorkDistanceKm,
   getRaceWarmupCooldownMin,
   type MarathonBuildDay,
 } from './marathon-build';
@@ -125,9 +127,8 @@ export function estimateMarathonSessionDistanceKm(
     );
   }
 
-  const workKm = (day.reps * day.distanceM) / 1000;
-  const repPace =
-    day.kind === 'subT' ? paces[day.paceColumn] : paces.marathonPace;
+  const repPace = marathonRepPace(day, paces);
+  const workKm = marathonWorkDistanceKm(day, repPace);
   const recoverySec = Math.max(0, day.reps - 1) * day.recoverySeconds;
   const { warmupSec, cooldownSec } = marathonTiming(
     day,
@@ -164,7 +165,11 @@ export function computeWeeklyVolume(
     if ('workMinutes' in volume) {
       if (session.kind === 'easy' && session.xSession)
         xMinutes += Number(volume.workMinutes);
-      else customMinutes += Number(volume.workMinutes);
+      else
+        customMinutes += Math.max(
+          0,
+          Number(volume.workMinutes) - volume.subTMinutes,
+        );
     }
     totalMinutes += volume.totalMinutes;
     subTMinutes += volume.subTMinutes;
