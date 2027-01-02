@@ -85,38 +85,17 @@ export const ui = {
     'nav.vdot': 'Calculadora VDOT',
     'nav.guides': 'Guías',
     'nav.main': 'Navegación principal',
-    'nav.method': 'El Método',
 
     // Hero
     'hero.title': 'Calculadora Norwegian Singles',
     'hero.titleAccent': 'NSA / NSM',
     'hero.subtitle':
       'Introduce cualquier marca para obtener ritmos sub-umbral NSA / NSM, tu puntuación VDOT de Jack Daniels con todas las zonas de entrenamiento, y un plan de maratón de 15 semanas.',
-    'hero.cta': 'Crear mi plan',
-    'hero.features': 'Funciones de la calculadora',
 
     // Form
     'form.title': 'Configura tu entrenamiento',
-    'form.targetDistance': 'Distancia objetivo',
-    'form.time5K': 'Marca actual 5K',
-    'form.time10K': 'Marca actual 10K',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      'Introduce al menos una marca (5K o 10K). Estimaremos la otra automáticamente.',
-    'form.trainingDays': 'Días de entrenamiento',
-    'form.trainingDaysHint': 'Recomendamos 5-6 días para resultados óptimos',
-    'form.daysPerWeek': 'días/semana',
-    'form.unit': 'Unidad de ritmo',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sub-Umbral',
-    'form.previewEasy': 'Fácil',
-    'form.submit': 'Generar plan',
-    'form.validation.required': 'Introduce al menos una marca',
-    'form.validation.format': 'Formato inválido (usa mm:ss)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Media Maratón',
     'distance.42K': 'Maratón',
@@ -124,28 +103,12 @@ export const ui = {
     // Session types
     'session.easy': 'Fácil',
     'session.threshold': 'Sub-Umbral',
-    'session.long': 'Tirada Larga',
-    'session.test': 'Test',
     'session.rest': 'Descanso',
     'session.race': 'Carrera',
-
-    // Paces
-    'pace.threshold': 'Sub-Umbral',
-    'pace.easy': 'Fácil',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': "Sub-T Cortos (3-4')",
-    'pace.intervals.medium': "Sub-T Medios (6-8')",
-    'pace.intervals.long': "Sub-T Largos (10-12')",
 
     // Plan
     'plan.title': 'Tu Plan de Entrenamiento',
     'plan.week': 'Semana',
-    'plan.block': 'Bloque',
-    'plan.testWeek': 'Semana de Test',
-    'plan.paces': 'Tus Ritmos',
-    'plan.intervals': 'Intervalos NS',
-    'plan.addRace': 'Añadir carrera',
-    'plan.recalculate': 'Recalcular',
 
     // Tapering
     'taper.tab': 'Tapering',
@@ -189,24 +152,6 @@ export const ui = {
     'day.sat': 'Sáb',
     'day.sun': 'Dom',
 
-    // Races
-    'race.title': 'Carreras',
-    'race.add': 'Añadir carrera',
-    'race.name': 'Nombre',
-    'race.date': 'Fecha',
-    'race.type': 'Tipo',
-    'race.typeA': 'Carrera A (prioritaria)',
-    'race.typeB': 'Carrera B (secundaria)',
-    'race.remove': 'Eliminar',
-
-    // Intervals table
-    'intervals.type': 'Tipo',
-    'intervals.structure': 'Estructura',
-    'intervals.pace': 'Ritmo objetivo',
-    'intervals.recovery': 'Recuperación',
-    'intervals.byTime': 'Por tiempo',
-    'intervals.byDistance': 'Por distancia',
-
     // Methodology
     'method.title': 'El Método Norwegian Singles',
     'method.principle1.title': 'Margen Sub-Umbral',
@@ -221,13 +166,6 @@ export const ui = {
     'method.principle4.title': 'Semanas Repetibles',
     'method.principle4.desc':
       'Consistencia sobre variedad. Repite la misma estructura semanal y deja que el ritmo progrese con tu VDOT.',
-
-    // Books / affiliate
-    'books.title': 'Libros recomendados',
-    'books.subtitle':
-      'Profundiza en el método con estas lecturas de referencia.',
-    'books.cta': 'Ver en Amazon',
-    'books.affiliate': 'Enlaces de afiliado',
 
     // Footer
     'footer.toolsGuides': 'Herramientas y guías',
@@ -279,14 +217,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': '¿Para quién es este método?',
     'seo.content.whoIsItFor.text':
       'NSM sirve para muchos niveles: desde 5K en 30 minutos hasta atletas sub-15. Las tablas cubren tiempos de 5K desde 15:00 hasta 30:00. Usa la misma estructura para preparar un 10K o un maratón.',
-
-    // Misc
-    loading: 'Cargando...',
-    error: 'Error',
-    save: 'Guardar',
-    cancel: 'Cancelar',
-    edit: 'Editar',
-    delete: 'Eliminar',
   },
   en: {
     ...appUiEn,
@@ -296,38 +226,17 @@ export const ui = {
     'nav.vdot': 'VDOT Calculator',
     'nav.guides': 'Guides',
     'nav.main': 'Main navigation',
-    'nav.method': 'The Method',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'NSA / NSM Calculator',
     'hero.subtitle':
       'Enter any race to get NSA / NSM sub-threshold paces, your Jack Daniels VDOT score and training zones, and a 15-week marathon build.',
-    'hero.cta': 'Create my plan',
-    'hero.features': 'Calculator features',
 
     // Form
     'form.title': 'Configure your training',
-    'form.targetDistance': 'Target distance',
-    'form.time5K': 'Current 5K time',
-    'form.time10K': 'Current 10K time',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      "Enter at least one time (5K or 10K). We'll estimate the other automatically.",
-    'form.trainingDays': 'Training days',
-    'form.trainingDaysHint': 'We recommend 5-6 days for optimal results',
-    'form.daysPerWeek': 'days/week',
-    'form.unit': 'Pace unit',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sub-Threshold',
-    'form.previewEasy': 'Easy',
-    'form.submit': 'Generate plan',
-    'form.validation.required': 'Enter at least one time',
-    'form.validation.format': 'Invalid format (use mm:ss)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Half Marathon',
     'distance.42K': 'Marathon',
@@ -335,28 +244,12 @@ export const ui = {
     // Session types
     'session.easy': 'Easy',
     'session.threshold': 'Sub-Threshold',
-    'session.long': 'Long Run',
-    'session.test': 'Test',
     'session.rest': 'Rest',
     'session.race': 'Race',
-
-    // Paces
-    'pace.threshold': 'Sub-Threshold',
-    'pace.easy': 'Easy',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': "Sub-T Short (3-4')",
-    'pace.intervals.medium': "Sub-T Medium (6-8')",
-    'pace.intervals.long': "Sub-T Long (10-12')",
 
     // Plan
     'plan.title': 'Your Training Plan',
     'plan.week': 'Week',
-    'plan.block': 'Block',
-    'plan.testWeek': 'Test Week',
-    'plan.paces': 'Your Paces',
-    'plan.intervals': 'NS Intervals',
-    'plan.addRace': 'Add race',
-    'plan.recalculate': 'Recalculate',
 
     // Tapering
     'taper.tab': 'Tapering',
@@ -400,24 +293,6 @@ export const ui = {
     'day.sat': 'Sat',
     'day.sun': 'Sun',
 
-    // Races
-    'race.title': 'Races',
-    'race.add': 'Add race',
-    'race.name': 'Name',
-    'race.date': 'Date',
-    'race.type': 'Type',
-    'race.typeA': 'Race A (priority)',
-    'race.typeB': 'Race B (secondary)',
-    'race.remove': 'Remove',
-
-    // Intervals table
-    'intervals.type': 'Type',
-    'intervals.structure': 'Structure',
-    'intervals.pace': 'Target pace',
-    'intervals.recovery': 'Recovery',
-    'intervals.byTime': 'By time',
-    'intervals.byDistance': 'By distance',
-
     // Methodology
     'method.title': 'The Norwegian Singles Method',
     'method.principle1.title': 'The Sub-T Margin',
@@ -432,12 +307,6 @@ export const ui = {
     'method.principle4.title': 'Repeatable Weeks',
     'method.principle4.desc':
       'Consistency over variety. Repeat a solid weekly structure and let your paces progress as your VDOT improves.',
-
-    // Books / affiliate
-    'books.title': 'Recommended books',
-    'books.subtitle': 'Reference books for the method.',
-    'books.cta': 'View on Amazon',
-    'books.affiliate': 'Affiliate links',
 
     // Footer
     'footer.toolsGuides': 'Tools & Guides',
@@ -489,14 +358,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': 'Who Is This For?',
     'seo.content.whoIsItFor.text':
       'NSM works for many levels: from a 30-minute 5K to sub-15 athletes. The tables cover 5K times from 15:00 to 30:00. Use the same structure for a first 10K or a marathon PB.',
-
-    // Misc
-    loading: 'Loading...',
-    error: 'Error',
-    save: 'Save',
-    cancel: 'Cancel',
-    edit: 'Edit',
-    delete: 'Delete',
   },
   it: {
     ...appUiIt,
@@ -506,39 +367,17 @@ export const ui = {
     'nav.vdot': 'Calcolatore VDOT',
     'nav.guides': 'Guide',
     'nav.main': 'Navigazione principale',
-    'nav.method': 'Il metodo',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'Calcolatore NSA / NSM',
     'hero.subtitle':
       'Inserisci un risultato di gara per ottenere i ritmi sotto soglia NSA / NSM, il tuo VDOT di Jack Daniels con le zone di allenamento e un programma di preparazione alla maratona di 15 settimane.',
-    'hero.cta': 'Crea il mio piano',
-    'hero.features': 'Funzioni del calcolatore',
 
     // Form
     'form.title': 'Configura il tuo allenamento',
-    'form.targetDistance': 'Distanza obiettivo',
-    'form.time5K': 'Tempo attuale sui 5 km',
-    'form.time10K': 'Tempo attuale sui 10 km',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      "Inserisci almeno un tempo sui 5 o 10 km. Stimeremo automaticamente l'altro.",
-    'form.trainingDays': 'Giorni di allenamento',
-    'form.trainingDaysHint':
-      'Consigliamo 5–6 giorni per ottenere i migliori risultati',
-    'form.daysPerWeek': 'giorni/settimana',
-    'form.unit': 'Unità del ritmo',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sotto soglia',
-    'form.previewEasy': 'Lento',
-    'form.submit': 'Genera il piano',
-    'form.validation.required': 'Inserisci almeno un tempo',
-    'form.validation.format': 'Formato non valido (usa mm:ss)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Mezza maratona',
     'distance.42K': 'Maratona',
@@ -546,28 +385,12 @@ export const ui = {
     // Session types
     'session.easy': 'Lento',
     'session.threshold': 'Sotto soglia',
-    'session.long': 'Lungo',
-    'session.test': 'Test',
     'session.rest': 'Riposo',
     'session.race': 'Gara',
-
-    // Paces
-    'pace.threshold': 'Sotto soglia',
-    'pace.easy': 'Lento',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': 'Sotto soglia brevi (3–4′)',
-    'pace.intervals.medium': 'Sotto soglia medi (6–8′)',
-    'pace.intervals.long': 'Sotto soglia lunghi (10–12′)',
 
     // Plan
     'plan.title': 'Il tuo piano di allenamento',
     'plan.week': 'Settimana',
-    'plan.block': 'Blocco',
-    'plan.testWeek': 'Settimana di test',
-    'plan.paces': 'I tuoi ritmi',
-    'plan.intervals': 'Ripetute NS',
-    'plan.addRace': 'Aggiungi una gara',
-    'plan.recalculate': 'Ricalcola',
 
     // Tapering
     'taper.tab': 'Scarico pre-gara',
@@ -617,24 +440,6 @@ export const ui = {
     'day.sat': 'Sab',
     'day.sun': 'Dom',
 
-    // Races
-    'race.title': 'Gare',
-    'race.add': 'Aggiungi una gara',
-    'race.name': 'Nome',
-    'race.date': 'Data',
-    'race.type': 'Tipo',
-    'race.typeA': 'Gara A (prioritaria)',
-    'race.typeB': 'Gara B (secondaria)',
-    'race.remove': 'Rimuovi',
-
-    // Intervals table
-    'intervals.type': 'Tipo',
-    'intervals.structure': 'Struttura',
-    'intervals.pace': 'Ritmo obiettivo',
-    'intervals.recovery': 'Recupero',
-    'intervals.byTime': 'Per tempo',
-    'intervals.byDistance': 'Per distanza',
-
     // Methodology
     'method.title': 'Il Norwegian Singles Method',
     'method.principle1.title': 'Il margine sotto soglia',
@@ -649,12 +454,6 @@ export const ui = {
     'method.principle4.title': 'Settimane ripetibili',
     'method.principle4.desc':
       'Privilegia la costanza rispetto alla varietà. Ripeti una struttura settimanale solida e lascia che i ritmi progrediscano con il tuo VDOT.',
-
-    // Books / affiliate
-    'books.title': 'Libri consigliati',
-    'books.subtitle': 'Letture di riferimento per il metodo.',
-    'books.cta': 'Vedi su Amazon',
-    'books.affiliate': 'Link di affiliazione',
 
     // Footer
     'footer.toolsGuides': 'Strumenti e guide',
@@ -707,14 +506,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': 'A chi è rivolto?',
     'seo.content.whoIsItFor.text':
       'Il NSM si adatta a molti livelli, dai 5 km in 30 minuti agli atleti sotto i 15 minuti. Le tabelle coprono tempi sui 5 km da 15:00 a 30:00. Puoi usare la stessa struttura per i tuoi primi 10 km o per un personale in maratona.',
-
-    // Misc
-    loading: 'Caricamento…',
-    error: 'Errore',
-    save: 'Salva',
-    cancel: 'Annulla',
-    edit: 'Modifica',
-    delete: 'Elimina',
   },
   'pt-BR': {
     ...appUiPtBr,
@@ -724,39 +515,17 @@ export const ui = {
     'nav.vdot': 'Calculadora VDOT',
     'nav.guides': 'Guias',
     'nav.main': 'Navegação principal',
-    'nav.method': 'O método',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'Calculadora NSA / NSM',
     'hero.subtitle':
       'Informe um resultado de prova para calcular os ritmos sub-limiar NSA / NSM, seu VDOT de Jack Daniels com as zonas de treino e uma preparação de 15 semanas para a maratona.',
-    'hero.cta': 'Criar meu plano',
-    'hero.features': 'Recursos da calculadora',
 
     // Form
     'form.title': 'Configure seu treino',
-    'form.targetDistance': 'Distância-alvo',
-    'form.time5K': 'Tempo atual nos 5 km',
-    'form.time10K': 'Tempo atual nos 10 km',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      'Informe pelo menos um tempo nos 5 ou 10 km. Estimaremos o outro automaticamente.',
-    'form.trainingDays': 'Dias de treino',
-    'form.trainingDaysHint':
-      'Recomendamos 5–6 dias para obter os melhores resultados',
-    'form.daysPerWeek': 'dias/semana',
-    'form.unit': 'Unidade do ritmo',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sub-limiar',
-    'form.previewEasy': 'Leve',
-    'form.submit': 'Gerar plano',
-    'form.validation.required': 'Informe pelo menos um tempo',
-    'form.validation.format': 'Formato inválido (use mm:ss)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Meia maratona',
     'distance.42K': 'Maratona',
@@ -764,28 +533,12 @@ export const ui = {
     // Session types
     'session.easy': 'Leve',
     'session.threshold': 'Sub-limiar',
-    'session.long': 'Longão',
-    'session.test': 'Teste',
     'session.rest': 'Descanso',
     'session.race': 'Prova',
-
-    // Paces
-    'pace.threshold': 'Sub-limiar',
-    'pace.easy': 'Leve',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': 'Sub-limiar curtos (3–4′)',
-    'pace.intervals.medium': 'Sub-limiar médios (6–8′)',
-    'pace.intervals.long': 'Sub-limiar longos (10–12′)',
 
     // Plan
     'plan.title': 'Seu plano de treino',
     'plan.week': 'Semana',
-    'plan.block': 'Bloco',
-    'plan.testWeek': 'Semana de teste',
-    'plan.paces': 'Seus ritmos',
-    'plan.intervals': 'Intervalados NS',
-    'plan.addRace': 'Adicionar prova',
-    'plan.recalculate': 'Recalcular',
 
     // Tapering
     'taper.tab': 'Polimento',
@@ -832,24 +585,6 @@ export const ui = {
     'day.sat': 'Sáb',
     'day.sun': 'Dom',
 
-    // Races
-    'race.title': 'Provas',
-    'race.add': 'Adicionar prova',
-    'race.name': 'Nome',
-    'race.date': 'Data',
-    'race.type': 'Tipo',
-    'race.typeA': 'Prova A (prioritária)',
-    'race.typeB': 'Prova B (secundária)',
-    'race.remove': 'Remover',
-
-    // Intervals table
-    'intervals.type': 'Tipo',
-    'intervals.structure': 'Estrutura',
-    'intervals.pace': 'Ritmo-alvo',
-    'intervals.recovery': 'Recuperação',
-    'intervals.byTime': 'Por tempo',
-    'intervals.byDistance': 'Por distância',
-
     // Methodology
     'method.title': 'O Norwegian Singles Method',
     'method.principle1.title': 'A margem abaixo do limiar',
@@ -864,12 +599,6 @@ export const ui = {
     'method.principle4.title': 'Semanas repetíveis',
     'method.principle4.desc':
       'Priorize a consistência. Repita uma estrutura semanal sólida e deixe os ritmos evoluírem à medida que seu VDOT melhora.',
-
-    // Books / affiliate
-    'books.title': 'Livros recomendados',
-    'books.subtitle': 'Livros de referência sobre o método.',
-    'books.cta': 'Ver na Amazon',
-    'books.affiliate': 'Links de afiliado',
 
     // Footer
     'footer.toolsGuides': 'Ferramentas e guias',
@@ -922,14 +651,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': 'Para quem é este método?',
     'seo.content.whoIsItFor.text':
       'O NSM atende a vários níveis, de quem corre 5 km em 30 minutos a atletas abaixo dos 15 minutos. As tabelas cobrem tempos nos 5 km de 15:00 a 30:00. Use a mesma estrutura para seus primeiros 10 km ou para buscar um recorde pessoal na maratona.',
-
-    // Misc
-    loading: 'Carregando…',
-    error: 'Erro',
-    save: 'Salvar',
-    cancel: 'Cancelar',
-    edit: 'Editar',
-    delete: 'Excluir',
   },
   ko: {
     ...appUiKo,
@@ -939,38 +660,17 @@ export const ui = {
     'nav.vdot': 'VDOT 계산기',
     'nav.guides': '가이드',
     'nav.main': '메인 내비게이션',
-    'nav.method': '훈련법',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'NSA / NSM 계산기',
     'hero.subtitle':
       '어떤 레이스 기록이든 입력하면 NSA / NSM 서브스레숄드 페이스, Jack Daniels VDOT 점수와 훈련 구역, 15주 마라톤 빌드업 플랜을 받을 수 있습니다.',
-    'hero.cta': '플랜 만들기',
-    'hero.features': '계산기 기능',
 
     // Form
     'form.title': '훈련 설정',
-    'form.targetDistance': '목표 거리',
-    'form.time5K': '현재 5K 기록',
-    'form.time10K': '현재 10K 기록',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      '5K 또는 10K 기록 중 하나를 입력하세요. 다른 기록은 자동으로 추정합니다.',
-    'form.trainingDays': '훈련 일수',
-    'form.trainingDaysHint': '최적의 결과를 위해 주 5-6일을 권장합니다',
-    'form.daysPerWeek': '일/주',
-    'form.unit': '페이스 단위',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': '서브스레숄드',
-    'form.previewEasy': '이지',
-    'form.submit': '플랜 생성',
-    'form.validation.required': '기록을 하나 이상 입력하세요',
-    'form.validation.format': '형식이 올바르지 않습니다(mm:ss 사용)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': '하프 마라톤',
     'distance.42K': '마라톤',
@@ -978,28 +678,12 @@ export const ui = {
     // Session types
     'session.easy': '이지',
     'session.threshold': '서브스레숄드',
-    'session.long': '롱런',
-    'session.test': '테스트',
     'session.rest': '휴식',
     'session.race': '레이스',
-
-    // Paces
-    'pace.threshold': '서브스레숄드',
-    'pace.easy': '이지',
-    'pace.unit': '분/km',
-    'pace.intervals.short': "짧은 Sub-T (3-4')",
-    'pace.intervals.medium': "중간 Sub-T (6-8')",
-    'pace.intervals.long': "긴 Sub-T (10-12')",
 
     // Plan
     'plan.title': '내 훈련 플랜',
     'plan.week': '주',
-    'plan.block': '블록',
-    'plan.testWeek': '테스트 주간',
-    'plan.paces': '내 페이스',
-    'plan.intervals': 'NS 인터벌',
-    'plan.addRace': '레이스 추가',
-    'plan.recalculate': '다시 계산',
 
     // Tapering
     'taper.tab': '테이퍼링',
@@ -1042,24 +726,6 @@ export const ui = {
     'day.sat': '토',
     'day.sun': '일',
 
-    // Races
-    'race.title': '레이스',
-    'race.add': '레이스 추가',
-    'race.name': '이름',
-    'race.date': '날짜',
-    'race.type': '유형',
-    'race.typeA': 'A 레이스(우선)',
-    'race.typeB': 'B 레이스(보조)',
-    'race.remove': '삭제',
-
-    // Intervals table
-    'intervals.type': '유형',
-    'intervals.structure': '구성',
-    'intervals.pace': '목표 페이스',
-    'intervals.recovery': '회복',
-    'intervals.byTime': '시간 기준',
-    'intervals.byDistance': '거리 기준',
-
     // Methodology
     'method.title': 'Norwegian Singles Method',
     'method.principle1.title': '서브스레숄드 여유',
@@ -1074,12 +740,6 @@ export const ui = {
     'method.principle4.title': '반복 가능한 주간',
     'method.principle4.desc':
       '변화보다 일관성입니다. 같은 주간 구조를 반복하고, 체력이 좋아지면 페이스가 자연스럽게 올라갑니다.',
-
-    // Books / affiliate
-    'books.title': '추천 도서',
-    'books.subtitle': '훈련법을 더 깊게 이해할 수 있는 참고 도서입니다.',
-    'books.cta': 'Amazon에서 보기',
-    'books.affiliate': '제휴 링크',
 
     // Footer
     'footer.toolsGuides': '도구 및 가이드',
@@ -1131,14 +791,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': '누구에게 적합한가요?',
     'seo.content.whoIsItFor.text':
       'NSM은 5K 30분 러너부터 15분 이하 러너까지 다양한 수준에 맞게 조정됩니다. 첫 10K부터 마라톤 기록 향상까지 같은 구조로 확장할 수 있습니다.',
-
-    // Misc
-    loading: '불러오는 중...',
-    error: '오류',
-    save: '저장',
-    cancel: '취소',
-    edit: '수정',
-    delete: '삭제',
   },
   de: {
     ...appUiDe,
@@ -1148,38 +800,17 @@ export const ui = {
     'nav.vdot': 'VDOT-Rechner',
     'nav.guides': 'Guides',
     'nav.main': 'Hauptnavigation',
-    'nav.method': 'Die Methode',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'NSA / NSM Rechner',
     'hero.subtitle':
       'Gib ein beliebiges Rennergebnis ein und erhalte NSA / NSM Sub-Threshold-Paces, deinen Jack-Daniels-VDOT-Wert mit Trainingszonen und einen 15-wöchigen Marathon-Aufbau.',
-    'hero.cta': 'Plan erstellen',
-    'hero.features': 'Rechnerfunktionen',
 
     // Form
     'form.title': 'Training einstellen',
-    'form.targetDistance': 'Zieldistanz',
-    'form.time5K': 'Aktuelle 5K-Zeit',
-    'form.time10K': 'Aktuelle 10K-Zeit',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      'Gib mindestens eine Zeit ein (5K oder 10K). Die andere schätzen wir automatisch.',
-    'form.trainingDays': 'Trainingstage',
-    'form.trainingDaysHint': 'Wir empfehlen 5-6 Tage für optimale Ergebnisse',
-    'form.daysPerWeek': 'Tage/Woche',
-    'form.unit': 'Pace-Einheit',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sub-Threshold',
-    'form.previewEasy': 'Locker',
-    'form.submit': 'Plan generieren',
-    'form.validation.required': 'Gib mindestens eine Zeit ein',
-    'form.validation.format': 'Ungültiges Format (mm:ss verwenden)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Halbmarathon',
     'distance.42K': 'Marathon',
@@ -1187,28 +818,12 @@ export const ui = {
     // Session types
     'session.easy': 'Locker',
     'session.threshold': 'Sub-Threshold',
-    'session.long': 'Langer Lauf',
-    'session.test': 'Test',
     'session.rest': 'Ruhe',
     'session.race': 'Rennen',
-
-    // Paces
-    'pace.threshold': 'Sub-Threshold',
-    'pace.easy': 'Locker',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': "Kurze Sub-T (3-4')",
-    'pace.intervals.medium': "Mittlere Sub-T (6-8')",
-    'pace.intervals.long': "Lange Sub-T (10-12')",
 
     // Plan
     'plan.title': 'Dein Trainingsplan',
     'plan.week': 'Woche',
-    'plan.block': 'Block',
-    'plan.testWeek': 'Testwoche',
-    'plan.paces': 'Deine Paces',
-    'plan.intervals': 'NS-Intervalle',
-    'plan.addRace': 'Rennen hinzufügen',
-    'plan.recalculate': 'Neu berechnen',
 
     // Tapering
     'taper.tab': 'Tapering',
@@ -1252,24 +867,6 @@ export const ui = {
     'day.sat': 'Sa',
     'day.sun': 'So',
 
-    // Races
-    'race.title': 'Rennen',
-    'race.add': 'Rennen hinzufügen',
-    'race.name': 'Name',
-    'race.date': 'Datum',
-    'race.type': 'Typ',
-    'race.typeA': 'Rennen A (Priorität)',
-    'race.typeB': 'Rennen B (sekundär)',
-    'race.remove': 'Entfernen',
-
-    // Intervals table
-    'intervals.type': 'Typ',
-    'intervals.structure': 'Struktur',
-    'intervals.pace': 'Zieltempo',
-    'intervals.recovery': 'Pause',
-    'intervals.byTime': 'Nach Zeit',
-    'intervals.byDistance': 'Nach Distanz',
-
     // Methodology
     'method.title': 'Die Norwegian Singles Method',
     'method.principle1.title': 'Der Sub-T-Spielraum',
@@ -1284,12 +881,6 @@ export const ui = {
     'method.principle4.title': 'Wiederholbare Wochen',
     'method.principle4.desc':
       'Konstanz vor Abwechslung. Wiederhole eine solide Wochenstruktur und lass deine Paces mit steigendem VDOT mitwachsen.',
-
-    // Books / affiliate
-    'books.title': 'Empfohlene Bücher',
-    'books.subtitle': 'Referenzbücher zur Methode.',
-    'books.cta': 'Bei Amazon ansehen',
-    'books.affiliate': 'Affiliate-Links',
 
     // Footer
     'footer.toolsGuides': 'Tools & Guides',
@@ -1341,14 +932,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': 'Für wen ist das gedacht?',
     'seo.content.whoIsItFor.text':
       'NSM funktioniert für viele Niveaus: von einer 30-Minuten-5K bis zu Sub-15-Athleten. Die Tabellen decken 5K-Zeiten von 15:00 bis 30:00 ab. Nutze dieselbe Struktur für eine erste 10K oder eine Marathon-Bestzeit.',
-
-    // Misc
-    loading: 'Lädt...',
-    error: 'Fehler',
-    save: 'Speichern',
-    cancel: 'Abbrechen',
-    edit: 'Bearbeiten',
-    delete: 'Löschen',
   },
   fr: {
     ...appUiFr,
@@ -1358,39 +941,17 @@ export const ui = {
     'nav.vdot': 'Calculateur VDOT',
     'nav.guides': 'Guides',
     'nav.main': 'Navigation principale',
-    'nav.method': 'La méthode',
 
     // Hero
     'hero.title': 'Norwegian Singles',
     'hero.titleAccent': 'Calculateur NSA / NSM',
     'hero.subtitle':
       "Saisis n'importe quel résultat de course pour obtenir tes allures sous-seuil NSA / NSM, ton score VDOT de Jack Daniels avec les zones d'entraînement et un plan marathon de 15 semaines.",
-    'hero.cta': 'Créer mon plan',
-    'hero.features': 'Fonctionnalités du calculateur',
 
     // Form
     'form.title': 'Configure ton entraînement',
-    'form.targetDistance': 'Distance cible',
-    'form.time5K': 'Temps actuel 5K',
-    'form.time10K': 'Temps actuel 10K',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      "Saisis au moins un temps (5K ou 10K). Nous estimerons l'autre automatiquement.",
-    'form.trainingDays': "Jours d'entraînement",
-    'form.trainingDaysHint':
-      'Nous recommandons 5-6 jours pour des résultats optimaux',
-    'form.daysPerWeek': 'jours/semaine',
-    'form.unit': "Unité d'allure",
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sous-seuil',
-    'form.previewEasy': 'Facile',
-    'form.submit': 'Générer le plan',
-    'form.validation.required': 'Saisis au moins un temps',
-    'form.validation.format': 'Format invalide (utilise mm:ss)',
 
     // Distances
-    'distance.5K': '5K',
     'distance.10K': '10K',
     'distance.21K': 'Semi-marathon',
     'distance.42K': 'Marathon',
@@ -1398,28 +959,12 @@ export const ui = {
     // Session types
     'session.easy': 'Facile',
     'session.threshold': 'Sous-seuil',
-    'session.long': 'Sortie longue',
-    'session.test': 'Test',
     'session.rest': 'Repos',
     'session.race': 'Course',
-
-    // Paces
-    'pace.threshold': 'Sous-seuil',
-    'pace.easy': 'Facile',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': "Sous-S courts (3-4')",
-    'pace.intervals.medium': "Sous-S moyens (6-8')",
-    'pace.intervals.long': "Sous-S longs (10-12')",
 
     // Plan
     'plan.title': "Ton plan d'entraînement",
     'plan.week': 'Semaine',
-    'plan.block': 'Bloc',
-    'plan.testWeek': 'Semaine test',
-    'plan.paces': 'Tes allures',
-    'plan.intervals': 'Intervalles NS',
-    'plan.addRace': 'Ajouter une course',
-    'plan.recalculate': 'Recalculer',
 
     // Tapering
     'taper.tab': 'Affûtage',
@@ -1464,24 +1009,6 @@ export const ui = {
     'day.sat': 'Sam',
     'day.sun': 'Dim',
 
-    // Races
-    'race.title': 'Courses',
-    'race.add': 'Ajouter une course',
-    'race.name': 'Nom',
-    'race.date': 'Date',
-    'race.type': 'Type',
-    'race.typeA': 'Course A (priorité)',
-    'race.typeB': 'Course B (secondaire)',
-    'race.remove': 'Supprimer',
-
-    // Intervals table
-    'intervals.type': 'Type',
-    'intervals.structure': 'Structure',
-    'intervals.pace': 'Allure cible',
-    'intervals.recovery': 'Récupération',
-    'intervals.byTime': 'Par temps',
-    'intervals.byDistance': 'Par distance',
-
     // Methodology
     'method.title': 'La Norwegian Singles Method',
     'method.principle1.title': 'La marge sous-seuil',
@@ -1496,12 +1023,6 @@ export const ui = {
     'method.principle4.title': 'Semaines répétables',
     'method.principle4.desc':
       'La régularité avant la variété. Répète une structure hebdomadaire solide et laisse tes allures progresser avec ton VDOT.',
-
-    // Books / affiliate
-    'books.title': 'Livres recommandés',
-    'books.subtitle': 'Livres de référence sur la méthode.',
-    'books.cta': 'Voir sur Amazon',
-    'books.affiliate': "Liens d'affiliation",
 
     // Footer
     'footer.toolsGuides': 'Outils et guides',
@@ -1553,14 +1074,6 @@ export const ui = {
     'seo.content.whoIsItFor.title': 'Pour qui est-ce fait ?',
     'seo.content.whoIsItFor.text':
       "NSM fonctionne pour de nombreux niveaux : d'un 5K en 30 minutes aux athlètes sous les 15 minutes. Les tables couvrent des temps 5K de 15:00 à 30:00. Utilise la même structure pour un premier 10K ou un record sur marathon.",
-
-    // Misc
-    loading: 'Chargement...',
-    error: 'Erreur',
-    save: 'Enregistrer',
-    cancel: 'Annuler',
-    edit: 'Modifier',
-    delete: 'Supprimer',
   },
 } as const;
 
