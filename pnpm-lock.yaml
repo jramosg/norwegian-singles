@@ -181,9 +181,6 @@ importers:
       '@astrojs/ts-plugin':
         specifier: ^1.11.1
         version: 1.11.1(typescript@6.0.3)
-      '@fontsource-variable/inter':
-        specifier: ^5.3.2
-        version: 5.3.2
       '@fontsource-variable/schibsted-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
@@ -746,9 +743,6 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
-
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
 
   '@fontsource-variable/schibsted-grotesk@5.3.1':
     resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
@@ -2777,8 +2771,6 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
-
-  '@fontsource-variable/inter@5.3.2': {}
 
   '@fontsource-variable/schibsted-grotesk@5.3.1': {}
 

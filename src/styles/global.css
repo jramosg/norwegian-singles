@@ -59,10 +59,6 @@
 
   --color-easy: var(--spruce);
   --color-threshold: #9c5308;
-  --color-long: #4b4fa3;
-  --color-race-a: var(--flag);
-  --color-race-b: #2a5f9e;
-  --color-test: #9b2f6e;
 
   /* Typography */
   --font-sans:
@@ -124,7 +120,6 @@
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Z-Index Scale */
   --z-sticky: 200;
