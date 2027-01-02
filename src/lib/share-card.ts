@@ -426,6 +426,18 @@ export async function sharePlanLink(url: string) {
       if (isAbortError(error)) return 'cancelled';
     }
   }
-  await navigator.clipboard.writeText(url);
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(url);
+  } else {
+    const input = document.createElement('textarea');
+    input.value = url;
+    input.setAttribute('readonly', '');
+    input.style.position = 'absolute';
+    input.style.left = '-9999px';
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+  }
   return 'clipboard';
 }

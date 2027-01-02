@@ -34,6 +34,11 @@ test('race input, pace preview, saved plan, share, download and sync use one pac
   try {
     await recipient.goto(sharedUrl);
     await expect(recipient.locator('.pv')).toContainText('3:44–3:49');
+    await expect(
+      recipient.locator('[data-shared-preview-banner]'),
+    ).toBeVisible();
+    await recipient.locator('[data-shared-personalize]').click();
+    await recipient.getByRole('button', { name: 'Update plan' }).click();
     await recipient.goto('/en/plan/');
     await expect(recipient).toHaveURL(/pm=bakken/);
     await expect(recipient.locator('.pv')).toContainText('3:44–3:49');

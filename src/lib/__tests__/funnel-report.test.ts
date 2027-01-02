@@ -191,6 +191,47 @@ describe('funnel-report', () => {
     expect(summary.outboundClickTotal).toBe(0);
   });
 
+  it('aggregates vdot_share, shared_link_arrival, and shared_plan_action into JSON and markdown referral loop summary', () => {
+    const lines = [
+      'funnel 2026-12-22T08:00:00+00:00 event=plan_share locale=en path=%2Fen%2Fplan%2F detail=method%3Dclipboard',
+      'funnel 2026-12-22T08:00:01+00:00 event=plan_share_image locale=en path=%2Fen%2Fplan%2F detail=weeklyHours%3D6',
+      'funnel 2026-12-22T08:00:02+00:00 event=vdot_share locale=es path=%2Fes%2Fcalculadora-vdot%2F detail=method%3Dnative',
+      'funnel 2026-12-22T08:00:03+00:00 event=shared_link_arrival locale=en path=%2Fen%2Fplan%2F detail=source%3Dplan-link%2ChasSavedPlan%3Dtrue',
+      'funnel 2026-12-22T08:00:04+00:00 event=shared_link_arrival locale=en path=%2Fen%2Fplan%2F detail=source%3Dplan-link%2ChasSavedPlan%3Dfalse',
+      'funnel 2026-12-22T08:00:05+00:00 event=shared_link_arrival locale=es path=%2Fes%2Fcalculadora-vdot%2F detail=source%3Dvdot-link%2ChasSavedPlan%3Dfalse',
+      'funnel 2026-12-22T08:00:06+00:00 event=shared_plan_action locale=en path=%2Fen%2Fplan%2F detail=action%3Dpersonalize%2Csource%3Dplan-link',
+      'funnel 2026-12-22T08:00:07+00:00 event=shared_plan_action locale=en path=%2Fen%2Fplan%2F detail=action%3Drestore_saved%2Csource%3Dplan-link',
+    ];
+
+    const json = JSON.parse(
+      runReportCli(lines.join('\n'), ['--stdin', '--json']),
+    );
+    expect(json.current.vdotShareMethod).toEqual({ native: 1 });
+    expect(json.current.sharedArrivalBySource).toEqual({
+      'plan-link': 2,
+      'vdot-link': 1,
+    });
+    expect(json.current.sharedArrivalHasSaved).toEqual({
+      true: 1,
+      false: 2,
+    });
+    expect(json.current.sharedPlanActionByAction).toEqual({
+      personalize: 1,
+      restore_saved: 1,
+    });
+    expect(json.current.sharedPlanActionBySourceAction).toEqual({
+      'plan-link|personalize': 1,
+      'plan-link|restore_saved': 1,
+    });
+
+    const markdown = runReportCli(lines.join('\n'), ['--stdin']);
+    expect(markdown).toContain('### Referral loop summary');
+    expect(markdown).toContain('| `plan-link` | 1 | 2 | 1 | 1 | 50.0% |');
+    expect(markdown).toContain('| `plan-card` | 1 | 0 | 0 | 0 | — |');
+    expect(markdown).toContain('| `vdot-link` | 1 | 1 | 0 | 0 | 0.0% |');
+    expect(markdown).toContain('| VDOT share method | Count |');
+  });
+
   it('separates support, affiliate, and newsletter channels on shared placements in Section 7', () => {
     const lines = [
       // Shared placement=plan

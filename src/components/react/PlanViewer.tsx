@@ -87,11 +87,18 @@ import PlanErrorBoundary from './PlanErrorBoundary';
 import { createPlan } from '../../lib/plan-generator';
 import {
   encodePlanInput,
-  decodePlanInput,
   decodePlanTab,
   type PlanTab,
   type PlanViewState,
 } from '../../lib/plan-url';
+import {
+  appendReferralParam,
+  getSessionReferral,
+  resolvePlanHydration,
+  saveSessionReferral,
+  stripReferralParam,
+  type ReferralSource,
+} from '../../lib/referral';
 import { applyUnitToPlan } from '../../lib/form-defaults';
 import TrainingForm from './TrainingForm';
 import {
@@ -479,29 +486,129 @@ const PLAN_VIEWER_TEXT: Record<
 type RecoveryReason =
   'invalid-link' | 'invalid-link-fallback' | 'corrupt-storage';
 
-const PLAN_QUERY_KEYS = [
-  'd',
-  'rt',
-  'cd',
-  'cu',
-  't5',
-  't10',
-  'tp',
-  'tpu',
-  'h',
-  'u',
-  'm',
-  'mw',
-  'mwork',
-  'rd',
-  'lr',
-  'ws',
-  'o',
-  'st',
-  'pm',
-  'ov',
-  'dov',
-];
+export interface SharedPreviewCopy {
+  regionLabel: string;
+  title: string;
+  bodyWithSaved: string;
+  bodyNew: string;
+  personalizeCta: string;
+  keepSavedCta: string;
+}
+
+export const SHARED_PREVIEW_COPY: Record<Locale, SharedPreviewCopy> = {
+  en: {
+    regionLabel: 'Shared plan notice',
+    title: 'Viewing a shared plan',
+    bodyWithSaved: 'Your saved plan is safe while you preview this schedule.',
+    bodyNew: 'Enter your own race time to build a plan tailored to your paces.',
+    personalizeCta: 'Personalize for my race time',
+    keepSavedCta: 'Keep my saved plan',
+  },
+  es: {
+    regionLabel: 'Aviso de plan compartido',
+    title: 'Viendo un plan compartido',
+    bodyWithSaved:
+      'Tu plan guardado sigue a salvo mientras revisas esta semana.',
+    bodyNew: 'Introduce tu marca para adaptar este plan a tus propios ritmos.',
+    personalizeCta: 'Personalizar con mi marca',
+    keepSavedCta: 'Mantener mi plan guardado',
+  },
+  ko: {
+    regionLabel: '공유된 플랜 안내',
+    title: '공유된 플랜을 미리 보는 중입니다',
+    bodyWithSaved:
+      '이 일정을 미리 보는 동안 저장된 플랜은 안전하게 유지됩니다.',
+    bodyNew:
+      '내 레이스 기록을 입력해 나에게 맞는 페이스로 플랜을 만들어 보세요.',
+    personalizeCta: '내 기록으로 맞춤 설정',
+    keepSavedCta: '내 저장된 플랜 유지',
+  },
+  de: {
+    regionLabel: 'Hinweis zum geteilten Plan',
+    title: 'Geteilter Plan in der Vorschau',
+    bodyWithSaved:
+      'Dein gespeicherter Plan bleibt erhalten, während du diese Woche ansiehst.',
+    bodyNew:
+      'Gib deine eigene Wettkampfzeit ein, um den Plan an deine Paces anzupassen.',
+    personalizeCta: 'Für meine Zeit anpassen',
+    keepSavedCta: 'Meinen Plan behalten',
+  },
+  fr: {
+    regionLabel: 'Avis de plan partagé',
+    title: "Aperçu d'un plan partagé",
+    bodyWithSaved:
+      'Ton plan enregistré reste intact pendant que tu consultes cette semaine.',
+    bodyNew:
+      'Saisis ton propre temps de course pour adapter ce plan à tes allures.',
+    personalizeCta: 'Personnaliser avec mon temps',
+    keepSavedCta: 'Garder mon plan enregistré',
+  },
+  it: {
+    regionLabel: 'Avviso piano condiviso',
+    title: 'Stai visualizzando un piano condiviso',
+    bodyWithSaved:
+      'Il tuo piano salvato resta al sicuro mentre guardi questa settimana.',
+    bodyNew:
+      'Inserisci il tuo tempo di gara per adattare il piano ai tuoi ritmi.',
+    personalizeCta: 'Personalizza con il mio tempo',
+    keepSavedCta: 'Mantieni il mio piano salvato',
+  },
+  'pt-BR': {
+    regionLabel: 'Aviso de plano compartilhado',
+    title: 'Visualizando um plano compartilhado',
+    bodyWithSaved:
+      'Seu plano salvo continua intacto enquanto você visualiza esta semana.',
+    bodyNew: 'Informe seu tempo de prova para ajustar o plano aos seus ritmos.',
+    personalizeCta: 'Personalizar com meu tempo',
+    keepSavedCta: 'Manter meu plano salvo',
+  },
+};
+
+export function SharedPreviewBanner({
+  locale,
+  hasSavedPlan,
+  onPersonalize,
+  onRestoreSaved,
+}: {
+  locale: Locale;
+  hasSavedPlan: boolean;
+  onPersonalize: () => void;
+  onRestoreSaved?: () => void;
+}) {
+  const copy = SHARED_PREVIEW_COPY[locale] ?? SHARED_PREVIEW_COPY.en;
+  return (
+    <section
+      className="pv-shared-banner"
+      aria-label={copy.regionLabel}
+      data-shared-preview-banner
+    >
+      <h2 className="pv-shared-banner-title">{copy.title}</h2>
+      <p className="pv-shared-banner-body">
+        {hasSavedPlan ? copy.bodyWithSaved : copy.bodyNew}
+      </p>
+      <div className="pv-shared-banner-actions">
+        <button
+          type="button"
+          className="pv-shared-btn pv-shared-btn--primary"
+          onClick={onPersonalize}
+          data-shared-personalize
+        >
+          {copy.personalizeCta}
+        </button>
+        {hasSavedPlan && onRestoreSaved && (
+          <button
+            type="button"
+            className="pv-shared-btn pv-shared-btn--secondary"
+            onClick={onRestoreSaved}
+            data-shared-restore
+          >
+            {copy.keepSavedCta}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
 
 const RECOVERY_COPY: Record<
   Locale,
@@ -713,6 +820,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
+  const [isSharedPreview, setIsSharedPreview] = useState(false);
+  const [savedPlanBackup, setSavedPlanBackup] = useState<SavedPlan | null>(
+    null,
+  );
+  const [previewSource, setPreviewSource] =
+    useState<ReferralSource>('plan-link');
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const afterPrintRef = useRef<(() => void) | null>(null);
@@ -756,40 +869,40 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   }, [swapSourceDay]);
 
   useEffect(() => {
-    // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
-    // back to the locally cached plan.
+    // Check locally saved plan first so opening a shared link never overwrites
+    // a returning runner's saved plan in localStorage.
     const params = new URLSearchParams(window.location.search);
-    const hasPlanParams = PLAN_QUERY_KEYS.some((key) => params.has(key));
-    const fromUrl = decodePlanInput(params);
+    const loaded = loadPlanWithStatus();
+    const existingSavedPlan = loaded.plan;
+    const storageReason = loaded.reason;
+    const prevSessionRef = getSessionReferral();
 
-    let saved: SavedPlan | null = null;
-    let urlSucceeded = false;
-    let urlFailed = hasPlanParams && !fromUrl;
-    let droppedInvalidMarathonParam = false;
+    const hydration = resolvePlanHydration(
+      params,
+      existingSavedPlan,
+      createPlan,
+    );
 
-    if (fromUrl) {
-      try {
-        saved = createPlan(fromUrl);
-        // Opening a shared link must not replace the runner's saved plan.
-        if (!isTrueLabsPreview() && !loadPlanWithStatus().plan) savePlan(saved);
-        urlSucceeded = true;
-        droppedInvalidMarathonParam = params.has('m') && !fromUrl.marathonDate;
-      } catch {
-        saved = null;
-        urlFailed = true;
+    if (hydration.refSource) {
+      const alreadyTrackedVdotSession =
+        hydration.refSource === 'vdot-link' && prevSessionRef === 'vdot-link';
+      saveSessionReferral(hydration.refSource);
+      if (!alreadyTrackedVdotSession) {
+        trackEvent('shared_link_arrival', {
+          locale,
+          source: hydration.refSource,
+          hasSavedPlan: Boolean(existingSavedPlan),
+        });
       }
     }
 
-    let storageReason: 'corrupt-storage' | null = null;
-    if (!saved) {
-      const loaded = loadPlanWithStatus();
-      saved = loaded.plan;
-      storageReason = loaded.reason;
-    }
-
-    if (saved) {
+    if (hydration.plan) {
+      if (hydration.shouldSave && !isTrueLabsPreview()) {
+        savePlan(hydration.plan);
+      }
       const hasValidMarathon = Boolean(
-        saved.input.marathonDate && parseIsoDate(saved.input.marathonDate),
+        hydration.plan.input.marathonDate &&
+        parseIsoDate(hydration.plan.input.marathonDate),
       );
       const initialTabFromUrl = decodePlanTab(params, hasValidMarathon);
       const initialView: PlanViewState = { tab: initialTabFromUrl };
@@ -799,16 +912,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           params.get('tab') !== initialTabFromUrl);
       const droppedMo = params.has('mo');
 
-      setPlan(saved);
-      setUnit(saved.input.unit);
+      setIsSharedPreview(hydration.isSharedPreview);
+      setSavedPlanBackup(hydration.savedPlanBackup);
+      if (hydration.isSharedPreview) {
+        setPreviewSource(hydration.refSource ?? prevSessionRef ?? 'plan-link');
+      }
+      setPlan(hydration.plan);
+      setUnit(hydration.plan.input.unit);
       setTab(initialTabFromUrl);
-      if (saved.input.datedOverrides) {
+      if (hydration.plan.input.datedOverrides) {
         const earliest = getEarliestDatedOverrideDate(
-          saved.input.datedOverrides,
+          hydration.plan.input.datedOverrides,
         );
         if (earliest) {
           const todayIso = formatIsoDate(new Date());
-          const wsZero = saved.input.weekStart === 'sunday' ? 6 : 0;
+          const wsZero = hydration.plan.input.weekStart === 'sunday' ? 6 : 0;
           const todayStart = addDays(
             todayIso,
             -((new Date(todayIso + 'T12:00:00').getDay() + 6 - wsZero) % 7),
@@ -818,7 +936,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           );
           if (
             countDatedOverridesForWeek(
-              saved.input.datedOverrides,
+              hydration.plan.input.datedOverrides,
               todayWeekDates,
             ) === 0
           ) {
@@ -828,25 +946,34 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       }
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
-      // Make sure the URL carries the valid plan and active view (cleaning broken or dropped params).
+      // Make sure the URL carries the valid plan and active view (stripping ref and broken/dropped params).
       syncPlanLinks(
-        saved,
-        !urlSucceeded || droppedInvalidMarathonParam || droppedTab || droppedMo,
+        hydration.plan,
+        hydration.shouldReplaceUrl || droppedTab || droppedMo,
         initialView,
       );
-      if (urlFailed) {
+      if (hydration.urlFailed) {
         setRecoveryReason('invalid-link-fallback');
       }
     } else {
-      if (urlFailed) {
+      if (hydration.urlFailed) {
         window.history.replaceState(
           null,
           '',
           window.location.pathname + window.location.hash,
         );
         setRecoveryReason('invalid-link');
-      } else if (storageReason === 'corrupt-storage') {
-        setRecoveryReason('corrupt-storage');
+      } else {
+        if (hydration.shouldReplaceUrl) {
+          window.history.replaceState(
+            null,
+            '',
+            stripReferralParam(window.location.href),
+          );
+        }
+        if (storageReason === 'corrupt-storage') {
+          setRecoveryReason('corrupt-storage');
+        }
       }
     }
     setLoading(false);
@@ -859,6 +986,51 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     }
   };
 
+  const commitPersonalizedPlan = (
+    nextPlan: SavedPlan,
+    view?: PlanViewState,
+  ) => {
+    commitPlanEdit(nextPlan, view);
+    if (isSharedPreview) {
+      setIsSharedPreview(false);
+      setSavedPlanBackup(null);
+      trackEvent('shared_plan_action', {
+        locale,
+        action: 'personalize',
+        source: previewSource,
+      });
+    }
+  };
+
+  const handlePersonalizeShared = () => {
+    setDraftUnit(unit);
+  };
+
+  const handleRestoreSavedPlan = () => {
+    if (!savedPlanBackup) return;
+    const restored = savedPlanBackup;
+    const restoredHasMarathon = Boolean(
+      restored.input.marathonDate && parseIsoDate(restored.input.marathonDate),
+    );
+    const nextTab: PlanTab =
+      !restoredHasMarathon && tab === 'marathon' ? 'week' : tab;
+    setHistory([]);
+    setSwapSourceDay(null);
+    setDraftUnit(null);
+    setRecoveryReason(null);
+    setIsSharedPreview(false);
+    setSavedPlanBackup(null);
+    setPlan(restored);
+    setUnit(restored.input.unit);
+    setTab(nextTab);
+    syncPlanLinks(restored, true, { tab: nextTab });
+    trackEvent('shared_plan_action', {
+      locale,
+      action: 'restore_saved',
+      source: previewSource,
+    });
+  };
+
   const syncPlanInput = (nextInput: SavedPlan['input']) => {
     if (!plan) return;
     const updated: SavedPlan = {
@@ -867,7 +1039,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       updatedAt: new Date().toISOString(),
     };
     setPlan(updated);
-    commitPlanEdit(updated, { tab });
+    commitPersonalizedPlan(updated, { tab });
   };
 
   const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
@@ -963,7 +1135,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (!plan) return;
     const updatedPlan = applyUnitToPlan(plan, nextUnit);
     setPlan(updatedPlan);
-    commitPlanEdit(updatedPlan, { tab });
+    if (isSharedPreview) {
+      syncPlanLinks(updatedPlan, true, { tab });
+    } else {
+      commitPlanEdit(updatedPlan, { tab });
+    }
   };
 
   const handlePlanUpdate = (edited: SavedPlan) => {
@@ -1033,13 +1209,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     setTab(nextTab);
-    commitPlanEdit(updatedPlan, { tab: nextTab });
+    commitPersonalizedPlan(updatedPlan, { tab: nextTab });
     setRecoveryReason(null);
     setDraftUnit(null);
   };
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const url = appendReferralParam(window.location.href, 'plan-link');
     try {
       const method = await sharePlanLink(url);
       if (method === 'cancelled') return;
@@ -1175,7 +1351,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           },
         ],
       };
-      const outcome = await sharePlanCard(card, locale, window.location.href);
+      const shareUrl = appendReferralParam(window.location.href, 'plan-card');
+      const outcome = await sharePlanCard(card, locale, shareUrl);
       if (outcome === 'cancelled') return;
       if (outcome === 'shared' || outcome === 'downloaded') {
         trackEvent('plan_share_image', {
@@ -1882,6 +2059,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             {recoveryCopy.createNew}
           </a>
         </div>
+      )}
+
+      {isSharedPreview && (
+        <SharedPreviewBanner
+          locale={locale}
+          hasSavedPlan={Boolean(savedPlanBackup)}
+          onPersonalize={handlePersonalizeShared}
+          onRestoreSaved={savedPlanBackup ? handleRestoreSavedPlan : undefined}
+        />
       )}
 
       {/* Header */}
@@ -3301,6 +3487,78 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-recovery-cta { flex-shrink: 0; white-space: nowrap; }
         @media screen and (max-width: 520px) {
           .pv-recovery-banner { flex-direction: column; align-items: flex-start; }
+        }
+        .pv-shared-banner {
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          padding: var(--space-4);
+          margin-bottom: var(--space-5);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-shared-banner-title {
+          margin: 0;
+          font-family: var(--font-sans);
+          font-size: 0.875rem;
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          line-height: 1.35;
+        }
+        .pv-shared-banner-body {
+          margin: 0.2rem 0 0;
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          line-height: 1.4;
+        }
+        .pv-shared-banner-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+          margin-top: var(--space-3);
+        }
+        .pv-shared-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.45rem 0.9rem;
+          border-radius: var(--radius-full);
+          font-family: inherit;
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          line-height: 1.25;
+          cursor: pointer;
+          transition:
+            background-color var(--transition-fast),
+            border-color var(--transition-fast),
+            color var(--transition-fast);
+        }
+        .pv-shared-btn--primary {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border: 1px solid var(--ink);
+        }
+        .pv-shared-btn--primary:hover {
+          background: var(--color-text-secondary);
+          border-color: var(--color-text-secondary);
+        }
+        .pv-shared-btn--secondary {
+          background: var(--color-surface);
+          color: var(--color-text-secondary);
+          border: 1px solid var(--color-border-accent, var(--color-border));
+          font-weight: 500;
+        }
+        .pv-shared-btn--secondary:hover {
+          color: var(--ink);
+          border-color: var(--ink);
+          background: var(--snow, var(--color-surface));
+        }
+        .pv-shared-btn:focus-visible {
+          outline: 2px solid var(--ink);
+          outline-offset: 2px;
+        }
+        @media print {
+          .pv-shared-banner { display: none; }
         }
         .pv-header {
           display: flex;

@@ -420,6 +420,69 @@ describe('analytics', () => {
     expect(dispatched).toHaveLength(3);
   });
 
+  it('sends /events/funnel beacons for referral and VDOT share events while stripping PII', () => {
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+    const { win, dispatched } = mockBrowser({
+      pathname: '/en/plan/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    const cases: Array<{
+      event: AnalyticsEvent;
+      payload: Record<string, string | number | boolean | undefined>;
+      expectedDetail: string;
+    }> = [
+      {
+        event: 'vdot_share',
+        payload: {
+          locale: 'en',
+          method: 'native',
+          email: 'runner@example.com',
+        },
+        expectedDetail: 'method=native',
+      },
+      {
+        event: 'shared_link_arrival',
+        payload: {
+          locale: 'es',
+          source: 'plan-link',
+          hasSavedPlan: true,
+          userId: 'secret-123',
+        },
+        expectedDetail: 'source=plan-link,hasSavedPlan=true',
+      },
+      {
+        event: 'shared_plan_action',
+        payload: {
+          locale: 'fr',
+          action: 'personalize',
+          source: 'plan-card',
+          email: 'runner@example.com',
+        },
+        expectedDetail: 'action=personalize,source=plan-card',
+      },
+    ];
+
+    for (const { event, payload, expectedDetail } of cases) {
+      trackEvent(event, payload);
+
+      const url = sendBeacon.mock.calls.at(-1)?.[0] as string;
+      expect(url).toMatch(/^\/events\/funnel\?/);
+      expect(url).not.toContain('runner@example.com');
+      expect(url).not.toContain('secret-123');
+
+      const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+      expect(params.get('event')).toBe(event);
+      expect(params.get('locale')).toBe(String(payload.locale));
+      expect(params.get('detail')).toBe(expectedDetail);
+    }
+
+    expect(sendBeacon).toHaveBeenCalledTimes(3);
+    expect(win.dataLayer).toHaveLength(3);
+    expect(dispatched).toHaveLength(3);
+  });
+
   it('does not double-beacon affiliate_click, support_click, or truelabs_click to /events/funnel', () => {
     const sendBeacon = vi.fn(() => true);
     const { win, dispatched, fetchMock } = mockBrowser({ sendBeacon });
