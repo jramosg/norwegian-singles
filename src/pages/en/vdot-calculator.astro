@@ -1,0 +1,16 @@
+---
+import VdotPage from '../../components/VdotPage.astro';
+import { createSeoStructuredData, getSeoPage } from '../../lib/seo-pages';
+
+const locale = 'en';
+const slug = 'vdot-calculator';
+const page = getSeoPage(locale, slug);
+
+if (!page) {
+  throw new Error(`Missing VDOT SEO page for ${locale}/${slug}`);
+}
+
+const structuredData = createSeoStructuredData(locale, page);
+---
+
+<VdotPage locale={locale} page={page} structuredData={structuredData} />

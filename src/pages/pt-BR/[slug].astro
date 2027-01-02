@@ -1,62 +1,38 @@
 ---
 import LandingPage from '../../components/LandingPage.astro';
-import RaceInputPage from '../../components/RaceInputPage.astro';
-import VdotPage from '../../components/VdotPage.astro';
 import {
   createSeoStructuredData,
   getSeoPage,
   getSeoPages,
   isVdotPage,
 } from '../../lib/seo-pages';
-import {
-  createRaceSeoStructuredData,
-  getRacePage,
-  getRacePages,
-} from '../../lib/race-seo-pages';
 
 const locale = 'pt-BR';
 
 export function getStaticPaths() {
-  const seoPages = getSeoPages('pt-BR').map((page) => ({
-    params: { slug: page.slug },
-    props: { page, racePage: null },
-  }));
-  const racePages = getRacePages('pt-BR').map((page) => ({
-    params: { slug: page.slug },
-    props: { page: null, racePage: page },
-  }));
-  return [...seoPages, ...racePages];
+  return getSeoPages('pt-BR')
+    .filter((page) => !isVdotPage('pt-BR', page.slug))
+    .map((page) => ({
+      params: { slug: page.slug },
+      props: { page },
+    }));
 }
 
-const { page, racePage } = Astro.props;
+const { page } = Astro.props;
 const foundPage = page || getSeoPage(locale, Astro.params.slug || '');
-const foundRacePage = racePage || getRacePage(locale, Astro.params.slug || '');
 
-if (!foundPage && !foundRacePage) {
+if (!foundPage || isVdotPage(locale, foundPage.slug)) {
   return Astro.redirect(`/${locale}/`);
 }
 
-const activePage = foundPage || foundRacePage!;
-const structuredData = foundRacePage
-  ? createRaceSeoStructuredData(locale, foundRacePage)
-  : createSeoStructuredData(locale, foundPage!);
+const structuredData = createSeoStructuredData(locale, foundPage);
 ---
 
-{foundPage && isVdotPage(locale, foundPage.slug) ? (
-  <VdotPage locale={locale} page={foundPage} structuredData={structuredData} />
-) : foundRacePage ? (
-  <RaceInputPage
-    locale={locale}
-    page={foundRacePage}
-    structuredData={structuredData}
-  />
-) : (
-  <LandingPage
-    locale={locale}
-    title={activePage.title}
-    description={activePage.description}
-    seoHeading={activePage.h1}
-    seoIntro={activePage.intro}
-    structuredData={structuredData}
-  />
-)}
+<LandingPage
+  locale={locale}
+  title={foundPage.title}
+  description={foundPage.description}
+  seoHeading={foundPage.h1}
+  seoIntro={foundPage.intro}
+  structuredData={structuredData}
+/>
