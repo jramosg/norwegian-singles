@@ -1,7 +1,14 @@
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { Workout } from '../../lib/custom-workouts';
 import { parseIsoDate } from '../../lib/marathon-build';
 import { builderText } from '../../i18n/builder';
-import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
@@ -83,30 +90,75 @@ interface SyncCredentialState {
   forgetKey: () => void;
 }
 
+const subscribeNoop = () => () => {};
+
+interface InitialIntervalsCredentials {
+  athleteId: string;
+  apiKey: string;
+  remember: boolean;
+  hasSavedCredentials: boolean;
+  fromSaved: boolean;
+}
+
+function readInitialIntervalsCredentials(): InitialIntervalsCredentials | null {
+  const saved = loadSavedIntervalsCredentials();
+  if (saved) {
+    return {
+      athleteId: saved.athleteId,
+      apiKey: saved.apiKey,
+      remember: true,
+      hasSavedCredentials: true,
+      fromSaved: true,
+    };
+  }
+  const inMemory = loadSessionIntervalsCredentials();
+  if (inMemory) {
+    return {
+      athleteId: inMemory.athleteId,
+      apiKey: inMemory.apiKey,
+      remember: false,
+      hasSavedCredentials: false,
+      fromSaved: false,
+    };
+  }
+  return null;
+}
+
 export default function CalendarExport(props: Props) {
   const [open, setOpen] = useState(Boolean(props.defaultOpen));
-  const [athleteId, setAthleteIdState] = useState(DEFAULT_INTERVALS_ATHLETE_ID);
-  const [apiKey, setApiKeyState] = useState('');
-  const [remember, setRememberState] = useState(false);
-  const [hasSavedCredentials, setHasSavedCredentials] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const initialCredentials = useMemo(
+    () => (hydrated ? readInitialIntervalsCredentials() : null),
+    [hydrated],
+  );
+  const [athleteIdOverride, setAthleteIdState] = useState<string | null>(null);
+  const [apiKeyOverride, setApiKeyState] = useState<string | null>(null);
+  const [rememberOverride, setRememberState] = useState<boolean | null>(null);
+  const [hasSavedOverride, setHasSavedCredentials] = useState<boolean | null>(
+    null,
+  );
+  const athleteId =
+    athleteIdOverride ??
+    initialCredentials?.athleteId ??
+    DEFAULT_INTERVALS_ATHLETE_ID;
+  const apiKey = apiKeyOverride ?? initialCredentials?.apiKey ?? '';
+  const remember = rememberOverride ?? initialCredentials?.remember ?? false;
+  const hasSavedCredentials =
+    hasSavedOverride ?? initialCredentials?.hasSavedCredentials ?? false;
   const t = useTranslations(props.locale);
 
   useEffect(() => {
-    const saved = loadSavedIntervalsCredentials();
-    if (saved) {
-      setAthleteIdState(saved.athleteId);
-      setApiKeyState(saved.apiKey);
-      setRememberState(true);
-      setHasSavedCredentials(true);
-      saveSessionIntervalsCredentials(saved);
-      return;
+    if (initialCredentials?.fromSaved) {
+      saveSessionIntervalsCredentials({
+        athleteId: initialCredentials.athleteId,
+        apiKey: initialCredentials.apiKey,
+      });
     }
-    const inMemory = loadSessionIntervalsCredentials();
-    if (inMemory) {
-      setAthleteIdState(inMemory.athleteId);
-      setApiKeyState(inMemory.apiKey);
-    }
-  }, []);
+  }, [initialCredentials]);
 
   function setAthleteId(value: string) {
     setAthleteIdState(value);
@@ -248,17 +300,46 @@ function Options({
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState('');
-  const [syncError, setSyncError] = useState<SyncErrorState | null>(null);
+  const [syncState, setSyncState] = useState<{
+    unit: Unit;
+    syncing: boolean;
+    syncStatus: string;
+    syncError: SyncErrorState | null;
+  }>({
+    unit,
+    syncing: false,
+    syncStatus: '',
+    syncError: null,
+  });
+  const syncing = syncState.unit === unit ? syncState.syncing : false;
+  const syncStatus = syncState.unit === unit ? syncState.syncStatus : '';
+  const syncError = syncState.unit === unit ? syncState.syncError : null;
+  const setSyncing = (next: boolean) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncing: next,
+    }));
+  const setSyncStatus = (next: string) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncStatus: next,
+    }));
+  const setSyncError = (next: SyncErrorState | null) =>
+    setSyncState((prev) => ({
+      ...(prev.unit === unit
+        ? prev
+        : { unit, syncing: false, syncStatus: '', syncError: null }),
+      syncError: next,
+    }));
   const syncRequestRef = useRef(0);
   const inFlightSyncRef = useRef(0);
 
   useEffect(() => {
     syncRequestRef.current += 1;
-    setSyncing(false);
-    setSyncStatus('');
-    setSyncError(null);
     return () => {
       syncRequestRef.current += 1;
     };

@@ -11,6 +11,8 @@
     "check": "astro check",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "test": "bun test --parallel=4",
     "test:e2e": "playwright test",
     "test:watch": "bun test --watch"
@@ -31,12 +33,20 @@
     "typescript": "^6.0.3"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-astro": "^1.7.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "prettier": "3.10.3",
     "prettier-plugin-astro": "^1.1.2",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }

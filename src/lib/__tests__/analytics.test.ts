@@ -183,7 +183,7 @@ describe('analytics', () => {
   });
 
   it('sends /events/funnel beacons for all 8 funnel events while preserving dataLayer and nsm:analytics', () => {
-    const sendBeacon = vi.fn((_url: string) => true);
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
     const { win, dispatched } = mockBrowser({
       pathname: '/en/plan',
       locale: 'en',
@@ -282,7 +282,7 @@ describe('analytics', () => {
   });
 
   it('sends /events/funnel beacons for all 4 live-preview funnel events', () => {
-    const sendBeacon = vi.fn((_url: string) => true);
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
     const { win, dispatched } = mockBrowser({
       pathname: '/en/',
       locale: 'en',
@@ -356,7 +356,7 @@ describe('analytics', () => {
   });
 
   it('sends /events/funnel beacons for VDOT funnel events and strips PII fields', () => {
-    const sendBeacon = vi.fn((_url: string) => true);
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
     const { win, dispatched } = mockBrowser({
       pathname: '/en/vdot-calculator/',
       locale: 'en',
@@ -587,7 +587,7 @@ describe('analytics', () => {
     });
 
     it('observes normal blocks with MONETIZATION_IMPRESSION_THRESHOLDS, skips hidden tabs, dedupes, and cleans up', () => {
-      const sendBeacon = vi.fn((_url: string) => true);
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
       const { doc, docListeners, winListeners } = mockBrowser({
         pathname: '/en/vdot-calculator/',
         locale: 'en',
@@ -682,7 +682,7 @@ describe('analytics', () => {
     });
 
     it('fires once for a tall mobile recommendations block when >= 50% of viewport height is visible', () => {
-      const sendBeacon = vi.fn((_url: string) => true);
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
       mockBrowser({
         pathname: '/en/plan/',
         locale: 'en',
@@ -792,7 +792,7 @@ describe('analytics', () => {
     });
 
     it('observes header-support Buy Me a Coffee button and emits monetization_impression once', () => {
-      const sendBeacon = vi.fn((_url: string) => true);
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
       mockBrowser({
         pathname: '/en/plan/',
         locale: 'en',
@@ -838,7 +838,7 @@ describe('analytics', () => {
     });
 
     it('stays active when initial targets are empty and observes blocks added before nsm:monetization-refresh', async () => {
-      const sendBeacon = vi.fn((_url: string) => true);
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
       const { win, winListeners, docListeners } = mockBrowser({
         pathname: '/en/5k-in-20-minutes/',
         locale: 'en',

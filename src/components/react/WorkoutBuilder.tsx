@@ -1,5 +1,5 @@
 import { loadPlanWithStatus } from '../../lib/storage';
-import { useEffect, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { Locale, Unit, RaceDistance } from '../../types';
 import { getLocalTodayISO } from '../../lib/race-validation';
 import { vdotCopy } from '../../i18n/vdot-page';
@@ -26,29 +26,48 @@ import WorkoutLibrary from './WorkoutLibrary';
 import CalendarExport from './CalendarExport';
 
 const settingsKey = 'nsm-workout-builder';
+const subscribeNoop = () => () => {};
+
+function readInitialBuilderState(): {
+  fitness: VdotQueryState;
+  workouts: Workout[];
+} {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(settingsKey);
+  } catch {
+    /* Storage is optional. */
+  }
+  const { plan } = loadPlanWithStatus({ clearCorrupt: false });
+  const initial = readFitness(location.search, stored, plan?.input);
+  return {
+    fitness: initial,
+    workouts: loadLibrary(builderFitness(initial)!.paces.easy).workouts,
+  };
+}
+
 export default function WorkoutBuilder({ locale }: { locale: Locale }) {
   const c = vdotCopy[locale];
-  const [state, setState] = useState(defaultFitness);
-  const [last, setLast] = useState(defaultFitness);
-  const [workouts, setWorkouts] = useState<Workout[]>();
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const initialState = useMemo(
+    () => (hydrated ? readInitialBuilderState() : null),
+    [hydrated],
+  );
+  const [stateOverride, setState] = useState<VdotQueryState | null>(null);
+  const [lastOverride, setLast] = useState<VdotQueryState | null>(null);
+  const [workoutsOverride, setWorkouts] = useState<Workout[] | null>(null);
+  const state = stateOverride ?? initialState?.fitness ?? defaultFitness;
+  const last = lastOverride ?? initialState?.fitness ?? defaultFitness;
+  const workouts = workoutsOverride ?? initialState?.workouts;
   const [day, setDay] = useState(getLocalTodayISO);
   const result = builderFitness(state);
   const valid = !!result;
   const { input, paces, report, equivalents } = result ?? builderFitness(last)!;
   const { unit, distance, mode } = state;
-  useEffect(() => {
-    let stored = null;
-    try {
-      stored = localStorage.getItem(settingsKey);
-    } catch {
-      /* Storage is optional. */
-    }
-    const { plan } = loadPlanWithStatus({ clearCorrupt: false });
-    const initial = readFitness(location.search, stored, plan?.input);
-    setState(initial);
-    setLast(initial);
-    setWorkouts(loadLibrary(builderFitness(initial)!.paces.easy).workouts);
-  }, []);
   function update(patch: Partial<VdotQueryState>) {
     const next = { ...state, ...patch };
     setState(next);
