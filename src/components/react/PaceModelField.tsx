@@ -5,10 +5,12 @@ import type { PaceModel } from '../../types';
 export default function PaceModelField({
   copy,
   value,
+  doubleThreshold = false,
   onChange,
 }: {
   copy: PaceModelCopy;
   value: PaceModel;
+  doubleThreshold?: boolean;
   onChange: (model: PaceModel) => void;
 }) {
   const id = useId();
@@ -26,11 +28,20 @@ export default function PaceModelField({
           onChange(event.target.value === 'bakken' ? 'bakken' : 'nsm')
         }
       >
-        <option value="nsm">{copy.nsm}</option>
-        <option value="bakken">{copy.bakken}</option>
+        {doubleThreshold ? (
+          <>
+            <option value="bakken">{copy.bakkenDoubles}</option>
+            <option value="nsm">{copy.nsmDoubles}</option>
+          </>
+        ) : (
+          <>
+            <option value="nsm">{copy.nsm}</option>
+            <option value="bakken">{copy.bakken}</option>
+          </>
+        )}
       </select>
       <p className="form-hint" id={`${id}-hint`}>
-        {copy.hint}
+        {doubleThreshold ? copy.doublesHint : copy.hint}
       </p>
     </div>
   );

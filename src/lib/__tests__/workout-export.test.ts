@@ -1442,6 +1442,34 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
   });
 });
 
+it.each([9, 9.5, 10, 11, 12, 14])(
+  'exports distinct double threshold sessions at %s hours',
+  (hours) => {
+    const plan = buildAdaptedWeeklyPlan(hours, { doubleThreshold: true });
+    const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'mile',
+      locale: 'es',
+      copy: getWorkoutExportCopy('es'),
+    });
+    expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
+      hours * 60,
+    );
+    expect(
+      sessions
+        .filter((s) => s.kind === 'subT')
+        .map((s) => [s.dayOfWeek, s.slot]),
+    ).toEqual([
+      ['tuesday', 'AM'],
+      ['tuesday', 'PM'],
+      ['thursday', 'AM'],
+      ['thursday', 'PM'],
+    ]);
+    const events = buildIntervalsIcuEvents(sessions, { unit: 'mile' });
+    expect(new Set(events.map((e) => e.external_id)).size).toBe(12);
+  },
+);
 describe('plan-wide warm-up and cool-down', () => {
   const enCopy = getWorkoutExportCopy('en');
   const weekly = getPlanByHours(6);
@@ -1653,6 +1681,20 @@ describe('dated library workouts', () => {
     startDate: '2026-12-27',
     weeks: 6,
   } as const;
+  it('keeps the dated replacement when exporting a 9h15 singles week', () => {
+    const week = buildAdaptedWeeklyPlan(9.25);
+    const sessions = buildWeeklySchedule(week, SAMPLE_PACES, {
+      ...options,
+      weeks: 1,
+      replacements: { '2026-12-29': workout },
+    });
+    expect(sessions.filter((s) => s.kind === 'custom')).toMatchObject([
+      { date: '2026-12-29', title: workout.name, durationMin: 35 },
+    ]);
+    expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
+      555 - 70 + 35,
+    );
+  });
   it('changes only one Tuesday across a Sunday start and year boundary, retaining its sync ID', () => {
     const original = buildWeeklySchedule(plan, SAMPLE_PACES, options);
     const changed = buildWeeklySchedule(plan, SAMPLE_PACES, {
@@ -1698,4 +1740,75 @@ describe('dated library workouts', () => {
     });
     expect(summary.subTPercent).toBeCloseTo(16.52);
   });
+});
+
+it('exports double threshold AM/PM sessions without fixed clock times and includes custom warm-ups', () => {
+  const enCopy = getWorkoutExportCopy('en');
+  const weekly = buildAdaptedWeeklyPlan(14, { doubleThreshold: true });
+  const settings = { warmup: { minutes: 20 }, cooldown: { minutes: 15 } };
+  const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    weeks: 1,
+    unit: 'km',
+    locale: 'en',
+    copy: enCopy,
+    settings,
+  });
+  const totals = computeWeeklyVolume(weekly, SAMPLE_PACES, settings);
+  expect(totals.totalMinutes).toBeGreaterThan(840);
+  expect(totals.subTMinutes).toBe(108);
+  expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBeCloseTo(
+    totals.totalMinutes,
+  );
+  const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
+  expect(events.slice(0, 4).map((e) => e.start_date_local)).toEqual([
+    '2026-12-21T00:00:00',
+    '2026-12-21T00:00:00',
+    '2026-12-22T00:00:00',
+    '2026-12-22T00:00:00',
+  ]);
+  const calendar = generateIcs(sessions, {
+    unit: 'km',
+    copy: enCopy,
+    scope: '1w',
+  });
+  expect(calendar).toContain('DTSTART;VALUE=DATE:20261222');
+  expect(calendar).not.toContain('T080000');
+  expect(calendar).not.toContain('T160000');
+  for (const s of sessions.filter((s) => s.kind === 'subT'))
+    expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
+});
+
+it('exports the progressive 45/15 X reps and easy recoveries in the original Saturday slot', () => {
+  const enCopy = getWorkoutExportCopy('en');
+  const plan = buildAdaptedWeeklyPlan(12, {
+    doubleThreshold: true,
+    xSession: true,
+  });
+  const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    unit: 'km',
+    locale: 'en',
+    copy: enCopy,
+    weeks: 1,
+  });
+  const sat = sessions.filter((s) => s.dayOfWeek === 'saturday');
+  expect(sat).toHaveLength(1);
+  expect(sat[0].kind).toBe('custom');
+  expect(sat[0].durationMin).toBe(55);
+  // 25 progressive reps at 12 h expand into 25 groups of 45 s work + 15 s recovery
+  expect(sat[0].workout?.groups).toHaveLength(25);
+  expect(sat[0].workout?.groups?.[0].steps[0].seconds).toBe(45);
+  expect(sat[0].workout?.groups?.[0].steps[1].seconds).toBe(15);
+  // First rep starts near 10K pace and last rep finishes at 5K pace
+  const firstPace = sat[0].workout!.groups![0].steps[0].pace;
+  const lastPace = sat[0].workout!.groups![24].steps[0].pace;
+  expect(firstPace).toBeGreaterThan(lastPace);
+  expect(generateFitWorkout(sat[0].workout!).length).toBeGreaterThan(0);
+  expect(buildIntervalsIcuEvents(sat, { unit: 'km' })[0].name).toContain(
+    '25 × 45/15',
+  );
+  expect(generateIcs(sat, { unit: 'km', copy: enCopy, scope: '1w' })).toContain(
+    '25 × 45/15',
+  );
 });

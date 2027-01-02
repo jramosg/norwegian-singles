@@ -427,6 +427,11 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
     hours: 'Weekly training hours',
     hoursHint: 'Nearest plan:',
+    doubleLabel: 'Double threshold',
+    minutes: 'Minutes',
+    hoursLimit: 'Single threshold. Extra time goes to easy runs.',
+    doubleHint:
+      'Long reps in the morning, short reps in the afternoon. Easy doubles between days. The marathon plan stays separate.',
     submit: 'Generate plan',
     updatePlan: 'Update plan',
     cancel: 'Cancel',
@@ -455,6 +460,11 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
     hours: 'Ore di allenamento settimanali',
     hoursHint: 'Piano più vicino:',
+    doubleLabel: 'Doppia soglia',
+    minutes: 'Minuti',
+    hoursLimit: 'Soglia singola. Il tempo in più va alle corse facili.',
+    doubleHint:
+      'Ripetute lunghe al mattino e brevi al pomeriggio. Due corse facili nei giorni intermedi. Il piano maratona resta separato.',
     submit: 'Genera il piano',
     updatePlan: 'Aggiorna piano',
     cancel: 'Annulla',
@@ -484,6 +494,11 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
     hours: 'Horas de treino por semana',
     hoursHint: 'Plano mais próximo:',
+    doubleLabel: 'Limiar duplo',
+    minutes: 'Minutos',
+    hoursLimit: 'Limiar simples. O tempo extra vai para os treinos leves.',
+    doubleHint:
+      'Repetições longas de manhã e curtas à tarde. Dois treinos leves nos dias intermediários. O plano de maratona é separado.',
     submit: 'Gerar plano',
     updatePlan: 'Atualizar plano',
     cancel: 'Cancelar',
@@ -511,6 +526,11 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
     hours: 'Horas de entrenamiento / semana',
     hoursHint: 'Plan más cercano:',
+    doubleLabel: 'Doble umbral',
+    minutes: 'Minutos',
+    hoursLimit: 'Umbral simple. El tiempo extra se suma a los rodajes suaves.',
+    doubleHint:
+      'Series largas por la mañana y cortas por la tarde. Dos rodajes suaves entre días de umbral. El plan de maratón es independiente.',
     submit: 'Generar plan',
     updatePlan: 'Actualizar plan',
     cancel: 'Cancelar',
@@ -540,6 +560,11 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
     hours: '주간 훈련 시간',
     hoursHint: '가장 가까운 플랜:',
+    doubleLabel: '더블 역치',
+    minutes: '분',
+    hoursLimit: '싱글 역치 훈련입니다. 추가 시간은 가벼운 달리기에 배분합니다.',
+    doubleHint:
+      '오전에는 긴 반복주, 오후에는 짧은 반복주를 합니다. 그 사이에는 가볍게 두 번 달립니다. 마라톤 계획은 별도입니다.',
     submit: '플랜 생성',
     updatePlan: '플랜 업데이트',
     cancel: '취소',
@@ -567,6 +592,12 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
     hours: 'Wöchentliche Trainingsstunden',
     hoursHint: 'Nächster Plan:',
+    doubleLabel: 'Doppeltes Schwellentraining',
+    minutes: 'Minuten',
+    hoursLimit:
+      'Eine Schwelleneinheit pro Trainingstag. Die zusätzliche Zeit entfällt auf lockere Läufe.',
+    doubleHint:
+      'Morgens lange, nachmittags kurze Intervalle. Dazwischen zwei lockere Läufe. Der Marathonplan bleibt separat.',
     submit: 'Plan generieren',
     updatePlan: 'Plan aktualisieren',
     cancel: 'Abbrechen',
@@ -596,6 +627,12 @@ const TRAINING_FORM_LABELS: Record<Locale, TrainingFormLabels> = {
     hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
     hours: "Heures d'entraînement / semaine",
     hoursHint: 'Plan le plus proche :',
+    doubleLabel: 'Double seuil',
+    minutes: 'Minutes',
+    hoursLimit:
+      'Seuil simple. Le temps supplémentaire est réparti entre les footings.',
+    doubleHint:
+      "Intervalles longs le matin et courts l'après-midi. Deux footings entre les jours de seuil. Le plan marathon reste indépendant.",
     submit: 'Générer le plan',
     updatePlan: 'Mettre à jour',
     cancel: 'Annuler',
@@ -847,6 +884,11 @@ export function getLivePreviewCopy(locale: Locale): LivePreviewCopy {
     subTTime: t(loc, 'schedule.subTTime'),
     subTDistance: t(loc, 'schedule.subTDistance'),
     supportFloatingButton: t(loc, 'support.floatingButton'),
+    weeklyTarget: t(loc, 'plan.weeklyTarget'),
+    summaryWeeklyTime: t(loc, 'plan.summaryWeeklyTime'),
+    quality: t(loc, 'plan.quality'),
+    morning: t(loc, 'plan.morning'),
+    afternoon: t(loc, 'plan.afternoon'),
   };
 }
 
@@ -856,7 +898,10 @@ export function getPaceModelCopy(locale: Locale): PaceModelCopy {
     label: t(loc, 'paceModel.label'),
     nsm: t(loc, 'paceModel.nsm'),
     bakken: t(loc, 'paceModel.bakken'),
+    bakkenDoubles: t(loc, 'paceModel.bakkenDoubles'),
+    nsmDoubles: t(loc, 'paceModel.nsmDoubles'),
     hint: t(loc, 'paceModel.hint'),
+    doublesHint: t(loc, 'paceModel.doublesHint'),
   };
 }
 
@@ -875,6 +920,11 @@ export function getTrainingFormCopy(
       ...TRAINING_FORM_LABELS[loc],
     },
     hoursPerWeek: t(loc, 'plan.hoursPerWeek'),
+    advancedLimit: t(loc, 'plan.advancedLimit'),
+    chooseDoubles: t(loc, 'plan.chooseDoubles'),
+    advancedWarning: t(loc, 'plan.advancedWarning'),
+    xSession: t(loc, 'plan.xSession'),
+    xHint: t(loc, 'plan.xHint'),
     raceOptions,
     errors: getTrainingFormErrorCopy(loc),
     paceModel: getPaceModelCopy(loc),

@@ -77,6 +77,11 @@ export interface LivePreviewCopy {
   subTTime: string;
   subTDistance: string;
   supportFloatingButton: string;
+  weeklyTarget: string;
+  summaryWeeklyTime: string;
+  quality: string;
+  morning: string;
+  afternoon: string;
 }
 
 export interface TrainingFormErrorTemplates {
@@ -115,6 +120,10 @@ export interface TrainingFormLabels {
   hint: string;
   hours: string;
   hoursHint: string;
+  doubleLabel: string;
+  minutes: string;
+  hoursLimit: string;
+  doubleHint: string;
   submit: string;
   updatePlan: string;
   cancel: string;
@@ -133,12 +142,20 @@ export interface PaceModelCopy {
   label: string;
   nsm: string;
   bakken: string;
+  bakkenDoubles: string;
+  nsmDoubles: string;
   hint: string;
+  doublesHint: string;
 }
 
 export interface TrainingFormCopy {
   labels: TrainingFormLabels;
   hoursPerWeek: string;
+  advancedLimit: string;
+  chooseDoubles: string;
+  advancedWarning: string;
+  xSession: string;
+  xHint: string;
   raceOptions: readonly TrainingFormRaceOption[];
   errors: TrainingFormErrorCopy;
   paceModel: PaceModelCopy;
@@ -440,10 +457,15 @@ export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'day.sun',
   'marathon.print',
   'paceModel.bakken',
+  'paceModel.bakkenDoubles',
   'paceModel.label',
   'paceModel.nsm',
+  'paceModel.nsmDoubles',
+  'plan.advancedWarning',
+  'plan.budgetNote',
   'plan.displayModeAria',
   'plan.doubleEasy',
+  'plan.easyIncludes',
   'plan.easyNote',
   'plan.easyPace',
   'plan.marathonPace',
@@ -453,6 +475,9 @@ export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'plan.mpTitle',
   'plan.nextLevel',
   'plan.normalWorkout',
+  'plan.overBudget',
+  'plan.quality',
+  'plan.qualityWarning',
   'plan.recoveryNote',
   'plan.reps10',
   'plan.reps10Note',
@@ -485,6 +510,9 @@ export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'plan.treadmillLabel',
   'plan.unitKmh',
   'plan.unitMph',
+  'plan.weeklyTarget',
+  'plan.xBlocked',
+  'plan.xHint',
   'schedule.adjacentWarningBody',
   'schedule.adjacentWarningTitle',
   'schedule.cancelSwap',
@@ -575,6 +603,7 @@ export interface WeeklySummaryBarCopy {
   'plan.summarySubTShare': string;
   'plan.summaryEasyShare': string;
   'plan.summaryBarAria': string;
+  'plan.quality': string;
 }
 
 // ---------------------------------------------------------------------------

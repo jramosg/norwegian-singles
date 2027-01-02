@@ -200,3 +200,36 @@ describe('convertThresholdInputsOnUnitChange', () => {
     });
   });
 });
+
+it.each([true, false])(
+  'keeps nine-hour singles and offers doubles in compact=%s mode',
+  (compact) => {
+    const render = (weeklyHours: number, doubleThreshold = false) =>
+      renderToStaticMarkup(
+        createElement(TrainingForm, {
+          locale: 'en',
+          copy: getTrainingFormCopy('en', { compact }),
+          compact,
+          initialValues: {
+            raceDistance: '5K',
+            raceTime: '20:00',
+            weeklyHours,
+            doubleThreshold,
+            unit: 'km',
+          },
+        }),
+      );
+    expect(render(8)).not.toContain('Double threshold');
+    expect(render(9)).toContain('Double threshold');
+    expect(render(9)).not.toContain('Long reps');
+    expect(render(9, true)).toContain('Long reps');
+    expect(render(10)).toContain('Single threshold');
+    expect(render(9.25)).toContain('value="15"');
+    expect(render(10, true)).toContain('Long reps');
+    expect(render(10)).not.toContain('role="alert"');
+    expect(render(11)).toContain('Choose double threshold');
+    expect(render(14, true)).toContain('For experienced runners');
+    expect(render(14, true)).not.toContain('role="alert"');
+    expect(render(14.25, true)).toContain('role="alert"');
+  },
+);

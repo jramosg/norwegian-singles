@@ -267,6 +267,8 @@ const sessionTitle = (session: DaySession): string => {
   if (session.kind === 'rest') return labels.rest;
   if (session.kind === 'easy') return labels.easyRun;
   if (session.kind === 'double') return labels.doubleEasy;
+  if (session.kind === 'doubleSubT')
+    return [session.morning, session.afternoon].map(sessionTitle).join(' + ');
   return `${session.reps} x ${session.repDurationMin} min`;
 };
 
@@ -277,6 +279,8 @@ const sessionDetail = (session: DaySession): string => {
     return `${session.morning.durationMin} + ${session.afternoon.durationMin} min`;
   }
 
+  if (session.kind === 'doubleSubT')
+    return [session.morning, session.afternoon].map(sessionDetail).join(' + ');
   const recovery = session.recoverySecondsMax
     ? `${session.recoverySeconds}-${session.recoverySecondsMax}s`
     : `${session.recoverySeconds}s`;
