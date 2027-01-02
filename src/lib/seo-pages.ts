@@ -20,26 +20,6 @@ export interface SeoFaq {
 const pages: Record<Locale, SeoLandingPage[]> = {
   en: [
     {
-      slug: 'nsa-pace-calculator',
-      title: 'NSA Pace Calculator: Norwegian Singles Training Paces',
-      description:
-        'Free NSA pace calculator for Norwegian Singles Approach runners. Estimate short, medium, long sub-threshold paces and easy pace from a 5K or 10K.',
-      h1: 'NSA pace calculator for Norwegian Singles runners',
-      intro:
-        'Enter a recent 5K or 10K in the <strong>NSA pace calculator</strong>. You get short, medium, and long sub-threshold targets, easy pace, and a weekly plan.',
-      howToName: 'Calculate NSA training paces',
-    },
-    {
-      slug: 'norwegian-singles-calculator',
-      title: 'Norwegian Singles Calculator: NSA / NSM Pace Tool',
-      description:
-        'Free Norwegian Singles calculator for NSA / NSM runners. Estimate sub-threshold paces, easy pace, weekly sessions, and marathon builds.',
-      h1: 'Norwegian Singles calculator',
-      intro:
-        'Enter a 5K, 10K, half marathon, marathon, or custom distance in the <strong>Norwegian Singles calculator</strong>. You get sub-threshold targets, easy pace, and a weekly plan.',
-      howToName: 'Use the Norwegian Singles calculator',
-    },
-    {
       slug: 'nsm-calculator',
       title: 'NSM Calculator: Norwegian Singles Method Paces',
       description:
@@ -130,26 +110,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Generate a Norwegian Singles training plan',
     },
     {
-      slug: 'norwegian-singles-marathon-plan',
-      title: 'Norwegian Singles Marathon Plan: 15-Week NSA / NSM Build',
-      description:
-        'Build a 15-week Norwegian Singles marathon plan with sub-threshold sessions, marathon-pace work, long runs, tune-up races, and tapering.',
-      h1: 'Norwegian Singles marathon plan builder',
-      intro:
-        'Use this <strong>Norwegian Singles marathon plan</strong> builder to create a 15-week countdown from your race date. It combines NSA / NSM sub-threshold training with long runs, marathon-specific workouts, tune-up races, and tapering.',
-      howToName: 'Build a Norwegian Singles marathon plan',
-    },
-    {
-      slug: 'sub-threshold-running-calculator',
-      title: 'Sub-Threshold Running Calculator: NSA / NSM Pace Tool',
-      description:
-        'Calculate sub-threshold running paces for short, medium, and long intervals using a recent 5K or 10K performance.',
-      h1: 'Sub-threshold running calculator',
-      intro:
-        'This <strong>sub-threshold running calculator</strong> estimates controlled workout paces for runners using NSA, NSM, or Norwegian-style threshold training. Enter a race result to get interval targets and an easy pace range for repeatable weeks.',
-      howToName: 'Calculate sub-threshold running paces',
-    },
-    {
       slug: 'norwegian-method-recreational-runners',
       title: 'Norwegian Singles Method Explained: How It Works + Free Plan',
       description:
@@ -190,16 +150,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Choose a Norwegian Singles calculator',
     },
     {
-      slug: 'nsa-training-plan-generator',
-      title: 'NSA Training Plan Generator: Norwegian Singles Approach',
-      description:
-        'Generate an NSA training plan from 5K, 10K, half marathon, marathon, or custom race results with paces and weekly sessions.',
-      h1: 'NSA training plan generator',
-      intro:
-        'Use this <strong>NSA training plan generator</strong> to convert a recent race into a repeatable Norwegian Singles Approach week. It supports 5K, 10K, half marathon, marathon, and custom race distances.',
-      howToName: 'Generate an NSA training plan',
-    },
-    {
       slug: 'vdot-calculator',
       title: 'Jack Daniels VDOT Calculator: Training Paces, Race Times & Chart',
       description:
@@ -208,26 +158,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       intro:
         'Enter any race result in the <strong>VDOT calculator</strong> to get your VDOT score, all five Jack Daniels training zones (Easy, Marathon, Threshold, Interval, Repetition), and equivalent race-time predictions. It also includes a full VDOT chart from 30 to 85.',
       howToName: 'Calculate VDOT and training paces',
-    },
-    {
-      slug: 'jack-daniels-running-calculator',
-      title: 'Jack Daniels Running Calculator: VDOT Training Zones',
-      description:
-        'Calculate Jack Daniels VDOT training paces (Easy, Threshold, Interval, and Repetition) from a 5K, 10K, half marathon, or marathon result.',
-      h1: 'Jack Daniels running calculator',
-      intro:
-        'The <strong>Jack Daniels running calculator</strong> takes a race result, computes your VDOT, and shows training paces for every zone: Easy, Marathon, Threshold, Interval, and Repetition. Add your weekly hours to get a full NSM plan.',
-      howToName: 'Calculate Jack Daniels VDOT training paces',
-    },
-    {
-      slug: 'vdot-running-formula',
-      title: 'VDOT Running Formula: Training Paces & Equivalent Races',
-      description:
-        'Use the VDOT running formula to calculate training paces and predict equivalent race times from your current fitness.',
-      h1: 'VDOT running formula calculator',
-      intro:
-        'The <strong>VDOT running formula</strong> converts a race result into a fitness score and uses that score to assign training paces across all five zones. Enter any distance and time to see your VDOT, zone targets, and predicted times for common race distances.',
-      howToName: 'Apply the VDOT running formula',
     },
     {
       slug: 'norwegian-singles-app',
@@ -253,26 +183,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
   it: seoPagesIt,
   'pt-BR': seoPagesPtBr,
   es: [
-    {
-      slug: 'calculadora-ritmos-nsa',
-      title: 'Calculadora NSA: Ritmos Norwegian Singles',
-      description:
-        'Calculadora NSA gratis para corredores Norwegian Singles. Estima ritmos sub-umbral cortos, medios, largos y ritmo fácil desde 5K o 10K.',
-      h1: 'Calculadora de ritmos NSA para Norwegian Singles',
-      intro:
-        'Usa esta <strong>calculadora NSA</strong> para convertir una marca reciente de 5K o 10K en ritmos de Norwegian Singles Approach / Method. Calcula ritmos sub-umbral cortos, medios y largos, ritmo fácil y una semana de entrenamiento.',
-      howToName: 'Calcular ritmos de entrenamiento NSA',
-    },
-    {
-      slug: 'calculadora-norwegian-singles',
-      title: 'Calculadora Norwegian Singles: Ritmos NSA / NSM',
-      description:
-        'Calculadora Norwegian Singles gratis para corredores NSA/NSM. Estima ritmos sub-umbral, ritmo fácil, sesiones semanales y maratón.',
-      h1: 'Calculadora Norwegian Singles',
-      intro:
-        'Usa esta <strong>calculadora Norwegian Singles</strong> para estimar ritmos NSA / NSM desde una carrera reciente. Convierte tu marca de 5K, 10K, media maratón, maratón o distancia personalizada en ritmos sub-umbral, ritmo fácil y plan semanal.',
-      howToName: 'Usar la calculadora Norwegian Singles',
-    },
     {
       slug: 'calculadora-nsm',
       title: 'Calculadora NSM: Ritmos Norwegian Singles Method',
@@ -364,26 +274,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Generar un plan Norwegian Singles',
     },
     {
-      slug: 'plan-maraton-norwegian-singles',
-      title: 'Plan maratón Norwegian Singles: Preparación NSA / NSM',
-      description:
-        'Crea una preparación de maratón Norwegian Singles de 15 semanas con sesiones sub-umbral, ritmo maratón, tiradas largas y taper.',
-      h1: 'Plan maratón Norwegian Singles',
-      intro:
-        'Usa este <strong>plan maratón Norwegian Singles</strong> para crear una cuenta atrás de 15 semanas desde tu fecha de carrera. Combina entrenamiento sub-umbral NSA / NSM con tiradas largas, sesiones a ritmo maratón, carreras de control y taper.',
-      howToName: 'Crear un plan maratón Norwegian Singles',
-    },
-    {
-      slug: 'calculadora-sub-umbral-running',
-      title: 'Calculadora sub-umbral running: Ritmos NSA / NSM',
-      description:
-        'Calcula ritmos sub-umbral de running para intervalos cortos, medios y largos desde una marca reciente de 5K o 10K.',
-      h1: 'Calculadora sub-umbral running',
-      intro:
-        'Esta <strong>calculadora sub-umbral running</strong> estima ritmos controlados para corredores que usan NSA, NSM o entrenamiento de umbral de estilo noruego. Introduce una marca para obtener ritmos de intervalo y ritmo fácil.',
-      howToName: 'Calcular ritmos sub-umbral de running',
-    },
-    {
       slug: 'metodo-noruego-corredores-populares',
       title: 'Método noruego para corredores populares: Sesiones únicas',
       description:
@@ -424,16 +314,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Elegir una calculadora Norwegian Singles',
     },
     {
-      slug: 'generador-plan-entrenamiento-nsa',
-      title: 'Generador de plan NSA: Norwegian Singles Approach',
-      description:
-        'Genera un plan NSA desde 5K, 10K, media maratón, maratón o distancia personalizada con ritmos y sesiones semanales.',
-      h1: 'Generador de plan de entrenamiento NSA',
-      intro:
-        'Usa este <strong>generador de plan NSA</strong> para convertir una carrera reciente en una semana repetible de Norwegian Singles Approach. Acepta 5K, 10K, media maratón, maratón y distancias personalizadas.',
-      howToName: 'Generar un plan de entrenamiento NSA',
-    },
-    {
       slug: 'calculadora-vdot',
       title: 'Calculadora VDOT de Jack Daniels: ritmos, tiempos y tabla VDOT',
       description:
@@ -442,26 +322,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       intro:
         'Introduce cualquier marca en la <strong>calculadora VDOT</strong> para obtener tu puntuación VDOT, las cinco zonas de entrenamiento Jack Daniels (Fácil, Maratón, Umbral, Intervalo, Repetición) y predicciones de carrera equivalentes. Incluye además una tabla VDOT completa de 30 a 85.',
       howToName: 'Calcular VDOT y ritmos de entrenamiento',
-    },
-    {
-      slug: 'calculadora-jack-daniels-running',
-      title: 'Calculadora Jack Daniels Running: Zonas de entrenamiento VDOT',
-      description:
-        'Calcula los ritmos de entrenamiento VDOT de Jack Daniels (Fácil, Umbral, Intervalo y Repetición) desde una marca de 5K, 10K, media maratón o maratón.',
-      h1: 'Calculadora Jack Daniels running',
-      intro:
-        'La <strong>calculadora Jack Daniels running</strong> toma una marca, calcula tu VDOT y muestra ritmos para cada zona: Fácil, Maratón, Umbral, Intervalo y Repetición. Añade tus horas semanales y obtienes el plan NSM completo.',
-      howToName: 'Calcular ritmos de entrenamiento VDOT Jack Daniels',
-    },
-    {
-      slug: 'formula-vdot-running',
-      title: 'Fórmula VDOT Running: Ritmos de entrenamiento y equivalencias',
-      description:
-        'Usa la fórmula VDOT de running para calcular ritmos de entrenamiento y predecir tiempos de carrera equivalentes desde tu forma física actual.',
-      h1: 'Calculadora de la fórmula VDOT de running',
-      intro:
-        'La <strong>fórmula VDOT de running</strong> convierte una marca en una puntuación de forma física y asigna ritmos de entrenamiento para cada zona. Introduce cualquier distancia y tiempo para ver tu VDOT, los cinco objetivos de zona y los tiempos equivalentes en distancias habituales.',
-      howToName: 'Aplicar la fórmula VDOT de running',
     },
     {
       slug: 'app-norwegian-singles',
@@ -485,26 +345,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
     },
   ],
   ko: [
-    {
-      slug: 'nsa-pace-calculator',
-      title: 'NSA 페이스 계산기: Norwegian Singles 훈련 페이스',
-      description:
-        'Norwegian Singles Approach 러너를 위한 무료 NSA 페이스 계산기. 5K 또는 10K 기록으로 서브스레숄드와 이지 페이스를 추정합니다.',
-      h1: 'Norwegian Singles 러너를 위한 NSA 페이스 계산기',
-      intro:
-        '<strong>NSA 페이스 계산기</strong>로 최근 5K 또는 10K 기록을 Norwegian Singles Approach / Method 훈련 페이스로 바꾸세요. 짧은, 중간, 긴 서브스레숄드 목표와 이지 페이스, 주간 플랜을 제공합니다.',
-      howToName: 'NSA 훈련 페이스 계산하기',
-    },
-    {
-      slug: 'norwegian-singles-calculator',
-      title: 'Norwegian Singles 계산기: NSA / NSM 페이스 도구',
-      description:
-        'NSA/NSM 러너를 위한 무료 Norwegian Singles 계산기. 서브스레숄드 페이스, 이지 페이스, 주간 세션, 마라톤 빌드업을 추정합니다.',
-      h1: 'Norwegian Singles 계산기',
-      intro:
-        '<strong>Norwegian Singles 계산기</strong>는 최근 레이스 기록으로 실전적인 NSA / NSM 훈련 페이스를 계산합니다. 5K, 10K, 하프, 마라톤 또는 사용자 지정 거리에서 서브스레숄드 목표, 이지 페이스, 반복 가능한 주간 플랜을 만듭니다.',
-      howToName: 'Norwegian Singles 계산기 사용하기',
-    },
     {
       slug: 'nsm-calculator',
       title: 'NSM 계산기: Norwegian Singles Method 페이스',
@@ -596,26 +436,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Norwegian Singles 훈련 플랜 생성하기',
     },
     {
-      slug: 'norwegian-singles-marathon-plan',
-      title: 'Norwegian Singles 마라톤 플랜: 15주 NSA / NSM 빌드업',
-      description:
-        '서브스레숄드 세션, 마라톤 페이스 훈련, 롱런, 점검 레이스, 테이퍼가 포함된 15주 마라톤 플랜을 만드세요.',
-      h1: 'Norwegian Singles 마라톤 플랜 빌더',
-      intro:
-        '<strong>Norwegian Singles 마라톤 플랜</strong> 빌더로 레이스 날짜에서 역산한 15주 빌드업을 생성하세요. NSA / NSM 서브스레숄드 훈련에 롱런, 마라톤 특화 세션, 점검 레이스, 테이퍼를 결합합니다.',
-      howToName: 'Norwegian Singles 마라톤 플랜 만들기',
-    },
-    {
-      slug: 'sub-threshold-running-calculator',
-      title: '서브스레숄드 러닝 계산기: NSA / NSM 페이스 도구',
-      description:
-        '최근 5K 또는 10K 기록으로 짧은, 중간, 긴 인터벌용 서브스레숄드 러닝 페이스를 계산하세요.',
-      h1: '서브스레숄드 러닝 계산기',
-      intro:
-        '<strong>서브스레숄드 러닝 계산기</strong>는 NSA, NSM, 노르웨이식 임계값 훈련을 하는 러너에게 조절된 운동 페이스를 제공합니다. 레이스 기록을 입력하면 반복 가능한 주간을 위한 인터벌 목표와 이지 페이스를 얻을 수 있습니다.',
-      howToName: '서브스레숄드 러닝 페이스 계산하기',
-    },
-    {
       slug: 'norwegian-method-recreational-runners',
       title: '일반 러너를 위한 노르웨이식 훈련: 단일 세션',
       description:
@@ -656,16 +476,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Norwegian Singles 계산기 선택하기',
     },
     {
-      slug: 'nsa-training-plan-generator',
-      title: 'NSA 훈련 플랜 생성기: Norwegian Singles Approach',
-      description:
-        '5K, 10K, 하프, 마라톤 또는 사용자 지정 레이스 기록으로 페이스와 주간 세션이 포함된 NSA 플랜을 생성하세요.',
-      h1: 'NSA 훈련 플랜 생성기',
-      intro:
-        '<strong>NSA 훈련 플랜 생성기</strong>로 최근 레이스 기록을 반복 가능한 Norwegian Singles Approach 주간으로 바꾸세요. 5K, 10K, 하프, 마라톤, 사용자 지정 거리를 지원합니다.',
-      howToName: 'NSA 훈련 플랜 생성하기',
-    },
-    {
       slug: 'vdot-calculator',
       title: 'VDOT 계산기: 잭 대니얼스 훈련 페이스 및 레이스 등가',
       description:
@@ -674,26 +484,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       intro:
         '<strong>VDOT 계산기</strong>에 어떤 레이스 기록이든 입력하면 VDOT 점수, 잭 대니얼스 5가지 훈련 구역(이지, 마라톤, 역치, 인터벌, 반복), 레이스 등가 예측을 확인할 수 있습니다. VDOT 30~85 전체 표도 함께 제공합니다.',
       howToName: 'VDOT 및 훈련 페이스 계산하기',
-    },
-    {
-      slug: 'jack-daniels-running-calculator',
-      title: '잭 대니얼스 러닝 계산기: VDOT 훈련 구역',
-      description:
-        '5K, 10K, 하프, 마라톤 기록으로 잭 대니얼스 VDOT 훈련 페이스(이지, 역치, 인터벌, 반복)를 계산하세요.',
-      h1: '잭 대니얼스 러닝 계산기',
-      intro:
-        '<strong>잭 대니얼스 러닝 계산기</strong>는 레이스 기록으로 VDOT를 계산하고 모든 구역의 훈련 페이스(이지, 마라톤, 역치, 인터벌, 반복)를 보여줍니다. 주간 훈련 시간을 추가하면 전체 NSM 플랜을 생성할 수 있습니다.',
-      howToName: '잭 대니얼스 VDOT 훈련 페이스 계산하기',
-    },
-    {
-      slug: 'vdot-running-formula',
-      title: 'VDOT 러닝 공식: 훈련 페이스 및 레이스 등가',
-      description:
-        'VDOT 러닝 공식으로 현재 체력에서 훈련 페이스를 계산하고 레이스 등가 기록을 예측하세요.',
-      h1: 'VDOT 러닝 공식 계산기',
-      intro:
-        '<strong>VDOT 러닝 공식</strong>은 레이스 기록을 체력 점수로 변환하고 그 점수에 따라 5가지 훈련 구역 페이스를 할당합니다. 어떤 거리와 시간이든 입력하면 VDOT, 구역별 목표 페이스, 주요 레이스 등가 기록을 확인할 수 있습니다.',
-      howToName: 'VDOT 러닝 공식 적용하기',
     },
     {
       slug: 'norwegian-singles-app',
@@ -717,26 +507,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
     },
   ],
   de: [
-    {
-      slug: 'nsa-pace-rechner',
-      title: 'NSA Pace-Rechner: Norwegian Singles Trainingspaces',
-      description:
-        'Kostenloser NSA Pace-Rechner für Norwegian Singles Approach. Schätze kurze, mittlere und lange Sub-Threshold-Paces sowie das lockere Tempo aus einer 5K oder 10K.',
-      h1: 'NSA Pace-Rechner für Norwegian Singles Läufer',
-      intro:
-        'Gib eine aktuelle 5K oder 10K in den <strong>NSA Pace-Rechner</strong> ein. Du erhältst kurze, mittlere und lange Sub-Threshold-Ziele, lockeres Tempo und einen Wochenplan.',
-      howToName: 'NSA Trainingspaces berechnen',
-    },
-    {
-      slug: 'norwegian-singles-rechner',
-      title: 'Norwegian Singles Rechner: NSA / NSM Pace-Tool',
-      description:
-        'Kostenloser Norwegian Singles Rechner für NSA / NSM. Schätze Sub-Threshold-Paces, lockeres Tempo, Wocheneinheiten und Marathon-Aufbauten.',
-      h1: 'Norwegian Singles Rechner',
-      intro:
-        'Gib eine 5K, 10K, Halbmarathon, Marathon oder eigene Distanz in den <strong>Norwegian Singles Rechner</strong> ein. Du erhältst Sub-Threshold-Ziele, lockeres Tempo und einen Wochenplan.',
-      howToName: 'Den Norwegian Singles Rechner nutzen',
-    },
     {
       slug: 'nsm-rechner',
       title: 'NSM Rechner: Norwegian Singles Method Paces',
@@ -829,26 +599,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Einen Norwegian Singles Trainingsplan erstellen',
     },
     {
-      slug: 'norwegian-singles-marathonplan',
-      title: 'Norwegian Singles Marathonplan: 15-Wochen NSA / NSM Aufbau',
-      description:
-        'Baue einen 15-wöchigen Norwegian Singles Marathonplan mit Sub-Threshold-Einheiten, Marathon-Pace-Arbeit, langen Läufen, Tune-up-Rennen und Tapering.',
-      h1: 'Norwegian Singles Marathonplan-Builder',
-      intro:
-        'Nutze diesen <strong>Norwegian Singles Marathonplan</strong>-Builder für einen 15-Wochen-Countdown ab deinem Renndatum. Er kombiniert NSA / NSM Sub-Threshold-Training mit langen Läufen, marathonspezifischen Einheiten, Tune-up-Rennen und Tapering.',
-      howToName: 'Einen Norwegian Singles Marathonplan bauen',
-    },
-    {
-      slug: 'sub-threshold-running-rechner',
-      title: 'Sub-Threshold Running Rechner: NSA / NSM Pace-Tool',
-      description:
-        'Berechne Sub-Threshold-Laufpaces für kurze, mittlere und lange Intervalle aus einer aktuellen 5K oder 10K.',
-      h1: 'Sub-Threshold Running Rechner',
-      intro:
-        'Dieser <strong>Sub-Threshold Running Rechner</strong> schätzt kontrollierte Trainingspaces für Läufer mit NSA, NSM oder norwegischem Schwellentraining. Gib ein Rennergebnis ein und erhalte Intervallziele und einen lockeren Pace-Bereich für wiederholbare Wochen.',
-      howToName: 'Sub-Threshold-Laufpaces berechnen',
-    },
-    {
       slug: 'norwegische-methode-hobbylaeufer',
       title: 'Norwegische Methode für Hobbyläufer: Einzeleinheiten',
       description:
@@ -889,16 +639,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Einen Norwegian Singles Rechner wählen',
     },
     {
-      slug: 'nsa-trainingsplan-generator',
-      title: 'NSA Trainingsplan-Generator: Norwegian Singles Approach',
-      description:
-        'Erstelle einen NSA Trainingsplan aus 5K-, 10K-, Halbmarathon-, Marathon- oder eigenen Rennergebnissen mit Paces und Wocheneinheiten.',
-      h1: 'NSA Trainingsplan-Generator',
-      intro:
-        'Nutze diesen <strong>NSA Trainingsplan-Generator</strong>, um ein aktuelles Rennen in eine wiederholbare Norwegian Singles Approach Woche zu verwandeln. Er unterstützt 5K, 10K, Halbmarathon, Marathon und eigene Distanzen.',
-      howToName: 'Einen NSA Trainingsplan erstellen',
-    },
-    {
       slug: 'vdot-rechner',
       title: 'VDOT Rechner: Jack Daniels Laufpaces & Renn-Äquivalente',
       description:
@@ -907,26 +647,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       intro:
         'Gib ein Rennergebnis in den <strong>VDOT Rechner</strong> ein und erhalte deinen VDOT-Wert, alle fünf Jack-Daniels-Trainingszonen (Easy, Marathon, Threshold, Interval, Repetition) und äquivalente Renn-Vorhersagen. Dazu gibt es eine vollständige VDOT-Tabelle von 30 bis 85.',
       howToName: 'VDOT und Trainingspaces berechnen',
-    },
-    {
-      slug: 'jack-daniels-lauf-rechner',
-      title: 'Jack Daniels Lauf-Rechner: VDOT Trainingszonen',
-      description:
-        'Berechne Jack-Daniels-VDOT-Trainingspaces (Easy, Threshold, Interval, Repetition) aus einer 5K, 10K, einem Halbmarathon oder Marathon.',
-      h1: 'Jack Daniels Lauf-Rechner',
-      intro:
-        'Der <strong>Jack Daniels Lauf-Rechner</strong> nimmt ein Rennergebnis, berechnet deinen VDOT und zeigt Trainingspaces für jede Zone: Easy, Marathon, Threshold, Interval und Repetition. Füge deine Wochenstunden hinzu für einen kompletten NSM-Plan.',
-      howToName: 'Jack-Daniels-VDOT-Trainingspaces berechnen',
-    },
-    {
-      slug: 'vdot-lauf-formel',
-      title: 'VDOT Lauf-Formel: Trainingspaces & äquivalente Rennen',
-      description:
-        'Nutze die VDOT Lauf-Formel, um Trainingspaces zu berechnen und äquivalente Rennzeiten aus deiner aktuellen Form vorherzusagen.',
-      h1: 'VDOT Lauf-Formel Rechner',
-      intro:
-        'Die <strong>VDOT Lauf-Formel</strong> wandelt ein Rennergebnis in einen Formwert um und weist darauf basierend Trainingspaces in allen fünf Zonen zu. Gib eine beliebige Distanz und Zeit ein, um VDOT, Zonenziele und Vorhersagen für gängige Distanzen zu sehen.',
-      howToName: 'Die VDOT Lauf-Formel anwenden',
     },
     {
       slug: 'norwegian-singles-app',
@@ -950,26 +670,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
     },
   ],
   fr: [
-    {
-      slug: 'calculateur-allures-nsa',
-      title: 'Calculateur NSA : allures Norwegian Singles',
-      description:
-        "Calculateur NSA gratuit pour les coureurs Norwegian Singles. Estime les allures sous-seuil courtes, moyennes, longues et l'allure facile à partir d'un 5K ou 10K.",
-      h1: "Calculateur d'allures NSA pour Norwegian Singles",
-      intro:
-        "Saisis un 5K ou 10K récent dans le <strong>calculateur NSA</strong>. Tu obtiens des cibles sous-seuil courtes, moyennes et longues, l'allure facile et un plan hebdomadaire.",
-      howToName: "Calculer les allures d'entraînement NSA",
-    },
-    {
-      slug: 'calculateur-norwegian-singles',
-      title: 'Calculateur Norwegian Singles : allures NSA / NSM',
-      description:
-        "Calculateur Norwegian Singles gratuit pour NSA / NSM. Estime les allures sous-seuil, l'allure facile, les séances hebdomadaires et les plans marathon.",
-      h1: 'Calculateur Norwegian Singles',
-      intro:
-        "Saisis un 5K, 10K, semi-marathon, marathon ou une distance personnalisée dans le <strong>calculateur Norwegian Singles</strong>. Tu obtiens des cibles sous-seuil, l'allure facile et un plan hebdomadaire.",
-      howToName: 'Utiliser le calculateur Norwegian Singles',
-    },
     {
       slug: 'calculateur-nsm',
       title: 'Calculateur NSM : allures Norwegian Singles Method',
@@ -1061,27 +761,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: "Générer un plan d'entraînement Norwegian Singles",
     },
     {
-      slug: 'plan-marathon-norwegian-singles',
-      title:
-        'Plan marathon Norwegian Singles : préparation NSA / NSM de 15 semaines',
-      description:
-        'Construis un plan marathon Norwegian Singles de 15 semaines avec séances sous-seuil, travail à allure marathon, sorties longues, courses de préparation et affûtage.',
-      h1: 'Générateur de plan marathon Norwegian Singles',
-      intro:
-        "Utilise ce générateur de <strong>plan marathon Norwegian Singles</strong> pour créer un compte à rebours de 15 semaines depuis ta date de course. Il combine l'entraînement sous-seuil NSA / NSM avec sorties longues, séances spécifiques marathon, courses de préparation et affûtage.",
-      howToName: 'Construire un plan marathon Norwegian Singles',
-    },
-    {
-      slug: 'calculateur-running-sous-seuil',
-      title: "Calculateur running sous-seuil : outil d'allures NSA / NSM",
-      description:
-        "Calcule des allures de running sous-seuil pour des intervalles courts, moyens et longs à partir d'un 5K ou 10K récent.",
-      h1: 'Calculateur running sous-seuil',
-      intro:
-        "Ce <strong>calculateur running sous-seuil</strong> estime des allures d'entraînement contrôlées pour les coureurs en NSA, NSM ou entraînement de seuil norvégien. Saisis un résultat pour obtenir des cibles d'intervalle et une plage d'allure facile.",
-      howToName: 'Calculer des allures de running sous-seuil',
-    },
-    {
       slug: 'methode-norvegienne-coureurs-amateurs',
       title: 'Méthode norvégienne pour coureurs amateurs : séances uniques',
       description:
@@ -1122,16 +801,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       howToName: 'Choisir un calculateur Norwegian Singles',
     },
     {
-      slug: 'generateur-plan-entrainement-nsa',
-      title: 'Générateur de plan NSA : Norwegian Singles Approach',
-      description:
-        'Génère un plan NSA depuis un 5K, 10K, semi-marathon, marathon ou une distance personnalisée avec des allures et des séances hebdomadaires.',
-      h1: "Générateur de plan d'entraînement NSA",
-      intro:
-        'Utilise ce <strong>générateur de plan NSA</strong> pour transformer une course récente en une semaine Norwegian Singles Approach répétable. Il accepte 5K, 10K, semi, marathon et distances personnalisées.',
-      howToName: "Générer un plan d'entraînement NSA",
-    },
-    {
       slug: 'calculateur-vdot',
       title: 'Calculateur VDOT Jack Daniels : allures, temps et tableau VDOT',
       description:
@@ -1140,26 +809,6 @@ const pages: Record<Locale, SeoLandingPage[]> = {
       intro:
         "Saisis un résultat dans le <strong>calculateur VDOT</strong> pour obtenir ton score VDOT, les cinq zones d'entraînement Jack Daniels (Facile, Marathon, Seuil, Intervalle, Répétition) et des prédictions de course équivalentes, avec en plus un tableau VDOT complet de 30 à 85.",
       howToName: "Calculer le VDOT et les allures d'entraînement",
-    },
-    {
-      slug: 'calculateur-jack-daniels-running',
-      title: "Calculateur Jack Daniels Running : zones d'entraînement VDOT",
-      description:
-        "Calcule les allures d'entraînement VDOT de Jack Daniels (Facile, Seuil, Intervalle, Répétition) à partir d'un 5K, 10K, semi ou marathon.",
-      h1: 'Calculateur Jack Daniels running',
-      intro:
-        'Le <strong>calculateur Jack Daniels running</strong> prend un résultat, calcule ton VDOT et affiche les allures de chaque zone : Facile, Marathon, Seuil, Intervalle et Répétition. Ajoute tes heures hebdomadaires pour obtenir le plan NSM complet.',
-      howToName: "Calculer les allures d'entraînement VDOT Jack Daniels",
-    },
-    {
-      slug: 'formule-vdot-running',
-      title: "Formule VDOT Running : allures d'entraînement & équivalences",
-      description:
-        "Utilise la formule VDOT de running pour calculer des allures d'entraînement et prédire des temps de course équivalents depuis ta forme actuelle.",
-      h1: 'Calculateur de la formule VDOT de running',
-      intro:
-        "La <strong>formule VDOT de running</strong> convertit un résultat en score de forme et attribue des allures d'entraînement pour chaque zone. Saisis une distance et un temps pour voir ton VDOT, les cibles par zone et les temps équivalents.",
-      howToName: 'Appliquer la formule VDOT de running',
     },
     {
       slug: 'application-norwegian-singles',
@@ -1330,64 +979,111 @@ export function getVisibleFaqs(locale: Locale): SeoFaq[] {
 }
 
 /**
- * Weak duplicates folded into their stronger twin (English slugs; the same
- * position is redirected in every locale). Chosen from Search Console data
- * in Nov 2026: each source had a fraction of its target's clicks.
+ * Weak duplicates folded into their stronger twin. Maps each retired localized
+ * slug to its live English target slug across all locales. Chosen from Search
+ * Console data in Nov 2026: each source had a fraction of its target's clicks.
  */
-const REDIRECTS_EN: Record<string, string> = {
-  'nsa-pace-calculator': 'nsm-calculator',
-  'norwegian-singles-calculator': 'nsm-calculator',
-  'norwegian-singles-marathon-plan': 'norwegian-method-marathon-plan',
-  'sub-threshold-running-calculator': 'sub-threshold-pace-calculator',
-  'nsa-training-plan-generator': 'norwegian-singles-training-plan',
-  'jack-daniels-running-calculator': 'vdot-calculator',
-  'vdot-running-formula': 'vdot-calculator',
+const REDIRECTS: Record<Locale, Record<string, string>> = {
+  en: {
+    'nsa-pace-calculator': 'nsm-calculator',
+    'norwegian-singles-calculator': 'nsm-calculator',
+    'norwegian-singles-marathon-plan': 'norwegian-method-marathon-plan',
+    'sub-threshold-running-calculator': 'sub-threshold-pace-calculator',
+    'nsa-training-plan-generator': 'norwegian-singles-training-plan',
+    'jack-daniels-running-calculator': 'vdot-calculator',
+    'vdot-running-formula': 'vdot-calculator',
+  },
+  it: {
+    'calcolatore-ritmi-nsa': 'nsm-calculator',
+    'calcolatore-norwegian-singles': 'nsm-calculator',
+    'piano-maratona-norwegian-singles': 'norwegian-method-marathon-plan',
+    'calcolatore-corsa-sotto-soglia': 'sub-threshold-pace-calculator',
+    'generatore-piano-allenamento-nsa': 'norwegian-singles-training-plan',
+    'calcolatore-corsa-jack-daniels': 'vdot-calculator',
+    'formula-corsa-vdot': 'vdot-calculator',
+  },
+  'pt-BR': {
+    'calculadora-ritmos-nsa': 'nsm-calculator',
+    'calculadora-norwegian-singles': 'nsm-calculator',
+    'plano-maratona-norwegian-singles': 'norwegian-method-marathon-plan',
+    'calculadora-corrida-sub-limiar': 'sub-threshold-pace-calculator',
+    'gerador-plano-treino-nsa': 'norwegian-singles-training-plan',
+    'calculadora-corrida-jack-daniels': 'vdot-calculator',
+    'formula-corrida-vdot': 'vdot-calculator',
+  },
+  es: {
+    'calculadora-ritmos-nsa': 'nsm-calculator',
+    'calculadora-norwegian-singles': 'nsm-calculator',
+    'plan-maraton-norwegian-singles': 'norwegian-method-marathon-plan',
+    'calculadora-sub-umbral-running': 'sub-threshold-pace-calculator',
+    'generador-plan-entrenamiento-nsa': 'norwegian-singles-training-plan',
+    'calculadora-jack-daniels-running': 'vdot-calculator',
+    'formula-vdot-running': 'vdot-calculator',
+  },
+  ko: {
+    'nsa-pace-calculator': 'nsm-calculator',
+    'norwegian-singles-calculator': 'nsm-calculator',
+    'norwegian-singles-marathon-plan': 'norwegian-method-marathon-plan',
+    'sub-threshold-running-calculator': 'sub-threshold-pace-calculator',
+    'nsa-training-plan-generator': 'norwegian-singles-training-plan',
+    'jack-daniels-running-calculator': 'vdot-calculator',
+    'vdot-running-formula': 'vdot-calculator',
+  },
+  de: {
+    'nsa-pace-rechner': 'nsm-calculator',
+    'norwegian-singles-rechner': 'nsm-calculator',
+    'norwegian-singles-marathonplan': 'norwegian-method-marathon-plan',
+    'sub-threshold-running-rechner': 'sub-threshold-pace-calculator',
+    'nsa-trainingsplan-generator': 'norwegian-singles-training-plan',
+    'jack-daniels-lauf-rechner': 'vdot-calculator',
+    'vdot-lauf-formel': 'vdot-calculator',
+  },
+  fr: {
+    'calculateur-allures-nsa': 'nsm-calculator',
+    'calculateur-norwegian-singles': 'nsm-calculator',
+    'plan-marathon-norwegian-singles': 'norwegian-method-marathon-plan',
+    'calculateur-running-sous-seuil': 'sub-threshold-pace-calculator',
+    'generateur-plan-entrainement-nsa': 'norwegian-singles-training-plan',
+    'calculateur-jack-daniels-running': 'vdot-calculator',
+    'formule-vdot-running': 'vdot-calculator',
+  },
 };
 
-/** Index of the page that the page at `index` resolves to. */
-function resolveIndex(index: number): number {
-  const target = REDIRECTS_EN[pages.en[index]?.slug ?? ''];
-  return target ? pages.en.findIndex((page) => page.slug === target) : index;
-}
-
-/** Pages that are built and listed; redirected duplicates are excluded. */
+/** Pages that are built and listed. */
 export function getSeoPages(locale: Locale): SeoLandingPage[] {
-  return pages[locale].filter((_, index) => resolveIndex(index) === index);
+  return pages[locale];
 }
 
 export function getSeoPage(
   locale: Locale,
   slug: string,
 ): SeoLandingPage | undefined {
-  return getSeoPages(locale).find((page) => page.slug === slug);
+  return pages[locale].find((page) => page.slug === slug);
 }
 
 /** Permanent redirects for every locale, as root-relative paths. */
 export function getSeoRedirects(): { from: string; to: string }[] {
-  return (Object.keys(pages) as Locale[]).flatMap((locale) =>
-    pages[locale].flatMap((page, index) => {
-      const target = resolveIndex(index);
-      if (target === index) return [];
+  return (Object.keys(REDIRECTS) as Locale[]).flatMap((locale) =>
+    Object.entries(REDIRECTS[locale]).flatMap(([fromSlug, targetEnSlug]) => {
+      const target = getSeoPageByEnglishSlug(locale, targetEnSlug);
+      if (!target) return [];
       return [
         {
-          from: `/${locale}/${page.slug}/`,
-          to: `/${locale}/${pages[locale][target].slug}/`,
+          from: `/${locale}/${fromSlug}/`,
+          to: `/${locale}/${target.slug}/`,
         },
       ];
     }),
   );
 }
 
-const VDOT_PAGE_SLUGS_EN = new Set([
-  'vdot-calculator',
-  'jack-daniels-running-calculator',
-  'vdot-running-formula',
-]);
+const VDOT_PAGE_SLUGS_EN = new Set(['vdot-calculator']);
 
-/** English slug of the page at the same position in any locale. */
+/** English slug for a localized live or retired SEO page. */
 function englishSlugFor(locale: Locale, slug: string): string | undefined {
   const index = pages[locale].findIndex((page) => page.slug === slug);
-  return index === -1 ? undefined : pages.en[index]?.slug;
+  if (index !== -1) return pages.en[index]?.slug;
+  return REDIRECTS[locale][slug];
 }
 
 /** English slug for a localized SEO page (pages share positions). */
@@ -1408,8 +1104,9 @@ export function getSeoPageByEnglishSlug(
   locale: Locale,
   englishSlug: string,
 ): SeoLandingPage | undefined {
-  const index = pages.en.findIndex((page) => page.slug === englishSlug);
-  return index === -1 ? undefined : pages[locale][resolveIndex(index)];
+  const targetEnSlug = REDIRECTS.en[englishSlug] ?? englishSlug;
+  const index = pages.en.findIndex((page) => page.slug === targetEnSlug);
+  return index === -1 ? undefined : pages[locale][index];
 }
 
 export function getAlternateSeoPath(
@@ -1420,9 +1117,9 @@ export function getAlternateSeoPath(
   const slug = currentPath.split('/').filter(Boolean)[1];
   if (!slug) return undefined;
 
-  const index = pages[locale].findIndex((page) => page.slug === slug);
-  if (index !== -1) {
-    const alternate = pages[alternateLocale][resolveIndex(index)];
+  const englishSlug = englishSlugFor(locale, slug);
+  if (englishSlug) {
+    const alternate = getSeoPageByEnglishSlug(alternateLocale, englishSlug);
     return alternate ? `/${alternateLocale}/${alternate.slug}/` : undefined;
   }
 
