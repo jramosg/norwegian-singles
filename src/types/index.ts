@@ -21,6 +21,7 @@ export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type PaceModel = 'nsm' | 'bakken';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -68,6 +69,8 @@ export interface UserInput {
   time10K?: string;
   /** Weekly training hours (4.5 to 8) */
   weeklyHours: number;
+  doubleThreshold?: boolean;
+  xSession?: boolean;
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;
@@ -83,6 +86,7 @@ export interface UserInput {
   dayOrder?: number[];
   /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
   subTMode?: SubTMode;
+  paceModel?: PaceModel;
   workoutSettings?: WorkoutSettings;
 }
 
@@ -103,6 +107,8 @@ export interface TrainingPaceRanges {
 
 /** Resolved NSA/NSM-style training paces. */
 export interface TrainingPaces {
+  /** Model used for the easy and regular Sub-T targets. */
+  model?: PaceModel;
   /** 5K time used for the lookup (seconds) */
   fiveKSeconds: number;
   /** Sub-T pace for 3-min reps (s/km) */

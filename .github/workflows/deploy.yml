@@ -16,6 +16,7 @@ jobs:
     name: Build and Deploy to Server
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       id-token: write
       attestations: write
@@ -40,20 +41,33 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
+        if: github.event_name == 'workflow_dispatch'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Same layer cache the Code Quality Checks image build just wrote for
-      # this commit, so this is a cache hit rather than a second compile.
       - name: Build Docker image
+        if: github.event_name == 'workflow_dispatch'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6
         with:
           context: .
-          load: true
           tags: norwegian-singles:latest
           cache-from: type=gha,scope=image
+          outputs: type=docker,dest=norwegian-singles.tar
 
-      - name: Save image for transfer
-        run: docker save norwegian-singles:latest -o norwegian-singles.tar
+      - name: Compress manually built image
+        if: github.event_name == 'workflow_dispatch'
+        run: gzip -1 -k norwegian-singles.tar
+
+      - name: Download image from CI
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: deployment-image-${{ github.event.workflow_run.head_sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Unpack image for attestation
+        if: github.event_name == 'workflow_run'
+        run: gzip -d -k norwegian-singles.tar.gz
 
       - name: Record image tarball digest
         run: |
@@ -85,9 +99,9 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
           echo "vps $HOST_KEY" > ~/.ssh/known_hosts
-          gzip -1 -c norwegian-singles.tar | ssh -i ~/.ssh/deploy \
+          ssh -i ~/.ssh/deploy \
             -o HostKeyAlias=vps -o StrictHostKeyChecking=yes \
-            "ci@$SERVER_HOST" deploy norwegian-singles
+            "ci@$SERVER_HOST" deploy norwegian-singles < norwegian-singles.tar.gz
 
       - name: Verify site
         run: |

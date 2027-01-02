@@ -15,6 +15,7 @@ import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
   type FitnessInputMode,
+  type PaceModel,
   type SavedPlan,
   type SubTMode,
   type UserInput,
@@ -29,7 +30,7 @@ import {
   formatTime,
   formatTimeInput,
 } from '../../lib/paces';
-import { createPlan } from '../../lib/plan-generator';
+import { createPlan, resolvePaceModel } from '../../lib/plan-generator';
 import {
   getLocalTodayISO,
   PlanValidationError,
@@ -50,14 +51,16 @@ import { isPlanRetestDue, loadPlan, savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
+  MAX_DOUBLE_HOURS,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
 } from '../../lib/training-plans';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
-import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
+import { useTranslations, formatWeeklyPlanLabel } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
 import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
+import PaceModelField from './PaceModelField';
 
 interface Props {
   title?: string;
@@ -340,7 +343,6 @@ export default function TrainingForm({
   title,
   compact = false,
 }: Props) {
-  const t = useTranslations(locale);
   const initial = resolveInitialFormValues(initialValues);
   const [inputMode, setInputMode] = useState<FitnessInputMode>(
     initial.inputMode ?? 'race',
@@ -364,13 +366,21 @@ export default function TrainingForm({
   const [showTimeTrial, setShowTimeTrial] = useState(false);
   const [timeTrialDistanceRaw, setTimeTrialDistanceRaw] = useState('');
   const [conversionNote, setConversionNote] = useState('');
-  const [weeklyHoursRaw, setWeeklyHoursRaw] = useState(initial.weeklyHoursRaw);
+  const initialMinutes = Math.round(Number(initial.weeklyHoursRaw) * 60);
+  const [hoursRaw, setHoursRaw] = useState(
+    String(Math.floor(initialMinutes / 60)),
+  );
+  const [minutesRaw, setMinutesRaw] = useState(String(initialMinutes % 60));
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
   const [subTMode, setSubTMode] = useState<SubTMode>(
     initialValues?.subTMode === 'distance' ? 'distance' : 'time',
   );
+  const [paceModel, setPaceModel] = useState<PaceModel>(() =>
+    resolvePaceModel(initialValues ?? {}),
+  );
+  const paceModelTouchedRef = useRef(Boolean(initialValues?.paceModel));
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(null);
@@ -395,6 +405,7 @@ export default function TrainingForm({
   const marathonDateRef = useRef<HTMLInputElement>(null);
   const hoursRef = useRef<HTMLInputElement>(null);
   const hoursErrorId = useId();
+  const hoursLimitId = useId();
   const hoursId = useId();
   const raceDistanceId = useId();
   const raceTimeId = useId();
@@ -416,9 +427,38 @@ export default function TrainingForm({
       : getAvailableBuildWeeks(marathonDate)
     : undefined;
 
-  const weeklyHours = Number(weeklyHoursRaw);
-  const validHours = isValidWeeklyHours(weeklyHours);
-  const matchedPlan = getPlanByHours(weeklyHours);
+  const minutes = Number(minutesRaw);
+  const weeklyHours =
+    hoursRaw &&
+    Number.isInteger(Number(hoursRaw)) &&
+    Number.isInteger(minutes) &&
+    minutes >= 0 &&
+    minutes < 60
+      ? (Number(hoursRaw) * 60 + minutes) / 60
+      : NaN;
+  const weeklyHoursRaw = String(weeklyHours);
+  const t = useTranslations(locale);
+  const [useDoubles, setUseDoubles] = useState(
+    initialValues?.doubleThreshold ?? false,
+  );
+  const validHours = isValidWeeklyHours(weeklyHours, useDoubles);
+  const doubleThreshold = validHours && weeklyHours >= 9 && useDoubles;
+  const prevDoubleThresholdRef = useRef(doubleThreshold);
+  useEffect(() => {
+    if (prevDoubleThresholdRef.current === doubleThreshold) return;
+    prevDoubleThresholdRef.current = doubleThreshold;
+    if (!paceModelTouchedRef.current) {
+      setPaceModel(doubleThreshold ? 'bakken' : 'nsm');
+    }
+  }, [doubleThreshold]);
+  const [useX, setUseX] = useState(initialValues?.xSession ?? false);
+  const xSession =
+    doubleThreshold && useX && (initialValues?.runDays ?? 7) >= 6;
+  const xHintId = useId();
+  const matchedPlan =
+    validHours && (weeklyHours > 9 || doubleThreshold)
+      ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold })
+      : getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
   const customDistanceMin = minCustomDistanceForUnit(customDistanceUnit);
   const customDistanceMax = maxCustomDistanceForUnit(customDistanceUnit);
@@ -439,9 +479,18 @@ export default function TrainingForm({
             thresholdPace: thresholdPace || undefined,
             thresholdPaceUnit,
             weeklyHours: matchedPlan.hours,
+            ...(doubleThreshold ? { doubleThreshold: true } : {}),
+            ...(xSession ? { xSession: true } : {}),
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(doubleThreshold
+              ? paceModel === 'nsm'
+                ? { paceModel: 'nsm' as const }
+                : { paceModel: 'bakken' as const }
+              : paceModel === 'bakken'
+                ? { paceModel: 'bakken' as const }
+                : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           }
         : {
@@ -459,9 +508,18 @@ export default function TrainingForm({
                   (customDistanceUnit === 'mile' ? 1.609344 : 1)
                 : undefined,
             weeklyHours: matchedPlan.hours,
+            ...(doubleThreshold ? { doubleThreshold: true } : {}),
+            ...(xSession ? { xSession: true } : {}),
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(doubleThreshold
+              ? paceModel === 'nsm'
+                ? { paceModel: 'nsm' as const }
+                : { paceModel: 'bakken' as const }
+              : paceModel === 'bakken'
+                ? { paceModel: 'bakken' as const }
+                : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           },
     [
@@ -471,6 +529,9 @@ export default function TrainingForm({
       marathonDate,
       marathonWeeks,
       matchedPlan.hours,
+      doubleThreshold,
+      xSession,
+      paceModel,
       raceDistance,
       raceTime,
       subTMode,
@@ -534,7 +595,11 @@ export default function TrainingForm({
     : '';
   const hoursError = validHours
     ? ''
-    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+    : weeklyHours > MAX_DOUBLE_HOURS
+      ? t('plan.advancedLimit')
+      : weeklyHours > MAX_PLAN_HOURS
+        ? t('plan.chooseDoubles')
+        : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
   const marathonDateError = fieldErrors.marathonDate
     ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
     : '';
@@ -566,6 +631,7 @@ export default function TrainingForm({
       thresholdPace,
       thresholdPaceUnit,
       weeklyHoursRaw,
+      doubleThreshold,
       marathonDate,
     });
 
@@ -578,7 +644,25 @@ export default function TrainingForm({
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const input: UserInput = baseInput;
+      // Older 10K-only plans use a different 5K estimate. Keep the original
+      // input (and its scheduled replacements) when the race result is unchanged.
+      const legacyRaceUnchanged =
+        initialValues &&
+        !initialValues.raceDistance &&
+        !initialValues.raceTime &&
+        (initialValues.time5K || initialValues.time10K) &&
+        inputMode === 'race' &&
+        raceDistance === initial.raceDistance &&
+        raceTime === initial.raceTime;
+      const input: UserInput = legacyRaceUnchanged
+        ? {
+            ...baseInput,
+            raceDistance: undefined,
+            raceTime: undefined,
+            time5K: initialValues.time5K,
+            time10K: initialValues.time10K,
+          }
+        : baseInput;
       const plan = createPlan(input);
       if (!onSubmitPlan) savePlan(plan);
       trackEvent('training_plan_generate', {
@@ -637,6 +721,11 @@ export default function TrainingForm({
       hint: 'Use a recent race. 5K or 10K usually gives the most precise paces.',
       hours: 'Weekly training hours',
       hoursHint: 'Nearest plan:',
+      doubleLabel: 'Double threshold',
+      minutes: 'Minutes',
+      hoursLimit: 'Single threshold. Extra time goes to easy runs.',
+      doubleHint:
+        'Long reps in the morning, short reps in the afternoon. Easy doubles between days. The marathon plan stays separate.',
       submit: 'Generate plan',
       updatePlan: 'Update plan',
       cancel: 'Cancel',
@@ -664,6 +753,11 @@ export default function TrainingForm({
       hint: 'Usa un risultato recente. I 5 o 10 km di solito danno i ritmi più precisi.',
       hours: 'Ore di allenamento settimanali',
       hoursHint: 'Piano più vicino:',
+      doubleLabel: 'Doppia soglia',
+      minutes: 'Minuti',
+      hoursLimit: 'Soglia singola. Il tempo in più va alle corse facili.',
+      doubleHint:
+        'Ripetute lunghe al mattino e brevi al pomeriggio. Due corse facili nei giorni intermedi. Il piano maratona resta separato.',
       submit: 'Genera il piano',
       updatePlan: 'Aggiorna piano',
       cancel: 'Annulla',
@@ -691,6 +785,11 @@ export default function TrainingForm({
       hint: 'Use um resultado recente. Os 5 ou 10 km costumam fornecer os ritmos mais precisos.',
       hours: 'Horas de treino por semana',
       hoursHint: 'Plano mais próximo:',
+      doubleLabel: 'Limiar duplo',
+      minutes: 'Minutos',
+      hoursLimit: 'Limiar simples. O tempo extra vai para os treinos leves.',
+      doubleHint:
+        'Repetições longas de manhã e curtas à tarde. Dois treinos leves nos dias intermediários. O plano de maratona é separado.',
       submit: 'Gerar plano',
       updatePlan: 'Atualizar plano',
       cancel: 'Cancelar',
@@ -718,6 +817,12 @@ export default function TrainingForm({
       hint: 'Usa una carrera reciente. 5K o 10K suelen dar ritmos más precisos.',
       hours: 'Horas de entrenamiento / semana',
       hoursHint: 'Plan más cercano:',
+      doubleLabel: 'Doble umbral',
+      minutes: 'Minutos',
+      hoursLimit:
+        'Umbral simple. El tiempo extra se suma a los rodajes suaves.',
+      doubleHint:
+        'Series largas por la mañana y cortas por la tarde. Dos rodajes suaves entre días de umbral. El plan de maratón es independiente.',
       submit: 'Generar plan',
       updatePlan: 'Actualizar plan',
       cancel: 'Cancelar',
@@ -745,6 +850,12 @@ export default function TrainingForm({
       hint: '최근 레이스 기록을 사용하세요. 5K 또는 10K가 가장 정확한 페이스를 제공합니다.',
       hours: '주간 훈련 시간',
       hoursHint: '가장 가까운 플랜:',
+      doubleLabel: '더블 역치',
+      minutes: '분',
+      hoursLimit:
+        '싱글 역치 훈련입니다. 추가 시간은 가벼운 달리기에 배분합니다.',
+      doubleHint:
+        '오전에는 긴 반복주, 오후에는 짧은 반복주를 합니다. 그 사이에는 가볍게 두 번 달립니다. 마라톤 계획은 별도입니다.',
       submit: '플랜 생성',
       updatePlan: '플랜 업데이트',
       cancel: '취소',
@@ -772,6 +883,12 @@ export default function TrainingForm({
       hint: 'Nutze ein aktuelles Rennen. 5K oder 10K geben meist die genauesten Paces.',
       hours: 'Wöchentliche Trainingsstunden',
       hoursHint: 'Nächster Plan:',
+      doubleLabel: 'Doppeltes Schwellentraining',
+      minutes: 'Minuten',
+      hoursLimit:
+        'Eine Schwelleneinheit pro Trainingstag. Die zusätzliche Zeit entfällt auf lockere Läufe.',
+      doubleHint:
+        'Morgens lange, nachmittags kurze Intervalle. Dazwischen zwei lockere Läufe. Der Marathonplan bleibt separat.',
       submit: 'Plan generieren',
       updatePlan: 'Plan aktualisieren',
       cancel: 'Abbrechen',
@@ -799,6 +916,12 @@ export default function TrainingForm({
       hint: 'Utilise une course récente. Le 5K ou 10K donne souvent les allures les plus précises.',
       hours: "Heures d'entraînement / semaine",
       hoursHint: 'Plan le plus proche :',
+      doubleLabel: 'Double seuil',
+      minutes: 'Minutes',
+      hoursLimit:
+        'Seuil simple. Le temps supplémentaire est réparti entre les footings.',
+      doubleHint:
+        "Intervalles longs le matin et courts l'après-midi. Deux footings entre les jours de seuil. Le plan marathon reste indépendant.",
       submit: 'Générer le plan',
       updatePlan: 'Mettre à jour',
       cancel: 'Annuler',
@@ -838,6 +961,7 @@ export default function TrainingForm({
   const handleLoadSavedPlan = () => {
     if (!savedPlan) return;
     const loaded = resolveInitialFormValues(savedPlan.input);
+    const loadedMinutes = Math.round(Number(loaded.weeklyHoursRaw) * 60);
     setInputMode(loaded.inputMode ?? 'race');
     setRaceDistance(loaded.raceDistance);
     setRaceTime(loaded.raceTime);
@@ -845,10 +969,15 @@ export default function TrainingForm({
     setCustomDistanceUnit(loaded.customDistanceUnit);
     setThresholdPace(loaded.thresholdPace ?? '');
     setThresholdPaceUnit(loaded.thresholdPaceUnit ?? loaded.unit);
-    setWeeklyHoursRaw(loaded.weeklyHoursRaw);
+    setHoursRaw(String(Math.floor(loadedMinutes / 60)));
+    setMinutesRaw(String(loadedMinutes % 60));
     setUnit(loaded.unit);
     setMarathonDate(loaded.marathonDate);
     setSubTMode(savedPlan.input.subTMode === 'distance' ? 'distance' : 'time');
+    setUseDoubles(savedPlan.input.doubleThreshold ?? false);
+    setUseX(savedPlan.input.xSession ?? false);
+    setPaceModel(resolvePaceModel(savedPlan.input));
+    paceModelTouchedRef.current = Boolean(savedPlan.input.paceModel);
     setConversionNote('');
     setFieldErrors({});
     trackEvent('resume_banner_click', {
@@ -1197,43 +1326,117 @@ export default function TrainingForm({
             <label className="form-label" htmlFor={hoursId}>
               {T.hours}
             </label>
-            <div className="tf-hours-input-wrap">
-              <input
-                ref={hoursRef}
-                aria-invalid={hoursError ? 'true' : undefined}
-                aria-describedby={hoursError ? hoursErrorId : undefined}
-                id={hoursId}
-                type="number"
-                className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
-                min={MIN_PLAN_HOURS}
-                max={MAX_PLAN_HOURS}
-                step={0.5}
-                value={weeklyHoursRaw}
-                onChange={(e) => {
-                  clearFieldError('weeklyHours');
-                  setWeeklyHoursRaw(e.target.value);
-                }}
-                placeholder="6"
-              />
-              <span className="tf-hours-unit">{t('plan.hoursPerWeek')}</span>
+            <div className="tf-budget">
+              <div className="tf-hours-input-wrap">
+                <input
+                  ref={hoursRef}
+                  aria-invalid={hoursError ? 'true' : undefined}
+                  aria-describedby={
+                    hoursError
+                      ? `${hoursLimitId} ${hoursErrorId}`
+                      : hoursLimitId
+                  }
+                  id={hoursId}
+                  type="number"
+                  className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
+                  min={Math.floor(MIN_PLAN_HOURS)}
+                  max={MAX_DOUBLE_HOURS}
+                  step={1}
+                  value={hoursRaw}
+                  onChange={(e) => {
+                    clearFieldError('weeklyHours');
+                    setHoursRaw(e.target.value);
+                  }}
+                  placeholder="6"
+                />
+                <span className="tf-hours-unit">h</span>
+              </div>
+              <div className="tf-hours-input-wrap">
+                <input
+                  type="number"
+                  className="form-input tf-hours-input"
+                  min={0}
+                  max={59}
+                  step={1}
+                  aria-label={T.minutes}
+                  aria-describedby={hoursError ? hoursErrorId : hoursLimitId}
+                  aria-invalid={hoursError ? 'true' : undefined}
+                  value={minutesRaw}
+                  onChange={(event) => {
+                    clearFieldError('weeklyHours');
+                    setMinutesRaw(event.target.value);
+                  }}
+                />
+                <span className="tf-hours-unit">min</span>
+              </div>
             </div>
-            {hoursError ? (
-              <p className="form-error" id={hoursErrorId} role="alert">
-                {hoursError}
-              </p>
-            ) : (
-              <p className="form-hint tf-hours-hint">
-                {T.hoursHint}{' '}
-                <strong>
-                  {formatWeeklyPlanLabel(
-                    compact && initialValues?.runDays
-                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
-                      : matchedPlan.label,
-                    locale,
+            <div>
+              {weeklyHours >= 9 && (
+                <label className="tf-double">
+                  <input
+                    type="checkbox"
+                    checked={useDoubles}
+                    onChange={(event) => setUseDoubles(event.target.checked)}
+                    aria-describedby={hoursLimitId}
+                  />
+                  {T.doubleLabel}
+                </label>
+              )}
+              <p className="form-hint tf-hours-hint" id={hoursLimitId}>
+                {validHours &&
+                  weeklyHours >= 9 &&
+                  !doubleThreshold &&
+                  T.hoursLimit}{' '}
+                {doubleThreshold &&
+                  (weeklyHours > MAX_PLAN_HOURS
+                    ? t('plan.advancedWarning')
+                    : T.doubleHint)}
+                {validHours &&
+                  weeklyHours >= 9 &&
+                  weeklyHours <= MAX_PLAN_HOURS &&
+                  !doubleThreshold && (
+                    <span className="tf-advanced-range">
+                      {t('plan.chooseDoubles')}
+                    </span>
                   )}
-                </strong>
               </p>
-            )}
+              {doubleThreshold && (initialValues?.runDays ?? 7) >= 6 && (
+                <>
+                  <label className="tf-double">
+                    <input
+                      type="checkbox"
+                      checked={useX}
+                      onChange={(event) => setUseX(event.target.checked)}
+                      aria-describedby={xHintId}
+                    />
+                    {t('plan.xSession')}
+                  </label>
+                  <p className="form-hint tf-hours-hint" id={xHintId}>
+                    {t('plan.xHint')}
+                  </p>
+                </>
+              )}
+              {hoursError ? (
+                <p className="form-error" id={hoursErrorId} role="alert">
+                  {hoursError}
+                </p>
+              ) : (
+                <p className="form-hint tf-hours-hint">
+                  {weeklyHours < 9 && T.hoursHint}{' '}
+                  <strong>
+                    {formatWeeklyPlanLabel(
+                      compact && initialValues?.runDays
+                        ? buildAdaptedWeeklyPlan(weeklyHours, {
+                            ...initialValues,
+                            doubleThreshold,
+                          }).label
+                        : matchedPlan.label,
+                      locale,
+                    )}
+                  </strong>
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Marathon date */}
@@ -1272,6 +1475,17 @@ export default function TrainingForm({
               </p>
             )}{' '}
           </div>
+        </div>
+        <div className="tf-pace-model">
+          <PaceModelField
+            locale={locale}
+            value={paceModel}
+            doubleThreshold={doubleThreshold}
+            onChange={(nextModel) => {
+              paceModelTouchedRef.current = true;
+              setPaceModel(nextModel);
+            }}
+          />
         </div>
         <div className="tf-actions">
           {onCancel && (

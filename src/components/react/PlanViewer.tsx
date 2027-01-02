@@ -1,3 +1,19 @@
+import WorkoutLibrary, { duration } from './WorkoutLibrary';
+import { workoutText } from '../../i18n/workouts';
+import {
+  addDays,
+  formatIsoDate,
+  buildCustomWorkout,
+} from '../../lib/workout-export';
+import {
+  loadLibrary,
+  saveLibrary,
+  planKey,
+  makeXSession,
+  workoutVolume,
+  type Library,
+  type Workout,
+} from '../../lib/custom-workouts';
 /**
  * PlanViewer: React island
  * Displays the weekly training plan, paces, and taper reference.
@@ -455,6 +471,7 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'pm',
 ];
 
 const RECOVERY_COPY: Record<
@@ -557,6 +574,7 @@ const RECOVERY_COPY: Record<
 
 export interface WeeklySummaryBarProps {
   locale: Locale;
+  includesX?: boolean;
   subTPct: number;
   easyPct: number;
 }
@@ -564,20 +582,20 @@ export interface WeeklySummaryBarProps {
 export function WeeklySummaryBar({
   locale,
   subTPct,
+  includesX,
   easyPct,
 }: WeeklySummaryBarProps) {
   const t = useTranslations(locale);
   const subTPctLabel = formatVolumePercent(subTPct, locale);
   const easyPctLabel = formatVolumePercent(easyPct, locale);
-  const subTShareText = t('plan.summarySubTShare').replace(
-    '{percent}',
-    subTPctLabel,
-  );
+  const subTShareText = includesX
+    ? `Sub-T + X ${subTPctLabel}%`
+    : t('plan.summarySubTShare').replace('{percent}', subTPctLabel);
   const easyShareText = t('plan.summaryEasyShare').replace(
     '{percent}',
     easyPctLabel,
   );
-  const summaryBarAriaLabel = `${t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+  const summaryBarAriaLabel = `${includesX ? t('plan.quality') : t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
 
   return (
     <div className="pv-summary-bar-wrap">
@@ -682,6 +700,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [library, setLibrary] = useState<Library>({ workouts: [], plans: {} });
+  const easyPace = plan?.paces.easy;
+  useEffect(() => {
+    if (easyPace) setLibrary(loadLibrary(easyPace));
+  }, [easyPace]);
+  const [anchor, setAnchor] = useState('');
+  const [picker, setPicker] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const copy = workoutText[locale];
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
@@ -1006,6 +1033,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const { paces, input: planInput } = plan;
       const adapted = applySubTModeToWeeklyPlan(
         buildAdaptedWeeklyPlan(planInput.weeklyHours, {
+          doubleThreshold: planInput.doubleThreshold,
+          xSession: planInput.xSession,
           runDays: planInput.runDays,
           longRunDay: planInput.longRunDay,
           dayOrder: planInput.dayOrder,
@@ -1018,7 +1047,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
         const s = adapted.days[idx];
         let label = t('session.rest');
-        if (s.kind === 'easy') label = `${s.durationMin}m`;
+        if (s.kind === 'doubleSubT') label = '2× Sub-T';
+        else if (s.kind === 'easy' && s.xSession)
+          label = `X · ${s.xSessionReps ?? 18}×45/15`;
+        else if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
         else if (s.kind === 'subT')
@@ -1027,8 +1059,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             : `${s.reps}×${s.repDurationMin}'`;
         return {
           dayShort: t(SHORT_DAY_KEYS[idx]),
-          label,
-          kind: s.kind,
+          label: chosen[idx]
+            ? duration(workoutVolume(chosen[idx], paces).totalMinutes)
+            : label,
+          kind:
+            s.kind === 'doubleSubT' || (s.kind === 'easy' && s.xSession)
+              ? 'subT'
+              : s.kind,
         };
       });
       const activeDays =
@@ -1210,6 +1247,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       : [...DEFAULT_DAY_ORDER];
 
   const scheduleOptions: ScheduleOptions = {
+    doubleThreshold: input.doubleThreshold,
+    xSession: input.xSession,
     runDays: activeRunDays,
     longRunDay: activeLongRunDay,
     dayOrder: activeDayOrder,
@@ -1219,9 +1258,51 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     paces,
     activeSubTMode,
   );
-  const weeklySummary = computeWeeklyVolume(weekly, paces, settings);
+  const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
+  const focus = anchor || formatIsoDate(new Date());
+  const start = addDays(
+    focus,
+    -((new Date(focus + 'T12:00:00').getDay() + 6 - dayZero) % 7),
+  );
+  const dateFor = (i: number) => addDays(start, (i + 7 - dayZero) % 7);
+  const id = planKey(input);
+  const replacements = library.plans[id];
+  const chosen = weekly.days.map((session, i) =>
+    session.kind === 'subT' ? replacements?.[dateFor(i)] : undefined,
+  );
+  const hasChanges = chosen.some(Boolean);
+  const selectedWeek = anchor || hasChanges ? start : undefined;
+  function persist(next: Library) {
+    const ok = saveLibrary(next);
+    setFailed(!ok);
+    if (ok) setLibrary(next);
+    return ok;
+  }
+  function replace(i: number, w?: Workout) {
+    const dates = { ...replacements };
+    if (w) dates[dateFor(i)] = w;
+    else delete dates[dateFor(i)];
+    const ok = persist({
+      ...library,
+      plans: { ...library.plans, [id]: dates },
+    });
+    if (ok) {
+      setAnchor(start);
+      setPicker(null);
+    }
+    return ok;
+  }
+  const dateLabel = (i: number) =>
+    new Date(dateFor(i) + 'T12:00:00').toLocaleDateString(locale, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  const weeklySummary = computeWeeklyVolume(weekly, paces, settings, chosen);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
-  const easyPct = Number((100 - subTPct).toFixed(1));
+  const easyPct = Number(weeklySummary.easyPercent.toFixed(1));
+  const qualityPct = weeklySummary.qualityPercent;
   const subTPctDisplay = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 1,
@@ -1384,9 +1465,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     const rec = s.recoverySecondsMax
       ? `${fmtSec(s.recoverySeconds)}–${fmtSec(s.recoverySecondsMax)}`
       : fmtSec(s.recoverySeconds);
-    const note = s.intensityNote
-      ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
-      : '';
+    const note =
+      s.intensityNote && paces.model !== 'bakken'
+        ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
+        : '';
     const wucd = text.wucd;
     const recLabel = text.recovery;
     const duration = t('plan.totalMinutes').replace(
@@ -1685,7 +1767,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
       />
       <CalendarExport
-        key={tab + (input.marathonDate ?? '')}
+        key={tab + (input.marathonDate ?? '') + (selectedWeek ?? '')}
+        selectedWeek={tab === 'week' ? selectedWeek : undefined}
+        replacements={replacements}
         locale={locale}
         weekly={weekly}
         paces={paces}
@@ -1695,6 +1779,64 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       />
       {/* Tab: Week */}
       <div {...panelProps(tabIdPrefix, 'week', tab)} className="pv-week">
+        <div className="wl-week">
+          <div>
+            <button
+              type="button"
+              aria-label={copy.prev}
+              onClick={() => setAnchor(addDays(start, -7))}
+            >
+              <svg width="16" height="16" aria-hidden="true">
+                <path
+                  d="M11 2L5 8l6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              </svg>
+            </button>
+            <input
+              type="date"
+              aria-label={t('plan.week')}
+              value={start}
+              onChange={(e) => {
+                if (e.target.value) setAnchor(e.target.value);
+              }}
+            />
+            <button
+              type="button"
+              aria-label={copy.next}
+              onClick={() => setAnchor(addDays(start, 7))}
+            >
+              <svg width="16" height="16" aria-hidden="true">
+                <path
+                  d="M5 2l6 6-6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              </svg>
+            </button>
+          </div>
+          <button type="button" onClick={() => setPicker(-1)}>
+            {copy.library}
+          </button>
+        </div>
+        {failed && picker === null && <p role="alert">{copy.error}</p>}
+        {picker !== null && (
+          <WorkoutLibrary
+            input={input}
+            locale={locale}
+            unit={unit}
+            paces={paces}
+            workouts={library.workouts}
+            date={picker < 0 ? undefined : dateLabel(picker)}
+            session={picker < 0 ? undefined : weekly.days[picker]}
+            save={(workouts) => persist({ ...library, workouts })}
+            apply={(w) => replace(picker, w)}
+            close={() => setPicker(null)}
+          />
+        )}
         <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
           <div className="pv-summary-metrics">
             <div className="pv-summary-metric">
@@ -1705,9 +1847,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 {formatWeeklyDuration(weeklySummary.totalMinutes)}
               </span>
               <span className="pv-summary-sub">
+                {input.weeklyHours >= 9 ? (
+                  <>
+                    {t('plan.weeklyTarget')}{' '}
+                    {formatWeeklyDuration(input.weeklyHours * 60)} ·{' '}
+                  </>
+                ) : null}
                 {t('plan.summaryMinutes').replace(
                   '{minutes}',
-                  String(weeklySummary.totalMinutes),
+                  String(Math.round(weeklySummary.totalMinutes)),
                 )}
               </span>
             </div>
@@ -1728,26 +1876,60 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             </div>
             <div className="pv-summary-metric pv-summary-metric--quality">
               <span className="pv-summary-label">
-                {t('plan.summarySubTQuality')}
+                {weeklySummary.xMinutes
+                  ? t('plan.quality')
+                  : t('plan.summarySubTQuality')}
               </span>
               <span className="pv-summary-val pv-summary-val--subt">
-                {subTPctDisplay}
+                {weeklySummary.xMinutes
+                  ? formatVolumePercent(qualityPct, locale) + '%'
+                  : subTPctDisplay}
               </span>
               <span className="pv-summary-sub">
-                {t('plan.summarySubTSub').replace(
-                  '{minutes}',
-                  String(weeklySummary.subTMinutes),
-                )}
+                {weeklySummary.xMinutes
+                  ? `Sub-T ${weeklySummary.subTMinutes} min · X ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(weeklySummary.xMinutes)} min`
+                  : input.doubleThreshold || input.weeklyHours > 9
+                    ? `${weeklySummary.subTMinutes} min`
+                    : t('plan.summarySubTSub').replace(
+                        '{minutes}',
+                        String(weeklySummary.subTMinutes),
+                      )}
               </span>
             </div>
           </div>
-          <WeeklySummaryBar
-            locale={locale}
-            subTPct={subTPct}
-            easyPct={easyPct}
-          />
+          {!hasChanges && (
+            <WeeklySummaryBar
+              locale={locale}
+              subTPct={weeklySummary.xMinutes ? qualityPct : subTPct}
+              includesX={Boolean(weeklySummary.xMinutes)}
+              easyPct={easyPct}
+            />
+          )}
         </section>
 
+        {input.doubleThreshold && (
+          <p className="form-hint" role="status">
+            {t('plan.easyIncludes')}{' '}
+            {qualityPct > 30 && <strong>{t('plan.qualityWarning')}</strong>}{' '}
+            {input.xSession &&
+              !weeklySummary.xMinutes &&
+              t(weekly.xBlocked ? 'plan.xBlocked' : 'plan.xHint')}
+          </p>
+        )}
+        {weekly.advancedDoubles && (
+          <p className="form-hint pv-advanced" role="status">
+            {Math.round(weeklySummary.totalMinutes) >
+              Math.round(input.weeklyHours * 60) && (
+              <strong>
+                {t('plan.overBudget')} (+
+                {Math.round(weeklySummary.totalMinutes) -
+                  Math.round(input.weeklyHours * 60)}{' '}
+                min).{' '}
+              </strong>
+            )}
+            {t('plan.advancedWarning')} {t('plan.budgetNote')}
+          </p>
+        )}
         {/* Schedule Toolbar */}
         <section
           className="pv-schedule-toolbar"
@@ -1925,19 +2107,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
         {displayDayIndices.map((weekdayIdx) => {
           const day = DAYS_OF_WEEK[weekdayIdx];
-          const session = weekly.days[weekdayIdx];
-          const pace = paceForSession(session);
-          const stepBreakdown: SessionStepBreakdown | null =
-            session.kind === 'subT'
-              ? getSessionStepBreakdown(
-                  { kind: 'weekly_subT', session },
-                  paces,
-                  unit,
-                  locale,
-                  displayMode,
-                  settings,
-                )
-              : null;
+          const scheduled = weekly.days[weekdayIdx];
+          const sessions =
+            scheduled.kind === 'doubleSubT'
+              ? [scheduled.morning, scheduled.afternoon]
+              : [scheduled];
+          const session = sessions[0];
+          const custom =
+            scheduled.kind === 'easy' && scheduled.xSession
+              ? makeXSession(paces, scheduled.xSessionReps)
+              : chosen[weekdayIdx];
+          const volume = custom && workoutVolume(custom, paces);
           const isSelected = swapSourceDay === weekdayIdx;
           const isSwapTarget =
             swapSourceDay !== null && swapSourceDay !== weekdayIdx;
@@ -1946,11 +2126,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             dragOverDay === weekdayIdx &&
             dragSourceDay !== null &&
             dragSourceDay !== weekdayIdx;
-          const desc =
-            session.kind === 'rest'
-              ? t('schedule.restSubtitle')
-              : sessionDesc(session, stepBreakdown?.totalDurationMin);
-
           return (
             <div
               key={day}
@@ -2014,82 +2189,173 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 <div className="pv-day-name">{dayLabel(day)}</div>
               </div>
               <div className="pv-day-content">
-                <span
-                  className="pv-day-title"
-                  style={{ color: sessionColor(session) }}
-                >
-                  {sessionTitle(session)}
-                </span>
-                {desc && <span className="pv-day-desc">{desc}</span>}
-                {session.kind === 'double'
-                  ? (['morning', 'afternoon'] as const).map((part) => {
-                      const run = session[part];
+                {custom && volume ? (
+                  <>
+                    <strong style={{ overflowWrap: 'anywhere' }}>
+                      {custom.name}
+                    </strong>
+                    <span className="pv-day-desc">
+                      {dateLabel(weekdayIdx)} · {duration(volume.totalMinutes)}
+                    </span>
+                    <SessionDistance
+                      distanceKm={volume.distanceKm}
+                      unit={unit}
+                      locale={locale}
+                    />
+                    <span className="pv-day-desc">
+                      {buildCustomWorkout(custom, paces, unit, locale).notes}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {sessions.map((session, index) => {
+                      const pace = paceForSession(session);
+                      const stepBreakdown: SessionStepBreakdown | null =
+                        session.kind === 'subT'
+                          ? getSessionStepBreakdown(
+                              { kind: 'weekly_subT', session },
+                              paces,
+                              unit,
+                              locale,
+                              displayMode,
+                              settings,
+                            )
+                          : null;
+                      const desc =
+                        session.kind === 'rest'
+                          ? t('schedule.restSubtitle')
+                          : sessionDesc(
+                              session,
+                              stepBreakdown?.totalDurationMin,
+                            );
+
                       return (
-                        <div className="pv-double-session" key={part}>
-                          <span className="pv-day-desc">
-                            {t(`plan.${part}`)} {run.durationMin} min
-                          </span>{' '}
-                          <SessionDistance
-                            distanceKm={
-                              computeSessionVolume(run, paces).distanceKm
-                            }
-                            unit={unit}
-                            locale={locale}
-                          />
+                        <div className="pv-run" key={index}>
+                          {sessions.length > 1 && (
+                            <strong>
+                              {index === 0
+                                ? t('plan.morning')
+                                : t('plan.afternoon')}{' '}
+                            </strong>
+                          )}
+                          <span
+                            className="pv-day-title"
+                            style={{ color: sessionColor(session) }}
+                          >
+                            {sessionTitle(session)}
+                          </span>
+                          {desc && <span className="pv-day-desc">{desc}</span>}
+                          {session.kind === 'double'
+                            ? (['morning', 'afternoon'] as const).map(
+                                (part) => {
+                                  const run = session[part];
+                                  return (
+                                    <div
+                                      className="pv-double-session"
+                                      key={part}
+                                    >
+                                      <span className="pv-day-desc">
+                                        {t(`plan.${part}`)} {run.durationMin}{' '}
+                                        min
+                                      </span>{' '}
+                                      <SessionDistance
+                                        distanceKm={
+                                          computeSessionVolume(run, paces)
+                                            .distanceKm
+                                        }
+                                        unit={unit}
+                                        locale={locale}
+                                      />
+                                    </div>
+                                  );
+                                },
+                              )
+                            : session.kind !== 'rest' && (
+                                <SessionDistance
+                                  distanceKm={
+                                    computeSessionVolume(
+                                      session,
+                                      paces,
+                                      settings,
+                                    ).distanceKm
+                                  }
+                                  unit={unit}
+                                  locale={locale}
+                                />
+                              )}
+                          {pace && (
+                            <span className="pv-day-pace">
+                              {pace}{' '}
+                              <span className="pv-day-pace-unit">
+                                {unitLabel}
+                              </span>
+                            </span>
+                          )}
+                          {stepBreakdown && (
+                            <div
+                              className="pv-step-chips"
+                              role="list"
+                              aria-label={t('plan.stepBreakdownAria')}
+                            >
+                              <span
+                                className="pv-step-chip pv-step-chip--easy"
+                                role="listitem"
+                              >
+                                {t('plan.stepWarmup')} {stepBreakdown.warmupMin}{' '}
+                                min · {stepBreakdown.easyPace}
+                              </span>
+                              <span
+                                className="pv-step-arrow"
+                                aria-hidden="true"
+                              >
+                                →
+                              </span>
+                              <span
+                                className="pv-step-chip pv-step-chip--main"
+                                role="listitem"
+                              >
+                                {t('plan.stepMain')}{' '}
+                                {stepBreakdown.mainSetSummary} ·{' '}
+                                {stepBreakdown.repPace}
+                                {stepBreakdown.recoveryInterval
+                                  ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+                                  : ''}
+                              </span>
+                              <span
+                                className="pv-step-arrow"
+                                aria-hidden="true"
+                              >
+                                →
+                              </span>
+                              <span
+                                className="pv-step-chip pv-step-chip--easy"
+                                role="listitem"
+                              >
+                                {t('plan.stepCooldown')}{' '}
+                                {stepBreakdown.cooldownMin} min ·{' '}
+                                {stepBreakdown.easyPace}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       );
-                    })
-                  : session.kind !== 'rest' && (
-                      <SessionDistance
-                        distanceKm={
-                          computeSessionVolume(session, paces, settings)
-                            .distanceKm
-                        }
-                        unit={unit}
-                        locale={locale}
-                      />
-                    )}
-                {pace && (
-                  <span className="pv-day-pace">
-                    {pace} <span className="pv-day-pace-unit">{unitLabel}</span>
-                  </span>
+                    })}
+                  </>
                 )}
-                {stepBreakdown && (
-                  <div
-                    className="pv-step-chips"
-                    role="list"
-                    aria-label={t('plan.stepBreakdownAria')}
-                  >
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
+                {scheduled.kind === 'subT' && (
+                  <div className="wl-actions">
+                    <button
+                      type="button"
+                      aria-label={copy.replace + ', ' + dateLabel(weekdayIdx)}
+                      onClick={() => setPicker(weekdayIdx)}
                     >
-                      {t('plan.stepWarmup')} {stepBreakdown.warmupLabel} ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--main"
-                      role="listitem"
-                    >
-                      {t('plan.stepMain')} {stepBreakdown.mainSetSummary} ·{' '}
-                      {stepBreakdown.repPace}
-                      {stepBreakdown.recoveryInterval
-                        ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
-                        : ''}
-                    </span>
-                    <span className="pv-step-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span
-                      className="pv-step-chip pv-step-chip--easy"
-                      role="listitem"
-                    >
-                      {t('plan.stepCooldown')} {stepBreakdown.cooldownLabel} ·{' '}
-                      {stepBreakdown.easyPace}
-                    </span>
+                      {copy.replace}
+                    </button>
+                    {custom && (
+                      <button type="button" onClick={() => replace(weekdayIdx)}>
+                        {copy.restore}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -2159,13 +2425,25 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       {/* Tab: Paces */}
       <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <p className="pv-pace-model">
+          {t('paceModel.label')} ·{' '}
+          {t(
+            paces.model === 'bakken'
+              ? input.doubleThreshold
+                ? 'paceModel.bakkenDoubles'
+                : 'paceModel.bakken'
+              : input.doubleThreshold
+                ? 'paceModel.nsmDoubles'
+                : 'paceModel.nsm',
+          )}
+        </p>
         <PaceCard
           label={t('plan.reps3Title')}
           pace={formatDisplayRange(ranges.rep3min)}
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
-          note={t('plan.reps3Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2173,7 +2451,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
-          note={t('plan.reps6Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2181,7 +2459,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
-          note={t('plan.reps10Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}
@@ -2780,6 +3058,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-weight: var(--font-medium);
           color: var(--color-text-muted);
         }
+        .pv-advanced {margin:var(--space-3) 0 var(--space-5);max-width:75ch;}
+        .pv-run {display:flex;flex-direction:column;gap:var(--space-1);}
+        .pv-run + .pv-run {border-top:1px solid var(--color-border);padding-top:var(--space-3);margin-top:var(--space-2);}
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
         .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
         .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
@@ -2836,6 +3117,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           line-height: 1;
           user-select: none;
           opacity: 0.7;
+        }
+        .pv-pace-model {
+          grid-column: 1 / -1;
+          margin: 0;
+          color: var(--color-text-secondary);
+          font-size: var(--text-sm);
         }
         .pv-taper-steps {
           margin-top: 2px;
@@ -3070,13 +3357,13 @@ function PaceCard({
   unit: string;
   secondary?: string;
   color: string;
-  note: string;
+  note?: string;
 }) {
   return (
     <div className="pv-pace-card">
       <div className="pv-pace-info">
         <span className="pv-pace-name">{label}</span>
-        <span className="pv-pace-note">{note}</span>
+        {note && <span className="pv-pace-note">{note}</span>}
       </div>
       <div className="pv-pace-right">
         <div className="pv-pace-val" style={{ color }}>
