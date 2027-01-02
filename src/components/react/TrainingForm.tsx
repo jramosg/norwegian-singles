@@ -427,6 +427,37 @@ export default function TrainingForm({
     ],
   );
 
+  const livePlanUrl = useMemo<string | null>(() => {
+    const { firstInvalidField } = validateTrainingFormInput({
+      inputMode,
+      raceDistance,
+      raceTime,
+      customDistanceRaw,
+      customDistanceUnit,
+      thresholdPace,
+      thresholdPaceUnit,
+      weeklyHoursRaw,
+      marathonDate,
+    });
+    if (firstInvalidField) return null;
+    const view = baseInput.marathonDate
+      ? { tab: 'marathon' as const }
+      : undefined;
+    return `/${locale}/plan?${encodePlanInput(baseInput, view)}`;
+  }, [
+    baseInput,
+    customDistanceRaw,
+    customDistanceUnit,
+    inputMode,
+    locale,
+    marathonDate,
+    raceDistance,
+    raceTime,
+    thresholdPace,
+    thresholdPaceUnit,
+    weeklyHoursRaw,
+  ]);
+
   const trackFormStart = () => {
     if (startedRef.current) return;
     startedRef.current = true;
@@ -1226,6 +1257,7 @@ export default function TrainingForm({
           locale={locale}
           input={baseInput}
           validHours={validHours}
+          planUrl={livePlanUrl}
           onSubTModeChange={setSubTMode}
           onUnitChange={handleDisplayUnitChange}
           seoPage={seoPage}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
+import { encodePlanInput } from '../../lib/plan-url';
 import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import type { Locale, SubTMode, Unit, UserInput } from '../../types';
@@ -71,6 +72,7 @@ export default function LivePreview({
   input,
   distanceLabel,
   validHours,
+  planUrl,
   onSubTModeChange,
   onUnitChange,
   seoPage,
@@ -81,6 +83,7 @@ export default function LivePreview({
   input: UserInput;
   distanceLabel: string;
   validHours: boolean;
+  planUrl?: string | null;
   onSubTModeChange?: (mode: SubTMode) => void;
   onUnitChange: (unit: Unit) => void;
   seoPage?: string;
@@ -116,6 +119,22 @@ export default function LivePreview({
     [activeSubTMode, input, validHours],
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
+  const resolvedPlanUrl = useMemo(() => {
+    if (planUrl !== undefined) return planUrl;
+    if (livePreview.isSample || !validHours) return null;
+    const effectiveInput: UserInput = { ...input, subTMode: activeSubTMode };
+    const view = effectiveInput.marathonDate
+      ? { tab: 'marathon' as const }
+      : undefined;
+    return `/${locale}/plan?${encodePlanInput(effectiveInput, view)}`;
+  }, [
+    activeSubTMode,
+    input,
+    livePreview.isSample,
+    locale,
+    planUrl,
+    validHours,
+  ]);
   const prefix = useId();
   const displayUnitLabelId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -649,6 +668,7 @@ export default function LivePreview({
           <button
             type="button"
             className="tf-output-cta-btn"
+            data-landing-plan-link={resolvedPlanUrl || undefined}
             disabled={submitting}
             onClick={handleOpenFullPlanClick}
           >

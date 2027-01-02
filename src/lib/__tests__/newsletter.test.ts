@@ -82,6 +82,8 @@ function createRetestFixture(
     },
   };
 
+  const support = { hidden: true };
+
   let submitHandler:
     | ((event: { preventDefault: () => void }) => Promise<void> | void)
     | undefined;
@@ -120,6 +122,7 @@ function createRetestFixture(
     querySelector(selector: string) {
       if (selector === 'form') return form;
       if (selector === '.retest-status') return status;
+      if (selector === '[data-retest-support]') return support;
       return null;
     },
   } as unknown as HTMLElement;
@@ -132,7 +135,7 @@ function createRetestFixture(
     expect(preventDefault).toHaveBeenCalledOnce();
   };
 
-  return { root, form, email, consent, button, status, submit };
+  return { root, form, email, consent, button, status, support, submit };
 }
 
 afterEach(() => {
@@ -152,12 +155,14 @@ describe('newsletter helpers', () => {
     }
   });
 
-  it('defines localized submitError copy for all 7 locales', () => {
+  it('defines localized submitError and post-signup support copy for all 7 locales', () => {
     const locales = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'] as const;
     for (const locale of locales) {
       const reminder = engagementCopy[locale].reminder;
       expect(reminder.submitError.trim().length, locale).toBeGreaterThan(0);
       expect(reminder.submitError, locale).not.toBe(reminder.invalidEmail);
+      expect(reminder.supportPrompt.trim().length, locale).toBeGreaterThan(0);
+      expect(reminder.supportButton.trim().length, locale).toBeGreaterThan(0);
     }
   });
 
@@ -224,6 +229,37 @@ describe('resolvePlanUrl', () => {
     ).toBe('https://norwegian-singles.app/en/plan?d=5K&t=18:30&h=6&u=km');
   });
 
+  it('resolves data-landing-plan-link attribute values on landing and SEO pages', () => {
+    expect(
+      resolvePlanUrl({
+        planUrlSelector: '[data-landing-plan-link]',
+        fallbackUrl: 'https://norwegian-singles.app/en/',
+        origin,
+        querySelector: (selector) =>
+          selector === '[data-landing-plan-link]'
+            ? {
+                getAttribute: (name: string) =>
+                  name === 'data-landing-plan-link'
+                    ? '/en/plan?d=5K&rt=19%3A30&h=6&u=km'
+                    : null,
+              }
+            : null,
+      }),
+    ).toBe('https://norwegian-singles.app/en/plan?d=5K&rt=19%3A30&h=6&u=km');
+  });
+
+  it('falls back cleanly when data-landing-plan-link is empty or missing', () => {
+    const fallbackUrl = 'https://norwegian-singles.app/en/';
+    expect(
+      resolvePlanUrl({
+        planUrlSelector: '[data-landing-plan-link]',
+        fallbackUrl,
+        origin,
+        querySelector: () => ({ getAttribute: () => '' }),
+      }),
+    ).toBe(fallbackUrl);
+  });
+
   it('falls back cleanly when planUrlSelector finds no element', () => {
     const fallbackUrl = 'https://norwegian-singles.app/en/vdot-calculator/';
     expect(
@@ -264,6 +300,7 @@ describe('bindRetestSignup', () => {
       options?.fetch ??
       vi.fn().mockResolvedValue(createJsonResponse({ success: true }));
     const sendBeaconMock = options?.sendBeacon ?? vi.fn().mockReturnValue(true);
+    const dispatchEventMock = vi.fn().mockReturnValue(true);
 
     vi.stubGlobal('window', {
       location: {
@@ -273,6 +310,7 @@ describe('bindRetestSignup', () => {
         origin: options?.origin ?? 'https://norwegian-singles.app',
         pathname: options?.pathname ?? '/en/plan',
       },
+      dispatchEvent: dispatchEventMock,
     });
     vi.stubGlobal('document', {
       querySelector: options?.querySelector ?? vi.fn().mockReturnValue(null),
@@ -280,12 +318,12 @@ describe('bindRetestSignup', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('navigator', { sendBeacon: sendBeaconMock });
 
-    return { fetchMock, sendBeaconMock };
+    return { fetchMock, sendBeaconMock, dispatchEventMock };
   }
 
   it('toggles aria-invalid on validation errors and clears on edit or valid submit', async () => {
-    const { fetchMock } = stubBrowser();
-    const { email, consent, status, submit } = createRetestFixture();
+    const { fetchMock, dispatchEventMock } = stubBrowser();
+    const { email, consent, status, support, submit } = createRetestFixture();
 
     email.value = 'not-an-email';
     await submit();
@@ -293,6 +331,8 @@ describe('bindRetestSignup', () => {
     expect(consent.getAttribute('aria-invalid')).toBeNull();
     expect(status.textContent).toBe('Enter a valid email address.');
     expect(status.classList.contains('is-error')).toBe(true);
+    expect(support.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
     expect(email.focus).toHaveBeenCalledOnce();
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -305,6 +345,8 @@ describe('bindRetestSignup', () => {
     expect(email.getAttribute('aria-invalid')).toBeNull();
     expect(consent.getAttribute('aria-invalid')).toBe('true');
     expect(status.textContent).toBe('Tick the box to agree to the emails.');
+    expect(support.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
     expect(consent.focus).toHaveBeenCalledOnce();
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -313,16 +355,17 @@ describe('bindRetestSignup', () => {
     expect(consent.getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('posts same-origin to /api/newsletter/subscribe without no-cors, resets form, and logs newsletter_confirmed on MailerLite acceptance', async () => {
-    const { fetchMock, sendBeaconMock } = stubBrowser({
+  it('posts same-origin to /api/newsletter/subscribe without no-cors, resets form, reveals post-signup support CTA, dispatches nsm:monetization-refresh, and logs newsletter_confirmed on MailerLite acceptance', async () => {
+    const { fetchMock, sendBeaconMock, dispatchEventMock } = stubBrowser({
       href: 'https://norwegian-singles.app/en/40-minute-10k-training-plan/',
       pathname: '/en/40-minute-10k-training-plan/',
     });
-    const { form, button, status, submit } = createRetestFixture({
+    const { form, button, status, support, submit } = createRetestFixture({
       placement: 'race-page',
       planUrl: '/en/plan?d=10K&t=40:00&h=6&u=km',
     });
 
+    expect(support.hidden).toBe(true);
     await submit();
 
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -342,13 +385,18 @@ describe('bindRetestSignup', () => {
       'Almost done: check your inbox and confirm your email.',
     );
     expect(status.classList.contains('is-error')).toBe(false);
+    expect(support.hidden).toBe(false);
+    expect(dispatchEventMock).toHaveBeenCalledOnce();
+    expect(dispatchEventMock.mock.calls[0][0].type).toBe(
+      'nsm:monetization-refresh',
+    );
     expect(sendBeaconMock).toHaveBeenCalledExactlyOnceWith(
       '/events/outbound?type=newsletter_confirmed&placement=race-page&item=retest-reminder&locale=en&path=%2Fen%2F40-minute-10k-training-plan%2F&delivery=verified',
     );
   });
 
-  it('maps MailerLite email validation errors back to invalidEmail without resetting or sending beacon', async () => {
-    const { sendBeaconMock } = stubBrowser({
+  it('maps MailerLite email validation errors back to invalidEmail without resetting, revealing CTA, or sending beacon', async () => {
+    const { sendBeaconMock, dispatchEventMock } = stubBrowser({
       fetch: vi.fn().mockResolvedValue(
         createJsonResponse({
           success: false,
@@ -360,7 +408,8 @@ describe('bindRetestSignup', () => {
         }),
       ),
     });
-    const { form, email, button, status, submit } = createRetestFixture();
+    const { form, email, button, status, support, submit } =
+      createRetestFixture();
 
     await submit();
 
@@ -371,11 +420,13 @@ describe('bindRetestSignup', () => {
     expect(email.focus).toHaveBeenCalledOnce();
     expect(status.textContent).toBe('Enter a valid email address.');
     expect(status.classList.contains('is-error')).toBe(true);
+    expect(support.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
     expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 
-  it('shows submitError, preserves email input, and emits no beacon when MailerLite returns HTTP 200 with non-email rejection', async () => {
-    const { sendBeaconMock } = stubBrowser({
+  it('shows submitError, preserves email input, keeps CTA hidden, and emits no beacon when MailerLite returns HTTP 200 with non-email rejection', async () => {
+    const { sendBeaconMock, dispatchEventMock } = stubBrowser({
       fetch: vi.fn().mockResolvedValue(
         createJsonResponse({
           success: false,
@@ -383,7 +434,8 @@ describe('bindRetestSignup', () => {
         }),
       ),
     });
-    const { form, email, button, status, submit } = createRetestFixture();
+    const { form, email, button, status, support, submit } =
+      createRetestFixture();
 
     await submit();
 
@@ -394,6 +446,8 @@ describe('bindRetestSignup', () => {
       'Could not send your reminder request. Please try again.',
     );
     expect(status.classList.contains('is-error')).toBe(true);
+    expect(support.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
     expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 
@@ -427,11 +481,12 @@ describe('bindRetestSignup', () => {
     );
   });
 
-  it('shows submitError (not invalidEmail) and re-enables button on network failure', async () => {
-    const { sendBeaconMock } = stubBrowser({
+  it('shows submitError (not invalidEmail), keeps CTA hidden, and re-enables button on network failure', async () => {
+    const { sendBeaconMock, dispatchEventMock } = stubBrowser({
       fetch: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
     });
-    const { form, email, button, status, submit } = createRetestFixture();
+    const { form, email, button, status, support, submit } =
+      createRetestFixture();
 
     await submit();
 
@@ -443,19 +498,22 @@ describe('bindRetestSignup', () => {
     );
     expect(status.textContent).not.toBe('Enter a valid email address.');
     expect(status.classList.contains('is-error')).toBe(true);
+    expect(support.hidden).toBe(true);
+    expect(dispatchEventMock).not.toHaveBeenCalled();
     expect(sendBeaconMock).not.toHaveBeenCalled();
   });
 
   for (const statusCode of [400, 429, 502]) {
-    it(`treats HTTP ${statusCode} proxy error as submitError, preserves email, and emits no beacon`, async () => {
-      const { sendBeaconMock } = stubBrowser({
+    it(`treats HTTP ${statusCode} proxy error as submitError, preserves email, keeps CTA hidden, and emits no beacon`, async () => {
+      const { sendBeaconMock, dispatchEventMock } = stubBrowser({
         fetch: vi
           .fn()
           .mockResolvedValue(
             createJsonResponse({ success: false }, { status: statusCode }),
           ),
       });
-      const { form, email, button, status, submit } = createRetestFixture();
+      const { form, email, button, status, support, submit } =
+        createRetestFixture();
 
       await submit();
 
@@ -466,6 +524,8 @@ describe('bindRetestSignup', () => {
         'Could not send your reminder request. Please try again.',
       );
       expect(status.classList.contains('is-error')).toBe(true);
+      expect(support.hidden).toBe(true);
+      expect(dispatchEventMock).not.toHaveBeenCalled();
       expect(sendBeaconMock).not.toHaveBeenCalled();
     });
   }
@@ -486,6 +546,34 @@ describe('bindRetestSignup', () => {
       'Almost done: check your inbox and confirm your email.',
     );
     expect(status.classList.contains('is-error')).toBe(false);
+  });
+
+  it('resolves live landing plan link from data-landing-plan-link on submit', async () => {
+    const { fetchMock } = stubBrowser({
+      href: 'https://norwegian-singles.app/en/',
+      pathname: '/en/',
+      querySelector: (selector) =>
+        selector === '[data-landing-plan-link]'
+          ? {
+              getAttribute: (name: string) =>
+                name === 'data-landing-plan-link'
+                  ? '/en/plan?d=5K&rt=19%3A30&h=6&u=km'
+                  : null,
+            }
+          : null,
+    });
+    const { submit } = createRetestFixture({
+      placement: 'homepage',
+      planUrlSelector: '[data-landing-plan-link]',
+    });
+
+    await submit();
+
+    const [, init] = fetchMock.mock.calls[0];
+    const body = init.body as URLSearchParams;
+    expect(body.get(NEWSLETTER.fields.planUrl)).toBe(
+      'https://norwegian-singles.app/en/plan?d=5K&rt=19%3A30&h=6&u=km',
+    );
   });
 
   it('resolves live VDOT plan link from planUrlSelector on submit', async () => {

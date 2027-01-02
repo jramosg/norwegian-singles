@@ -112,8 +112,21 @@ describe('LivePreview footer CTA and support cue', () => {
 
     expect(fullHtml).toContain('class="tf-output-cta-btn"');
     expect(fullHtml).toContain(
+      'data-landing-plan-link="/en/plan?d=5K&amp;rt=20%3A00&amp;h=6&amp;u=km"',
+    );
+    expect(fullHtml).toContain(
       'data-monetization-block="live-preview-support"',
     );
+
+    const incompleteHtml = renderToStaticMarkup(
+      createElement(TrainingForm, {
+        locale: 'en',
+        compact: false,
+      }),
+    );
+
+    expect(incompleteHtml).toContain('class="tf-output-cta-btn"');
+    expect(incompleteHtml).not.toContain('data-landing-plan-link=');
 
     const compactHtml = renderToStaticMarkup(
       createElement(TrainingForm, {
