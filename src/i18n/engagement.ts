@@ -22,6 +22,7 @@ export interface EngagementCopy {
     invalidEmail: string;
     consentRequired: string;
     submitError: string;
+    rateLimitError: string;
   };
   privacy: {
     title: string;
@@ -53,6 +54,8 @@ const en: EngagementCopy = {
     invalidEmail: 'Enter a valid email address.',
     consentRequired: 'Tick the box to agree to the emails.',
     submitError: 'Could not send your reminder request. Please try again.',
+    rateLimitError:
+      'Too many requests right now. Please wait a minute and try again.',
   },
   privacy: {
     title: 'Privacy policy',
@@ -115,6 +118,8 @@ const es: EngagementCopy = {
     invalidEmail: 'Introduce una dirección de correo electrónico válida.',
     consentRequired: 'Marca la casilla para aceptar los correos.',
     submitError: 'No hemos podido enviar tu solicitud. Inténtalo de nuevo.',
+    rateLimitError:
+      'Demasiadas solicitudes en este momento. Espera un minuto e inténtalo de nuevo.',
   },
   privacy: {
     title: 'Política de privacidad',
@@ -176,6 +181,7 @@ const ko: EngagementCopy = {
     invalidEmail: '올바른 이메일 주소를 입력해 주세요.',
     consentRequired: '이메일 수신에 동의하려면 체크박스를 선택해 주세요.',
     submitError: '알림 요청을 보내지 못했어요. 다시 시도해 주세요.',
+    rateLimitError: '요청이 너무 많아요. 잠시 후 1분 뒤에 다시 시도해 주세요.',
   },
   privacy: {
     title: '개인정보 처리방침',
@@ -239,6 +245,8 @@ const de: EngagementCopy = {
     consentRequired: 'Setze das Häkchen, um den E-Mails zuzustimmen.',
     submitError:
       'Deine Anfrage konnte nicht gesendet werden. Bitte versuche es erneut.',
+    rateLimitError:
+      'Gerade zu viele Anfragen. Bitte warte eine Minute und versuche es erneut.',
   },
   privacy: {
     title: 'Datenschutzerklärung',
@@ -301,6 +309,8 @@ const fr: EngagementCopy = {
     invalidEmail: 'Saisis une adresse e-mail valide.',
     consentRequired: 'Coche la case pour accepter de recevoir les e-mails.',
     submitError: "Impossible d'envoyer ta demande. Réessaie.",
+    rateLimitError:
+      'Trop de demandes pour le moment. Attends une minute et réessaie.',
   },
   privacy: {
     title: 'Politique de confidentialité',
@@ -363,6 +373,8 @@ const it: EngagementCopy = {
     invalidEmail: 'Inserisci un indirizzo e-mail valido.',
     consentRequired: 'Spunta la casella per accettare le e-mail.',
     submitError: 'Non siamo riusciti a inviare la richiesta. Riprova.',
+    rateLimitError:
+      'Troppe richieste in questo momento. Attendi un minuto e riprova.',
   },
   privacy: {
     title: 'Informativa sulla privacy',
@@ -424,6 +436,8 @@ const ptBR: EngagementCopy = {
     invalidEmail: 'Digite um endereço de e-mail válido.',
     consentRequired: 'Marque a caixa para concordar em receber os e-mails.',
     submitError: 'Não foi possível enviar sua solicitação. Tente novamente.',
+    rateLimitError:
+      'Muitas solicitações no momento. Aguarde um minuto e tente novamente.',
   },
   privacy: {
     title: 'Política de privacidade',
