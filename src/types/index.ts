@@ -21,6 +21,7 @@ export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type PaceModel = 'nsm' | 'bakken';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -37,6 +38,60 @@ export const DISTANCE_METERS: Record<Distance, number> = {
 };
 
 export const MIN_CUSTOM_DISTANCE_METERS = 800;
+
+export type EasyStep = { minutes: number } | { meters: number };
+export interface WorkoutSettings {
+  warmup?: EasyStep;
+  cooldown?: EasyStep;
+}
+
+export type SessionPart = 'morning' | 'afternoon';
+export type SessionSlotKey =
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '0a'
+  | '0p'
+  | '1a'
+  | '1p'
+  | '2a'
+  | '2p'
+  | '3a'
+  | '3p'
+  | '4a'
+  | '4p'
+  | '5a'
+  | '5p'
+  | '6a'
+  | '6p';
+
+export type SubTPaceColumn = 'rep3min' | 'rep6min' | 'rep10min';
+
+export interface EasySessionOverride {
+  kind: 'easy';
+  durationMin: number;
+}
+
+export interface SubTSessionOverride {
+  kind: 'subT';
+  reps: number;
+  repDurationMin?: number;
+  repDistanceM?: number;
+  paceColumn: SubTPaceColumn;
+  recoverySeconds: number;
+}
+
+export type SessionOverride = EasySessionOverride | SubTSessionOverride;
+export type SessionOverrides = Partial<Record<SessionSlotKey, SessionOverride>>;
+/** Dated slot key: ISO date `YYYY-MM-DD`, or `YYYY-MM-DDa` / `YYYY-MM-DDp` for AM/PM double slots. */
+export type DatedSlotKey = string;
+export type DatedSessionOverrides = Partial<
+  Record<DatedSlotKey, SessionOverride>
+>;
 
 /** User input from the form */
 export interface UserInput {
@@ -62,6 +117,8 @@ export interface UserInput {
   time10K?: string;
   /** Weekly training hours (4.5 to 8) */
   weeklyHours: number;
+  doubleThreshold?: boolean;
+  xSession?: boolean;
   unit: Unit;
   /** Target marathon date as ISO date string (YYYY-MM-DD), optional */
   marathonDate?: string;
@@ -77,6 +134,12 @@ export interface UserInput {
   dayOrder?: number[];
   /** Sub-T interval format ('time' or 'distance'), defaults to 'time' */
   subTMode?: SubTMode;
+  paceModel?: PaceModel;
+  workoutSettings?: WorkoutSettings;
+  /** Recurring per-session overrides for easy runs and Sub-T intervals */
+  sessionOverrides?: SessionOverrides;
+  /** One-off dated per-session overrides (`YYYY-MM-DD[ap]`) */
+  datedOverrides?: DatedSessionOverrides;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */
@@ -96,6 +159,8 @@ export interface TrainingPaceRanges {
 
 /** Resolved NSA/NSM-style training paces. */
 export interface TrainingPaces {
+  /** Model used for the easy and regular Sub-T targets. */
+  model?: PaceModel;
   /** 5K time used for the lookup (seconds) */
   fiveKSeconds: number;
   /** Sub-T pace for 3-min reps (s/km) */

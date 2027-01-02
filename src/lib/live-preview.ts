@@ -14,6 +14,7 @@ import {
   type UserInput,
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
+import { computeWeeklyVolume, type WeeklyVolumeSummary } from './weekly-volume';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import {
   formatPace,
@@ -28,10 +29,14 @@ import {
 import { parseThresholdPace } from './race-validation';
 import {
   applySubTModeToWeeklyPlan,
+  PLAN_HOURS,
   getPlanByHours,
+  buildAdaptedWeeklyPlan,
   type WeeklyPlan,
+  splitThresholdDay,
 } from './training-plans';
 import { formatDistanceForUnit } from './distance-format';
+import { applySessionOverrides } from './weekly-overrides';
 import {
   calculateVDOT,
   calculateVDOTFromThresholdPace,
@@ -49,7 +54,8 @@ const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
 export interface LiveWeekSessionRow {
   /** Day index in WeeklyPlan.days (0 = Monday … 6 = Sunday) */
   dayIndex: number;
-  kind: 'subT' | 'easy';
+  part?: 'morning' | 'afternoon';
+  kind: 'subT' | 'easy' | 'x';
   reps?: number;
   repDurationMin?: number;
   /** Distance per rep in meters when distance-based Sub-T mode is active */
@@ -92,6 +98,7 @@ export interface LiveCalculatorPreview {
   effectiveThresholdPace?: string;
   effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
+  volume: WeeklyVolumeSummary;
   subTMode: SubTMode;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
@@ -171,9 +178,14 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const subTMode: SubTMode =
     input.subTMode === 'distance' ? 'distance' : 'time';
   const paceSuffix: '/km' | '/mi' = unit === 'km' ? '/km' : '/mi';
-  const baseWeeklyPlan = getPlanByHours(
-    input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS,
+  const isExactPreset = PLAN_HOURS.some(
+    (h) => Math.abs(h - input.weeklyHours) < 1e-6,
   );
+  const baseWeeklyPlan =
+    input.weeklyHours >= PLAN_HOURS[0] &&
+    (!isExactPreset || input.doubleThreshold)
+      ? buildAdaptedWeeklyPlan(input.weeklyHours, input)
+      : getPlanByHours(input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS);
 
   const hasValidUserInput = isValidLiveInput(input);
   const isSample = !hasValidUserInput;
@@ -186,70 +198,96 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
         weeklyHours: baseWeeklyPlan.hours,
         unit,
         subTMode,
+        ...(input.doubleThreshold ? { doubleThreshold: true } : {}),
+        paceModel: input.paceModel,
       };
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
-  const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
+  const weeklyPlan = applySessionOverrides(
+    applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode),
+    input.sessionOverrides,
+    paces,
+  );
   const ranges = getTrainingPaceRanges(paces);
   const speedUnit = speedUnitLabel(unit);
 
   const weekSessions: LiveWeekSessionRow[] = [];
 
-  weeklyPlan.days.forEach((session, dayIndex) => {
-    if (session.kind === 'subT') {
-      const range =
-        session.paceColumn === 'rep3min'
-          ? ranges.rep3min
-          : session.paceColumn === 'rep6min'
-            ? ranges.rep6min
-            : ranges.rep10min;
-      const pace = formatPaceRange(range, unit);
-      const repDistanceM =
-        session.repDistanceM !== undefined && session.repDistanceM > 0
-          ? session.repDistanceM
-          : undefined;
-      weekSessions.push({
-        dayIndex,
-        kind: 'subT',
-        reps: session.reps,
-        repDurationMin: session.repDurationMin,
-        ...(repDistanceM !== undefined
-          ? {
-              repDistanceM,
-              repDistanceLabel: formatDistanceForUnit(repDistanceM, unit),
-            }
-          : {}),
-        totalDurationMin: session.totalDurationMin,
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
-      });
-    } else if (dayIndex === 6 && session.kind === 'easy') {
-      const pace = formatPaceRange(ranges.easy, unit);
-      weekSessions.push({
-        dayIndex,
-        kind: 'easy',
-        totalDurationMin: session.durationMin,
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
-      });
-    } else if (dayIndex === 6 && session.kind === 'double') {
-      const pace = formatPaceRange(ranges.easy, unit);
-      weekSessions.push({
-        dayIndex,
-        kind: 'easy',
-        totalDurationMin:
-          session.morning.durationMin + session.afternoon.durationMin,
-        doubleDurationsMin: [
-          session.morning.durationMin,
-          session.afternoon.durationMin,
-        ],
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
-      });
+  weeklyPlan.days.forEach((day, dayIndex) => {
+    for (const { session, part } of splitThresholdDay(day)) {
+      if (session.kind === 'subT') {
+        const range =
+          session.paceColumn === 'rep3min'
+            ? ranges.rep3min
+            : session.paceColumn === 'rep6min'
+              ? ranges.rep6min
+              : ranges.rep10min;
+        const pace = formatPaceRange(range, unit);
+        const repDistanceM =
+          session.repDistanceM !== undefined && session.repDistanceM > 0
+            ? session.repDistanceM
+            : undefined;
+        weekSessions.push({
+          dayIndex,
+          kind: 'subT',
+          ...(part ? { part } : {}),
+          reps: session.reps,
+          repDurationMin: session.repDurationMin,
+          ...(repDistanceM !== undefined
+            ? {
+                repDistanceM,
+                repDistanceLabel: formatDistanceForUnit(repDistanceM, unit),
+              }
+            : {}),
+          totalDurationMin: session.totalDurationMin,
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
+        });
+      } else if (session.kind === 'easy' && session.xSession) {
+        const fiveKPace = paces.fiveKSeconds / 5;
+        const vdot = calculateVDOT(5000, paces.fiveKSeconds);
+        const tenKPace =
+          Number.isFinite(vdot) && vdot > 0
+            ? estimateRaceTime(vdot, '10K') / 10
+            : fiveKPace * 1.045;
+        const pace = `${formatPace(tenKPace, unit)}–${formatPace(fiveKPace, unit)}`;
+        weekSessions.push({
+          dayIndex,
+          kind: 'x',
+          reps: session.xSessionReps ?? 18,
+          totalDurationMin: session.durationMin,
+          pace,
+          paceWithUnit: pace + paceSuffix,
+          treadmillSpeed: '10K–5K',
+        });
+      } else if (dayIndex === 6 && session.kind === 'easy') {
+        const pace = formatPaceRange(ranges.easy, unit);
+        weekSessions.push({
+          dayIndex,
+          kind: 'easy',
+          totalDurationMin: session.durationMin,
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
+        });
+      } else if (dayIndex === 6 && session.kind === 'double') {
+        const pace = formatPaceRange(ranges.easy, unit);
+        weekSessions.push({
+          dayIndex,
+          kind: 'easy',
+          totalDurationMin:
+            session.morning.durationMin + session.afternoon.durationMin,
+          doubleDurationsMin: [
+            session.morning.durationMin,
+            session.afternoon.durationMin,
+          ],
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
+        });
+      }
     }
   });
 
@@ -319,6 +357,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
+    volume: computeWeeklyVolume(weeklyPlan, paces, input.workoutSettings),
     subTMode,
     unit,
     paceSuffix,

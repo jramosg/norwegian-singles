@@ -1,3 +1,10 @@
+import { validStep } from './workout-settings';
+import {
+  decodeDatedSessionOverrides,
+  decodeSessionOverrides,
+  encodeDatedSessionOverrides,
+  encodeSessionOverrides,
+} from './weekly-overrides';
 /**
  * Shareable plan URLs — encode/decode UserInput to and from query params.
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
@@ -66,8 +73,23 @@ export function encodePlanInput(
     if (input.time5K) params.set('t5', input.time5K);
     if (input.time10K) params.set('t10', input.time10K);
   }
+  if (input.doubleThreshold && input.xSession) params.set('x', '1');
+  if (input.doubleThreshold) params.set('dt', '1');
+  for (const key of ['warmup', 'cooldown'] as const) {
+    const step = input.workoutSettings?.[key];
+    if (step)
+      params.set(
+        key,
+        'minutes' in step ? step.minutes + 'min' : step.meters + 'm',
+      );
+  }
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
+  if (input.doubleThreshold) {
+    if (input.paceModel === 'nsm') params.set('pm', 'nsm');
+  } else if (input.paceModel === 'bakken') {
+    params.set('pm', 'bakken');
+  }
   if (input.marathonDate) {
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
@@ -91,6 +113,16 @@ export function encodePlanInput(
   }
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
+  }
+  const encodedOverrides = encodeSessionOverrides(input.sessionOverrides);
+  if (encodedOverrides) {
+    params.set('ov', encodedOverrides);
+  }
+  const encodedDatedOverrides = encodeDatedSessionOverrides(
+    input.datedOverrides,
+  );
+  if (encodedDatedOverrides) {
+    params.set('dov', encodedDatedOverrides);
   }
   const hasValidMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
@@ -118,6 +150,17 @@ export function decodePlanTab(
  * nor a threshold pace is present (the minimum needed to compute a plan).
  */
 export function decodePlanInput(params: URLSearchParams): UserInput | null {
+  function readStep(key: string) {
+    const match = params.get(key)?.match(/^(\d+(?:\.\d+)?)(min|m)$/);
+    if (!match) return;
+    const step =
+      match[2] === 'min'
+        ? { minutes: Number(match[1]) }
+        : { meters: Number(match[1]) };
+    return validStep(step) ? step : undefined;
+  }
+  const warmup = readStep('warmup'),
+    cooldown = readStep('cooldown');
   const time5K = params.get('t5') ?? undefined;
   const time10K = params.get('t10') ?? undefined;
   const rawRaceDistance = params.get('d');
@@ -175,6 +218,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       : rawSubTMode === 'time'
         ? 'time'
         : undefined;
+  const sessionOverrides = decodeSessionOverrides(params.get('ov'));
+  const datedOverrides = decodeDatedSessionOverrides(params.get('dov'));
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
@@ -193,6 +238,12 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     customDistanceUnit: customDistance ? customDistanceUnit : undefined,
     customDistanceKm:
       customDistance && !params.has('cu') ? customDistance : undefined,
+    ...(params.get('dt') === '1'
+      ? {
+          doubleThreshold: true,
+          ...(params.get('x') === '1' ? { xSession: true } : {}),
+        }
+      : {}),
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
@@ -200,6 +251,14 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(longRunDay !== undefined ? { longRunDay } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),
     ...(dayOrder !== undefined ? { dayOrder } : {}),
+    ...(warmup || cooldown ? { workoutSettings: { warmup, cooldown } } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
+    ...(params.get('pm') === 'bakken'
+      ? { paceModel: 'bakken' as const }
+      : params.get('pm') === 'nsm'
+        ? { paceModel: 'nsm' as const }
+        : {}),
+    ...(sessionOverrides !== undefined ? { sessionOverrides } : {}),
+    ...(datedOverrides !== undefined ? { datedOverrides } : {}),
   };
 }

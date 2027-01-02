@@ -4,7 +4,7 @@
 
 import type { Unit } from '../types';
 
-const METERS_PER_MILE = 1609.344;
+export const METERS_PER_MILE = 1609.344;
 
 /** Format meters in the active km or mile unit for Intervals.icu / titles. */
 export function formatDistanceForUnit(
