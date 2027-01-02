@@ -880,14 +880,61 @@
 .mb-root {
 }
 .mb-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: var(--space-4) var(--space-5);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   margin-bottom: var(--space-4);
+}
+.mb-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.mb-format {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-3) var(--space-5) var(--space-2);
+}
+.mb-format fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.mb-format legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+}
+.mb-format-options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+.mb-format-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.mb-format-options label:has(input:checked) {
+  color: var(--color-text-primary);
+  font-weight: var(--font-semibold);
+}
+.mb-format-options input {
+  margin: 0;
+  accent-color: var(--color-accent-primary);
+}
+.mb-format p {
+  margin: 0 0 var(--space-2);
+  max-width: 65ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
 }
 .mb-header-title {
   font-size: var(--text-xs);
@@ -989,6 +1036,9 @@
 .mb-week-header:hover {
   background: var(--color-bg-glass);
 }
+.mb-week-header:focus-visible {
+  outline-offset: -3px;
+}
 .mb-week-meta {
   display: flex;
   flex-direction: column;
@@ -1009,6 +1059,20 @@
   align-items: center;
   gap: var(--space-3);
   flex-shrink: 0;
+}
+.mb-week-volume {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.mb-week-distance,
+.mb-week-budget {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.mb-week-budget {
+  color: var(--color-accent-primary);
+  font-weight: var(--font-semibold);
 }
 .mb-week-hours {
   display: inline-flex;
@@ -1144,6 +1208,10 @@
   font-size: 10px;
   font-weight: var(--font-bold);
   color: var(--color-text-primary);
+}
+.mb-progression {
+  margin: 0;
+  padding-inline-start: 1rem;
 }
 .mb-day-unit {
   font-weight: var(--font-normal);
