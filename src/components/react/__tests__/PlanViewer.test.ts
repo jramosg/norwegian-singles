@@ -11,6 +11,7 @@ import {
 import type { Locale } from '../../../types';
 import PlanViewer, {
   WeeklySummaryBar,
+  initialTaperRace,
   normalizeRunDaysPreference,
 } from '../PlanViewer';
 
@@ -108,6 +109,19 @@ describe('PlanViewer summary bar', () => {
       'class="pv-summary-bar-subt" aria-hidden="true" style="flex:100 1 0%"',
     );
     expect(html).not.toContain('pv-summary-bar-easy');
+  });
+});
+
+describe('initialTaperRace', () => {
+  it('preserves explicit 5k, 10k, and half targets', () => {
+    expect(initialTaperRace('5k')).toBe('5k');
+    expect(initialTaperRace('10k')).toBe('10k');
+    expect(initialTaperRace('half')).toBe('half');
+  });
+
+  it('defaults marathon targets to half and empty targets to 10k', () => {
+    expect(initialTaperRace('marathon')).toBe('half');
+    expect(initialTaperRace(undefined)).toBe('10k');
   });
 });
 

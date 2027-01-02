@@ -22,6 +22,7 @@ const VALID_RACE_DISTANCES = new Set<string>([
   ...Object.keys(DISTANCE_METERS),
   'custom',
 ]);
+const VALID_TARGET_RACES = new Set<string>(['5k', '10k', 'half', 'marathon']);
 
 export type StorageLoadReason = 'corrupt-storage' | null;
 
@@ -136,6 +137,22 @@ export function isValidUserInput(value: unknown): value is UserInput {
   }
 
   if (value.time10K !== undefined && typeof value.time10K !== 'string') {
+    return false;
+  }
+
+  if (
+    value.targetRace !== undefined &&
+    (typeof value.targetRace !== 'string' ||
+      !VALID_TARGET_RACES.has(value.targetRace))
+  ) {
+    return false;
+  }
+
+  if (
+    value.targetRaceDate !== undefined &&
+    (typeof value.targetRaceDate !== 'string' ||
+      parseIsoDate(value.targetRaceDate) === null)
+  ) {
     return false;
   }
 

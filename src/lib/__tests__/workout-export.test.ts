@@ -17,8 +17,10 @@ import {
   type SubTSession,
 } from '../training-plans';
 import {
+  REVERSE_TAPER_5K,
   REVERSE_TAPER_10K,
   REVERSE_TAPER_HALF,
+  TAPER_5K,
   TAPER_10K,
   TAPER_HALF,
 } from '../tapering';
@@ -152,11 +154,13 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
 });
 
 describe('taper schedules', () => {
-  it('builds structured taper and reverse-taper schedules for 10K and Half', () => {
+  it('builds structured taper and reverse-taper schedules for 5K, 10K, and Half', () => {
     const plan6h = getPlanByHours(6);
     for (const taperPlan of [
+      TAPER_5K,
       TAPER_10K,
       TAPER_HALF,
+      REVERSE_TAPER_5K,
       REVERSE_TAPER_10K,
       REVERSE_TAPER_HALF,
     ]) {
@@ -176,6 +180,42 @@ describe('taper schedules', () => {
         expect(s.workout!.cooldownSec).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('exports dated 5K taper anchored to a Saturday race with calendar-weekday sessions', () => {
+    const plan45 = getPlanByHours(4.5); // Mon=rest, Sun=easy 60 min
+    const sessions = buildTaperSchedule(TAPER_5K, plan45, SAMPLE_PACES, {
+      startDate: '2026-05-11',
+      targetRaceDate: '2026-05-16',
+      unit: 'km',
+      locale: 'en',
+    });
+
+    expect(sessions).toHaveLength(7);
+    expect(sessions[0].date).toBe('2026-05-10');
+    expect(sessions[0].dayOfWeek).toBe('sunday');
+    expect(sessions[0].kind).toBe('easy');
+    expect(sessions[0].durationMin).toBe(60);
+    expect(sessions[0].phase).toBe('5K taper');
+
+    expect(sessions[1].date).toBe('2026-05-11');
+    expect(sessions[1].dayOfWeek).toBe('monday');
+    expect(sessions[1].kind).toBe('rest');
+
+    expect(sessions[6].date).toBe('2026-05-16');
+    expect(sessions[6].dayOfWeek).toBe('saturday');
+    expect(sessions[6].kind).toBe('race');
+    expect(sessions[6].title).toBe('Race: 5K');
+
+    const ics = generateIcs(sessions, {
+      scope: 'taper_5k',
+      unit: 'km',
+      locale: 'en',
+    });
+    expect(ics).toContain(
+      'UID:nsm-taper_5k-2026-05-16-0@norwegian-singles.app',
+    );
+    expect(ics).toContain('SUMMARY:Race: 5K');
   });
 });
 

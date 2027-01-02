@@ -12,6 +12,8 @@ describe('resolveInitialFormValues', () => {
       customDistanceUnit: 'km',
       weeklyHoursRaw: '6',
       unit: 'km',
+      targetRace: '',
+      targetRaceDate: '',
       marathonDate: '',
     });
   });
@@ -32,7 +34,26 @@ describe('resolveInitialFormValues', () => {
       customDistanceUnit: 'km',
       weeklyHoursRaw: '7',
       unit: 'mile',
+      targetRace: 'marathon',
+      targetRaceDate: '2026-10-18',
       marathonDate: '2026-10-18',
+    });
+  });
+
+  it('prefills explicit target race and target race date', () => {
+    expect(
+      resolveInitialFormValues({
+        raceDistance: '5K',
+        raceTime: '19:30',
+        weeklyHours: 6,
+        unit: 'km',
+        targetRace: 'half',
+        targetRaceDate: '2027-05-16',
+      }),
+    ).toMatchObject({
+      targetRace: 'half',
+      targetRaceDate: '2027-05-16',
+      marathonDate: '',
     });
   });
 
@@ -53,6 +74,8 @@ describe('resolveInitialFormValues', () => {
       customDistanceUnit: 'mile',
       weeklyHoursRaw: '8',
       unit: 'mile',
+      targetRace: '',
+      targetRaceDate: '',
       marathonDate: '',
     });
   });
