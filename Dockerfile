@@ -16,6 +16,11 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM build-deps AS build
 COPY . .
 RUN pnpm run build
+# Precompress text assets so Nginx can serve them without recompressing.
+RUN find dist -type f -size +255c \( \
+      -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.mjs' \
+      -o -name '*.json' -o -name '*.txt' -o -name '*.xml' -o -name '*.svg' \
+    \) -exec sh -ec 'gzip -9 -k "$@"; for file do touch -r "$file" "$file.gz"; done' sh {} +
 
 FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS runtime
 COPY --from=build /app/dist /usr/share/nginx/html
