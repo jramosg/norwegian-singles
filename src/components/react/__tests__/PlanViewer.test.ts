@@ -10,6 +10,7 @@ import {
 } from '../../../lib/weekly-volume';
 import type { Locale } from '../../../types';
 import PlanViewer, {
+  RetestMilestoneBanner,
   WeeklySummaryBar,
   normalizeRunDaysPreference,
 } from '../PlanViewer';
@@ -122,5 +123,42 @@ describe('normalizeRunDaysPreference', () => {
     // 5.5–9 h/week default is 7 days: 7 matches both weekly and marathon defaults.
     expect(normalizeRunDaysPreference(7, 7)).toBeUndefined();
     expect(normalizeRunDaysPreference(6, 7)).toBe(6);
+  });
+});
+
+describe('RetestMilestoneBanner', () => {
+  it.each(ALL_LOCALES)(
+    'renders localized retest milestone banner and Buy Me a Coffee monetization attributes for %s',
+    (locale) => {
+      const t = useTranslations(locale);
+      const html = renderToStaticMarkup(
+        createElement(RetestMilestoneBanner, {
+          locale,
+          onUpdatePaces: () => {},
+          onRemindLater: () => {},
+        }),
+      );
+
+      expect(html).toContain('class="pv-retest-banner"');
+      expect(html).toContain(t('retest.title'));
+      expect(html).toContain(t('retest.updatePaces'));
+      expect(html).toContain(t('retest.remindLater'));
+      expect(html).toContain(t('support.floatingButton'));
+      expect(html).toContain('href="https://buymeacoffee.com/jramosg"');
+      expect(html).toContain('data-monetization="support"');
+      expect(html).toContain('data-placement="plan-retest-banner"');
+      expect(html).toContain('data-item="buy-me-a-coffee"');
+    },
+  );
+
+  it('does not render the retest banner during SSR initial render even for an old plan', () => {
+    const oldPlan = {
+      ...samplePlan,
+      createdAt: '2025-01-01T00:00:00.000Z',
+    };
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, { locale: 'en', initialPlan: oldPlan }),
+    );
+    expect(html).not.toContain('class="pv-retest-banner"');
   });
 });

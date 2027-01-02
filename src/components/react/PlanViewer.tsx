@@ -75,7 +75,17 @@ import {
   localizeMarathonBuildText,
 } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
-import { loadPlanWithStatus, savePlan } from '../../lib/storage';
+import {
+  clearRetestSnooze,
+  getPlanAgeDays,
+  getPlanAgeDaysBucket,
+  isPlanRetestDue,
+  isRetestBannerSnoozed,
+  loadPlanWithStatus,
+  savePlan,
+  snoozeRetestBanner,
+  type PlanAgeDaysBucket,
+} from '../../lib/storage';
 import {
   isTrueLabsPreview,
   commitPlanEdit,
@@ -650,6 +660,59 @@ export function WeeklySummaryBar({
   );
 }
 
+export interface RetestMilestoneBannerProps {
+  locale: Locale;
+  onUpdatePaces: () => void;
+  onSupportClick?: () => void;
+  onRemindLater: () => void;
+}
+
+export function RetestMilestoneBanner({
+  locale,
+  onUpdatePaces,
+  onSupportClick,
+  onRemindLater,
+}: RetestMilestoneBannerProps) {
+  const t = useTranslations(locale);
+
+  return (
+    <aside className="pv-retest-banner" aria-label={t('retest.ariaLabel')}>
+      <div className="pv-retest-copy">
+        <p className="pv-retest-title">{t('retest.title')}</p>
+        <p className="pv-retest-body">{t('retest.body')}</p>
+      </div>
+      <div className="pv-retest-actions">
+        <button
+          type="button"
+          className="pv-retest-primary"
+          onClick={onUpdatePaces}
+        >
+          {t('retest.updatePaces')}
+        </button>
+        <a
+          className="pv-retest-support"
+          href="https://buymeacoffee.com/jramosg"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-monetization="support"
+          data-placement="plan-retest-banner"
+          data-item="buy-me-a-coffee"
+          onClick={onSupportClick}
+        >
+          {t('support.floatingButton')}
+        </a>
+        <button
+          type="button"
+          className="pv-retest-dismiss"
+          onClick={onRemindLater}
+        >
+          {t('retest.remindLater')}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 export default function PlanViewer({ locale, initialPlan }: Props) {
   return (
     <PlanErrorBoundary locale={locale}>
@@ -707,6 +770,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
+  const [showRetestBanner, setShowRetestBanner] = useState(false);
+  const [planAgeBucket, setPlanAgeBucket] = useState<PlanAgeDaysBucket>('0-6');
+  const revisitTrackedRef = useRef(false);
   const copiedTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const afterPrintRef = useRef<(() => void) | null>(null);
@@ -796,6 +862,19 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       setPlan(saved);
       setUnit(saved.input.unit);
       setTab(initialTabFromUrl);
+      const ageDays = getPlanAgeDays(saved);
+      const ageDaysBucket = getPlanAgeDaysBucket(ageDays);
+      const retestDue = isPlanRetestDue(saved);
+      setPlanAgeBucket(ageDaysBucket);
+      setShowRetestBanner(retestDue && !isRetestBannerSnoozed());
+      if (!urlSucceeded && !revisitTrackedRef.current) {
+        revisitTrackedRef.current = true;
+        trackEvent('plan_revisit', {
+          locale,
+          ageDaysBucket,
+          retestDue,
+        });
+      }
       if (saved.input.datedOverrides) {
         const earliest = getEarliestDatedOverrideDate(
           saved.input.datedOverrides,
@@ -861,7 +940,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       updatedAt: new Date().toISOString(),
     };
     setPlan(updated);
-    commitPlanEdit(updated, { tab });
+    commitPlanEdit(updated, { tab }, 'schedule');
   };
 
   const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
@@ -957,7 +1036,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     if (!plan) return;
     const updatedPlan = applyUnitToPlan(plan, nextUnit);
     setPlan(updatedPlan);
-    commitPlanEdit(updatedPlan, { tab });
+    commitPlanEdit(updatedPlan, { tab }, 'unit');
   };
 
   const handlePlanUpdate = (edited: SavedPlan) => {
@@ -971,6 +1050,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       sessionOverrides,
       datedOverrides,
     } = plan.input;
+    const nowIso = new Date().toISOString();
     const nextBase = applySubTModeToWeeklyPlan(
       buildAdaptedWeeklyPlan(edited.input.weeklyHours, {
         doubleThreshold: edited.input.doubleThreshold,
@@ -992,8 +1072,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       nextRecurring,
       datedOverrides,
     );
-    const updatedPlan = {
+    const updatedPlan: SavedPlan = {
       ...edited,
+      createdAt: nowIso,
+      updatedAt: nowIso,
       input: {
         ...edited.input,
         workoutSettings: plan.input.workoutSettings,
@@ -1024,9 +1106,39 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     setTab(nextTab);
-    commitPlanEdit(updatedPlan, { tab: nextTab });
+    clearRetestSnooze();
+    setShowRetestBanner(false);
+    setPlanAgeBucket('0-6');
+    commitPlanEdit(updatedPlan, { tab: nextTab }, 'inputs');
     setRecoveryReason(null);
     setDraftUnit(null);
+  };
+
+  const handleRetestUpdatePaces = () => {
+    setDraftUnit(unit);
+    trackEvent('retest_banner_action', {
+      locale,
+      action: 'update_paces',
+      ageDaysBucket: planAgeBucket,
+    });
+  };
+
+  const handleRetestSupportClick = () => {
+    trackEvent('retest_banner_action', {
+      locale,
+      action: 'support_click',
+      ageDaysBucket: planAgeBucket,
+    });
+  };
+
+  const handleRetestRemindLater = () => {
+    snoozeRetestBanner();
+    setShowRetestBanner(false);
+    trackEvent('retest_banner_action', {
+      locale,
+      action: 'remind_later',
+      ageDaysBucket: planAgeBucket,
+    });
   };
 
   const handleShare = async () => {
@@ -2047,6 +2159,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </p>
         )}
       </div>
+
+      {/* 6-week retest milestone banner */}
+      {showRetestBanner && (
+        <RetestMilestoneBanner
+          locale={locale}
+          onUpdatePaces={handleRetestUpdatePaces}
+          onSupportClick={handleRetestSupportClick}
+          onRemindLater={handleRetestRemindLater}
+        />
+      )}
+
       {/* Inline Plan Editor */}
       {editing && (
         <section
@@ -3336,7 +3459,104 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-size: var(--text-sm);
         }
         @media print {
-          .pv-editor { display: none; }
+          .pv-editor,
+          .pv-retest-banner { display: none; }
+        }
+        .pv-retest-banner {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-4);
+          padding: var(--space-4) var(--space-5);
+          margin-bottom: var(--space-5);
+          background: #f0f6fa;
+          border: 1px solid #dce7f0;
+          border-radius: var(--radius-xl);
+        }
+        .pv-retest-copy {
+          flex: 1 1 20rem;
+          min-width: 0;
+        }
+        .pv-retest-title {
+          margin: 0 0 var(--space-1);
+          color: var(--ink);
+          font-size: var(--text-base);
+          font-weight: var(--font-bold);
+          line-height: 1.3;
+        }
+        .pv-retest-body {
+          margin: 0;
+          color: var(--color-text-secondary);
+          font-size: var(--text-sm);
+          line-height: 1.45;
+        }
+        .pv-retest-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+          flex-shrink: 0;
+        }
+        .pv-retest-primary,
+        .pv-retest-support,
+        .pv-retest-dismiss {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.45rem 0.95rem;
+          border-radius: var(--radius-full);
+          font-family: var(--font-sans);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+          line-height: 1.25;
+          text-decoration: none;
+          cursor: pointer;
+          white-space: nowrap;
+          transition:
+            background var(--transition-fast),
+            border-color var(--transition-fast),
+            color var(--transition-fast);
+        }
+        .pv-retest-primary {
+          background: var(--ink);
+          color: var(--color-on-accent);
+          border: 1px solid var(--ink);
+        }
+        .pv-retest-primary:hover {
+          background: #163554;
+          border-color: #163554;
+        }
+        .pv-retest-support {
+          background: #ffdd00;
+          color: var(--ink);
+          border: 1px solid #e6c700;
+        }
+        .pv-retest-support:hover {
+          background: #f5d400;
+          color: var(--ink);
+        }
+        .pv-retest-dismiss {
+          background: var(--paper);
+          color: var(--color-text-secondary);
+          border: 1px solid var(--color-border);
+        }
+        .pv-retest-dismiss:hover {
+          color: var(--ink);
+          border-color: var(--ink);
+        }
+        .pv-retest-primary:focus-visible,
+        .pv-retest-support:focus-visible,
+        .pv-retest-dismiss:focus-visible {
+          outline: 2px solid var(--ink);
+          outline-offset: 2px;
+        }
+        @media screen and (max-width: 640px) {
+          .pv-retest-banner {
+            flex-direction: column;
+            align-items: flex-start;
+            padding: var(--space-4);
+          }
         }
         .pv-editor {
           background: var(--color-surface);

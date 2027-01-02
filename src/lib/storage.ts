@@ -16,8 +16,14 @@ import {
 } from '../types';
 import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
+import { RETEST_AFTER_DAYS } from './newsletter';
 
 const KEY = 'nsm-plan-v2';
+const RETEST_SNOOZE_KEY = 'nsm-retest-snooze-until';
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export const RETEST_SNOOZE_DAYS = 14;
+export type PlanAgeDaysBucket = '0-6' | '7-41' | '42+';
 const VALID_RACE_DISTANCES = new Set<string>([
   ...Object.keys(DISTANCE_METERS),
   'custom',
@@ -262,5 +268,88 @@ export function getSavedLocale(): 'es' | 'en' | null {
     return localStorage.getItem('ns-locale') as 'es' | 'en' | null;
   } catch {
     return null;
+  }
+}
+
+function toEpochMs(value: Date | number): number {
+  return value instanceof Date ? value.getTime() : value;
+}
+
+/**
+ * Compute whole elapsed days since `plan.createdAt`.
+ * Returns `null` if `createdAt` is missing or not a valid date string.
+ */
+export function getPlanAgeDays(
+  planOrCreatedAt: Pick<SavedPlan, 'createdAt'> | string,
+  now: Date | number = Date.now(),
+): number | null {
+  const createdAt =
+    typeof planOrCreatedAt === 'string'
+      ? planOrCreatedAt
+      : planOrCreatedAt.createdAt;
+  if (typeof createdAt !== 'string' || createdAt.trim() === '') return null;
+  const createdMs = Date.parse(createdAt);
+  const nowMs = toEpochMs(now);
+  if (!Number.isFinite(createdMs) || !Number.isFinite(nowMs)) return null;
+  return Math.max(0, Math.floor((nowMs - createdMs) / MS_PER_DAY));
+}
+
+export function getPlanAgeDaysBucket(
+  ageDays: number | null,
+): PlanAgeDaysBucket {
+  if (ageDays === null || ageDays < 7) return '0-6';
+  if (ageDays < RETEST_AFTER_DAYS) return '7-41';
+  return '42+';
+}
+
+export function isPlanRetestDue(
+  plan: Pick<SavedPlan, 'createdAt'>,
+  now: Date | number = Date.now(),
+  thresholdDays = RETEST_AFTER_DAYS,
+): boolean {
+  const ageDays = getPlanAgeDays(plan, now);
+  return ageDays !== null && ageDays >= thresholdDays;
+}
+
+export function getRetestSnoozeUntil(): number | null {
+  try {
+    const raw = localStorage.getItem(RETEST_SNOOZE_KEY);
+    if (!raw) return null;
+    const parsed = Date.parse(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isRetestBannerSnoozed(
+  now: Date | number = Date.now(),
+): boolean {
+  const until = getRetestSnoozeUntil();
+  const nowMs = toEpochMs(now);
+  return until !== null && Number.isFinite(nowMs) && until > nowMs;
+}
+
+export function snoozeRetestBanner(
+  days = RETEST_SNOOZE_DAYS,
+  now: Date | number = Date.now(),
+): number | null {
+  const nowMs = toEpochMs(now);
+  if (!Number.isFinite(nowMs)) return null;
+  const until = nowMs + days * MS_PER_DAY;
+  try {
+    localStorage.setItem(RETEST_SNOOZE_KEY, new Date(until).toISOString());
+    return until;
+  } catch {
+    // Storage unavailable (SSR or private mode)
+    return null;
+  }
+}
+
+export function clearRetestSnooze(): void {
+  try {
+    localStorage.removeItem(RETEST_SNOOZE_KEY);
+  } catch {
+    // ignore
   }
 }

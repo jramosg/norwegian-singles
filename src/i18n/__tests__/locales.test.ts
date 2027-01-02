@@ -689,3 +689,36 @@ describe('copy punctuation guard', () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe('returning-runner resume and 6-week retest banner localization across all 7 locales', () => {
+  const bannerKeys = [
+    'resume.ariaLabel',
+    'resume.summary',
+    'resume.retestDue',
+    'resume.openPlan',
+    'resume.loadCalculator',
+    'retest.ariaLabel',
+    'retest.title',
+    'retest.body',
+    'retest.updatePaces',
+    'retest.remindLater',
+  ] as const;
+
+  it.each(locales)(
+    'provides non-empty translated banner copy and matching placeholders for %s',
+    (locale) => {
+      const translations = getTranslations(locale) as Record<string, string>;
+      const english = ui.en as Record<string, string>;
+      for (const key of bannerKeys) {
+        expect(translations[key], `${locale}:${key}`).toBeDefined();
+        expect(translations[key].trim(), `${locale}:${key}`).not.toBe('');
+        expect(placeholders(translations[key]), `${locale}:${key}`).toEqual(
+          placeholders(english[key]),
+        );
+        if (locale !== 'en') {
+          expect(translations[key], `${locale}:${key}`).not.toBe(english[key]);
+        }
+      }
+    },
+  );
+});

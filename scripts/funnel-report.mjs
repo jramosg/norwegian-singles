@@ -250,6 +250,14 @@ export function summarize(records) {
   const exportUnit = new Map();
   const printTab = new Map();
   const langTo = new Map();
+  const planRevisitByAgeBucket = new Map();
+  const planRevisitByLocale = new Map();
+  const planEditByType = new Map();
+  const planEditByLocale = new Map();
+  const resumeBannerByAction = new Map();
+  const resumeBannerByLocale = new Map();
+  const retestBannerByAction = new Map();
+  const retestBannerByLocale = new Map();
 
   // Strictly separated monetization tracking
   const impressionsByBlock = new Map();
@@ -270,6 +278,10 @@ export function summarize(records) {
 
   let funnelTotal = 0;
   let shareImageTotal = 0;
+  let planRevisitTotal = 0;
+  let planEditTotal = 0;
+  let resumeBannerClickTotal = 0;
+  let retestBannerActionTotal = 0;
   let monetizationImpressionTotal = 0;
   let newsletterImpressionTotal = 0;
   let truelabsImpressionTotal = 0;
@@ -322,6 +334,10 @@ export function summarize(records) {
       vdotCalcs: 0,
       clicks: 0,
       newsletter: 0,
+      planRevisits: 0,
+      planEdits: 0,
+      resumeBannerClicks: 0,
+      retestBannerActions: 0,
     }));
     locRow.total += 1;
 
@@ -369,6 +385,26 @@ export function summarize(records) {
         inc(exportUnit, d.get('unit'));
       } else if (ev === 'plan_print') {
         inc(printTab, d.get('tab'));
+      } else if (ev === 'plan_revisit') {
+        planRevisitTotal += 1;
+        locRow.planRevisits += 1;
+        inc(planRevisitByAgeBucket, d.get('ageDaysBucket') || 'unknown');
+        inc(planRevisitByLocale, loc);
+      } else if (ev === 'plan_edit') {
+        planEditTotal += 1;
+        locRow.planEdits += 1;
+        inc(planEditByType, d.get('editType') || 'unknown');
+        inc(planEditByLocale, loc);
+      } else if (ev === 'resume_banner_click') {
+        resumeBannerClickTotal += 1;
+        locRow.resumeBannerClicks += 1;
+        inc(resumeBannerByAction, d.get('action') || 'unknown');
+        inc(resumeBannerByLocale, loc);
+      } else if (ev === 'retest_banner_action') {
+        retestBannerActionTotal += 1;
+        locRow.retestBannerActions += 1;
+        inc(retestBannerByAction, d.get('action') || 'unknown');
+        inc(retestBannerByLocale, loc);
       } else if (ev === 'language_change') {
         inc(langTo, d.get('to'));
       } else if (ev === 'monetization_impression') {
@@ -430,6 +466,10 @@ export function summarize(records) {
     total: records.length,
     funnelTotal,
     shareImageTotal,
+    planRevisitTotal,
+    planEditTotal,
+    resumeBannerClickTotal,
+    retestBannerActionTotal,
     monetizationImpressionTotal,
     newsletterImpressionTotal,
     truelabsImpressionTotal,
@@ -461,6 +501,14 @@ export function summarize(records) {
     exportUnit,
     printTab,
     langTo,
+    planRevisitByAgeBucket,
+    planRevisitByLocale,
+    planEditByType,
+    planEditByLocale,
+    resumeBannerByAction,
+    resumeBannerByLocale,
+    retestBannerByAction,
+    retestBannerByLocale,
     impressionsByBlock,
     impressionsByPlacement,
     impressionsByChannelPlacement,
@@ -569,6 +617,10 @@ export function buildJsonSummary(records, opts, startedAt) {
       total: cur.total,
       funnelTotal: cur.funnelTotal,
       planShareImageTotal: cur.shareImageTotal,
+      planRevisitTotal: cur.planRevisitTotal,
+      planEditTotal: cur.planEditTotal,
+      resumeBannerClickTotal: cur.resumeBannerClickTotal,
+      retestBannerActionTotal: cur.retestBannerActionTotal,
       monetizationImpressions: cur.monetizationImpressionTotal,
       newsletterImpressions: cur.newsletterImpressionTotal,
       truelabsImpressions: cur.truelabsImpressionTotal,
@@ -579,6 +631,14 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
       events: mapToObj(cur.events),
       planShareImageByWeeklyHours: mapToObj(cur.shareImageHours),
+      planRevisitByAgeBucket: mapToObj(cur.planRevisitByAgeBucket),
+      planRevisitByLocale: mapToObj(cur.planRevisitByLocale),
+      planEditByType: mapToObj(cur.planEditByType),
+      planEditByLocale: mapToObj(cur.planEditByLocale),
+      resumeBannerByAction: mapToObj(cur.resumeBannerByAction),
+      resumeBannerByLocale: mapToObj(cur.resumeBannerByLocale),
+      retestBannerByAction: mapToObj(cur.retestBannerByAction),
+      retestBannerByLocale: mapToObj(cur.retestBannerByLocale),
       outboundClicksByType: mapToObj(cur.outboundClicksByType),
       outboundClicksByPlacement: mapToObj(cur.outboundClicksByPlacement),
       outboundClicksByChannelPlacement: mapToObj(
@@ -604,6 +664,10 @@ export function buildJsonSummary(records, opts, startedAt) {
       total: old.total,
       funnelTotal: old.funnelTotal,
       planShareImageTotal: old.shareImageTotal,
+      planRevisitTotal: old.planRevisitTotal,
+      planEditTotal: old.planEditTotal,
+      resumeBannerClickTotal: old.resumeBannerClickTotal,
+      retestBannerActionTotal: old.retestBannerActionTotal,
       monetizationImpressions: old.monetizationImpressionTotal,
       newsletterImpressions: old.newsletterImpressionTotal,
       truelabsImpressions: old.truelabsImpressionTotal,
@@ -756,6 +820,30 @@ function main() {
         `${oldTlClicks} / ${old.truelabsImpressionTotal} (${pct(oldTlClicks, old.truelabsImpressionTotal)})`,
         '—',
       ],
+      [
+        'Returning-plan opens (`plan_revisit`)',
+        cur.planRevisitTotal,
+        old.planRevisitTotal,
+        delta(cur.planRevisitTotal, old.planRevisitTotal),
+      ],
+      [
+        'Plan edits (`plan_edit`)',
+        cur.planEditTotal,
+        old.planEditTotal,
+        delta(cur.planEditTotal, old.planEditTotal),
+      ],
+      [
+        'Resume-banner clicks (`resume_banner_click`)',
+        cur.resumeBannerClickTotal,
+        old.resumeBannerClickTotal,
+        delta(cur.resumeBannerClickTotal, old.resumeBannerClickTotal),
+      ],
+      [
+        '6-week retest actions (`retest_banner_action`)',
+        cur.retestBannerActionTotal,
+        old.retestBannerActionTotal,
+        delta(cur.retestBannerActionTotal, old.retestBannerActionTotal),
+      ],
     ],
   );
 
@@ -878,6 +966,22 @@ function main() {
   printTable(
     ['Language switch target', 'Count'],
     sortedEntries(cur.langTo).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Plan revisit (`ageDaysBucket`)', 'Count'],
+    sortedEntries(cur.planRevisitByAgeBucket).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Plan edit (`editType`)', 'Count'],
+    sortedEntries(cur.planEditByType).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Resume banner (`action`)', 'Count'],
+    sortedEntries(cur.resumeBannerByAction).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['6-week retest banner (`action`)', 'Count'],
+    sortedEntries(cur.retestBannerByAction).map(([k, v]) => [`\`${k}\``, v]),
   );
 
   console.log(`## 7. Monetization & Accurate CTR (last ${opts.days}d)\n`);
@@ -1019,6 +1123,10 @@ function main() {
       'Plans',
       'Preview calcs',
       'VDOT calcs',
+      'Revisits',
+      'Edits',
+      'Resume clicks',
+      'Retest actions',
       'Clicks',
       'Newsletter',
     ],
@@ -1031,6 +1139,10 @@ function main() {
         row.plans,
         row.previewComputes,
         row.vdotCalcs,
+        row.planRevisits,
+        row.planEdits,
+        row.resumeBannerClicks,
+        row.retestBannerActions,
         row.clicks,
         row.newsletter,
       ]),

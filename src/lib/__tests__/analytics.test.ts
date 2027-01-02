@@ -922,4 +922,59 @@ describe('analytics', () => {
       cleanup();
     });
   });
+
+  it('sends coarse, privacy-safe /events/funnel beacons for returning-runner and plan-edit events', () => {
+    const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+    mockBrowser({
+      pathname: '/en/plan/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    trackEvent('plan_revisit', {
+      locale: 'en',
+      ageDaysBucket: '42+',
+      retestDue: true,
+      // Extra fields like raw race times or dates must never be serialized into detail
+      raceTime: '19:45',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    trackEvent('plan_edit', { locale: 'en', editType: 'schedule' });
+    trackEvent('resume_banner_click', {
+      locale: 'en',
+      action: 'resume_plan',
+      retestDue: false,
+      seoPage: '/en/',
+    });
+    trackEvent('retest_banner_action', {
+      locale: 'en',
+      action: 'update_paces',
+      ageDaysBucket: '42+',
+    });
+
+    expect(sendBeacon).toHaveBeenCalledTimes(4);
+
+    const parsed = sendBeacon.mock.calls.map(([url]) => {
+      const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+      return {
+        event: params.get('event'),
+        detail: params.get('detail'),
+      };
+    });
+
+    expect(parsed).toEqual([
+      { event: 'plan_revisit', detail: 'ageDaysBucket=42+,retestDue=true' },
+      { event: 'plan_edit', detail: 'editType=schedule' },
+      {
+        event: 'resume_banner_click',
+        detail: 'action=resume_plan,retestDue=false,seoPage=/en/',
+      },
+      {
+        event: 'retest_banner_action',
+        detail: 'action=update_paces,ageDaysBucket=42+',
+      },
+    ]);
+    expect(sendBeacon.mock.calls[0][0]).not.toContain('19:45');
+    expect(sendBeacon.mock.calls[0][0]).not.toContain('2026-01-01');
+  });
 });

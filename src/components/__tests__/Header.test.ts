@@ -66,13 +66,17 @@ function createMockElement() {
   };
 }
 
-function setupHeaderScript() {
+function setupHeaderScript(options?: {
+  localStorage?: Pick<Storage, 'getItem'> | null;
+}) {
   const menuToggle = createMockElement();
   menuToggle.setAttribute('aria-expanded', 'false');
   const menuClose = createMockElement();
   const header = createMockElement();
   const navLink = createMockElement();
   const langLink = createMockElement();
+  const desktopPlanLink = createMockElement();
+  const mobilePlanLink = createMockElement();
 
   const mobileMenuBase = createMockElement();
   const mobileMenu = {
@@ -111,6 +115,7 @@ function setupHeaderScript() {
   const mockWindow = {
     scrollY: 0,
     location: { pathname: '/en' },
+    localStorage: options?.localStorage ?? null,
     addEventListener: vi.fn(),
     matchMedia: vi.fn((query: string) => ({
       media: query,
@@ -125,7 +130,10 @@ function setupHeaderScript() {
     body,
     documentElement: { dataset: { locale: 'en' } },
     getElementById: (id: string) => elements[id] ?? null,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector: string) =>
+      selector === '[data-plan-nav="true"]'
+        ? [desktopPlanLink, mobilePlanLink]
+        : [],
     addEventListener: documentAddEventListener,
   };
 
@@ -149,6 +157,8 @@ function setupHeaderScript() {
     mobileMenu,
     navLink,
     langLink,
+    desktopPlanLink,
+    mobilePlanLink,
     body,
     documentAddEventListener,
     triggerDesktopChange(matches: boolean) {
@@ -304,5 +314,36 @@ describe('Header and footer navigation i18n and structure', () => {
     expect(headerSource).toContain('data-monetization-block="header-support"');
     expect(headerSource).toContain('data-placement="header"');
     expect(headerSource).toContain('data-item="buy-me-a-coffee"');
+  });
+
+  it('adds has-saved-plan indicator to My Plan links when a valid saved plan exists and fails silently otherwise', () => {
+    const valid = setupHeaderScript({
+      localStorage: {
+        getItem: (key: string) =>
+          key === 'nsm-plan-v2'
+            ? JSON.stringify({ input: { weeklyHours: 6 }, paces: {} })
+            : null,
+      },
+    });
+    expect(valid.desktopPlanLink.classes.has('has-saved-plan')).toBe(true);
+    expect(valid.mobilePlanLink.classes.has('has-saved-plan')).toBe(true);
+
+    const empty = setupHeaderScript({
+      localStorage: { getItem: () => null },
+    });
+    expect(empty.desktopPlanLink.classes.has('has-saved-plan')).toBe(false);
+    expect(empty.mobilePlanLink.classes.has('has-saved-plan')).toBe(false);
+
+    const restricted = setupHeaderScript({
+      localStorage: {
+        getItem: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    });
+    expect(restricted.desktopPlanLink.classes.has('has-saved-plan')).toBe(
+      false,
+    );
+    expect(restricted.mobilePlanLink.classes.has('has-saved-plan')).toBe(false);
   });
 });
