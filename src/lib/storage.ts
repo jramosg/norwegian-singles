@@ -1,3 +1,4 @@
+import { validStep } from './workout-settings';
 /**
  * LocalStorage persistence for the user's saved plan.
  */
@@ -40,7 +41,22 @@ function isUnit(value: unknown): value is Unit {
 export function isValidUserInput(value: unknown): value is UserInput {
   if (!isRecord(value)) return false;
 
+  const settings = value.workoutSettings;
+  if (
+    settings !== undefined &&
+    (!isRecord(settings) ||
+      (settings.warmup !== undefined && !validStep(settings.warmup)) ||
+      (settings.cooldown !== undefined && !validStep(settings.cooldown)))
+  )
+    return false;
+  if (value.xSession !== undefined && typeof value.xSession !== 'boolean')
+    return false;
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
+  if (
+    value.doubleThreshold !== undefined &&
+    typeof value.doubleThreshold !== 'boolean'
+  )
+    return false;
   if (!isUnit(value.unit)) return false;
   if (
     value.runDays !== undefined &&
@@ -190,7 +206,9 @@ export function savePlan(plan: SavedPlan): void {
   }
 }
 
-export function loadPlanWithStatus(): LoadPlanResult {
+export function loadPlanWithStatus({
+  clearCorrupt = true,
+} = {}): LoadPlanResult {
   let raw: string | null;
   try {
     raw = localStorage.getItem(KEY);
@@ -206,10 +224,10 @@ export function loadPlanWithStatus(): LoadPlanResult {
       return { plan: parsed, reason: null };
     }
   } catch {
-    // Invalid JSON in storage; fall through to clear broken entry.
+    // Invalid JSON is handled like an invalid plan below.
   }
 
-  clearPlan();
+  if (clearCorrupt) clearPlan();
   return { plan: null, reason: 'corrupt-storage' };
 }
 

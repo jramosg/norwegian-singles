@@ -1,7 +1,18 @@
+import { builderText } from '../../i18n/builder';
+import { useTranslations } from '../../i18n/ui';
+import PaceModelField from './PaceModelField';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
-import { convertPaceString, formatTimeInput } from '../../lib/paces';
+import { triggerSupportPrompt } from '../../lib/support-prompt';
+import {
+  convertPaceString,
+  formatPaceRange,
+  formatSpeedRange,
+  formatTimeInput,
+  paceUnitLabel,
+  speedUnitLabel,
+} from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
 import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
 import {
@@ -12,6 +23,7 @@ import {
   computeVdotReportFromVdot,
   decodeVdotQuery,
   encodeVdotQuery,
+  NSM_REP_KEYS,
   parseCustomDistance,
   parsePaceTime,
   parseRaceTime,
@@ -25,6 +37,7 @@ import {
 import {
   DISTANCE_METERS,
   type Locale,
+  type PaceModel,
   type RaceDistance,
   type Unit,
 } from '../../types';
@@ -72,6 +85,7 @@ export default function VdotCalculator({
   defaultTime = '20:00',
 }: Props) {
   const id = useId();
+  const t = useTranslations(locale);
   const [mode, setMode] = useState<VdotInputMode>('time');
   const [distance, setDistance] = useState<RaceDistance>(defaultDistance);
   const [customDistance, setCustomDistance] = useState('8');
@@ -80,6 +94,7 @@ export default function VdotCalculator({
   const [paceInput, setPaceInput] = useState('4:00');
   const [vdotInput, setVdotInput] = useState('49.8');
   const [unit, setUnit] = useState<Unit>('km');
+  const [paceModel, setPaceModel] = useState<PaceModel>('nsm');
   const [pacesTab, setPacesTab] = useState<'paces' | 'splits'>('paces');
   const [expandedDistance, setExpandedDistance] = useState<VdotDistance | null>(
     defaultDistance,
@@ -106,6 +121,7 @@ export default function VdotCalculator({
       setPaceInput(decoded.pace);
       setVdotInput(decoded.vdot);
       setUnit(decoded.unit);
+      setPaceModel(decoded.paceModel ?? 'nsm');
       if (decoded.distance !== 'custom') {
         setExpandedDistance(decoded.distance);
       }
@@ -176,6 +192,7 @@ export default function VdotCalculator({
       pace: paceInput,
       vdot: vdotInput,
       unit,
+      paceModel,
     });
     const nextUrl = `${window.location.pathname}?${query}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -192,6 +209,7 @@ export default function VdotCalculator({
     paceInput,
     vdotInput,
     unit,
+    paceModel,
   ]);
 
   const invalidCustom =
@@ -277,6 +295,7 @@ export default function VdotCalculator({
       pace: paceInput,
       vdot: vdotInput,
       unit,
+      paceModel,
     });
     const shareUrl = `${window.location.origin}${window.location.pathname}?${query}`;
     if (report) {
@@ -298,12 +317,14 @@ export default function VdotCalculator({
         input.style.left = '-9999px';
         document.body.appendChild(input);
         input.select();
-        document.execCommand('copy');
+        const copiedOk = document.execCommand('copy');
         document.body.removeChild(input);
+        if (!copiedOk) return;
       }
       setCopied(true);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2500);
+      triggerSupportPrompt('vdot_copy');
     } catch {
       // Ignore clipboard permission failures gracefully.
     }
@@ -327,6 +348,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        paceModel,
       })}`;
     }
 
@@ -344,6 +366,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        paceModel,
       })}`;
     }
 
@@ -352,6 +375,7 @@ export default function VdotCalculator({
       raceTime: formatTime(fiveKFallback),
       weeklyHours: 6,
       unit,
+      paceModel,
     })}`;
   }, [
     shown,
@@ -366,6 +390,7 @@ export default function VdotCalculator({
     resolvedMeters,
     paceInput,
     locale,
+    paceModel,
   ]);
 
   useEffect(() => {
@@ -399,6 +424,10 @@ export default function VdotCalculator({
 
   if (!shown) return null;
   const { paces } = shown;
+  const nsmTargets =
+    paceModel === 'bakken'
+      ? shown.bakkenRanges
+      : { ...shown.nsmRanges, easy: shown.nsmEasy };
   const zones = [
     {
       key: 'easy',
@@ -674,105 +703,153 @@ export default function VdotCalculator({
         </span>
       </output>
 
-      <section className="vc-block" aria-labelledby={`${id}-paces`}>
-        <div className="vc-block-head vc-block-head-row">
-          <div>
-            <h2 id={`${id}-paces`}>{copy.pacesTitle}</h2>
-            <p>{copy.pacesIntro}</p>
+      <div className="vc-block">
+        <section className="vc-nsm" aria-labelledby={`${id}-nsm`}>
+          <div className="vc-block-head">
+            <h2 id={`${id}-nsm`}>{copy.nsm.title}</h2>
           </div>
-          <div
-            className="vc-segmented vc-segmented-compact"
-            role="tablist"
-            aria-label={copy.pacesViewLabel}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'paces'}
-              className={`vc-segmented-btn ${pacesTab === 'paces' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('paces')}
-            >
-              {copy.pacesTab}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pacesTab === 'splits'}
-              className={`vc-segmented-btn ${pacesTab === 'splits' ? 'is-active' : ''}`}
-              onClick={() => setPacesTab('splits')}
-            >
-              {copy.trackSplitsTab}
-            </button>
+          <div className="vc-nsm-model">
+            <PaceModelField
+              locale={locale}
+              value={paceModel}
+              onChange={(model) => {
+                userEdited.current = true;
+                setPaceModel(model);
+              }}
+            />
           </div>
-        </div>
-
-        {pacesTab === 'paces' ? (
-          <table className="vc-table">
+          <table className="vc-nsm-table" aria-labelledby={`${id}-nsm`}>
             <thead>
               <tr>
-                <th scope="col">{copy.zoneCol}</th>
-                <th scope="col" className="vc-num">
-                  {copy.paceCol} {unitLabel}
+                <th scope="col">{copy.nsm.duration}</th>
+                <th scope="col">
+                  {copy.nsm.road} <span>{paceUnitLabel(unit)}</span>
                 </th>
-                <th scope="col" className="vc-num">
-                  {copy.per400Col}
+                <th scope="col">
+                  {copy.nsm.treadmill} <span>{speedUnitLabel(unit)}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {zones.map((zone) => (
-                <tr key={zone.key} className={`vc-zone vc-zone-${zone.key}`}>
-                  <th scope="row">
-                    <span className="vc-zone-name">{zone.name}</span>
-                    <span className="vc-zone-use">{zone.use}</span>
-                  </th>
-                  <td className="vc-num vc-strong">{zone.pace}</td>
-                  <td className="vc-num">{zone.rep}</td>
+              {NSM_REP_KEYS.map((key) => (
+                <tr key={key}>
+                  <th scope="row">{copy.nsm.reps[key]}</th>
+                  <td>{formatPaceRange(nsmTargets[key], unit)}</td>
+                  <td>{formatSpeedRange(nsmTargets[key], unit)}</td>
                 </tr>
               ))}
+              <tr>
+                <th scope="row">{t('plan.easyRun')}</th>
+                <td>{formatPaceRange(nsmTargets.easy, unit)}</td>
+                <td>{formatSpeedRange(nsmTargets.easy, unit)}</td>
+              </tr>
             </tbody>
           </table>
-        ) : (
-          <div
-            className="vc-table-scroll"
-            role="region"
-            tabIndex={0}
-            aria-label={copy.trackSplitsTab}
-          >
-            <table className="vc-table vc-splits-table">
+        </section>
+
+        <section aria-labelledby={`${id}-paces`}>
+          <div className="vc-block-head vc-block-head-row">
+            <div>
+              <h2 id={`${id}-paces`}>{copy.pacesTitle}</h2>
+              <p>{copy.pacesIntro}</p>
+            </div>
+            <div
+              className="vc-segmented vc-segmented-compact"
+              role="tablist"
+              aria-label={copy.pacesViewLabel}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pacesTab === 'paces'}
+                className={`vc-segmented-btn ${pacesTab === 'paces' ? 'is-active' : ''}`}
+                onClick={() => setPacesTab('paces')}
+              >
+                {copy.pacesTab}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pacesTab === 'splits'}
+                className={`vc-segmented-btn ${pacesTab === 'splits' ? 'is-active' : ''}`}
+                onClick={() => setPacesTab('splits')}
+              >
+                {copy.trackSplitsTab}
+              </button>
+            </div>
+          </div>
+
+          {pacesTab === 'paces' ? (
+            <table className="vc-table">
               <thead>
                 <tr>
                   <th scope="col">{copy.zoneCol}</th>
-                  {TRACK_SPLIT_DISTANCES.map((meters) => (
-                    <th key={meters} scope="col" className="vc-num">
-                      {meters} m
-                    </th>
-                  ))}
+                  <th scope="col" className="vc-num">
+                    {copy.paceCol} {unitLabel}
+                  </th>
+                  <th scope="col" className="vc-num">
+                    {copy.per400Col}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {trackSplitRows.map((row) => (
-                  <tr key={row.zone} className={`vc-zone vc-zone-${row.zone}`}>
+                {zones.map((zone) => (
+                  <tr key={zone.key} className={`vc-zone vc-zone-${zone.key}`}>
                     <th scope="row">
-                      <span className="vc-zone-name">
-                        {copy.zones[row.zone].name}
-                      </span>
+                      <span className="vc-zone-name">{zone.name}</span>
+                      <span className="vc-zone-use">{zone.use}</span>
                     </th>
-                    {TRACK_SPLIT_DISTANCES.map((meters) => (
-                      <td
-                        key={meters}
-                        className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
-                      >
-                        {formatTime(row.splits[meters])}
-                      </td>
-                    ))}
+                    <td className="vc-num vc-strong">{zone.pace}</td>
+                    <td className="vc-num">{zone.rep}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </section>
+          ) : (
+            <div
+              className="vc-table-scroll"
+              role="region"
+              tabIndex={0}
+              aria-label={copy.trackSplitsTab}
+            >
+              <table className="vc-table vc-splits-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{copy.zoneCol}</th>
+                    {TRACK_SPLIT_DISTANCES.map((meters) => (
+                      <th key={meters} scope="col" className="vc-num">
+                        {meters} m
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {trackSplitRows.map((row) => (
+                    <tr
+                      key={row.zone}
+                      className={`vc-zone vc-zone-${row.zone}`}
+                    >
+                      <th scope="row">
+                        <span className="vc-zone-name">
+                          {copy.zones[row.zone].name}
+                        </span>
+                      </th>
+                      {TRACK_SPLIT_DISTANCES.map((meters) => (
+                        <td
+                          key={meters}
+                          className={`vc-num ${meters === 1000 ? 'vc-split-key' : ''}`}
+                        >
+                          {formatTime(row.splits[meters])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
 
       <section className="vc-block" aria-labelledby={`${id}-equiv`}>
         <div className="vc-block-head">
@@ -859,6 +936,13 @@ export default function VdotCalculator({
         <div>
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
+          {report && (
+            <a
+              href={`/${locale}/workout-builder/?${encodeVdotQuery({ mode, distance, customDistance, customUnit, time, pace: paceInput, vdot: vdotInput, unit })}`}
+            >
+              {builderText[locale].title}
+            </a>
+          )}
         </div>
         <a
           className="btn btn-primary btn-lg"

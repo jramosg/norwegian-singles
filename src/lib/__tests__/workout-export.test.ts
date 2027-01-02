@@ -1,3 +1,6 @@
+import { computeWeeklyVolume } from '../weekly-volume';
+import { encodePlanInput, decodePlanInput } from '../plan-url';
+import { createPlan } from '../plan-generator';
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
@@ -33,6 +36,7 @@ import {
   buildSubTStructuredWorkout,
   buildTaperSchedule,
   buildWeeklySchedule,
+  buildCustomWorkout,
   buildWorkoutEntryFilename,
   foldIcsLine,
   formatIsoDate,
@@ -458,17 +462,14 @@ describe('localized CSV export', () => {
   });
 });
 
-it('keeps a short build anchored to the actual weekday and volume', () => {
+it('keeps a short build anchored to the actual weekday and scales peak long runs by expected marathon time', () => {
   const options = {
     marathonDate: '2027-04-17',
     marathonWeeks: 4,
     unit: 'km',
     locale: 'es',
   } as const;
-  const sessions = buildMarathonSchedule(SAMPLE_PACES, {
-    ...options,
-    weeklyHours: 4.5,
-  });
+  const sessions = buildMarathonSchedule(SAMPLE_PACES, options);
   expect(sessions).toHaveLength(28);
   expect(sessions.at(-1)).toMatchObject({
     kind: 'race',
@@ -476,12 +477,26 @@ it('keeps a short build anchored to the actual weekday and volume', () => {
     dayOfWeek: 'saturday',
   });
   expect(sessions[0].dayOfWeek).toBe('sunday');
-  const total = (hours: number) =>
-    buildMarathonSchedule(SAMPLE_PACES, {
-      ...options,
-      weeklyHours: hours,
-    }).reduce((sum, s) => sum + s.durationMin, 0);
-  expect(total(4.5)).toBeLessThan(total(9));
+
+  // Full build scales Week 9 & 11 long runs to 180 min for SAMPLE_PACES (~3:13 marathon)
+  // while keeping 140 min for a fast (~2:20) runner
+  const slowerFull = buildMarathonSchedule(SAMPLE_PACES, {
+    marathonDate: '2027-04-18',
+    unit: 'km',
+    locale: 'en',
+  });
+  const fastFull = buildMarathonSchedule(
+    { ...SAMPLE_PACES, marathonPace: 199 },
+    {
+      marathonDate: '2027-04-18',
+      unit: 'km',
+      locale: 'en',
+    },
+  );
+  const peakDuration = (list: typeof slowerFull) =>
+    list.find((s) => s.week === 9 && s.dayOfWeek === 'sunday')?.durationMin;
+  expect(peakDuration(slowerFull)).toBe(180);
+  expect(peakDuration(fastFull)).toBe(140);
 });
 
 it('starts on Sunday without moving the workouts to a different weekday', () => {
@@ -728,6 +743,35 @@ function decodeZipArchive(bytes: Uint8Array): Array<{
 }
 
 describe('native FIT binary workout export', () => {
+  it('encodes the Bakken work and easy bands as speed targets', () => {
+    const { paces } = createPlan({
+      raceDistance: '10K',
+      raceTime: '35:40',
+      unit: 'km',
+      weeklyHours: 6,
+      paceModel: 'bakken',
+    });
+    const session = getPlanByHours(6).days[5];
+    if (session.kind !== 'subT') throw new Error('Expected Saturday reps');
+    const workout = buildSubTStructuredWorkout(session, paces, 'km', 'en');
+    const { messages } = decodeFitFile(generateFitWorkout(workout));
+    const steps = messages.filter((m) => m.globalMesgNum === 27);
+    for (const [step, range] of [
+      [steps[0], paces.ranges!.easy],
+      [steps[1], paces.ranges!.rep3min],
+      [steps[4], paces.ranges!.easy],
+    ] as const) {
+      expect(step.fields.get(3)).toBe(FIT_TARGET_SPEED);
+      expect(step.fields.get(5)).toBe(
+        Math.round(1_000_000 / range.maxSecPerKm),
+      );
+      expect(step.fields.get(6)).toBe(
+        Math.round(1_000_000 / range.minSecPerKm),
+      );
+    }
+    expect(steps[2].fields.get(3)).toBe(FIT_TARGET_OPEN);
+  });
+
   it('encodes valid FIT header, CRCs, file_id, workout, and repeat steps for time-based Sub-T sessions', () => {
     const plan6h = getPlanByHours(6);
     const tuesday = plan6h.days[1] as SubTSession;
@@ -1033,7 +1077,6 @@ describe('custom schedule propagation in taper and marathon exports', () => {
     };
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate,
-      weeklyHours: 6,
       scheduleOptions,
       unit: 'km',
       locale: 'en',
@@ -1091,7 +1134,9 @@ describe('session step breakdown helper', () => {
       'km',
       'en',
     );
-    expect(kmBreakdown).toEqual({
+    expect(kmBreakdown).toMatchObject({
+      warmupLabel: '10 min',
+      cooldownLabel: '7 min',
       warmupMin: 10,
       cooldownMin: 7,
       mainSetSummary: '3 × 10 min',
@@ -1157,7 +1202,7 @@ describe('session step breakdown helper', () => {
   });
 
   it('aligns marathon Sub-T warm-up and cool-down with getSubTDurationMin at slower paces', () => {
-    const weeks = buildMarathonPlan(8);
+    const weeks = buildMarathonPlan();
     const subTDay = weeks[0].days.find(
       (d): d is MBSubTDay => d.kind === 'subT',
     )!;
@@ -1205,7 +1250,7 @@ describe('session step breakdown helper', () => {
   });
 
   it('computes breakdown for marathon_specific and modified taper workouts in km and miles', () => {
-    const weeks = buildMarathonPlan(8);
+    const weeks = buildMarathonPlan();
     const mpDay = weeks
       .flatMap((w) => w.days)
       .find(
@@ -1354,7 +1399,6 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     const marathon = buildMarathonSchedule(SAMPLE_PACES, {
       locale: 'en',
       unit: 'km',
-      weeklyHours: 6,
       marathonWeeks: 15,
       marathonDate: '2027-04-18',
     });
@@ -1370,4 +1414,359 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       marathonEvents.every((e) => e.description.includes('intensity=')),
     ).toBe(true);
   });
+});
+
+it.each([9, 9.5, 10, 11, 12, 14])(
+  'exports distinct double threshold sessions at %s hours',
+  (hours) => {
+    const plan = buildAdaptedWeeklyPlan(hours, { doubleThreshold: true });
+    const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+      startDate: '2026-12-21',
+      weeks: 1,
+      unit: 'mile',
+      locale: 'es',
+    });
+    expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
+      hours * 60,
+    );
+    expect(
+      sessions
+        .filter((s) => s.kind === 'subT')
+        .map((s) => [s.dayOfWeek, s.slot]),
+    ).toEqual([
+      ['tuesday', 'AM'],
+      ['tuesday', 'PM'],
+      ['thursday', 'AM'],
+      ['thursday', 'PM'],
+    ]);
+    const events = buildIntervalsIcuEvents(sessions, { unit: 'mile' });
+    expect(new Set(events.map((e) => e.external_id)).size).toBe(12);
+  },
+);
+describe('plan-wide warm-up and cool-down', () => {
+  const weekly = getPlanByHours(6);
+  const options = {
+    startDate: '2026-12-21',
+    unit: 'km',
+    locale: 'en',
+    weeks: 1,
+  } as const;
+  const settings = { warmup: { meters: 2000 }, cooldown: { minutes: 12 } };
+  it('keeps the other default, reps and recovery when only one step changes', () => {
+    const original = buildWeeklySchedule(weekly, SAMPLE_PACES, options);
+    const changed = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+      ...options,
+      settings: { warmup: { minutes: 15 } },
+    });
+    for (const [i, session] of changed.entries()) {
+      if (session.kind !== 'subT') {
+        expect(session).toEqual(original[i]);
+        continue;
+      }
+      expect(session.durationMin).toBe(original[i].durationMin + 5);
+      expect(session.workout!.steps.slice(1)).toEqual(
+        original[i].workout!.steps.slice(1),
+      );
+    }
+    const volume = computeWeeklyVolume(weekly, SAMPLE_PACES, {
+      warmup: { minutes: 15 },
+    });
+    expect(volume.totalMinutes).toBe(375);
+    expect(volume.subTPercent).toBeCloseTo((87 / 375) * 100);
+    expect(volume.distanceKm).toBeCloseTo(
+      computeWeeklyVolume(weekly, SAMPLE_PACES).distanceKm + 900 / 326,
+    );
+  });
+  it('keeps physical distances when reopening a link in miles', () => {
+    const query = new URLSearchParams(
+      encodePlanInput({
+        time5K: '20:00',
+        unit: 'km',
+        weeklyHours: 6,
+        workoutSettings: settings,
+      }),
+    );
+    query.set('u', 'mile');
+    expect(decodePlanInput(query)?.workoutSettings).toEqual(settings);
+    query.set('warmup', '-3min');
+    query.delete('cooldown');
+    expect(decodePlanInput(query)?.workoutSettings).toBeUndefined();
+  });
+  it.each(['km', 'mile'] as const)(
+    'uses the same steps in every export in %s',
+    (unit) => {
+      const opts = { ...options, unit, settings };
+      const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, opts);
+      const workout = sessions[1].workout!;
+      expect(sessions[1].durationMin).toBe(56);
+      const fit = decodeFitFile(generateFitWorkout(workout)).messages.filter(
+        (m) => m.globalMesgNum === 27,
+      );
+      expect(fit[0].fields.get(1)).toBe(FIT_DURATION_DISTANCE);
+      expect(fit[0].fields.get(2)).toBe(200000);
+      expect(fit.at(-1)?.fields.get(2)).toBe(720000);
+      expect(generateZwo(workout, unit)).toContain('Warmup Duration="652"');
+      const event = buildIntervalsIcuEvents([sessions[1]], { unit })[0];
+      expect(event.description).toMatch(/2km .*intensity=warmup/);
+      expect(event.description).toMatch(/12m .*intensity=cooldown/);
+      for (const file of [
+        generateCsv(sessions, 'en'),
+        generateIcs(sessions, { unit, locale: 'en', scope: '1w' }).replace(
+          /\r?\n /g,
+          '',
+        ),
+      ]) {
+        expect(file).toContain(
+          unit === 'km' ? 'Warm-up 2 km' : 'Warm-up 1.24 mi',
+        );
+        expect(file).toContain('Cool-down 12 min');
+      }
+      for (const schedule of [
+        buildTaperSchedule(TAPER_10K, weekly, SAMPLE_PACES, opts),
+        buildMarathonSchedule(SAMPLE_PACES, {
+          ...opts,
+          marathonDate: '2027-04-04',
+        }),
+      ]) {
+        const structured = schedule.filter(
+          (s) => s.kind === 'subT' || s.kind === 'marathon_specific',
+        );
+        expect(structured.length).toBeGreaterThan(0);
+        for (const s of structured) {
+          expect(s.workout?.steps[0].distanceM).toBe(2000);
+          expect(s.workout?.steps.at(-1)?.durationSec).toBe(720);
+          expect(s.durationMin).toBe(s.workout?.totalDurationMin);
+        }
+      }
+    },
+  );
+});
+describe('dated library workouts', () => {
+  const fast = { amount: 45, measure: 's', pace: 240, kind: 'work' } as const;
+  const rest = {
+    amount: 15,
+    measure: 's',
+    pace: 360,
+    kind: 'recovery',
+  } as const;
+  const block = {
+    sets: 1,
+    reps: 20,
+    steps: [fast, rest],
+    gap: { ...rest, amount: 120 },
+  };
+  const workout = {
+    name: 'Track 45/15',
+    warmup: 10,
+    cooldown: 5,
+    blocks: [block],
+  };
+  it('preserves progressive kilometre splits and recovery zones on watches and in sync', () => {
+    const session = buildCustomWorkout(
+      {
+        ...workout,
+        warmup: 0,
+        cooldown: 0,
+        blocks: [
+          {
+            ...block,
+            reps: 3,
+            steps: [
+              { ...fast, amount: 1000, measure: 'm', endPace: 210 },
+              { ...rest, hrZone: 2 },
+            ],
+          },
+        ],
+      },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(session.totalDurationMin).toBe(12);
+    const text = generateIntervalsIcuWorkout(session, 'km');
+    expect(text.match(/1km [0-9:]+/g)).toEqual([
+      '1km 4:00',
+      '1km 3:45',
+      '1km 3:30',
+    ]);
+    expect(text.match(/15s Z2 HR/g)).toHaveLength(3);
+    const steps = decodeFitFile(generateFitWorkout(session)).messages.filter(
+      (m) => m.globalMesgNum === 27,
+    );
+    expect(steps).toHaveLength(6);
+    for (const i of [1, 3, 5]) {
+      expect(steps[i].fields.get(3)).toBe(1);
+      expect(steps[i].fields.get(4)).toBe(2);
+    }
+    expect(generateZwo(session, 'km')).toContain('OnDuration="225"');
+  });
+  it('adds a single pause between two sets of fifteen and preserves distinct distance targets', () => {
+    const session = buildCustomWorkout(
+      {
+        ...workout,
+        blocks: [
+          { ...block, sets: 2, reps: 15 },
+          {
+            ...block,
+            reps: 4,
+            steps: [
+              { ...fast, amount: 1200, measure: 'm' },
+              { ...rest, amount: 800, measure: 'm' },
+            ],
+          },
+        ],
+      },
+      SAMPLE_PACES,
+      'km',
+      'en',
+    );
+    expect(session.totalDurationMin).toBeCloseTo(
+      47 + (4 * (1.2 * 240 + 0.8 * 360)) / 60,
+    );
+    const text = generateIntervalsIcuWorkout(session, 'km');
+    expect(text.match(/15x/g)).toHaveLength(2);
+    expect(text.match(/2m 6:00/g)).toHaveLength(1);
+    expect(text).toContain('1.2km 4:00');
+    expect(text).toContain('0.8km 6:00');
+    expect(generateZwo(session, 'km')).toContain(
+      'Repeat="4" OnDuration="288" OffDuration="288"',
+    );
+    expect(generateFitWorkout(session).length).toBeGreaterThan(
+      generateFitWorkout(buildCustomWorkout(workout, SAMPLE_PACES, 'km', 'en'))
+        .length,
+    );
+  });
+  const plan = getPlanByHours(6);
+  const options = {
+    locale: 'en',
+    unit: 'km',
+    startDate: '2026-12-27',
+    weeks: 6,
+  } as const;
+  it('keeps the dated replacement when exporting a 9h15 singles week', () => {
+    const week = buildAdaptedWeeklyPlan(9.25);
+    const sessions = buildWeeklySchedule(week, SAMPLE_PACES, {
+      ...options,
+      weeks: 1,
+      replacements: { '2026-12-29': workout },
+    });
+    expect(sessions.filter((s) => s.kind === 'custom')).toMatchObject([
+      { date: '2026-12-29', title: workout.name, durationMin: 35 },
+    ]);
+    expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
+      555 - 70 + 35,
+    );
+  });
+  it('changes only one Tuesday across a Sunday start and year boundary, retaining its sync ID', () => {
+    const original = buildWeeklySchedule(plan, SAMPLE_PACES, options);
+    const changed = buildWeeklySchedule(plan, SAMPLE_PACES, {
+      ...options,
+      replacements: { '2027-01-05': workout },
+    });
+    const index = original.findIndex((s) => s.date === '2027-01-05');
+    expect(changed[index]).toMatchObject({
+      kind: 'custom',
+      durationMin: 35,
+      title: workout.name,
+    });
+    expect(changed.filter((_, i) => i !== index)).toEqual(
+      original.filter((_, i) => i !== index),
+    );
+    const events = buildIntervalsIcuEvents(changed, options);
+    expect(events.map((e) => e.external_id)).toEqual(
+      buildIntervalsIcuEvents(original, options).map((e) => e.external_id),
+    );
+    const text = events.find((e) => e.name === workout.name)!.description;
+    expect(text).toContain('20x');
+    expect(text).toContain('45s');
+    expect(text).toMatch(/15s 6:00.* intensity=rest/);
+    expect(generateZwo(changed[index].workout!, 'km')).toContain(
+      'Repeat="20" OnDuration="45" OffDuration="15"',
+    );
+    expect(generateCsv(changed, 'en')).toContain(workout.name);
+    expect(generateIcs(changed, { ...options, scope: '6w' })).toContain(
+      workout.name,
+    );
+    expect(buildWeeklySchedule(plan, SAMPLE_PACES, options)).toEqual(original);
+  });
+  it('counts custom work separately and includes recovery after every repetition', async () => {
+    const { computeWeeklyVolume } = await import('../weekly-volume');
+    const summary = computeWeeklyVolume(plan, SAMPLE_PACES, undefined, [
+      undefined,
+      workout,
+    ]);
+    expect(summary).toMatchObject({
+      totalMinutes: 345,
+      subTMinutes: 57,
+      easyMinutes: 273,
+    });
+    expect(summary.subTPercent).toBeCloseTo(16.52);
+  });
+});
+
+it('exports double threshold AM/PM sessions without fixed clock times and includes custom warm-ups', () => {
+  const weekly = buildAdaptedWeeklyPlan(14, { doubleThreshold: true });
+  const settings = { warmup: { minutes: 20 }, cooldown: { minutes: 15 } };
+  const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    weeks: 1,
+    unit: 'km',
+    locale: 'en',
+    settings,
+  });
+  const totals = computeWeeklyVolume(weekly, SAMPLE_PACES, settings);
+  expect(totals.totalMinutes).toBeGreaterThan(840);
+  expect(totals.subTMinutes).toBe(108);
+  expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBeCloseTo(
+    totals.totalMinutes,
+  );
+  const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
+  expect(events.slice(0, 4).map((e) => e.start_date_local)).toEqual([
+    '2026-12-21T00:00:00',
+    '2026-12-21T00:00:00',
+    '2026-12-22T00:00:00',
+    '2026-12-22T00:00:00',
+  ]);
+  const calendar = generateIcs(sessions, {
+    unit: 'km',
+    locale: 'en',
+    scope: '1w',
+  });
+  expect(calendar).toContain('DTSTART;VALUE=DATE:20261222');
+  expect(calendar).not.toContain('T080000');
+  expect(calendar).not.toContain('T160000');
+  for (const s of sessions.filter((s) => s.kind === 'subT'))
+    expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
+});
+
+it('exports the progressive 45/15 X reps and easy recoveries in the original Saturday slot', () => {
+  const plan = buildAdaptedWeeklyPlan(12, {
+    doubleThreshold: true,
+    xSession: true,
+  });
+  const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    unit: 'km',
+    locale: 'en',
+    weeks: 1,
+  });
+  const sat = sessions.filter((s) => s.dayOfWeek === 'saturday');
+  expect(sat).toHaveLength(1);
+  expect(sat[0].kind).toBe('custom');
+  expect(sat[0].durationMin).toBe(55);
+  // 25 progressive reps at 12 h expand into 25 groups of 45 s work + 15 s recovery
+  expect(sat[0].workout?.groups).toHaveLength(25);
+  expect(sat[0].workout?.groups?.[0].steps[0].seconds).toBe(45);
+  expect(sat[0].workout?.groups?.[0].steps[1].seconds).toBe(15);
+  // First rep starts near 10K pace and last rep finishes at 5K pace
+  const firstPace = sat[0].workout!.groups![0].steps[0].pace;
+  const lastPace = sat[0].workout!.groups![24].steps[0].pace;
+  expect(firstPace).toBeGreaterThan(lastPace);
+  expect(generateFitWorkout(sat[0].workout!).length).toBeGreaterThan(0);
+  expect(buildIntervalsIcuEvents(sat, { unit: 'km' })[0].name).toContain(
+    '25 × 45/15',
+  );
+  expect(generateIcs(sat, { unit: 'km', locale: 'en', scope: '1w' })).toContain(
+    '25 × 45/15',
+  );
 });
