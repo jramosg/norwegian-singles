@@ -57,6 +57,12 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+      - name: Install Chromium for browser tests
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Run browser tests
+        run: pnpm test:e2e
+
   docker-build:
     name: Build production Docker image
     runs-on: ubuntu-latest

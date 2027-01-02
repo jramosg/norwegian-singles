@@ -469,6 +469,7 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'pm',
 ];
 
 const RECOVERY_COPY: Record<
@@ -1415,9 +1416,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     const rec = s.recoverySecondsMax
       ? `${fmtSec(s.recoverySeconds)}–${fmtSec(s.recoverySecondsMax)}`
       : fmtSec(s.recoverySeconds);
-    const note = s.intensityNote
-      ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
-      : '';
+    const note =
+      s.intensityNote && paces.model !== 'bakken'
+        ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
+        : '';
     const wucd = text.wucd;
     const recLabel = text.recovery;
     const duration = t('plan.totalMinutes').replace(
@@ -2281,13 +2283,19 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       {/* Tab: Paces */}
       <div {...panelProps(tabIdPrefix, 'paces', tab)} className="pv-paces">
+        <p className="pv-pace-model">
+          {t('paceModel.label')} ·{' '}
+          {t(
+            input.paceModel === 'bakken' ? 'paceModel.bakken' : 'paceModel.nsm',
+          )}
+        </p>
         <PaceCard
           label={t('plan.reps3Title')}
           pace={formatDisplayRange(ranges.rep3min)}
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
-          note={t('plan.reps3Note')}
+          note={input.paceModel === 'bakken' ? undefined : t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2295,7 +2303,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
-          note={t('plan.reps6Note')}
+          note={input.paceModel === 'bakken' ? undefined : t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2303,7 +2311,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
-          note={t('plan.reps10Note')}
+          note={input.paceModel === 'bakken' ? undefined : t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}
@@ -2862,6 +2870,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           user-select: none;
           opacity: 0.7;
         }
+        .pv-pace-model {
+          grid-column: 1 / -1;
+          margin: 0;
+          color: var(--color-text-secondary);
+          font-size: var(--text-sm);
+        }
         .pv-taper-steps {
           margin-top: 2px;
           font-size: var(--text-xs);
@@ -3095,13 +3109,13 @@ function PaceCard({
   unit: string;
   secondary?: string;
   color: string;
-  note: string;
+  note?: string;
 }) {
   return (
     <div className="pv-pace-card">
       <div className="pv-pace-info">
         <span className="pv-pace-name">{label}</span>
-        <span className="pv-pace-note">{note}</span>
+        {note && <span className="pv-pace-note">{note}</span>}
       </div>
       <div className="pv-pace-right">
         <div className="pv-pace-val" style={{ color }}>

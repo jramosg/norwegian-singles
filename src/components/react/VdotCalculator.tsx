@@ -1,4 +1,6 @@
 import { builderText } from '../../i18n/builder';
+import { useTranslations } from '../../i18n/ui';
+import PaceModelField from './PaceModelField';
 import {
   useEffect,
   useId,
@@ -42,6 +44,7 @@ import {
 import {
   DISTANCE_METERS,
   type Locale,
+  type PaceModel,
   type RaceDistance,
   type Unit,
 } from '../../types';
@@ -65,6 +68,7 @@ interface VdotFormEdits {
   paceInput?: string;
   vdotInput?: string;
   unit?: Unit;
+  paceModel?: PaceModel;
 }
 
 function computeCurrentReport(params: {
@@ -133,6 +137,7 @@ export default function VdotCalculator({
   defaultTime = '20:00',
 }: Props) {
   const id = useId();
+  const t = useTranslations(locale);
   const hydrated = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -156,6 +161,7 @@ export default function VdotCalculator({
   const paceInput = edits.paceInput ?? decodedFromUrl?.pace ?? '4:00';
   const vdotInput = edits.vdotInput ?? decodedFromUrl?.vdot ?? '49.8';
   const unit = edits.unit ?? decodedFromUrl?.unit ?? 'km';
+  const paceModel = edits.paceModel ?? decodedFromUrl?.paceModel ?? 'nsm';
   const userEdited = Object.keys(edits).length > 0 || decodedFromUrl !== null;
 
   const [pacesTab, setPacesTab] = useState<'paces' | 'splits'>('paces');
@@ -254,6 +260,7 @@ export default function VdotCalculator({
       pace: paceInput,
       vdot: vdotInput,
       unit,
+      paceModel,
     });
     const nextUrl = `${window.location.pathname}?${query}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -272,6 +279,7 @@ export default function VdotCalculator({
     paceInput,
     vdotInput,
     unit,
+    paceModel,
   ]);
 
   const invalidCustom =
@@ -354,6 +362,7 @@ export default function VdotCalculator({
       pace: paceInput,
       vdot: vdotInput,
       unit,
+      paceModel,
     });
     const shareUrl = `${window.location.origin}${window.location.pathname}?${query}`;
     if (report) {
@@ -406,6 +415,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        paceModel,
       })}`;
     }
 
@@ -423,6 +433,7 @@ export default function VdotCalculator({
           : {}),
         weeklyHours: 6,
         unit,
+        paceModel,
       })}`;
     }
 
@@ -431,6 +442,7 @@ export default function VdotCalculator({
       raceTime: formatTime(fiveKFallback),
       weeklyHours: 6,
       unit,
+      paceModel,
     })}`;
   }, [
     shown,
@@ -445,6 +457,7 @@ export default function VdotCalculator({
     resolvedMeters,
     paceInput,
     locale,
+    paceModel,
   ]);
 
   useEffect(() => {
@@ -478,6 +491,10 @@ export default function VdotCalculator({
 
   if (!shown) return null;
   const { paces } = shown;
+  const nsmTargets =
+    paceModel === 'bakken'
+      ? shown.bakkenRanges
+      : { ...shown.nsmRanges, easy: shown.nsmEasy };
   const zones = [
     {
       key: 'easy',
@@ -761,7 +778,15 @@ export default function VdotCalculator({
         <section className="vc-nsm" aria-labelledby={`${id}-nsm`}>
           <div className="vc-block-head">
             <h2 id={`${id}-nsm`}>{copy.nsm.title}</h2>
-            <p>{copy.nsm.intro}</p>
+          </div>
+          <div className="vc-nsm-model">
+            <PaceModelField
+              locale={locale}
+              value={paceModel}
+              onChange={(model) => {
+                applyEdits({ paceModel: model }, false);
+              }}
+            />
           </div>
           <table className="vc-nsm-table" aria-labelledby={`${id}-nsm`}>
             <thead>
@@ -779,10 +804,15 @@ export default function VdotCalculator({
               {NSM_REP_KEYS.map((key) => (
                 <tr key={key}>
                   <th scope="row">{copy.nsm.reps[key]}</th>
-                  <td>{formatPaceRange(shown.nsmRanges[key], unit)}</td>
-                  <td>{formatSpeedRange(shown.nsmRanges[key], unit)}</td>
+                  <td>{formatPaceRange(nsmTargets[key], unit)}</td>
+                  <td>{formatSpeedRange(nsmTargets[key], unit)}</td>
                 </tr>
               ))}
+              <tr>
+                <th scope="row">{t('plan.easyRun')}</th>
+                <td>{formatPaceRange(nsmTargets.easy, unit)}</td>
+                <td>{formatSpeedRange(nsmTargets.easy, unit)}</td>
+              </tr>
             </tbody>
           </table>
         </section>
