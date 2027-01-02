@@ -44,6 +44,7 @@ import {
 
 import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
+import WorkoutEditorDrawer from './WorkoutEditorDrawer';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
@@ -57,6 +58,8 @@ import type {
   WeekStart,
   DisplayMode,
   PaceRange,
+  WorkoutOverride,
+  WorkoutOverrides,
   DatedSessionOverrides,
   SessionOverrides,
   SessionPart,
@@ -121,14 +124,17 @@ import {
   DEFAULT_DAY_ORDER,
   VALID_RUN_DAYS,
   applySubTModeToWeeklyPlan,
+  applyWorkoutOverrides,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
   getDefaultRunDays,
   getDisplayDayIndices,
   getPlanByHours,
+  hasWorkoutOverrides,
   getSubTWorkMinutes,
   isDefaultDayOrder,
   isValidDayOrder,
+  isValidWorkoutOverrides,
   PLAN_HOURS,
 } from '../../lib/training-plans';
 import {
@@ -277,8 +283,20 @@ interface ScheduleSnapshot {
   weekStart?: WeekStart;
   dayOrder?: number[];
   subTMode?: SubTMode;
+  workoutOverrides?: WorkoutOverrides;
   sessionOverrides?: SessionOverrides;
   datedOverrides?: DatedSessionOverrides;
+}
+
+function cloneWorkoutOverrides(
+  overrides?: WorkoutOverrides,
+): WorkoutOverrides | undefined {
+  if (!overrides || !hasWorkoutOverrides(overrides)) return undefined;
+  const copy: WorkoutOverrides = {};
+  for (const [key, val] of Object.entries(overrides)) {
+    if (val) copy[key] = { ...val };
+  }
+  return Object.keys(copy).length > 0 ? copy : undefined;
 }
 
 const SHORT_DAY_KEYS: TranslationKey[] = [
@@ -698,6 +716,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const sc = sessionOverrideText[locale];
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
+  const [editingDayIndex, setEditingDayIndex] = useState<number | null>(null);
+  const editDayBtnRefs = useRef<
+    Partial<Record<number, HTMLButtonElement | null>>
+  >({});
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
   const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
@@ -884,6 +906,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           weekStart: plan.input.weekStart,
           dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
           subTMode: plan.input.subTMode,
+          workoutOverrides: cloneWorkoutOverrides(plan.input.workoutOverrides),
           sessionOverrides: plan.input.sessionOverrides
             ? { ...plan.input.sessionOverrides }
             : undefined,
@@ -910,6 +933,16 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         : undefined;
     const normalizedSubTMode: SubTMode | undefined =
       next.subTMode === 'distance' ? 'distance' : undefined;
+    const nextWorkoutOverrides =
+      'workoutOverrides' in next
+        ? next.workoutOverrides
+        : plan.input.workoutOverrides;
+    const normalizedOverrides =
+      nextWorkoutOverrides &&
+      isValidWorkoutOverrides(nextWorkoutOverrides) &&
+      hasWorkoutOverrides(nextWorkoutOverrides)
+        ? cloneWorkoutOverrides(nextWorkoutOverrides)
+        : undefined;
     const nextOverrides =
       'sessionOverrides' in next
         ? next.sessionOverrides
@@ -948,6 +981,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: normalizedWeekStart,
       dayOrder: normalizedDayOrder,
       subTMode: normalizedSubTMode,
+      workoutOverrides: normalizedOverrides,
       sessionOverrides: prunedOverrides,
       datedOverrides: prunedDatedOverrides,
     });
@@ -977,6 +1011,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       sessionOverrides,
       datedOverrides,
     } = plan.input;
+    const preservedOverrides =
+      edited.input.weeklyHours === plan.input.weeklyHours
+        ? cloneWorkoutOverrides(plan.input.workoutOverrides)
+        : undefined;
     const nextBase = applySubTModeToWeeklyPlan(
       buildAdaptedWeeklyPlan(edited.input.weeklyHours, {
         doubleThreshold: edited.input.doubleThreshold,
@@ -1008,6 +1046,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         weekStart,
         dayOrder,
         subTMode,
+        workoutOverrides: preservedOverrides,
         sessionOverrides: prunedOverrides,
         datedOverrides: prunedDatedOverrides,
         marathonWorkoutMode: edited.input.marathonDate
@@ -1030,6 +1069,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           : tab;
     setHistory([]);
     setSwapSourceDay(null);
+    setEditingDayIndex(null);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     setTab(nextTab);
@@ -1090,10 +1130,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         planInput.sessionOverrides,
         paces,
       );
-      const adapted = applyDatedOverridesForWeek(
-        recurringAdapted,
-        planInput.datedOverrides,
-        cardWeekDates,
+      const adapted = applyWorkoutOverrides(
+        applyDatedOverridesForWeek(
+          recurringAdapted,
+          planInput.datedOverrides,
+          cardWeekDates,
+          paces,
+        ),
+        planInput.workoutOverrides,
         paces,
       );
       const displayIndices = getDisplayDayIndices(activeWeekStart);
@@ -1311,6 +1355,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     paces,
     activeSubTMode,
   );
+  const baseAdaptedWeekly = baseWeeklyPlan;
+  const activeWorkoutOverrides = input.workoutOverrides;
+  const hasCustomWorkouts = hasWorkoutOverrides(activeWorkoutOverrides);
   const activeOverrides = pruneSessionOverrides(
     baseWeeklyPlan,
     input.sessionOverrides,
@@ -1332,10 +1379,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   );
   const dateFor = (i: number) => addDays(start, (i + 7 - dayZero) % 7);
   const weekDates = Array.from({ length: 7 }, (_, i) => dateFor(i));
-  const weekly = applyDatedOverridesForWeek(
-    recurringWeekly,
-    activeDatedOverrides,
-    weekDates,
+  const weekly = applyWorkoutOverrides(
+    applyDatedOverridesForWeek(
+      recurringWeekly,
+      activeDatedOverrides,
+      weekDates,
+      paces,
+    ),
+    activeWorkoutOverrides,
     paces,
   );
   const shortStartLabel = new Date(start + 'T12:00:00').toLocaleDateString(
@@ -1393,6 +1444,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
   const easyPct = Number(weeklySummary.easyPercent.toFixed(1));
   const qualityPct = weeklySummary.qualityPercent;
+  const isSubTAboveTarget = subTPct > 25;
+  const isSubTBelowTarget = subTPct < 20;
   const subTPctDisplay = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 1,
@@ -1406,18 +1459,22 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     activeWeekStart === 'monday' &&
     activeSubTMode === 'time' &&
     isDefaultDayOrder(activeDayOrder) &&
+    !hasCustomWorkouts &&
     overrideCount === 0 &&
     totalDatedOverrideCount === 0;
 
   const handleRunDaysChange = (days: RunDays) => {
     const nextRunDays = normalizeRunDaysPreference(days, defaultRunDays);
     if (days === activeRunDays && nextRunDays === input.runDays) return;
+    setEditingDayIndex(null);
     applyScheduleChange({
       runDays: days,
       longRunDay: activeLongRunDay,
       weekStart: activeWeekStart,
       dayOrder: days === activeRunDays ? input.dayOrder : undefined,
       subTMode: activeSubTMode,
+      workoutOverrides:
+        days === activeRunDays ? input.workoutOverrides : undefined,
     });
   };
 
@@ -1433,12 +1490,22 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       for (let i = 0; i < order.length; i++)
         if (order[i] >= 5) order[i] = 11 - order[i];
     }
+    const nextOverrides = cloneWorkoutOverrides(activeWorkoutOverrides);
+    if (nextOverrides) {
+      const a = nextOverrides[String(target)];
+      const b = nextOverrides[String(longRunIndex)];
+      if (b) nextOverrides[String(target)] = b;
+      else delete nextOverrides[String(target)];
+      if (a) nextOverrides[String(longRunIndex)] = a;
+      else delete nextOverrides[String(longRunIndex)];
+    }
     applyScheduleChange({
       runDays: input.runDays,
       longRunDay: day,
       weekStart: activeWeekStart,
       dayOrder: order,
       subTMode: activeSubTMode,
+      workoutOverrides: nextOverrides,
     });
   };
 
@@ -1450,6 +1517,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: ws,
       dayOrder: activeDayOrder,
       subTMode: activeSubTMode,
+      workoutOverrides: activeWorkoutOverrides,
     });
   };
 
@@ -1461,6 +1529,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: activeWeekStart,
       dayOrder: activeDayOrder,
       subTMode: mode,
+      workoutOverrides: activeWorkoutOverrides,
     });
   };
 
@@ -1473,6 +1542,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     const tmp = nextOrder[dayA];
     nextOrder[dayA] = nextOrder[dayB];
     nextOrder[dayB] = tmp;
+    const nextOverrides = cloneWorkoutOverrides(activeWorkoutOverrides);
+    if (nextOverrides) {
+      const a = nextOverrides[String(dayA)];
+      const b = nextOverrides[String(dayB)];
+      if (b) nextOverrides[String(dayA)] = b;
+      else delete nextOverrides[String(dayA)];
+      if (a) nextOverrides[String(dayB)] = a;
+      else delete nextOverrides[String(dayB)];
+    }
     setBalanceSuggestion(null);
     setEditingSlot(null);
     applyScheduleChange({
@@ -1481,8 +1559,55 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: activeWeekStart,
       dayOrder: nextOrder,
       subTMode: activeSubTMode,
+      workoutOverrides: nextOverrides,
       sessionOverrides: swapSessionOverrides(activeOverrides, dayA, dayB),
     });
+  };
+
+  const closeWorkoutEditor = () => {
+    const prevIdx = editingDayIndex;
+    setEditingDayIndex(null);
+    if (prevIdx !== null) {
+      window.requestAnimationFrame(() => {
+        editDayBtnRefs.current[prevIdx]?.focus();
+      });
+    }
+  };
+
+  const handleSaveWorkoutOverride = (
+    dayIdx: number,
+    override: WorkoutOverride,
+  ) => {
+    const nextOverrides: WorkoutOverrides = {
+      ...(cloneWorkoutOverrides(activeWorkoutOverrides) ?? {}),
+      [String(dayIdx)]: override,
+    };
+    applyScheduleChange({
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: activeDayOrder,
+      subTMode: activeSubTMode,
+      workoutOverrides: nextOverrides,
+    });
+    closeWorkoutEditor();
+  };
+
+  const handleResetDayOverride = (dayIdx: number) => {
+    const nextOverrides = cloneWorkoutOverrides(activeWorkoutOverrides);
+    if (nextOverrides && nextOverrides[String(dayIdx)]) {
+      delete nextOverrides[String(dayIdx)];
+      applyScheduleChange({
+        runDays: activeRunDays,
+        longRunDay: activeLongRunDay,
+        weekStart: activeWeekStart,
+        dayOrder: activeDayOrder,
+        subTMode: activeSubTMode,
+        workoutOverrides:
+          Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
+      });
+    }
+    closeWorkoutEditor();
   };
 
   const commitOverrides = (
@@ -1753,6 +1878,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const handleReset = () => {
     if (isDefaultSchedule) return;
+    setEditingDayIndex(null);
     setBalanceSuggestion(null);
     setEditingSlot(null);
     applyScheduleChange({
@@ -1761,6 +1887,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       weekStart: undefined,
       dayOrder: undefined,
       subTMode: undefined,
+      workoutOverrides: undefined,
       sessionOverrides: undefined,
       datedOverrides: undefined,
     });
@@ -2289,12 +2416,46 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               easyPct={easyPct}
             />
           )}
-          {totalCustomized > 0 &&
+          {!hasChanges &&
             !input.doubleThreshold &&
-            (subTPct > 25 || subTPct < 20) && (
-              <p className="form-hint" role="status" style={{ marginTop: 8 }}>
-                {subTPct > 25 ? sc.qualityHighHint : sc.qualityLowHint}
-              </p>
+            (isSubTAboveTarget || isSubTBelowTarget) && (
+              <div
+                className="pv-recovery-warning pv-summary-guardrail"
+                role="status"
+              >
+                <svg
+                  className="pv-warning-icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <div className="pv-warning-text">
+                  <strong className="pv-warning-title">
+                    {isSubTAboveTarget
+                      ? t('editor.guardrailHighTitle')
+                      : t('editor.guardrailLowTitle')}
+                  </strong>
+                  <span className="pv-warning-body">
+                    {(isSubTAboveTarget
+                      ? t('editor.guardrailHighBody')
+                      : t('editor.guardrailLowBody')
+                    ).replace(
+                      '{percent}',
+                      formatVolumePercent(subTPct, locale),
+                    )}
+                  </span>
+                </div>
+              </div>
             )}
         </section>
 
@@ -2560,6 +2721,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               : chosen[weekdayIdx];
           const volume = custom && workoutVolume(custom, paces);
           const isSelected = swapSourceDay === weekdayIdx;
+          const isEditingDay = editingDayIndex === weekdayIdx;
+          const isDayCustomized = Boolean(
+            activeWorkoutOverrides?.[String(weekdayIdx)],
+          );
           const isSwapTarget =
             swapSourceDay !== null && swapSourceDay !== weekdayIdx;
           const isDragging = dragSourceDay === weekdayIdx;
@@ -2606,7 +2771,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 setDragSourceDay(null);
                 setDragOverDay(null);
               }}
-              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isEditingDay ? 'is-editing' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
             >
               <div className="pv-day-lead">
                 <span
@@ -2772,6 +2937,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                             >
                               {sessionTitle(runSession)}
                             </span>
+                            {index === 0 && isDayCustomized && (
+                              <span className="pv-customized-badge">
+                                {t('schedule.customized')}
+                              </span>
+                            )}
                             {isSlotEdited && runSession.kind === 'subT' && (
                               <span className="sie-edited-pill">
                                 {sc.editedBadge}
@@ -2893,19 +3063,25 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                               role="list"
                               aria-label={t('plan.stepBreakdownAria')}
                             >
-                              <span
-                                className="pv-step-chip pv-step-chip--easy"
-                                role="listitem"
-                              >
-                                {t('plan.stepWarmup')} {stepBreakdown.warmupMin}{' '}
-                                min · {stepBreakdown.easyPace}
-                              </span>
-                              <span
-                                className="pv-step-arrow"
-                                aria-hidden="true"
-                              >
-                                →
-                              </span>
+                              {(stepBreakdown.warmupMin > 0 ||
+                                stepBreakdown.warmupLabel !== '0 min') && (
+                                <>
+                                  <span
+                                    className="pv-step-chip pv-step-chip--easy"
+                                    role="listitem"
+                                  >
+                                    {t('plan.stepWarmup')}{' '}
+                                    {stepBreakdown.warmupLabel} ·{' '}
+                                    {stepBreakdown.easyPace}
+                                  </span>
+                                  <span
+                                    className="pv-step-arrow"
+                                    aria-hidden="true"
+                                  >
+                                    →
+                                  </span>
+                                </>
+                              )}
                               <span
                                 className="pv-step-chip pv-step-chip--main"
                                 role="listitem"
@@ -2917,20 +3093,25 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                   ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
                                   : ''}
                               </span>
-                              <span
-                                className="pv-step-arrow"
-                                aria-hidden="true"
-                              >
-                                →
-                              </span>
-                              <span
-                                className="pv-step-chip pv-step-chip--easy"
-                                role="listitem"
-                              >
-                                {t('plan.stepCooldown')}{' '}
-                                {stepBreakdown.cooldownMin} min ·{' '}
-                                {stepBreakdown.easyPace}
-                              </span>
+                              {(stepBreakdown.cooldownMin > 0 ||
+                                stepBreakdown.cooldownLabel !== '0 min') && (
+                                <>
+                                  <span
+                                    className="pv-step-arrow"
+                                    aria-hidden="true"
+                                  >
+                                    →
+                                  </span>
+                                  <span
+                                    className="pv-step-chip pv-step-chip--easy"
+                                    role="listitem"
+                                  >
+                                    {t('plan.stepCooldown')}{' '}
+                                    {stepBreakdown.cooldownLabel} ·{' '}
+                                    {stepBreakdown.easyPace}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           )}
                           {runSession.kind === 'subT' &&
@@ -3054,6 +3235,24 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               </div>
               <div className="pv-day-action">
                 <button
+                  ref={(el) => {
+                    editDayBtnRefs.current[weekdayIdx] = el;
+                  }}
+                  type="button"
+                  aria-expanded={isEditingDay}
+                  aria-label={t('schedule.editAria').replace(
+                    '{day}',
+                    dayLabel(day),
+                  )}
+                  className={`pv-swap-btn pv-edit-day-btn ${isEditingDay ? 'is-editing' : ''}`}
+                  onClick={() => {
+                    setSwapSourceDay(null);
+                    setEditingDayIndex(isEditingDay ? null : weekdayIdx);
+                  }}
+                >
+                  {t('schedule.edit')}
+                </button>
+                <button
                   type="button"
                   aria-pressed={isSelected}
                   aria-label={
@@ -3113,6 +3312,27 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               <path d="M9 18l6-6-6-6" />
             </svg>
           </a>
+        )}
+        {editingDayIndex !== null && tab === 'week' && (
+          <WorkoutEditorDrawer
+            locale={locale}
+            dayIndex={editingDayIndex}
+            dayName={dayLabel(DAYS_OF_WEEK[editingDayIndex])}
+            currentSession={weekly.days[editingDayIndex]}
+            defaultSession={baseAdaptedWeekly.days[editingDayIndex]}
+            weeklyPlan={weekly}
+            paces={paces}
+            unit={unit}
+            settings={settings}
+            isCustomized={Boolean(
+              activeWorkoutOverrides?.[String(editingDayIndex)],
+            )}
+            onSave={(override) =>
+              handleSaveWorkoutOverride(editingDayIndex, override)
+            }
+            onResetDay={() => handleResetDayOverride(editingDayIndex)}
+            onClose={closeWorkoutEditor}
+          />
         )}
       </div>
 
@@ -3630,6 +3850,36 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           border-color: var(--ink);
           box-shadow: 0 0 0 2px rgba(13, 34, 54, 0.14);
         }
+        .pv-day.is-editing {
+          border-color: var(--ink);
+          box-shadow: 0 0 0 3px rgba(13, 34, 54, 0.12);
+          background: rgba(242, 245, 248, 0.72);
+        }
+        .pv-day.is-editing .pv-day-name {
+          color: var(--ink);
+          font-weight: var(--font-semibold);
+        }
+        .pv-summary-guardrail {
+          margin-top: var(--space-3);
+        }
+        .pv-day-title-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .pv-customized-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 2px 8px;
+          border-radius: var(--radius-full);
+          font-size: 10px;
+          font-weight: var(--font-semibold);
+          letter-spacing: 0.02em;
+          color: var(--ink);
+          background: var(--mist);
+          border: 1px solid var(--color-border-accent);
+        }
         .pv-day.is-dragging {
           opacity: 0.45;
         }
@@ -3734,7 +3984,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-variant-numeric: tabular-nums;
           line-height: 1.35;
         }
-        .pv-day-action { display: flex; align-items: flex-start; }
+        .pv-day-action { display: flex; align-items: flex-start; gap: var(--space-2); }
+        .pv-edit-day-btn.is-editing {
+          color: var(--ink);
+          border-color: var(--ink);
+          font-weight: var(--font-semibold);
+          background: var(--paper);
+          box-shadow: var(--shadow-sm);
+        }
         .pv-swap-btn {
           padding: var(--space-1) var(--space-3);
           font-size: var(--text-xs);

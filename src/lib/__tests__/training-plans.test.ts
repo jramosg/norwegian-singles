@@ -7,6 +7,7 @@ import {
   DAYS_OF_WEEK,
   SUB_T_REP_DISTANCES_M,
   applySubTModeToWeeklyPlan,
+  applyWorkoutOverrides,
   buildAdaptedWeeklyPlan,
   findAdjacentSubTDays,
   getDefaultRunDays,
@@ -15,8 +16,12 @@ import {
   getSubTWorkMinutes,
   getSessionMinutes,
   hasAdjacentSubT,
+  hasWorkoutOverrides,
   isDefaultDayOrder,
   isValidDayOrder,
+  isValidWorkoutOverride,
+  isValidWorkoutOverrides,
+  sanitizeWorkoutOverride,
 } from '../training-plans';
 import type { SubTSession } from '../training-plans';
 import { getSubTPaces } from '../nsa-pace-table';
@@ -365,5 +370,137 @@ describe('applySubTModeToWeeklyPlan', () => {
         }
       }
     }
+  });
+});
+
+describe('applyWorkoutOverrides and validation', () => {
+  it('returns the original plan untouched when no overrides are supplied', () => {
+    const base = buildAdaptedWeeklyPlan(6);
+    expect(applyWorkoutOverrides(base)).toBe(base);
+    expect(applyWorkoutOverrides(base, {})).toBe(base);
+    expect(hasWorkoutOverrides(undefined)).toBe(false);
+    expect(hasWorkoutOverrides({})).toBe(false);
+  });
+
+  it('applies Sub-T, easy, double, and rest overrides and updates total hours', () => {
+    const base = buildAdaptedWeeklyPlan(6);
+    const customized = applyWorkoutOverrides(base, {
+      '1': {
+        kind: 'subT',
+        paceColumn: 'rep6min',
+        reps: 5,
+        repDurationMin: 6,
+        recoverySeconds: 60,
+        warmupMin: 10,
+        cooldownMin: 6,
+      },
+      '2': { kind: 'easy', durationMin: 30 },
+      '4': { kind: 'rest' },
+      '6': { kind: 'double', morningMin: 60, afternoonMin: 30 },
+    });
+
+    expect(customized).not.toBe(base);
+    // Original WEEKLY_PLANS remain untouched
+    expect(WEEKLY_PLANS[6].days[1]).toMatchObject({
+      reps: 3,
+      repDurationMin: 10,
+    });
+    expect(customized.days[1]).toMatchObject({
+      kind: 'subT',
+      paceColumn: 'rep6min',
+      reps: 5,
+      repDurationMin: 6,
+      recoverySeconds: 60,
+      warmupMin: 10,
+      cooldownMin: 6,
+      totalDurationMin: 50,
+    });
+    expect(customized.days[2]).toEqual({ kind: 'easy', durationMin: 30 });
+    expect(customized.days[4]).toEqual({ kind: 'rest' });
+    expect(customized.days[6]).toEqual({
+      kind: 'double',
+      morning: { kind: 'easy', durationMin: 60 },
+      afternoon: { kind: 'easy', durationMin: 30 },
+    });
+  });
+
+  it('clamps out-of-bounds numeric fields in sanitizeWorkoutOverride', () => {
+    expect(
+      sanitizeWorkoutOverride({
+        kind: 'subT',
+        paceColumn: 'rep6min',
+        reps: 99,
+        repDurationMin: 0,
+        recoverySeconds: 5,
+        warmupMin: -4,
+        cooldownMin: 120,
+      }),
+    ).toEqual({
+      kind: 'subT',
+      paceColumn: 'rep6min',
+      reps: 20,
+      repDurationMin: 1,
+      recoverySeconds: 15,
+      warmupMin: 0,
+      cooldownMin: 45,
+    });
+
+    expect(sanitizeWorkoutOverride({ kind: 'easy', durationMin: 5 })).toEqual({
+      kind: 'easy',
+      durationMin: 15,
+    });
+    expect(sanitizeWorkoutOverride({ kind: 'easy', durationMin: 500 })).toEqual(
+      { kind: 'easy', durationMin: 180 },
+    );
+  });
+
+  it('validates workout overrides strictly', () => {
+    expect(
+      isValidWorkoutOverride({
+        kind: 'subT',
+        paceColumn: 'rep3min',
+        reps: 8,
+        repDurationMin: 3,
+        recoverySeconds: 60,
+        warmupMin: 10,
+        cooldownMin: 5,
+      }),
+    ).toBe(true);
+    expect(isValidWorkoutOverride({ kind: 'easy', durationMin: 45 })).toBe(
+      true,
+    );
+    expect(isValidWorkoutOverride({ kind: 'rest' })).toBe(true);
+    expect(
+      isValidWorkoutOverride({
+        kind: 'double',
+        morningMin: 45,
+        afternoonMin: 30,
+      }),
+    ).toBe(true);
+
+    expect(isValidWorkoutOverride({ kind: 'easy', durationMin: 5 })).toBe(
+      false,
+    );
+    expect(isValidWorkoutOverride({ kind: 'easy', durationMin: 200 })).toBe(
+      false,
+    );
+    expect(
+      isValidWorkoutOverrides({
+        '7': { kind: 'rest' },
+      }),
+    ).toBe(false);
+    expect(
+      isValidWorkoutOverrides({
+        '1': {
+          kind: 'subT',
+          paceColumn: 'rep6min',
+          reps: 25,
+          repDurationMin: 6,
+          recoverySeconds: 60,
+          warmupMin: 10,
+          cooldownMin: 5,
+        },
+      }),
+    ).toBe(false);
   });
 });

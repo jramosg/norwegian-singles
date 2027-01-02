@@ -15,14 +15,19 @@ import {
   type LongRunDay,
   type RunDays,
   type SubTMode,
+  type SubTPaceColumn,
   type Unit,
   type UserInput,
   type WeekStart,
+  type WorkoutOverride,
+  type WorkoutOverrides,
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
   isDefaultDayOrder,
   isValidDayOrder,
+  isValidWorkoutOverride,
+  SUB_T_PRESET_DURATION_MIN,
   VALID_RUN_DAYS,
 } from './training-plans';
 
@@ -43,6 +48,106 @@ function parseDayOrderParam(raw: string | null): number[] | undefined {
   const parsed = parts.map((p) => Number(p));
   if (!isValidDayOrder(parsed) || isDefaultDayOrder(parsed)) return undefined;
   return parsed;
+}
+
+const PRESET_TO_CODE: Record<SubTPaceColumn, string> = {
+  rep3min: '3',
+  rep6min: '6',
+  rep10min: '10',
+};
+
+const CODE_TO_PRESET: Record<string, SubTPaceColumn> = {
+  '3': 'rep3min',
+  '6': 'rep6min',
+  '10': 'rep10min',
+};
+
+function encodeWorkoutOverridesParam(
+  overrides?: WorkoutOverrides,
+): string | undefined {
+  if (!overrides) return undefined;
+  const tokens: string[] = [];
+  for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
+    const entry = overrides[String(dayIdx)];
+    if (!entry || !isValidWorkoutOverride(entry)) continue;
+    if (entry.kind === 'rest') {
+      tokens.push(`${dayIdx}:r`);
+    } else if (entry.kind === 'easy') {
+      tokens.push(`${dayIdx}:e:${entry.durationMin}`);
+    } else if (entry.kind === 'double') {
+      tokens.push(`${dayIdx}:d:${entry.morningMin}:${entry.afternoonMin}`);
+    } else if (entry.kind === 'subT') {
+      const preset = PRESET_TO_CODE[entry.paceColumn];
+      if (entry.repDistanceM !== undefined && entry.repDistanceM > 0) {
+        tokens.push(
+          `${dayIdx}:sd:${preset}:${entry.reps}:${entry.repDistanceM}:${entry.recoverySeconds}:${entry.warmupMin}:${entry.cooldownMin}`,
+        );
+      } else {
+        tokens.push(
+          `${dayIdx}:s:${preset}:${entry.reps}:${entry.repDurationMin}:${entry.recoverySeconds}:${entry.warmupMin}:${entry.cooldownMin}`,
+        );
+      }
+    }
+  }
+  return tokens.length > 0 ? tokens.join(',') : undefined;
+}
+
+function parseWorkoutOverridesParam(
+  raw: string | null,
+): WorkoutOverrides | undefined {
+  if (!raw) return undefined;
+  const result: WorkoutOverrides = {};
+  let count = 0;
+  for (const token of raw.split(',')) {
+    const parts = token.split(':');
+    if (parts.length < 2) continue;
+    const [dayKey, kind] = parts;
+    if (!/^[0-6]$/.test(dayKey)) continue;
+
+    let candidate: WorkoutOverride | null = null;
+    if (kind === 'r' && parts.length === 2) {
+      candidate = { kind: 'rest' };
+    } else if (kind === 'e' && parts.length === 3) {
+      candidate = { kind: 'easy', durationMin: Number(parts[2]) };
+    } else if (kind === 'd' && parts.length === 4) {
+      candidate = {
+        kind: 'double',
+        morningMin: Number(parts[2]),
+        afternoonMin: Number(parts[3]),
+      };
+    } else if (kind === 's' && parts.length === 8) {
+      const paceColumn = CODE_TO_PRESET[parts[2]];
+      if (!paceColumn) continue;
+      candidate = {
+        kind: 'subT',
+        paceColumn,
+        reps: Number(parts[3]),
+        repDurationMin: Number(parts[4]),
+        recoverySeconds: Number(parts[5]),
+        warmupMin: Number(parts[6]),
+        cooldownMin: Number(parts[7]),
+      };
+    } else if (kind === 'sd' && parts.length === 8) {
+      const paceColumn = CODE_TO_PRESET[parts[2]];
+      if (!paceColumn) continue;
+      candidate = {
+        kind: 'subT',
+        paceColumn,
+        reps: Number(parts[3]),
+        repDurationMin: SUB_T_PRESET_DURATION_MIN[paceColumn],
+        repDistanceM: Number(parts[4]),
+        recoverySeconds: Number(parts[5]),
+        warmupMin: Number(parts[6]),
+        cooldownMin: Number(parts[7]),
+      };
+    }
+
+    if (candidate && isValidWorkoutOverride(candidate)) {
+      result[dayKey] = candidate;
+      count++;
+    }
+  }
+  return count > 0 ? result : undefined;
 }
 
 /** Build a query string (without leading "?") from the user's plan input and optional view state. */
@@ -114,6 +219,12 @@ export function encodePlanInput(
   }
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
+  }
+  const encodedWorkoutOverrides = encodeWorkoutOverridesParam(
+    input.workoutOverrides,
+  );
+  if (encodedWorkoutOverrides) {
+    params.set('wo', encodedWorkoutOverrides);
   }
   const encodedOverrides = encodeSessionOverrides(input.sessionOverrides);
   if (encodedOverrides) {
@@ -219,6 +330,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       : rawSubTMode === 'time'
         ? 'time'
         : undefined;
+  const workoutOverrides = parseWorkoutOverridesParam(params.get('wo'));
   const sessionOverrides = decodeSessionOverrides(params.get('ov'));
   const datedOverrides = decodeDatedSessionOverrides(params.get('dov'));
 
@@ -257,6 +369,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(dayOrder !== undefined ? { dayOrder } : {}),
     ...(warmup || cooldown ? { workoutSettings: { warmup, cooldown } } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
+    ...(workoutOverrides !== undefined ? { workoutOverrides } : {}),
     ...(params.get('pm') === 'bakken'
       ? { paceModel: 'bakken' as const }
       : params.get('pm') === 'nsm'

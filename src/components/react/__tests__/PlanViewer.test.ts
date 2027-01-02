@@ -111,6 +111,44 @@ describe('PlanViewer summary bar', () => {
   });
 });
 
+describe('PlanViewer inline workout editing UI', () => {
+  it('renders Edit action buttons on every day card', () => {
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, { locale: 'en', initialPlan: samplePlan }),
+    );
+    expect(html).toContain('Edit Tuesday workout');
+    expect(html).toContain('Edit Wednesday workout');
+    expect(html).not.toContain('class="pv-customized-badge"');
+  });
+
+  it('renders Customized badge and NSM volume guardrail notice when overrides push Sub-T outside 20-25%', () => {
+    const customizedPlan = {
+      ...samplePlan,
+      input: {
+        ...samplePlan.input,
+        workoutOverrides: {
+          '1': {
+            kind: 'subT' as const,
+            paceColumn: 'rep10min' as const,
+            reps: 6,
+            repDurationMin: 10,
+            recoverySeconds: 90,
+            warmupMin: 10,
+            cooldownMin: 5,
+          },
+        },
+      },
+    };
+    const html = renderToStaticMarkup(
+      createElement(PlanViewer, { locale: 'en', initialPlan: customizedPlan }),
+    );
+    expect(html).toContain('pv-customized-badge');
+    expect(html).toContain('Customized');
+    expect(html).toContain('6 × 10 min');
+    expect(html).toContain('Sub-T share above 25% target');
+  });
+});
+
 describe('normalizeRunDaysPreference', () => {
   it('preserves explicit 6-day selection on 4.5 h/week plans while keeping unset preferences unset', () => {
     // 4.5 h/week default is 6 days: unset stays unset (7-day marathon default),

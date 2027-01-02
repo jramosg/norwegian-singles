@@ -75,7 +75,10 @@ export function computeSessionVolume(
       workKm = distanceAtPace(subTMinutes, repPace);
     }
   }
-  if (settings && session.kind === 'subT') {
+  const hasExplicitWuCd =
+    session.kind === 'subT' &&
+    (session.warmupMin !== undefined || session.cooldownMin !== undefined);
+  if (settings && session.kind === 'subT' && !hasExplicitWuCd) {
     const recovery = (session.reps - 1) * session.recoverySeconds;
     const timing = workoutTiming(
       totalMinutes,

@@ -359,13 +359,21 @@ export function buildSubTStructuredWorkout(
     : session.reps * repDurationSec!;
   const totalRecoverySec =
     Math.max(0, session.reps - 1) * session.recoverySeconds;
-  const timing = workoutTiming(
-    session.totalDurationMin,
-    workSec,
-    totalRecoverySec,
-    paces.easy,
-    settings,
-  );
+  const hasExplicitWuCd =
+    session.warmupMin !== undefined || session.cooldownMin !== undefined;
+  const timing = hasExplicitWuCd
+    ? {
+        warmupSec: Math.max(0, Math.round((session.warmupMin ?? 0) * 60)),
+        cooldownSec: Math.max(0, Math.round((session.cooldownMin ?? 0) * 60)),
+        totalDurationMin: session.totalDurationMin,
+      }
+    : workoutTiming(
+        session.totalDurationMin,
+        workSec,
+        totalRecoverySec,
+        paces.easy,
+        settings,
+      );
 
   const recStr = session.recoverySecondsMax
     ? `${formatSecMinSec(session.recoverySeconds)}–${formatSecMinSec(session.recoverySecondsMax)}`
