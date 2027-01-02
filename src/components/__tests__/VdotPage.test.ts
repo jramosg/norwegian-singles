@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { locales } from '../../i18n/ui';
 import { vdotCopy } from '../../i18n/vdot-page';
 import { buildVdotChart } from '../../lib/vdot-report';
+import { createScrollCueController } from '../../lib/vdot-scroll-cues';
 
 const vdotPageSource = readFileSync(
   new URL('../VdotPage.astro', import.meta.url),
@@ -211,6 +212,9 @@ function setupVdotChartScript(options: SetupOptions = {}) {
       if (specifier === '../lib/analytics') {
         return { trackEvent };
       }
+      if (specifier === '../lib/vdot-scroll-cues') {
+        return { createScrollCueController };
+      }
       throw new Error(`Unexpected require in VdotPage script: ${specifier}`);
     },
     exports: {},
@@ -279,7 +283,14 @@ describe('VdotPage VDOT chart', () => {
   });
 
   it('updates scroll cues and hint visibility on init, scroll, and resize', () => {
-    const { card, scroller, hint, mockWindow } = setupVdotChartScript({
+    const {
+      card,
+      scroller,
+      hint,
+      mockWindow,
+      requestAnimationFrame,
+      flushAnimationFrames,
+    } = setupVdotChartScript({
       scrollWidth: 736,
       clientWidth: 360,
       scrollLeft: 0,
@@ -294,10 +305,15 @@ describe('VdotPage VDOT chart', () => {
     expect(card.classList.contains('has-scroll-right')).toBe(true);
     expect(card.classList.contains('is-at-bottom')).toBe(false);
     expect(hint.hidden).toBe(false);
+    expect(requestAnimationFrame).not.toHaveBeenCalled();
 
-    // Mid horizontal scroll
+    // Burst horizontal scroll events coalesce into one animation frame
+    scroller.scrollLeft = 20;
+    scroller.dispatch('scroll');
     scroller.scrollLeft = 40;
     scroller.dispatch('scroll');
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+    flushAnimationFrames();
     expect(card.classList.contains('has-scroll-x')).toBe(true);
     expect(card.classList.contains('is-scrolled-x')).toBe(true);
     expect(card.classList.contains('has-scroll-right')).toBe(true);
@@ -306,6 +322,8 @@ describe('VdotPage VDOT chart', () => {
     scroller.scrollLeft = 376;
     scroller.scrollTop = 1448;
     scroller.dispatch('scroll');
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(2);
+    flushAnimationFrames();
     expect(card.classList.contains('is-scrolled-x')).toBe(true);
     expect(card.classList.contains('has-scroll-right')).toBe(false);
     expect(card.classList.contains('is-at-bottom')).toBe(true);
@@ -318,6 +336,8 @@ describe('VdotPage VDOT chart', () => {
     scroller.clientHeight = 552;
     scroller.scrollTop = 0;
     mockWindow.dispatch('resize');
+    expect(requestAnimationFrame).toHaveBeenCalledTimes(3);
+    flushAnimationFrames();
 
     expect(card.classList.contains('has-scroll-x')).toBe(false);
     expect(card.classList.contains('is-scrolled-x')).toBe(false);
@@ -410,6 +430,7 @@ describe('VdotPage VDOT chart', () => {
       hint,
       resolveFonts,
       resizeObserverInstances,
+      flushAnimationFrames,
     } = setupVdotChartScript({
       scrollWidth: 736,
       clientWidth: 764,
@@ -429,6 +450,7 @@ describe('VdotPage VDOT chart', () => {
     resolveFonts();
     await Promise.resolve();
     await Promise.resolve();
+    flushAnimationFrames();
 
     expect(card.classList.contains('has-scroll-x')).toBe(true);
     expect(card.classList.contains('has-scroll-right')).toBe(true);
@@ -437,6 +459,7 @@ describe('VdotPage VDOT chart', () => {
     // ResizeObserver callback updates cues when container widens again.
     scroller.clientWidth = 864;
     resizeObserverInstances[0].callback();
+    flushAnimationFrames();
     expect(card.classList.contains('has-scroll-x')).toBe(false);
     expect(hint.hidden).toBe(true);
   });
