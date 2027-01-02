@@ -8,6 +8,8 @@ export interface SessionOverrideCopy {
   modifiedMany: string;
   resetAll: string;
   resetSession: string;
+  joinEasySessions: string;
+  splitEasySessions: string;
   editSession: string;
   doneEditing: string;
   moveDay: string;
@@ -50,6 +52,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} sessions adjusted',
     resetAll: 'Reset adjustments',
     resetSession: 'Reset',
+    joinEasySessions: 'Join into 1 run',
+    splitEasySessions: 'Split AM/PM',
     editSession: 'Edit session',
     doneEditing: 'Done',
     moveDay: 'Move day',
@@ -93,6 +97,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} sesiones ajustadas',
     resetAll: 'Restablecer ajustes',
     resetSession: 'Restablecer',
+    joinEasySessions: 'Unir en 1 rodaje',
+    splitEasySessions: 'Dividir AM/PM',
     editSession: 'Editar sesión',
     doneEditing: 'Listo',
     moveDay: 'Mover día',
@@ -136,6 +142,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} Einheiten angepasst',
     resetAll: 'Anpassungen zurücksetzen',
     resetSession: 'Zurücksetzen',
+    joinEasySessions: 'Zu 1 Lauf verbinden',
+    splitEasySessions: 'AM/PM teilen',
     editSession: 'Einheit bearbeiten',
     doneEditing: 'Fertig',
     moveDay: 'Tag tauschen',
@@ -179,6 +187,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} séances ajustées',
     resetAll: 'Réinitialiser les ajustements',
     resetSession: 'Réinitialiser',
+    joinEasySessions: 'Réunir en 1 footing',
+    splitEasySessions: 'Séparer AM/PM',
     editSession: 'Modifier la séance',
     doneEditing: 'Terminé',
     moveDay: 'Déplacer',
@@ -222,6 +232,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} sessioni modificate',
     resetAll: 'Ripristina modifiche',
     resetSession: 'Ripristina',
+    joinEasySessions: 'Unisci in 1 corsa',
+    splitEasySessions: 'Dividi AM/PM',
     editSession: 'Modifica sessione',
     doneEditing: 'Fatto',
     moveDay: 'Sposta giorno',
@@ -265,6 +277,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count} sessões ajustadas',
     resetAll: 'Redefinir ajustes',
     resetSession: 'Redefinir',
+    joinEasySessions: 'Unir em 1 corrida',
+    splitEasySessions: 'Dividir AM/PM',
     editSession: 'Editar sessão',
     doneEditing: 'Concluir',
     moveDay: 'Mover dia',
@@ -308,6 +322,8 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     modifiedMany: '{count}개 세션 조정됨',
     resetAll: '조정 초기화',
     resetSession: '초기화',
+    joinEasySessions: '1회로 합치기',
+    splitEasySessions: 'AM/PM 나누기',
     editSession: '세션 수정',
     doneEditing: '완료',
     moveDay: '요일 이동',

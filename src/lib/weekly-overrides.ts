@@ -18,6 +18,7 @@ import {
   getSessionMinutes,
   getSubTWorkMinutes,
   type DaySession,
+  type DoubleDaySession,
   type EasySession,
   type SubTSession,
   type WeeklyPlan,
@@ -233,6 +234,16 @@ function isSameEasy(base: EasySession, ov: EasySessionOverride): boolean {
   return base.durationMin === ov.durationMin;
 }
 
+/** Combined single-run duration when joining a double easy day. */
+export function combineDoubleEasyMinutes(
+  day: Pick<DoubleDaySession, 'morning' | 'afternoon'>,
+): number {
+  return Math.min(
+    MAX_EASY_OVERRIDE_MIN,
+    day.morning.durationMin + day.afternoon.durationMin,
+  );
+}
+
 function isSameSubT(base: SubTSession, ov: SubTSessionOverride): boolean {
   if (
     base.reps !== ov.reps ||
@@ -273,9 +284,18 @@ export function pruneSessionOverrides(
       ov.kind === 'easy'
     ) {
       if (!isSameEasy(day, ov)) next[rawKey as SessionSlotKey] = ov;
-    } else if (day.kind === 'double' && parsed.part && ov.kind === 'easy') {
-      if (!isSameEasy(day[parsed.part], ov))
+    } else if (day.kind === 'double' && ov.kind === 'easy') {
+      if (!parsed.part) {
         next[rawKey as SessionSlotKey] = ov;
+      } else {
+        const dayJoin = overrides[makeSlotKey(parsed.dayIdx)];
+        if (
+          !(dayJoin?.kind === 'easy' && isValidSessionOverride(dayJoin)) &&
+          !isSameEasy(day[parsed.part], ov)
+        ) {
+          next[rawKey as SessionSlotKey] = ov;
+        }
+      }
     } else if (day.kind === 'subT' && !parsed.part && ov.kind === 'subT') {
       if (!isSameSubT(day, ov)) next[rawKey as SessionSlotKey] = ov;
     } else if (day.kind === 'doubleSubT' && parsed.part && ov.kind === 'subT') {
@@ -311,6 +331,11 @@ export function applySessionOverrides(
       return day;
     }
     if (day.kind === 'double') {
+      const joinedOv = overrides[makeSlotKey(dayIdx)];
+      if (joinedOv?.kind === 'easy' && isValidSessionOverride(joinedOv)) {
+        changed = true;
+        return { kind: 'easy', durationMin: joinedOv.durationMin };
+      }
       const amOv = overrides[makeSlotKey(dayIdx, 'morning')];
       const pmOv = overrides[makeSlotKey(dayIdx, 'afternoon')];
       const morning =
@@ -401,6 +426,10 @@ export function applyDatedOverrideToDay(
     return day;
   }
   if (day.kind === 'double') {
+    const joinedOv = datedOverrides[makeDatedSlotKey(isoDate)];
+    if (joinedOv?.kind === 'easy' && isValidSessionOverride(joinedOv)) {
+      return { kind: 'easy', durationMin: joinedOv.durationMin };
+    }
     const amOv = datedOverrides[makeDatedSlotKey(isoDate, 'morning')];
     const pmOv = datedOverrides[makeDatedSlotKey(isoDate, 'afternoon')];
     const morning =
@@ -479,8 +508,18 @@ export function pruneDatedSessionOverrides(
       ov.kind === 'easy'
     ) {
       if (!isSameEasy(day, ov)) next[rawKey] = ov;
-    } else if (day.kind === 'double' && parsed.part && ov.kind === 'easy') {
-      if (!isSameEasy(day[parsed.part], ov)) next[rawKey] = ov;
+    } else if (day.kind === 'double' && ov.kind === 'easy') {
+      if (!parsed.part) {
+        next[rawKey] = ov;
+      } else {
+        const dayJoin = datedOverrides[makeDatedSlotKey(parsed.date)];
+        if (
+          !(dayJoin?.kind === 'easy' && isValidSessionOverride(dayJoin)) &&
+          !isSameEasy(day[parsed.part], ov)
+        ) {
+          next[rawKey] = ov;
+        }
+      }
     } else if (day.kind === 'subT' && !parsed.part && ov.kind === 'subT') {
       if (!isSameSubT(day, ov)) next[rawKey] = ov;
     } else if (day.kind === 'doubleSubT' && parsed.part && ov.kind === 'subT') {

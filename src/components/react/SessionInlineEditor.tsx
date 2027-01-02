@@ -40,6 +40,8 @@ export function EasyInlineStepper({
   labelPrefix,
   durationMin,
   baseDurationMin,
+  forceEdited,
+  resetLabel,
   onChange,
   onReset,
 }: {
@@ -47,11 +49,13 @@ export function EasyInlineStepper({
   labelPrefix?: string;
   durationMin: number;
   baseDurationMin: number;
+  forceEdited?: boolean;
+  resetLabel?: string;
   onChange: (nextMinutes: number) => void;
   onReset: () => void;
 }) {
   const c = sessionOverrideText[locale];
-  const isEdited = durationMin !== baseDurationMin;
+  const isEdited = forceEdited || durationMin !== baseDurationMin;
   const clamp = (n: number) =>
     Math.min(
       MAX_EASY_OVERRIDE_MIN,
@@ -116,11 +120,13 @@ export function EasyInlineStepper({
       </div>
       {isEdited && (
         <span className="sie-edited-meta">
-          <span className="sie-was">
-            {c.wasMinutes.replace('{minutes}', String(baseDurationMin))}
-          </span>
+          {durationMin !== baseDurationMin && (
+            <span className="sie-was">
+              {c.wasMinutes.replace('{minutes}', String(baseDurationMin))}
+            </span>
+          )}
           <button type="button" className="sie-inline-reset" onClick={onReset}>
-            {c.resetSession}
+            {resetLabel ?? c.resetSession}
           </button>
         </span>
       )}

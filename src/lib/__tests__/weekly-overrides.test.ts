@@ -13,6 +13,7 @@ import { makeXSession, validWorkout, workoutVolume } from '../custom-workouts';
 import {
   applyDatedOverridesForWeek,
   applySessionOverrides,
+  combineDoubleEasyMinutes,
   computeEasyBalance4to1,
   countDatedOverridesForWeek,
   decodeDatedSessionOverrides,
@@ -22,6 +23,7 @@ import {
   isValidSessionOverride,
   makeDatedSlotKey,
   makeSlotKey,
+  MAX_EASY_OVERRIDE_MIN,
   pruneDatedSessionOverrides,
   pruneSessionOverrides,
   sessionToBuilderWorkout,
@@ -570,6 +572,181 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     );
     expect(csv).toContain(
       '2,12h 00m,2027-01-12,Tuesday,Sub-Threshold,PM 8 × 3 min',
+    );
+  });
+  it('joins a double easy day into one recurring easy run and restores AM/PM on reset', () => {
+    const input: UserInput = {
+      ...fastInput,
+      weeklyHours: 12,
+      doubleThreshold: true,
+    };
+    const plan = createPlan(input);
+    const base = buildAdaptedWeeklyPlan(12, { doubleThreshold: true });
+    const monday = base.days[0] as DoubleDaySession;
+    expect(monday.kind).toBe('double');
+    expect(monday.morning.durationMin).toBe(60);
+    expect(monday.afternoon.durationMin).toBe(60);
+    const baseVol = computeWeeklyVolume(base, plan.paces);
+
+    const overrides: SessionOverrides = {
+      '0': { kind: 'easy', durationMin: 120 },
+    };
+    const pruned = pruneSessionOverrides(base, overrides);
+    expect(pruned).toEqual(overrides);
+    const joined = applySessionOverrides(base, pruned, plan.paces);
+    expect(joined.days[0]).toEqual({ kind: 'easy', durationMin: 120 });
+    const joinedVol = computeWeeklyVolume(joined, plan.paces);
+    expect(joinedVol.totalMinutes).toBe(baseVol.totalMinutes);
+    expect(encodeSessionOverrides(overrides)).toBe('0:e120');
+
+    const joinedInput: UserInput = { ...input, sessionOverrides: overrides };
+    const params = new URLSearchParams(encodePlanInput(joinedInput));
+    expect(params.get('ov')).toBe('0:e120');
+    const decoded = decodePlanInput(params)!;
+    expect(decoded.sessionOverrides).toEqual(overrides);
+    expect(isValidUserInput(joinedInput)).toBe(true);
+
+    const baseMondaySessions = buildWeeklySchedule(base, plan.paces, {
+      startDate: '2027-01-04',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    }).filter((s) => s.date === '2027-01-04');
+    expect(baseMondaySessions.map((s) => s.slot)).toEqual(['AM', 'PM']);
+    const joinedMondaySessions = buildWeeklySchedule(joined, plan.paces, {
+      startDate: '2027-01-04',
+      weeks: 1,
+      unit: 'km',
+      locale: 'en',
+    }).filter((s) => s.date === '2027-01-04');
+    expect(joinedMondaySessions).toHaveLength(1);
+    expect(joinedMondaySessions[0].slot).toBeUndefined();
+    expect(joinedMondaySessions[0].durationMin).toBe(120);
+
+    // A day-level join prunes and wins over stale AM/PM keys on the same day.
+    expect(
+      pruneSessionOverrides(base, {
+        '0': { kind: 'easy', durationMin: 120 },
+        '0a': { kind: 'easy', durationMin: 45 },
+        '0p': { kind: 'easy', durationMin: 50 },
+      }),
+    ).toEqual({ '0': { kind: 'easy', durationMin: 120 } });
+    expect(
+      applySessionOverrides(
+        base,
+        {
+          '0': { kind: 'easy', durationMin: 120 },
+          '0a': { kind: 'easy', durationMin: 70 },
+          '0p': { kind: 'easy', durationMin: 50 },
+        },
+        plan.paces,
+      ).days[0],
+    ).toEqual({ kind: 'easy', durationMin: 120 });
+
+    const resetOverrides: SessionOverrides = { ...overrides };
+    delete resetOverrides['0'];
+    const reset = applySessionOverrides(
+      base,
+      pruneSessionOverrides(base, resetOverrides),
+      plan.paces,
+    );
+    expect(reset.days[0]).toEqual(base.days[0]);
+  });
+
+  it('joins a double easy day in dated mode only for that week and keeps multi-week exports isolated', () => {
+    const input: UserInput = {
+      ...fastInput,
+      weeklyHours: 12,
+      doubleThreshold: true,
+      datedOverrides: {
+        '2027-01-04': { kind: 'easy', durationMin: 120 },
+      },
+    };
+    const plan = createPlan(input);
+    const recurring = buildAdaptedWeeklyPlan(12, { doubleThreshold: true });
+    const datedOverrides = input.datedOverrides!;
+    const pruned = pruneDatedSessionOverrides(recurring, datedOverrides);
+    expect(pruned).toEqual(datedOverrides);
+    expect(encodeDatedSessionOverrides(pruned)).toBe('2027-01-04:e120');
+    expect(decodeDatedSessionOverrides('2027-01-04:e120')).toEqual(
+      datedOverrides,
+    );
+
+    const params = new URLSearchParams(encodePlanInput(input));
+    expect(params.get('dov')).toBe('2027-01-04:e120');
+    const decoded = decodePlanInput(params)!;
+    expect(decoded.datedOverrides).toEqual(datedOverrides);
+    expect(isValidUserInput(input)).toBe(true);
+
+    const week1Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-04', i),
+    );
+    const week2Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-11', i),
+    );
+    const week1 = applyDatedOverridesForWeek(
+      recurring,
+      pruned,
+      week1Dates,
+      plan.paces,
+    );
+    const week2 = applyDatedOverridesForWeek(
+      recurring,
+      pruned,
+      week2Dates,
+      plan.paces,
+    );
+    expect(week1.days[0]).toEqual({ kind: 'easy', durationMin: 120 });
+    expect(week2.days[0]).toEqual(recurring.days[0]);
+    const week2Monday = week2.days[0] as DoubleDaySession;
+    expect(week2Monday.morning.durationMin).toBe(60);
+    expect(week2Monday.afternoon.durationMin).toBe(60);
+
+    const twoWeeks = buildWeeklySchedule(recurring, plan.paces, {
+      startDate: '2027-01-04',
+      weeks: 2,
+      datedOverrides: pruned,
+      unit: 'km',
+      locale: 'en',
+    });
+    const jan4 = twoWeeks.filter((s) => s.date === '2027-01-04');
+    expect(jan4).toHaveLength(1);
+    expect(jan4[0].slot).toBeUndefined();
+    expect(jan4[0].durationMin).toBe(120);
+    const jan11 = twoWeeks.filter((s) => s.date === '2027-01-11');
+    expect(jan11.map((s) => s.slot)).toEqual(['AM', 'PM']);
+    expect(jan11.map((s) => s.durationMin)).toEqual([60, 60]);
+  });
+
+  it('clamps a joined double easy day at MAX_EASY_OVERRIDE_MIN (240 min)', () => {
+    const hugeDouble: DoubleDaySession = {
+      kind: 'double',
+      morning: { kind: 'easy', durationMin: 150 },
+      afternoon: { kind: 'easy', durationMin: 150 },
+    };
+    expect(combineDoubleEasyMinutes(hugeDouble)).toBe(MAX_EASY_OVERRIDE_MIN);
+    expect(combineDoubleEasyMinutes(hugeDouble)).toBe(240);
+    expect(
+      combineDoubleEasyMinutes({
+        morning: { kind: 'easy', durationMin: 60 },
+        afternoon: { kind: 'easy', durationMin: 60 },
+      }),
+    ).toBe(120);
+
+    const base = buildAdaptedWeeklyPlan(12, { doubleThreshold: true });
+    const plan = createPlan({
+      ...fastInput,
+      weeklyHours: 12,
+      doubleThreshold: true,
+    });
+    const joinedOverride: SessionOverrides = {
+      '0': { kind: 'easy', durationMin: combineDoubleEasyMinutes(hugeDouble) },
+    };
+    const joined = applySessionOverrides(base, joinedOverride, plan.paces);
+    expect(joined.days[0]).toEqual({ kind: 'easy', durationMin: 240 });
+    expect(encodeSessionOverrides(joinedOverride)).toBe('0:e240');
+    expect(isValidSessionOverride({ kind: 'easy', durationMin: 241 })).toBe(
+      false,
     );
   });
 });

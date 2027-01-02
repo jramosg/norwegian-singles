@@ -9,6 +9,7 @@ import { workoutText } from '../../i18n/workouts';
 import {
   applyDatedOverridesForWeek,
   applySessionOverrides,
+  combineDoubleEasyMinutes,
   computeEasyBalance4to1,
   countDatedOverridesForWeek,
   countSessionOverrides,
@@ -1650,6 +1651,43 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     commitOverrides(Object.keys(next).length > 0 ? next : undefined);
   };
 
+  const handleJoinEasyDouble = (dayIdx: number) => {
+    const day = weekly.days[dayIdx];
+    if (day.kind !== 'double') return;
+    setBalanceSuggestion(null);
+    const combined = combineDoubleEasyMinutes(day);
+    const date = dateFor(dayIdx);
+    if (editScope === 'dated') {
+      const next: DatedSessionOverrides = {
+        ...activeDatedOverrides,
+        [makeDatedSlotKey(date)]: { kind: 'easy', durationMin: combined },
+      };
+      delete next[makeDatedSlotKey(date, 'morning')];
+      delete next[makeDatedSlotKey(date, 'afternoon')];
+      setAnchor(start);
+      commitDatedOverrides(next);
+      return;
+    }
+    const nextOverrides: SessionOverrides = {
+      ...activeOverrides,
+      [makeSlotKey(dayIdx)]: { kind: 'easy', durationMin: combined },
+    };
+    delete nextOverrides[makeSlotKey(dayIdx, 'morning')];
+    delete nextOverrides[makeSlotKey(dayIdx, 'afternoon')];
+    const nextDated = activeDatedOverrides
+      ? { ...activeDatedOverrides }
+      : undefined;
+    if (nextDated) {
+      delete nextDated[makeDatedSlotKey(date)];
+      delete nextDated[makeDatedSlotKey(date, 'morning')];
+      delete nextDated[makeDatedSlotKey(date, 'afternoon')];
+    }
+    commitOverrides(
+      nextOverrides,
+      nextDated && Object.keys(nextDated).length > 0 ? nextDated : undefined,
+    );
+  };
+
   const handleApplyEasyBalance = (allocations: EasySlotAllocation[]) => {
     const scope = balanceSuggestion?.scope ?? editScope;
     setBalanceSuggestion(null);
@@ -2645,6 +2683,48 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       const isSlotEdited =
                         isSlotDated || Boolean(activeOverrides?.[slot]);
                       const isSlotOpen = editingSlot === slot;
+                      let easyStepper: {
+                        durationMin: number;
+                        baseDurationMin: number;
+                        forceEdited: boolean;
+                        resetLabel?: string;
+                      } | null = null;
+                      if (runSession.kind === 'easy' && !runSession.xSession) {
+                        const doubleRef =
+                          isSlotDated && recurringRunSession.kind === 'double'
+                            ? recurringRunSession
+                            : !isSlotDated && baseRunSession.kind === 'double'
+                              ? baseRunSession
+                              : null;
+                        if (doubleRef) {
+                          easyStepper = {
+                            durationMin: runSession.durationMin,
+                            baseDurationMin:
+                              doubleRef.morning.durationMin +
+                              doubleRef.afternoon.durationMin,
+                            forceEdited: true,
+                            resetLabel: sc.splitEasySessions,
+                          };
+                        } else if (
+                          isSlotDated &&
+                          recurringRunSession.kind === 'easy'
+                        ) {
+                          easyStepper = {
+                            durationMin: runSession.durationMin,
+                            baseDurationMin: recurringRunSession.durationMin,
+                            forceEdited: false,
+                          };
+                        } else if (
+                          baseRunSession.kind === 'easy' &&
+                          recurringRunSession.kind === 'easy'
+                        ) {
+                          easyStepper = {
+                            durationMin: runSession.durationMin,
+                            baseDurationMin: baseRunSession.durationMin,
+                            forceEdited: false,
+                          };
+                        }
+                      }
                       const pace = paceForSession(runSession);
                       const stepBreakdown: SessionStepBreakdown | null =
                         runSession.kind === 'subT'
@@ -2690,32 +2770,28 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                             )}
                           </div>
                           {desc && <span className="pv-day-desc">{desc}</span>}
-                          {runSession.kind === 'easy' &&
-                            !runSession.xSession &&
-                            baseRunSession.kind === 'easy' &&
-                            recurringRunSession.kind === 'easy' && (
-                              <EasyInlineStepper
-                                locale={locale}
-                                durationMin={runSession.durationMin}
-                                baseDurationMin={
-                                  isSlotDated
-                                    ? recurringRunSession.durationMin
-                                    : baseRunSession.durationMin
-                                }
-                                onChange={(mins) =>
-                                  handleEasyDurationChange(
-                                    weekdayIdx,
-                                    undefined,
-                                    mins,
-                                  )
-                                }
-                                onReset={() => handleResetSlot(weekdayIdx)}
-                              />
-                            )}
+                          {easyStepper && (
+                            <EasyInlineStepper
+                              locale={locale}
+                              durationMin={easyStepper.durationMin}
+                              baseDurationMin={easyStepper.baseDurationMin}
+                              forceEdited={easyStepper.forceEdited}
+                              resetLabel={easyStepper.resetLabel}
+                              onChange={(mins) =>
+                                handleEasyDurationChange(
+                                  weekdayIdx,
+                                  undefined,
+                                  mins,
+                                )
+                              }
+                              onReset={() => handleResetSlot(weekdayIdx)}
+                            />
+                          )}
                           {runSession.kind === 'double' &&
                           baseRunSession.kind === 'double' &&
-                          recurringRunSession.kind === 'double'
-                            ? (['morning', 'afternoon'] as const).map(
+                          recurringRunSession.kind === 'double' ? (
+                            <>
+                              {(['morning', 'afternoon'] as const).map(
                                 (dblPart) => {
                                   const run = runSession[dblPart];
                                   const baseRun = baseRunSession[dblPart];
@@ -2766,20 +2842,34 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                     </div>
                                   );
                                 },
-                              )
-                            : runSession.kind !== 'rest' && (
-                                <SessionDistance
-                                  distanceKm={
-                                    computeSessionVolume(
-                                      runSession,
-                                      paces,
-                                      settings,
-                                    ).distanceKm
-                                  }
-                                  unit={unit}
-                                  locale={locale}
-                                />
                               )}
+                              <div className="sie-easy-join-row">
+                                <button
+                                  type="button"
+                                  className="sie-join-btn"
+                                  onClick={() =>
+                                    handleJoinEasyDouble(weekdayIdx)
+                                  }
+                                >
+                                  {sc.joinEasySessions}
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            runSession.kind !== 'rest' && (
+                              <SessionDistance
+                                distanceKm={
+                                  computeSessionVolume(
+                                    runSession,
+                                    paces,
+                                    settings,
+                                  ).distanceKm
+                                }
+                                unit={unit}
+                                locale={locale}
+                              />
+                            )
+                          )}
                           {pace && (
                             <span className="pv-day-pace">
                               {pace}{' '}
