@@ -2,7 +2,7 @@
  * Plan Generator — composes paces + hours-based weekly plan into a SavedPlan.
  */
 
-import type { UserInput, TrainingPaces, SavedPlan } from '../types';
+import type { PaceModel, UserInput, TrainingPaces, SavedPlan } from '../types';
 import { DISTANCE_METERS, MIN_CUSTOM_DISTANCE_METERS } from '../types';
 import { getSubTPaces, estimate5KFrom10K } from './nsa-pace-table';
 import { getBakkenPlanRanges, midpointPace } from './bakken-paces';
@@ -37,6 +37,20 @@ export const metersFromCustomDistance = (input: UserInput): number => {
 };
 
 /**
+ * Resolve the effective training pace model.
+ * Double threshold defaults to Bakken's conservative paces unless overridden;
+ * singles defaults to the NSM book table.
+ */
+export function resolvePaceModel(
+  input: Pick<UserInput, 'doubleThreshold' | 'paceModel'>,
+): PaceModel {
+  if (input.paceModel === 'bakken' || input.paceModel === 'nsm') {
+    return input.paceModel;
+  }
+  return input.doubleThreshold ? 'bakken' : 'nsm';
+}
+
+/**
  * Create a training plan from user input.
  * Resolves fitness once and then applies the selected training pace model.
  */
@@ -54,7 +68,7 @@ export function createPlan(input: UserInput): SavedPlan {
     ranges: subT.ranges,
   };
 
-  if (input.paceModel === 'bakken') {
+  if (resolvePaceModel(input) === 'bakken') {
     const ranges = getBakkenPlanRanges(vdot, threshold);
     paces.model = 'bakken';
     paces.rep3min = midpointPace(ranges.rep3min);

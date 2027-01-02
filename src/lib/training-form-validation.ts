@@ -6,7 +6,11 @@ import {
   type Unit,
   type VolumeMode,
 } from '../types';
-import { PLAN_HOURS } from './training-plans';
+import {
+  PLAN_HOURS,
+  MAX_SINGLES_HOURS,
+  MAX_DOUBLE_HOURS,
+} from './training-plans';
 import type { WeeklyDistanceBounds } from './weekly-volume';
 import { KM_PER_MILE, parseTime } from './paces';
 import {
@@ -48,6 +52,7 @@ export interface TrainingFormValidationInput {
   volumeMode?: VolumeMode;
   weeklyDistanceRaw?: string;
   weeklyDistanceBounds?: WeeklyDistanceBounds;
+  doubleThreshold?: boolean;
   marathonDate: string;
   now?: Date;
 }
@@ -82,11 +87,16 @@ export function mapErrorCodeToField(
 }
 
 export const MIN_PLAN_HOURS = PLAN_HOURS[0];
-export const MAX_PLAN_HOURS = PLAN_HOURS[PLAN_HOURS.length - 1];
+export const MAX_PLAN_HOURS = MAX_SINGLES_HOURS;
 
-export function isValidWeeklyHours(hours: number): boolean {
+export function isValidWeeklyHours(
+  hours: number,
+  doubleThreshold = false,
+): boolean {
   return (
-    Number.isFinite(hours) && hours >= MIN_PLAN_HOURS && hours <= MAX_PLAN_HOURS
+    Number.isFinite(hours) &&
+    hours >= MIN_PLAN_HOURS &&
+    hours <= (doubleThreshold ? MAX_DOUBLE_HOURS : MAX_PLAN_HOURS)
   );
 }
 
@@ -166,7 +176,9 @@ export function validateTrainingFormInput(
     if (!isValidWeeklyDistance(parsedDist, input.weeklyDistanceBounds)) {
       errors.weeklyHours = 'INVALID_WEEKLY_DISTANCE';
     }
-  } else if (!isValidWeeklyHours(Number(input.weeklyHoursRaw))) {
+  } else if (
+    !isValidWeeklyHours(Number(input.weeklyHoursRaw), input.doubleThreshold)
+  ) {
     errors.weeklyHours = 'INVALID_WEEKLY_HOURS';
   }
 

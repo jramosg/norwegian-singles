@@ -1,3 +1,7 @@
+import {
+  formatWeeklyDuration,
+  formatVolumePercent,
+} from '../../lib/weekly-volume';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { panelProps, tabIndexForKey, tabProps } from './tabs';
 import { computeLivePreview } from '../../lib/live-preview';
@@ -382,9 +386,14 @@ export default function LivePreview({
       ? `${livePreview.effectiveThresholdPace}${thresholdPaceUnitSuffix} LT2`
       : `${livePreview.effectiveRaceTime} ${effectiveDistanceLabel}`;
 
+  const planSummary =
+    validHours && input.weeklyHours >= 9
+      ? `${t('plan.weeklyTarget')} ${formatWeeklyDuration(input.weeklyHours * 60)}`
+      : formattedPlanLabel;
+
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${inputSummary} · ${formattedPlanLabel} · ${livePreview.estimatedDistanceLabel}`;
+  } · ${inputSummary} · ${planSummary} · ${livePreview.estimatedDistanceLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 
@@ -402,6 +411,26 @@ export default function LivePreview({
             }`}
           >
             {badgeText}
+            {validHours && input.weeklyHours >= 9 && (
+              <>
+                <br />
+                {t('plan.summaryWeeklyTime')}{' '}
+                {formatWeeklyDuration(livePreview.volume.totalMinutes)} · Sub-T{' '}
+                {livePreview.volume.subTMinutes} min (
+                {formatVolumePercent(livePreview.volume.subTPercent, locale)}%)
+                {livePreview.volume.xMinutes > 0 && (
+                  <>
+                    <br />X {livePreview.volume.xMinutes} min ·{' '}
+                    {t('plan.quality')}{' '}
+                    {formatVolumePercent(
+                      livePreview.volume.qualityPercent,
+                      locale,
+                    )}
+                    %
+                  </>
+                )}
+              </>
+            )}
           </span>
 
           <div
@@ -557,8 +586,19 @@ export default function LivePreview({
                 );
 
             return (
-              <div className="tf-session-card" key={row.dayIndex}>
-                <span className="tf-session-day">{dayLabel}</span>
+              <div
+                className="tf-session-card"
+                key={`${row.dayIndex}-${row.part}`}
+              >
+                <span className="tf-session-day">
+                  {dayLabel}
+                  {row.part && (
+                    <>
+                      <br />
+                      {t(`plan.${row.part}`)}
+                    </>
+                  )}
+                </span>
                 <div className="tf-session-main">
                   {row.kind === 'subT' ? (
                     <>
@@ -574,7 +614,11 @@ export default function LivePreview({
                       )}
                     </>
                   ) : (
-                    <strong>{easyTitle}</strong>
+                    <strong>
+                      {row.kind === 'x'
+                        ? `X · ${row.reps ?? 18} × 45/15 · 55 min`
+                        : easyTitle}
+                    </strong>
                   )}
                 </div>
                 <div className="tf-session-pace-wrap">

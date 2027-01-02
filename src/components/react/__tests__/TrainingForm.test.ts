@@ -84,8 +84,13 @@ it('renders Hours/km volume toggle, distance mode input, and live estimated dist
   expect(html).toContain('~67.7 km');
 });
 
-it('accepts expanded 3.5 and 12 h/week tiers without validation errors', () => {
-  for (const weeklyHours of [3.5, 12]) {
+it('accepts expanded 3.5, 10, and 12 h/week tiers without validation errors', () => {
+  const cases = [
+    { weeklyHours: 3.5, doubleThreshold: false, expected: '3.5 h/week' },
+    { weeklyHours: 10, doubleThreshold: false, expected: '10h 00m' },
+    { weeklyHours: 12, doubleThreshold: true, expected: '12h 00m' },
+  ] as const;
+  for (const { weeklyHours, doubleThreshold, expected } of cases) {
     const html = renderToStaticMarkup(
       createElement(TrainingForm, {
         locale: 'en',
@@ -94,12 +99,13 @@ it('accepts expanded 3.5 and 12 h/week tiers without validation errors', () => {
           raceDistance: '5K',
           raceTime: '20:00',
           weeklyHours,
+          doubleThreshold,
           unit: 'km',
         },
       }),
     );
     expect(html).not.toContain('role="alert"');
-    expect(html).toContain(`${weeklyHours} h/week`);
+    expect(html).toContain(expected);
   }
 });
 
@@ -239,3 +245,35 @@ describe('convertThresholdInputsOnUnitChange', () => {
     });
   });
 });
+
+it.each([true, false])(
+  'keeps nine-hour singles and offers doubles in compact=%s mode',
+  (compact) => {
+    const render = (weeklyHours: number, doubleThreshold = false) =>
+      renderToStaticMarkup(
+        createElement(TrainingForm, {
+          locale: 'en',
+          compact,
+          initialValues: {
+            raceDistance: '5K',
+            raceTime: '20:00',
+            weeklyHours,
+            doubleThreshold,
+            unit: 'km',
+          },
+        }),
+      );
+    expect(render(8)).not.toContain('Double threshold');
+    expect(render(9)).toContain('Double threshold');
+    expect(render(9)).not.toContain('Long reps');
+    expect(render(9, true)).toContain('Long reps');
+    expect(render(10)).toContain('Single threshold');
+    expect(render(9.25)).toContain('value="15"');
+    expect(render(10, true)).toContain('Long reps');
+    expect(render(10)).not.toContain('role="alert"');
+    expect(render(11)).toContain('Choose double threshold');
+    expect(render(14, true)).toContain('For experienced runners');
+    expect(render(14, true)).not.toContain('role="alert"');
+    expect(render(14.25, true)).toContain('role="alert"');
+  },
+);

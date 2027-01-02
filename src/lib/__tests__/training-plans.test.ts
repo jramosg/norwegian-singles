@@ -173,6 +173,11 @@ describe('buildAdaptedWeeklyPlan', () => {
   it('preserves default WEEKLY_PLANS when no options are provided', () => {
     for (const hours of PLAN_HOURS) {
       const adapted = buildAdaptedWeeklyPlan(hours);
+      if (hours === 10) {
+        // 9–10 h singles extends the 9 h template with easy minutes (#167).
+        expect(adapted.extraEasyMinutes).toBe(70);
+        continue;
+      }
       expect(adapted.days).toEqual(WEEKLY_PLANS[hours].days);
     }
   });
@@ -365,6 +370,8 @@ describe('applySubTModeToWeeklyPlan', () => {
       }
 
       for (const runDays of [4, 5, 6, 7] as const) {
+        // 10 h singles extends 9 h with extra easy minutes, intentionally lowering Sub-T share.
+        if (hours === 10) continue;
         const adapted = buildAdaptedWeeklyPlan(hours, { runDays });
         for (let fiveK = 900; fiveK <= 1800; fiveK += 60) {
           const paces = { fiveKSeconds: fiveK, ...getSubTPaces(fiveK) };

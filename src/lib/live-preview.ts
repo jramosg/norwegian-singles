@@ -30,7 +30,9 @@ import { parseThresholdPace } from './race-validation';
 import {
   applySubTModeToWeeklyPlan,
   getPlanByHours,
+  buildAdaptedWeeklyPlan,
   type WeeklyPlan,
+  splitThresholdDay,
 } from './training-plans';
 import { formatDistanceForUnit } from './workout-export';
 import {
@@ -55,7 +57,8 @@ const EQUIV_DISTANCES: Distance[] = ['42K', '21K', '15K', '10K', '5K'];
 export interface LiveWeekSessionRow {
   /** Day index in WeeklyPlan.days (0 = Monday … 6 = Sunday) */
   dayIndex: number;
-  kind: 'subT' | 'easy';
+  part?: 'morning' | 'afternoon';
+  kind: 'subT' | 'easy' | 'x';
   reps?: number;
   repDurationMin?: number;
   /** Distance per rep in meters when distance-based Sub-T mode is active */
@@ -99,6 +102,7 @@ export interface LiveCalculatorPreview {
   effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
   weeklyVolume: WeeklyVolumeSummary;
+  volume: WeeklyVolumeSummary;
   estimatedDistanceLabel: string;
   subTMode: SubTMode;
   unit: Unit;
@@ -182,9 +186,10 @@ export function computeLivePreview(
   const subTMode: SubTMode =
     input.subTMode === 'distance' ? 'distance' : 'time';
   const paceSuffix: '/km' | '/mi' = unit === 'km' ? '/km' : '/mi';
-  const baseWeeklyPlan = getPlanByHours(
-    input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS,
-  );
+  const baseWeeklyPlan =
+    input.weeklyHours > 9 || (input.doubleThreshold && input.weeklyHours === 9)
+      ? buildAdaptedWeeklyPlan(input.weeklyHours, input)
+      : getPlanByHours(input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS);
 
   const hasValidUserInput = isValidLiveInput(input);
   const isSample = !hasValidUserInput;
@@ -197,13 +202,18 @@ export function computeLivePreview(
         weeklyHours: baseWeeklyPlan.hours,
         unit,
         subTMode,
+        ...(input.doubleThreshold ? { doubleThreshold: true } : {}),
         paceModel: input.paceModel,
       };
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
   const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
-  const weeklyVolume = computeWeeklyVolume(weeklyPlan, paces);
+  const weeklyVolume = computeWeeklyVolume(
+    weeklyPlan,
+    paces,
+    input.workoutSettings,
+  );
   const estimatedDistanceLabel = formatEstimatedDistance(
     weeklyVolume.distanceKm,
     unit,
@@ -214,60 +224,80 @@ export function computeLivePreview(
 
   const weekSessions: LiveWeekSessionRow[] = [];
 
-  weeklyPlan.days.forEach((session, dayIndex) => {
-    if (session.kind === 'subT') {
-      const range =
-        session.paceColumn === 'rep3min'
-          ? ranges.rep3min
-          : session.paceColumn === 'rep6min'
-            ? ranges.rep6min
-            : ranges.rep10min;
-      const pace = formatPaceRange(range, unit);
-      const repDistanceM =
-        session.repDistanceM !== undefined && session.repDistanceM > 0
-          ? session.repDistanceM
-          : undefined;
-      weekSessions.push({
-        dayIndex,
-        kind: 'subT',
-        reps: session.reps,
-        repDurationMin: session.repDurationMin,
-        ...(repDistanceM !== undefined
-          ? {
-              repDistanceM,
-              repDistanceLabel: formatDistanceForUnit(repDistanceM, unit),
-            }
-          : {}),
-        totalDurationMin: session.totalDurationMin,
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
-      });
-    } else if (dayIndex === 6 && session.kind === 'easy') {
-      const pace = formatPaceRange(ranges.easy, unit);
-      weekSessions.push({
-        dayIndex,
-        kind: 'easy',
-        totalDurationMin: session.durationMin,
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
-      });
-    } else if (dayIndex === 6 && session.kind === 'double') {
-      const pace = formatPaceRange(ranges.easy, unit);
-      weekSessions.push({
-        dayIndex,
-        kind: 'easy',
-        totalDurationMin:
-          session.morning.durationMin + session.afternoon.durationMin,
-        doubleDurationsMin: [
-          session.morning.durationMin,
-          session.afternoon.durationMin,
-        ],
-        pace,
-        paceWithUnit: `${pace}${paceSuffix}`,
-        treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
-      });
+  weeklyPlan.days.forEach((day, dayIndex) => {
+    for (const { session, part } of splitThresholdDay(day)) {
+      if (session.kind === 'subT') {
+        const range =
+          session.paceColumn === 'rep3min'
+            ? ranges.rep3min
+            : session.paceColumn === 'rep6min'
+              ? ranges.rep6min
+              : ranges.rep10min;
+        const pace = formatPaceRange(range, unit);
+        const repDistanceM =
+          session.repDistanceM !== undefined && session.repDistanceM > 0
+            ? session.repDistanceM
+            : undefined;
+        weekSessions.push({
+          dayIndex,
+          kind: 'subT',
+          ...(part ? { part } : {}),
+          reps: session.reps,
+          repDurationMin: session.repDurationMin,
+          ...(repDistanceM !== undefined
+            ? {
+                repDistanceM,
+                repDistanceLabel: formatDistanceForUnit(repDistanceM, unit),
+              }
+            : {}),
+          totalDurationMin: session.totalDurationMin,
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
+        });
+      } else if (session.kind === 'easy' && session.xSession) {
+        const fiveKPace = paces.fiveKSeconds / 5;
+        const vdot = calculateVDOT(5000, paces.fiveKSeconds);
+        const tenKPace =
+          Number.isFinite(vdot) && vdot > 0
+            ? estimateRaceTime(vdot, '10K') / 10
+            : fiveKPace * 1.045;
+        const pace = `${formatPace(tenKPace, unit)}–${formatPace(fiveKPace, unit)}`;
+        weekSessions.push({
+          dayIndex,
+          kind: 'x',
+          reps: session.xSessionReps ?? 18,
+          totalDurationMin: session.durationMin,
+          pace,
+          paceWithUnit: pace + paceSuffix,
+          treadmillSpeed: '10K–5K',
+        });
+      } else if (dayIndex === 6 && session.kind === 'easy') {
+        const pace = formatPaceRange(ranges.easy, unit);
+        weekSessions.push({
+          dayIndex,
+          kind: 'easy',
+          totalDurationMin: session.durationMin,
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
+        });
+      } else if (dayIndex === 6 && session.kind === 'double') {
+        const pace = formatPaceRange(ranges.easy, unit);
+        weekSessions.push({
+          dayIndex,
+          kind: 'easy',
+          totalDurationMin:
+            session.morning.durationMin + session.afternoon.durationMin,
+          doubleDurationsMin: [
+            session.morning.durationMin,
+            session.afternoon.durationMin,
+          ],
+          pace,
+          paceWithUnit: `${pace}${paceSuffix}`,
+          treadmillSpeed: `${formatSpeedRange(ranges.easy, unit)} ${speedUnit}`,
+        });
+      }
     }
   });
 
@@ -338,6 +368,7 @@ export function computeLivePreview(
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
     weeklyVolume,
+    volume: weeklyVolume,
     estimatedDistanceLabel,
     subTMode,
     unit,
