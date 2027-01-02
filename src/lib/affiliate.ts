@@ -26,6 +26,11 @@ export interface GearItem {
   link: string;
 }
 
+export type BookKey = Book['key'];
+
+export type RecommendationTopic =
+  'default' | 'book' | 'bakken' | 'marathon' | 'calculator';
+
 export interface Book {
   key: 'nsm' | 'bakken';
   title: string;
@@ -119,5 +124,112 @@ export const books: Book[] = [
     author: 'Marius Bakken, MD',
     cover: '/book-bakken.jpg',
     link: 'https://link.amazon/B0hEe3cFw',
+    // kindleLink is optional; omit until a verified Amazon SiteStripe link exists.
   },
 ];
+
+const topicOrder: Record<
+  RecommendationTopic,
+  { gear: GearItem['key'][]; books: BookKey[] }
+> = {
+  default: {
+    gear: [
+      'polar-h10',
+      'coros-pace4',
+      'garmin-fr265',
+      'coospo',
+      'coros',
+      'garmin-hrm',
+      'garmin-fr165',
+    ],
+    books: ['nsm', 'bakken'],
+  },
+  book: {
+    gear: [
+      'polar-h10',
+      'coospo',
+      'coros-pace4',
+      'coros',
+      'garmin-hrm',
+      'garmin-fr265',
+      'garmin-fr165',
+    ],
+    books: ['nsm', 'bakken'],
+  },
+  bakken: {
+    gear: [
+      'coros-pace4',
+      'polar-h10',
+      'garmin-fr265',
+      'coros',
+      'garmin-hrm',
+      'coospo',
+      'garmin-fr165',
+    ],
+    books: ['bakken', 'nsm'],
+  },
+  marathon: {
+    gear: [
+      'garmin-fr265',
+      'coros-pace4',
+      'polar-h10',
+      'garmin-fr165',
+      'garmin-hrm',
+      'coros',
+      'coospo',
+    ],
+    books: ['nsm', 'bakken'],
+  },
+  calculator: {
+    gear: [
+      'coros-pace4',
+      'garmin-fr265',
+      'garmin-fr165',
+      'polar-h10',
+      'coospo',
+      'coros',
+      'garmin-hrm',
+    ],
+    books: ['nsm', 'bakken'],
+  },
+};
+
+function orderByKeys<T extends { key: string }>(
+  items: readonly T[],
+  preferredKeys: readonly T['key'][],
+): T[] {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const ordered: T[] = [];
+  const seen = new Set<string>();
+
+  for (const key of preferredKeys) {
+    const item = byKey.get(key);
+    if (item && !seen.has(key)) {
+      ordered.push(item);
+      seen.add(key);
+    }
+  }
+
+  for (const item of items) {
+    if (!seen.has(item.key)) {
+      ordered.push(item);
+      seen.add(item.key);
+    }
+  }
+
+  return ordered;
+}
+
+/**
+ * Returns topic-ordered copies of the full gear and book catalogs
+ * without mutating the exported arrays.
+ */
+export function getOrderedRecommendations(
+  topic: RecommendationTopic = 'default',
+): { gear: GearItem[]; books: Book[] } {
+  const order = topicOrder[topic] ?? topicOrder.default;
+  return {
+    gear: orderByKeys(gear, order.gear),
+    books: orderByKeys(books, order.books),
+  };
+}
