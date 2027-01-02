@@ -3,7 +3,7 @@ import { applyUnitToPlan, resolveInitialFormValues } from '../form-defaults';
 import { createPlan } from '../plan-generator';
 import { decodePlanInput } from '../plan-url';
 import { commitPlanEdit, resetPlan, syncPlanLinks } from '../plan-session';
-import { loadPlan, savePlan } from '../storage';
+import { loadPlanWithStatus, savePlan } from '../storage';
 
 const original = createPlan({
   raceDistance: '5K',
@@ -61,11 +61,13 @@ describe('plan editor session', () => {
     const draft = resolveInitialFormValues(original.input);
     draft.raceTime = '21:00';
     draft.unit = 'mile';
-    expect(loadPlan()?.input).toEqual(original.input);
+    expect(loadPlanWithStatus().plan?.input).toEqual(original.input);
     expect(location.search).toBe('?other=secret');
-    expect(resolveInitialFormValues(loadPlan()?.input).raceTime).toBe('20:00');
+    expect(
+      resolveInitialFormValues(loadPlanWithStatus().plan?.input).raceTime,
+    ).toBe('20:00');
     commitPlanEdit(edited);
-    expect(loadPlan()?.paces).toEqual(edited.paces);
+    expect(loadPlanWithStatus().plan?.paces).toEqual(edited.paces);
     commitPlanEdit(applyUnitToPlan(edited, 'mile'));
     for (const url of [location, ...links]) {
       expect(decodePlanInput(url.searchParams)).toMatchObject({
@@ -73,16 +75,16 @@ describe('plan editor session', () => {
         unit: 'mile',
       });
     }
-    expect(loadPlan()?.input.unit).toBe('mile');
+    expect(loadPlanWithStatus().plan?.input.unit).toBe('mile');
   });
 
   it('confirms before clearing the plan and going back to the calculator', () => {
     vi.mocked(window.confirm).mockReturnValueOnce(false);
     resetPlan('es', 'Confirm');
-    expect(loadPlan()?.input).toEqual(original.input);
+    expect(loadPlanWithStatus().plan?.input).toEqual(original.input);
     expect(location.replace).not.toHaveBeenCalled();
     resetPlan('es', 'Confirm');
-    expect(loadPlan()).toBeNull();
+    expect(loadPlanWithStatus().plan).toBeNull();
     expect(location.replace).toHaveBeenCalledWith('/es/');
   });
 
@@ -92,9 +94,9 @@ describe('plan editor session', () => {
     commitPlanEdit(applyUnitToPlan(edited, 'mile'));
     expect(location.hash).toBe('#preview-truelabs');
     expect(links[0].hash).toBe(location.hash);
-    expect(loadPlan()?.input).toEqual(original.input);
+    expect(loadPlanWithStatus().plan?.input).toEqual(original.input);
     resetPlan('en', 'Confirm');
-    expect(loadPlan()?.input).toEqual(original.input);
+    expect(loadPlanWithStatus().plan?.input).toEqual(original.input);
   });
 
   it('preserves active tab in URL and language links', () => {

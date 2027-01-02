@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   adaptTaperPlan,
-  getTaperPlan,
-  getReverseTaperPlan,
   TAPER_10K,
   REVERSE_TAPER_10K,
   TAPER_HALF,
@@ -55,27 +53,6 @@ describe('easy_shorter days have a factor', () => {
       }
     },
   );
-});
-
-describe('getTaperPlan', () => {
-  it('returns 10K taper for 10k', () => {
-    expect(getTaperPlan('10k')).toBe(TAPER_10K);
-  });
-  it('returns half taper for half', () => {
-    expect(getTaperPlan('half')).toBe(TAPER_HALF);
-  });
-  it('returns half taper for marathon (fallback)', () => {
-    expect(getTaperPlan('marathon')).toBe(TAPER_HALF);
-  });
-});
-
-describe('getReverseTaperPlan', () => {
-  it('returns 10K recovery for 10k', () => {
-    expect(getReverseTaperPlan('10k')).toBe(REVERSE_TAPER_10K);
-  });
-  it('returns HM recovery for half', () => {
-    expect(getReverseTaperPlan('half')).toBe(REVERSE_TAPER_HALF);
-  });
 });
 
 describe('adaptTaperPlan', () => {

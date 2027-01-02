@@ -227,13 +227,6 @@ export function computeVdotReportFromTime(
   );
 }
 
-export function computeVdotReport(
-  distance: VdotDistance,
-  time: string,
-): VdotReport | null {
-  return computeVdotReportFromTime(distance, time);
-}
-
 export function computeVdotReportFromPace(
   distance: RaceDistance,
   pace: string,

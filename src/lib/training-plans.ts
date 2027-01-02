@@ -411,15 +411,6 @@ export function getPlanByHours(hours: number): WeeklyPlan {
   return WEEKLY_PLANS[tier];
 }
 
-/**
- * Return the next tier up (if any) for suggesting progression.
- */
-export function getNextPlan(currentHours: PlanHours): WeeklyPlan | null {
-  const idx = PLAN_HOURS.indexOf(currentHours);
-  if (idx === -1 || idx === PLAN_HOURS.length - 1) return null;
-  return WEEKLY_PLANS[PLAN_HOURS[idx + 1]];
-}
-
 /** Ordered days array for indexing */
 export const DAYS_OF_WEEK: DayOfWeek[] = [
   'monday',
@@ -767,11 +758,6 @@ export function findAdjacentSubTDays(
     }
   }
   return pairs;
-}
-
-/** True when any two Sub-T sessions fall on consecutive days (including Sun→Mon). */
-export function hasAdjacentSubT(days: readonly DaySession[]): boolean {
-  return findAdjacentSubTDays(days).length > 0;
 }
 
 /**

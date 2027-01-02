@@ -50,7 +50,6 @@ import {
   generateZwoZip,
   getSessionStepBreakdown,
   getUpcomingMonday,
-  selectPrimaryWorkoutForZwo,
   splitWarmupCooldownSec,
 } from '../workout-export';
 import {
@@ -357,7 +356,8 @@ describe('.zwo XML export', () => {
       unit: 'km',
       locale: 'en',
     });
-    const primary = selectPrimaryWorkoutForZwo(sessions);
+    const primary =
+      sessions.find((s) => s.kind === 'subT' && s.workout)?.workout ?? null;
     expect(primary).not.toBeNull();
 
     const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
@@ -376,14 +376,13 @@ describe('.zwo XML export', () => {
     expect(zwoKm).toContain(`${formatPaceRange(rep10Range, 'km')}/km`);
     expect(zwoKm).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
 
-    const primaryMi = selectPrimaryWorkoutForZwo(
+    const primaryMi =
       buildWeeklySchedule(plan6h, SAMPLE_PACES, {
         startDate: '2026-12-21',
         weeks: 1,
         unit: 'mile',
         locale: 'en',
-      }),
-    );
+      }).find((s) => s.kind === 'subT' && s.workout)?.workout ?? null;
     const zwoMi = generateZwo(primaryMi!, 'mile');
     expect(zwoMi).toContain(`${formatPaceRange(rep10Range, 'mile')}/mi`);
     expect(zwoMi).toContain(`${formatSpeedRange(rep10Range, 'mile')} mph`);

@@ -255,23 +255,6 @@ export const REVERSE_TAPER_HALF: TaperPlan = {
   ],
 };
 
-/**
- * Get taper plan for a given race type.
- */
-export function getTaperPlan(race: TaperTargetRace): TaperPlan {
-  if (race === '10k') return TAPER_10K;
-  if (race === 'half') return TAPER_HALF;
-  return TAPER_HALF; // marathon fallback (book covers separately)
-}
-
-/**
- * Get reverse taper (recovery) plan for a given race type.
- */
-export function getReverseTaperPlan(race: TaperTargetRace): TaperPlan {
-  if (race === '10k') return REVERSE_TAPER_10K;
-  return REVERSE_TAPER_HALF;
-}
-
 const CANONICAL_DAY_NAMES = [
   'Monday',
   'Tuesday',

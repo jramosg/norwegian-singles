@@ -5,7 +5,6 @@ import {
   buildVdotChart,
   computeRaceSplits,
   computeTrackSplits,
-  computeVdotReport,
   computeVdotReportFromPace,
   computeVdotReportFromTime,
   computeVdotReportFromVdot,
@@ -42,9 +41,9 @@ describe('parseRaceTime', () => {
   });
 });
 
-describe('computeVdotReport', () => {
+describe('computeVdotReportFromTime', () => {
   it('matches the reference VDOT for a 20:00 5K', () => {
-    const report = computeVdotReport('5K', '20:00');
+    const report = computeVdotReportFromTime('5K', '20:00');
     expect(report?.vdot).toBe(49.8);
     expect(report?.inTableRange).toBe(true);
   });
@@ -54,31 +53,35 @@ describe('computeVdotReport', () => {
     expect(VDOT_DISTANCES).toContain('3200M');
     expect(VDOT_DISTANCES).toContain('2MI');
 
-    expect(computeVdotReport('1600M', '5:51')?.vdot).toBeGreaterThan(45);
-    expect(computeVdotReport('3200M', '12:25')?.vdot).toBeGreaterThan(45);
-    expect(computeVdotReport('2MI', '12:30')?.vdot).toBeGreaterThan(45);
+    expect(computeVdotReportFromTime('1600M', '5:51')?.vdot).toBeGreaterThan(
+      45,
+    );
+    expect(computeVdotReportFromTime('3200M', '12:25')?.vdot).toBeGreaterThan(
+      45,
+    );
+    expect(computeVdotReportFromTime('2MI', '12:30')?.vdot).toBeGreaterThan(45);
   });
 
   it('predicts the input race back within a few seconds', () => {
-    const report = computeVdotReport('10K', '50:00');
+    const report = computeVdotReportFromTime('10K', '50:00');
     const tenK = report?.equivalents.find((e) => e.distance === '10K');
     expect(Math.abs((tenK?.seconds ?? 0) - 3000)).toBeLessThanOrEqual(5);
   });
 
   it('orders equivalents from fastest to slowest distance', () => {
-    const seconds = computeVdotReport('5K', '25:00')!.equivalents.map(
+    const seconds = computeVdotReportFromTime('5K', '25:00')!.equivalents.map(
       (e) => e.seconds,
     );
     expect([...seconds].sort((a, b) => a - b)).toEqual(seconds);
   });
 
   it('rejects impossible results', () => {
-    expect(computeVdotReport('5K', '5:00')).toBeNull();
-    expect(computeVdotReport('5K', '3:00:00')).toBeNull();
+    expect(computeVdotReportFromTime('5K', '5:00')).toBeNull();
+    expect(computeVdotReportFromTime('5K', '3:00:00')).toBeNull();
   });
 
   it('flags results outside the table range', () => {
-    expect(computeVdotReport('5K', '45:00')?.inTableRange).toBe(false);
+    expect(computeVdotReportFromTime('5K', '45:00')?.inTableRange).toBe(false);
   });
 });
 
@@ -191,7 +194,7 @@ describe('Norwegian Singles repetition ranges', () => {
 
 describe('computeTrackSplits', () => {
   it('computes 200m to 1600m splits for Threshold, Interval, and Repetition', () => {
-    const report = computeVdotReport('5K', '20:00')!;
+    const report = computeVdotReportFromTime('5K', '20:00')!;
     const rows = computeTrackSplits(report.paces);
 
     expect(rows.map((r) => r.zone)).toEqual([

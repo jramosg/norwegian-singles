@@ -1632,24 +1632,6 @@ export function generateZwo(workout: StructuredWorkout, unit: Unit): string {
   ].join('\n');
 }
 
-/**
- * Pick the primary structured Sub-T (or marathon-specific) workout from a schedule
- * for single-file .zwo export.
- */
-export function selectPrimaryWorkoutForZwo(
-  sessions: ScheduledSession[],
-): StructuredWorkout | null {
-  const keySession =
-    sessions.find(
-      (s) =>
-        (s.kind === 'custom' ||
-          s.kind === 'subT' ||
-          s.kind === 'marathon_specific') &&
-        s.workout,
-    ) ?? sessions.find((s) => s.workout);
-  return keySession?.workout ?? null;
-}
-
 // ---------------------------------------------------------------------------
 // Format 4: Localized CSV
 // ---------------------------------------------------------------------------
