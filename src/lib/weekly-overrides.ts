@@ -1,4 +1,6 @@
 import type {
+  DatedSessionOverrides,
+  DatedSlotKey,
   EasySessionOverride,
   Locale,
   SessionOverride,
@@ -35,6 +37,7 @@ export const MIN_RECOVERY_SEC = 15;
 export const MAX_RECOVERY_SEC = 600;
 
 const VALID_SLOT_RE = /^[0-6][ap]?$/;
+const VALID_DATED_SLOT_RE = /^(\d{4}-\d{2}-\d{2})([ap])?$/;
 const PACE_TO_CODE: Record<SubTPaceColumn, string> = {
   rep3min: '3',
   rep6min: '6',
@@ -46,12 +49,34 @@ const CODE_TO_PACE: Record<string, SubTPaceColumn> = {
   '10': 'rep10min',
 };
 
+function isRealIsoDate(isoDate: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const utc = new Date(Date.UTC(y, mo - 1, d));
+  return (
+    utc.getUTCFullYear() === y &&
+    utc.getUTCMonth() + 1 === mo &&
+    utc.getUTCDate() === d
+  );
+}
+
 export function makeSlotKey(
   dayIdx: number,
   part?: SessionPart,
 ): SessionSlotKey {
   const suffix = part === 'morning' ? 'a' : part === 'afternoon' ? 'p' : '';
   return `${dayIdx}${suffix}` as SessionSlotKey;
+}
+
+export function makeDatedSlotKey(
+  isoDate: string,
+  part?: SessionPart,
+): DatedSlotKey {
+  const suffix = part === 'morning' ? 'a' : part === 'afternoon' ? 'p' : '';
+  return `${isoDate}${suffix}`;
 }
 
 export function parseSlotKey(
@@ -63,6 +88,16 @@ export function parseSlotKey(
   const part: SessionPart | undefined =
     suffix === 'a' ? 'morning' : suffix === 'p' ? 'afternoon' : undefined;
   return { dayIdx, part };
+}
+
+export function parseDatedSlotKey(
+  key: string,
+): { date: string; part?: SessionPart } | null {
+  const m = VALID_DATED_SLOT_RE.exec(key);
+  if (!m || !isRealIsoDate(m[1])) return null;
+  const part: SessionPart | undefined =
+    m[2] === 'a' ? 'morning' : m[2] === 'p' ? 'afternoon' : undefined;
+  return { date: m[1], part };
 }
 
 export function isValidSessionOverride(
@@ -124,6 +159,18 @@ export function isValidSessionOverrides(
   if (entries.length === 0 || entries.length > 14) return false;
   return entries.every(
     ([slot, ov]) => VALID_SLOT_RE.test(slot) && isValidSessionOverride(ov),
+  );
+}
+
+export function isValidDatedSessionOverrides(
+  value: unknown,
+): value is DatedSessionOverrides {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > 60) return false;
+  return entries.every(
+    ([slot, ov]) =>
+      parseDatedSlotKey(slot) !== null && isValidSessionOverride(ov),
   );
 }
 
@@ -333,6 +380,186 @@ export function applySessionOverrides(
   };
 }
 
+/** Apply any matching typed dated override(s) to a single calendar day's session. */
+export function applyDatedOverrideToDay(
+  day: DaySession,
+  isoDate: string,
+  datedOverrides: DatedSessionOverrides | undefined,
+  paces: TrainingPaces,
+): DaySession {
+  if (!datedOverrides || !isoDate) return day;
+
+  if (day.kind === 'easy' && !day.xSession) {
+    const ov = datedOverrides[makeDatedSlotKey(isoDate)];
+    if (
+      ov?.kind === 'easy' &&
+      isValidSessionOverride(ov) &&
+      !isSameEasy(day, ov)
+    ) {
+      return { ...day, durationMin: ov.durationMin };
+    }
+    return day;
+  }
+  if (day.kind === 'double') {
+    const amOv = datedOverrides[makeDatedSlotKey(isoDate, 'morning')];
+    const pmOv = datedOverrides[makeDatedSlotKey(isoDate, 'afternoon')];
+    const morning =
+      amOv?.kind === 'easy' &&
+      isValidSessionOverride(amOv) &&
+      !isSameEasy(day.morning, amOv)
+        ? { ...day.morning, durationMin: amOv.durationMin }
+        : day.morning;
+    const afternoon =
+      pmOv?.kind === 'easy' &&
+      isValidSessionOverride(pmOv) &&
+      !isSameEasy(day.afternoon, pmOv)
+        ? { ...day.afternoon, durationMin: pmOv.durationMin }
+        : day.afternoon;
+    if (morning !== day.morning || afternoon !== day.afternoon) {
+      return { ...day, morning, afternoon };
+    }
+    return day;
+  }
+  if (day.kind === 'subT') {
+    const ov = datedOverrides[makeDatedSlotKey(isoDate)];
+    if (
+      ov?.kind === 'subT' &&
+      isValidSessionOverride(ov) &&
+      !isSameSubT(day, ov)
+    ) {
+      return resolveOverriddenSubTSession(day, ov, paces);
+    }
+    return day;
+  }
+  if (day.kind === 'doubleSubT') {
+    const amOv = datedOverrides[makeDatedSlotKey(isoDate, 'morning')];
+    const pmOv = datedOverrides[makeDatedSlotKey(isoDate, 'afternoon')];
+    const morning =
+      amOv?.kind === 'subT' &&
+      isValidSessionOverride(amOv) &&
+      !isSameSubT(day.morning, amOv)
+        ? resolveOverriddenSubTSession(day.morning, amOv, paces)
+        : day.morning;
+    const afternoon =
+      pmOv?.kind === 'subT' &&
+      isValidSessionOverride(pmOv) &&
+      !isSameSubT(day.afternoon, pmOv)
+        ? resolveOverriddenSubTSession(day.afternoon, pmOv, paces)
+        : day.afternoon;
+    if (morning !== day.morning || afternoon !== day.afternoon) {
+      return { ...day, morning, afternoon };
+    }
+    return day;
+  }
+  return day;
+}
+
+/**
+ * Remove dated overrides that are invalid, incompatible with the weekday's
+ * recurring session structure, or identical to the recurring session.
+ */
+export function pruneDatedSessionOverrides(
+  recurringPlan: WeeklyPlan,
+  datedOverrides: DatedSessionOverrides | undefined,
+): DatedSessionOverrides | undefined {
+  if (!datedOverrides) return undefined;
+  const next: DatedSessionOverrides = {};
+  for (const [rawKey, ov] of Object.entries(datedOverrides)) {
+    if (!ov || !isValidSessionOverride(ov)) continue;
+    const parsed = parseDatedSlotKey(rawKey);
+    if (!parsed) continue;
+    const dayIdx = (new Date(parsed.date + 'T12:00:00').getDay() + 6) % 7;
+    const day = recurringPlan.days[dayIdx];
+    if (!day) continue;
+
+    if (
+      day.kind === 'easy' &&
+      !day.xSession &&
+      !parsed.part &&
+      ov.kind === 'easy'
+    ) {
+      if (!isSameEasy(day, ov)) next[rawKey] = ov;
+    } else if (day.kind === 'double' && parsed.part && ov.kind === 'easy') {
+      if (!isSameEasy(day[parsed.part], ov)) next[rawKey] = ov;
+    } else if (day.kind === 'subT' && !parsed.part && ov.kind === 'subT') {
+      if (!isSameSubT(day, ov)) next[rawKey] = ov;
+    } else if (day.kind === 'doubleSubT' && parsed.part && ov.kind === 'subT') {
+      if (!isSameSubT(day[parsed.part], ov)) next[rawKey] = ov;
+    }
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * Apply typed dated overrides for a specific 7-day calendar week (`weekDates`
+ * indexed 0=Mon..6=Sun) onto a recurring WeeklyPlan without mutating other weeks.
+ */
+export function applyDatedOverridesForWeek(
+  recurringPlan: WeeklyPlan,
+  datedOverrides: DatedSessionOverrides | undefined,
+  weekDates: readonly string[],
+  paces: TrainingPaces,
+): WeeklyPlan {
+  if (!datedOverrides || Object.keys(datedOverrides).length === 0) {
+    return recurringPlan;
+  }
+
+  let changed = false;
+  const nextDays = recurringPlan.days.map((day, dayIdx): DaySession => {
+    const isoDate = weekDates[dayIdx];
+    if (!isoDate) return day;
+    const resolved = applyDatedOverrideToDay(
+      day,
+      isoDate,
+      datedOverrides,
+      paces,
+    );
+    if (resolved !== day) changed = true;
+    return resolved;
+  }) as WeeklyPlan['days'];
+
+  if (!changed) return recurringPlan;
+
+  const totalMinutes = nextDays.reduce(
+    (sum, day) => sum + getSessionMinutes(day),
+    0,
+  );
+  return {
+    ...recurringPlan,
+    hours: totalMinutes / 60,
+    days: nextDays,
+  };
+}
+
+export function countDatedOverridesForWeek(
+  datedOverrides: DatedSessionOverrides | undefined,
+  weekDates: readonly string[],
+): number {
+  if (!datedOverrides) return 0;
+  const dateSet = new Set(weekDates);
+  let count = 0;
+  for (const [rawKey, ov] of Object.entries(datedOverrides)) {
+    if (!ov || !isValidSessionOverride(ov)) continue;
+    const parsed = parseDatedSlotKey(rawKey);
+    if (parsed && dateSet.has(parsed.date)) count++;
+  }
+  return count;
+}
+
+export function getEarliestDatedOverrideDate(
+  datedOverrides: DatedSessionOverrides | undefined,
+): string | undefined {
+  if (!datedOverrides) return undefined;
+  let earliest: string | undefined;
+  for (const rawKey of Object.keys(datedOverrides)) {
+    const parsed = parseDatedSlotKey(rawKey);
+    if (parsed && (!earliest || parsed.date < earliest)) {
+      earliest = parsed.date;
+    }
+  }
+  return earliest;
+}
+
 /** Swap override keys when the runner swaps two weekdays. */
 export function swapSessionOverrides(
   overrides: SessionOverrides | undefined,
@@ -361,6 +588,50 @@ export function countSessionOverrides(
   return overrides ? Object.keys(overrides).length : 0;
 }
 
+function encodeOverrideValue(ov: SessionOverride): string {
+  if (ov.kind === 'easy') {
+    return `e${ov.durationMin}`;
+  }
+  const paceCode = PACE_TO_CODE[ov.paceColumn];
+  if (ov.repDistanceM !== undefined) {
+    return `d${ov.reps}x${ov.repDistanceM}x${ov.recoverySeconds}p${paceCode}`;
+  }
+  return `t${ov.reps}x${ov.repDurationMin}x${ov.recoverySeconds}p${paceCode}`;
+}
+
+function decodeOverrideValue(raw: string): SessionOverride | null {
+  const easyMatch = /^e(\d{2,3})$/.exec(raw);
+  if (easyMatch) {
+    const ov: EasySessionOverride = {
+      kind: 'easy',
+      durationMin: Number(easyMatch[1]),
+    };
+    return isValidSessionOverride(ov) ? ov : null;
+  }
+  const subTMatch = /^([td])(\d{1,2})x(\d{1,5})x(\d{2,3})p(3|6|10)$/.exec(raw);
+  if (subTMatch) {
+    const paceColumn = CODE_TO_PACE[subTMatch[5]];
+    const ov: SubTSessionOverride =
+      subTMatch[1] === 'd'
+        ? {
+            kind: 'subT',
+            reps: Number(subTMatch[2]),
+            repDistanceM: Number(subTMatch[3]),
+            recoverySeconds: Number(subTMatch[4]),
+            paceColumn,
+          }
+        : {
+            kind: 'subT',
+            reps: Number(subTMatch[2]),
+            repDurationMin: Number(subTMatch[3]),
+            recoverySeconds: Number(subTMatch[4]),
+            paceColumn,
+          };
+    return isValidSessionOverride(ov) ? ov : null;
+  }
+  return null;
+}
+
 /**
  * Compact, URL-safe encoding for shareable plan links.
  * Examples:
@@ -377,16 +648,7 @@ export function encodeSessionOverrides(
       Boolean(entry[1] && isValidSessionOverride(entry[1])),
     )
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([slot, ov]) => {
-      if (ov.kind === 'easy') {
-        return `${slot}:e${ov.durationMin}`;
-      }
-      const paceCode = PACE_TO_CODE[ov.paceColumn];
-      if (ov.repDistanceM !== undefined) {
-        return `${slot}:d${ov.reps}x${ov.repDistanceM}x${ov.recoverySeconds}p${paceCode}`;
-      }
-      return `${slot}:t${ov.reps}x${ov.repDurationMin}x${ov.recoverySeconds}p${paceCode}`;
-    });
+    .map(([slot, ov]) => `${slot}:${encodeOverrideValue(ov)}`);
   return parts.length > 0 ? parts.join(',') : undefined;
 }
 
@@ -396,41 +658,50 @@ export function decodeSessionOverrides(
   if (!raw || raw.length > 400) return undefined;
   const result: SessionOverrides = {};
   for (const token of raw.split(',')) {
-    const easyMatch = /^([0-6][ap]?):e(\d{2,3})$/.exec(token);
-    if (easyMatch) {
-      const ov: EasySessionOverride = {
-        kind: 'easy',
-        durationMin: Number(easyMatch[2]),
-      };
-      if (isValidSessionOverride(ov)) {
-        result[easyMatch[1] as SessionSlotKey] = ov;
-      }
-      continue;
-    }
-    const subTMatch =
-      /^([0-6][ap]?):([td])(\d{1,2})x(\d{1,5})x(\d{2,3})p(3|6|10)$/.exec(token);
-    if (subTMatch) {
-      const paceColumn = CODE_TO_PACE[subTMatch[6]];
-      const ov: SubTSessionOverride =
-        subTMatch[2] === 'd'
-          ? {
-              kind: 'subT',
-              reps: Number(subTMatch[3]),
-              repDistanceM: Number(subTMatch[4]),
-              recoverySeconds: Number(subTMatch[5]),
-              paceColumn,
-            }
-          : {
-              kind: 'subT',
-              reps: Number(subTMatch[3]),
-              repDurationMin: Number(subTMatch[4]),
-              recoverySeconds: Number(subTMatch[5]),
-              paceColumn,
-            };
-      if (isValidSessionOverride(ov)) {
-        result[subTMatch[1] as SessionSlotKey] = ov;
-      }
-    }
+    const sep = token.indexOf(':');
+    if (sep <= 0) continue;
+    const slot = token.slice(0, sep);
+    if (!VALID_SLOT_RE.test(slot)) continue;
+    const ov = decodeOverrideValue(token.slice(sep + 1));
+    if (ov) result[slot as SessionSlotKey] = ov;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * Compact, URL-safe encoding for one-off dated session overrides (`dov` param).
+ * Examples:
+ * - Easy: `2027-01-04:e65`, `2027-01-04a:e55`
+ * - Sub-T time: `2027-01-05a:t4x11x90p10`
+ * - Sub-T distance: `2027-01-05:d3x3200x90p10`
+ */
+export function encodeDatedSessionOverrides(
+  overrides: DatedSessionOverrides | undefined,
+): string | undefined {
+  if (!overrides) return undefined;
+  const parts = Object.entries(overrides)
+    .filter(
+      (entry): entry is [DatedSlotKey, SessionOverride] =>
+        parseDatedSlotKey(entry[0]) !== null &&
+        Boolean(entry[1] && isValidSessionOverride(entry[1])),
+    )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([slot, ov]) => `${slot}:${encodeOverrideValue(ov)}`);
+  return parts.length > 0 ? parts.join(',') : undefined;
+}
+
+export function decodeDatedSessionOverrides(
+  raw: string | null | undefined,
+): DatedSessionOverrides | undefined {
+  if (!raw || raw.length > 1500) return undefined;
+  const result: DatedSessionOverrides = {};
+  for (const token of raw.split(',')) {
+    const sep = token.indexOf(':');
+    if (sep <= 0) continue;
+    const slot = token.slice(0, sep);
+    if (!parseDatedSlotKey(slot)) continue;
+    const ov = decodeOverrideValue(token.slice(sep + 1));
+    if (ov) result[slot] = ov;
   }
   return Object.keys(result).length > 0 ? result : undefined;
 }

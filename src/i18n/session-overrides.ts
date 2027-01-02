@@ -35,7 +35,6 @@ export interface SessionOverrideCopy {
   balanceCapped: string;
   qualityHighHint: string;
   qualityLowHint: string;
-  amPmRecurringHint: string;
   easyDurationAria: string;
   subTEditorAria: string;
   durationMinShort: string;
@@ -81,7 +80,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Easy runs stay at 15 min minimum; {actual} min of {requested} min can be adjusted.',
     qualityHighHint: 'Sub-T is above 25% of weekly time.',
     qualityLowHint: 'Sub-T is below 20% of weekly time.',
-    amPmRecurringHint: 'AM and PM edits apply to the recurring week.',
     easyDurationAria: 'Easy run duration in minutes',
     subTEditorAria: 'Edit Sub-T session',
     durationMinShort: 'min',
@@ -125,8 +123,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Cada rodaje suave mantiene al menos 15 min; se pueden ajustar {actual} de {requested} min.',
     qualityHighHint: 'El trabajo Sub-T supera el 25% del tiempo semanal.',
     qualityLowHint: 'El trabajo Sub-T baja del 20% del tiempo semanal.',
-    amPmRecurringHint:
-      'Los ajustes de AM y PM se aplican a la semana recurrente.',
     easyDurationAria: 'Duración del rodaje fácil en minutos',
     subTEditorAria: 'Editar sesión Sub-T',
     durationMinShort: 'min',
@@ -170,8 +166,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Lockere Läufe bleiben bei mindestens 15 Min; {actual} von {requested} Min anpassbar.',
     qualityHighHint: 'Sub-T liegt über 25% der Wochenzeit.',
     qualityLowHint: 'Sub-T liegt unter 20% der Wochenzeit.',
-    amPmRecurringHint:
-      'AM- und PM-Anpassungen gelten für die wiederkehrende Woche.',
     easyDurationAria: 'Dauer des lockeren Laufs in Minuten',
     subTEditorAria: 'Sub-T-Einheit bearbeiten',
     durationMinShort: 'Min',
@@ -215,8 +209,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Chaque footing reste à 15 min minimum ; {actual} min sur {requested} min ajustables.',
     qualityHighHint: 'Le volume Sub-T dépasse 25% du temps hebdomadaire.',
     qualityLowHint: 'Le volume Sub-T est sous 20% du temps hebdomadaire.',
-    amPmRecurringHint:
-      "Les réglages AM et PM s'appliquent à la semaine récurrente.",
     easyDurationAria: 'Durée du footing en minutes',
     subTEditorAria: 'Modifier la séance Sub-T',
     durationMinShort: 'min',
@@ -260,8 +252,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Ogni corsa facile resta ad almeno 15 min; regolabili {actual} min su {requested} min.',
     qualityHighHint: 'Il lavoro Sub-T supera il 25% del tempo settimanale.',
     qualityLowHint: 'Il lavoro Sub-T è sotto il 20% del tempo settimanale.',
-    amPmRecurringHint:
-      'Le modifiche AM e PM si applicano alla settimana ricorrente.',
     easyDurationAria: 'Durata della corsa facile in minuti',
     subTEditorAria: 'Modifica sessione Sub-T',
     durationMinShort: 'min',
@@ -305,7 +295,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       'Cada treino leve mantém ao menos 15 min; dá para ajustar {actual} de {requested} min.',
     qualityHighHint: 'O volume Sub-T passou de 25% do tempo semanal.',
     qualityLowHint: 'O volume Sub-T ficou abaixo de 20% do tempo semanal.',
-    amPmRecurringHint: 'Os ajustes de AM e PM valem para a semana recorrente.',
     easyDurationAria: 'Duração da corrida leve em minutos',
     subTEditorAria: 'Editar sessão Sub-T',
     durationMinShort: 'min',
@@ -349,7 +338,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
       '이지 러닝은 최소 15분을 유지하며 {requested}분 중 {actual}분만 조정할 수 있습니다.',
     qualityHighHint: '서브-T 비중이 주간 시간의 25%를 넘습니다.',
     qualityLowHint: '서브-T 비중이 주간 시간의 20% 미만입니다.',
-    amPmRecurringHint: '오전/오후 수정은 반복 주간 계획에 적용됩니다.',
     easyDurationAria: '이지 러닝 시간(분)',
     subTEditorAria: '서브-T 세션 수정',
     durationMinShort: '분',

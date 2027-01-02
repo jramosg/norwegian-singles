@@ -87,6 +87,11 @@ export interface SubTSessionOverride {
 
 export type SessionOverride = EasySessionOverride | SubTSessionOverride;
 export type SessionOverrides = Partial<Record<SessionSlotKey, SessionOverride>>;
+/** Dated slot key: ISO date `YYYY-MM-DD`, or `YYYY-MM-DDa` / `YYYY-MM-DDp` for AM/PM double slots. */
+export type DatedSlotKey = string;
+export type DatedSessionOverrides = Partial<
+  Record<DatedSlotKey, SessionOverride>
+>;
 
 /** User input from the form */
 export interface UserInput {
@@ -133,6 +138,8 @@ export interface UserInput {
   workoutSettings?: WorkoutSettings;
   /** Recurring per-session overrides for easy runs and Sub-T intervals */
   sessionOverrides?: SessionOverrides;
+  /** One-off dated per-session overrides (`YYYY-MM-DD[ap]`) */
+  datedOverrides?: DatedSessionOverrides;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */

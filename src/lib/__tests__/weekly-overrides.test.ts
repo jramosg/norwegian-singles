@@ -11,12 +11,18 @@ import { decodePlanInput, encodePlanInput } from '../plan-url';
 import { isValidUserInput } from '../storage';
 import { makeXSession, validWorkout, workoutVolume } from '../custom-workouts';
 import {
+  applyDatedOverridesForWeek,
   applySessionOverrides,
   computeEasyBalance4to1,
+  countDatedOverridesForWeek,
+  decodeDatedSessionOverrides,
   decodeSessionOverrides,
+  encodeDatedSessionOverrides,
   encodeSessionOverrides,
   isValidSessionOverride,
+  makeDatedSlotKey,
   makeSlotKey,
+  pruneDatedSessionOverrides,
   pruneSessionOverrides,
   sessionToBuilderWorkout,
   SUB_T_PRESETS,
@@ -24,6 +30,7 @@ import {
   swapSessionOverrides,
 } from '../weekly-overrides';
 import {
+  addDays,
   buildWeeklySchedule,
   generateCsv,
   generateFitWorkout,
@@ -33,7 +40,11 @@ import {
 } from '../workout-export';
 import { locales } from '../../i18n/ui';
 import { sessionOverrideText } from '../../i18n/session-overrides';
-import type { SessionOverrides, UserInput } from '../../types';
+import type {
+  DatedSessionOverrides,
+  SessionOverrides,
+  UserInput,
+} from '../../types';
 
 const fastInput: UserInput = {
   raceDistance: '5K',
@@ -150,14 +161,14 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       '0p': { kind: 'easy', durationMin: 55 },
       '1a': {
         kind: 'subT',
-        reps: 4,
-        repDurationMin: 11,
-        paceColumn: 'rep10min',
-        recoverySeconds: 90,
+        reps: 6,
+        repDurationMin: 6,
+        paceColumn: 'rep6min',
+        recoverySeconds: 60,
       },
       '1p': {
         kind: 'subT',
-        reps: 6,
+        reps: 9,
         repDurationMin: 3,
         paceColumn: 'rep3min',
         recoverySeconds: 60,
@@ -168,8 +179,8 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     expect(mon.morning.durationMin).toBe(65);
     expect(mon.afternoon.durationMin).toBe(55);
     const vol = computeWeeklyVolume(edited, plan.paces);
-    // +4 min on Tue AM +3 min on Tue PM = +7 min Sub-T (106 -> 113)
-    expect(vol.subTMinutes).toBe(113);
+    // +6 min on Tue AM (5x6 -> 6x6) +3 min on Tue PM (8x3 -> 9x3) = +9 min Sub-T (108 -> 117)
+    expect(vol.subTMinutes).toBe(117);
   });
 
   it('handles distance mode overrides across different runner abilities and preserves global WU/CD', () => {
@@ -339,6 +350,206 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     ).toContain('3 × 11 min');
     expect(generateCsv(sessions, 'en')).toContain('3 × 11 min');
   });
+
+  it('isolates typed dated single Sub-T 3x10->3x11 (+3 min Sub-T) to the selected week while keeping X subT=0', () => {
+    const plan = createPlan(fastInput);
+    const base = buildAdaptedWeeklyPlan(7);
+    const week1Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-04', i),
+    );
+    const week2Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-11', i),
+    );
+    const datedOverrides: DatedSessionOverrides = {
+      [makeDatedSlotKey('2027-01-05')]: {
+        kind: 'subT',
+        reps: 3,
+        repDurationMin: 11,
+        paceColumn: 'rep10min',
+        recoverySeconds: 90,
+      },
+    };
+
+    const week1 = applyDatedOverridesForWeek(
+      base,
+      datedOverrides,
+      week1Dates,
+      plan.paces,
+    );
+    const week2 = applyDatedOverridesForWeek(
+      base,
+      datedOverrides,
+      week2Dates,
+      plan.paces,
+    );
+
+    const w1Vol = computeWeeklyVolume(week1, plan.paces);
+    const w2Vol = computeWeeklyVolume(week2, plan.paces);
+    expect(w1Vol.subTMinutes).toBe(93); // 90 + 3 exact (NOT dropped to 0)
+    expect(w2Vol.subTMinutes).toBe(90); // next week unaffected
+    expect((week1.days[1] as SubTSession).repDurationMin).toBe(11);
+    expect((week2.days[1] as SubTSession).repDurationMin).toBe(10);
+
+    // Genuine X workout remains subTMinutes = 0
+    const xVol = workoutVolume(makeXSession(plan.paces, 25), plan.paces);
+    expect(xVol.subTMinutes).toBe(0);
+    expect(xVol.workMinutes).toBeCloseTo(18.75, 2);
+  });
+
+  it('persists 12h dated easy and AM/PM Sub-T edits only for selected week across URL, storage, and multi-week export', () => {
+    const input12h: UserInput = {
+      ...fastInput,
+      weeklyHours: 12,
+      doubleThreshold: true,
+      xSession: true,
+      datedOverrides: {
+        [makeDatedSlotKey('2027-01-04', 'morning')]: {
+          kind: 'easy',
+          durationMin: 50,
+        },
+        [makeDatedSlotKey('2027-01-05', 'morning')]: {
+          kind: 'subT',
+          reps: 6,
+          repDurationMin: 6,
+          paceColumn: 'rep6min',
+          recoverySeconds: 60,
+        },
+        [makeDatedSlotKey('2027-01-05', 'afternoon')]: {
+          kind: 'subT',
+          reps: 9,
+          repDurationMin: 3,
+          paceColumn: 'rep3min',
+          recoverySeconds: 60,
+        },
+      },
+    };
+    expect(isValidUserInput(input12h)).toBe(true);
+    expect(
+      isValidUserInput({
+        ...input12h,
+        datedOverrides: { '2027-02-31': { kind: 'easy', durationMin: 50 } },
+      }),
+    ).toBe(false);
+
+    const encoded = encodeDatedSessionOverrides(input12h.datedOverrides);
+    expect(encoded).toBe(
+      '2027-01-04a:e50,2027-01-05a:t6x6x60p6,2027-01-05p:t9x3x60p3',
+    );
+    expect(decodeDatedSessionOverrides(encoded)).toEqual(
+      input12h.datedOverrides,
+    );
+    expect(decodeDatedSessionOverrides('2027-02-31:e50,bad')).toBeUndefined();
+
+    const urlDecoded = decodePlanInput(
+      new URLSearchParams(encodePlanInput(input12h)),
+    )!;
+    expect(urlDecoded.datedOverrides).toEqual(input12h.datedOverrides);
+
+    const plan = createPlan(urlDecoded);
+    const recurring = buildAdaptedWeeklyPlan(12, {
+      doubleThreshold: true,
+      xSession: true,
+    });
+    const pruned = pruneDatedSessionOverrides(
+      recurring,
+      urlDecoded.datedOverrides,
+    );
+    expect(pruned).toEqual(input12h.datedOverrides);
+
+    const week1Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-04', i),
+    );
+    const week2Dates = Array.from({ length: 7 }, (_, i) =>
+      addDays('2027-01-11', i),
+    );
+    expect(countDatedOverridesForWeek(pruned, week1Dates)).toBe(3);
+    expect(countDatedOverridesForWeek(pruned, week2Dates)).toBe(0);
+
+    const week1 = applyDatedOverridesForWeek(
+      recurring,
+      pruned,
+      week1Dates,
+      plan.paces,
+    );
+    const week2 = applyDatedOverridesForWeek(
+      recurring,
+      pruned,
+      week2Dates,
+      plan.paces,
+    );
+    const w1Vol = computeWeeklyVolume(week1, plan.paces);
+    const w2Vol = computeWeeklyVolume(week2, plan.paces);
+    // Week 1: Tue AM +6 min (5x6 -> 6x6), Tue PM +3 min (8x3 -> 9x3) -> 108 + 9 = 117 Sub-T
+    expect(w1Vol.subTMinutes).toBe(117);
+    expect(w1Vol.xMinutes).toBeCloseTo(18.75, 2);
+    expect((week1.days[0] as DoubleDaySession).morning.durationMin).toBe(50);
+    // Week 2: completely untouched
+    expect(w2Vol.subTMinutes).toBe(108);
+    expect(w2Vol.xMinutes).toBeCloseTo(18.75, 2);
+    expect((week2.days[0] as DoubleDaySession).morning.durationMin).toBe(60);
+
+    // 2-week calendar export applies dated overrides only to Week 1
+    const twoWeeks = buildWeeklySchedule(recurring, plan.paces, {
+      startDate: '2027-01-04',
+      weeks: 2,
+      datedOverrides: pruned,
+      unit: 'km',
+      locale: 'en',
+    });
+    const monW1Am = twoWeeks.find(
+      (s) => s.date === '2027-01-04' && s.slot === 'AM',
+    )!;
+    const monW2Am = twoWeeks.find(
+      (s) => s.date === '2027-01-11' && s.slot === 'AM',
+    )!;
+    const tueW1Am = twoWeeks.find(
+      (s) => s.date === '2027-01-05' && s.slot === 'AM',
+    )!;
+    const tueW1Pm = twoWeeks.find(
+      (s) => s.date === '2027-01-05' && s.slot === 'PM',
+    )!;
+    const tueW2Am = twoWeeks.find(
+      (s) => s.date === '2027-01-12' && s.slot === 'AM',
+    )!;
+    const tueW2Pm = twoWeeks.find(
+      (s) => s.date === '2027-01-12' && s.slot === 'PM',
+    )!;
+    expect(monW1Am.durationMin).toBe(50);
+    expect(monW2Am.durationMin).toBe(60);
+    expect(tueW1Am.title).toContain('6 × 6 min');
+    expect(tueW1Pm.title).toContain('9 × 3 min');
+    expect(tueW2Am.title).toContain('5 × 6 min');
+    expect(tueW2Pm.title).toContain('8 × 3 min');
+    expect(monW1Am.startHour).toBeUndefined();
+    expect(tueW1Pm.startHour).toBeUndefined();
+
+    const ics = generateIcs(twoWeeks, {
+      unit: 'km',
+      locale: 'en',
+      scope: '6w',
+    });
+    expect(ics).toContain('6 × 6 min');
+    expect(ics).toContain('5 × 6 min');
+    const csv = generateCsv(twoWeeks, 'en');
+    expect(csv).toContain(
+      '1,12h 00m,2027-01-04,Monday,Easy,AM Easy run · 50 min',
+    );
+    expect(csv).toContain(
+      '1,12h 00m,2027-01-05,Tuesday,Sub-Threshold,AM 6 × 6 min',
+    );
+    expect(csv).toContain(
+      '1,12h 00m,2027-01-05,Tuesday,Sub-Threshold,PM 9 × 3 min',
+    );
+    expect(csv).toContain(
+      '2,12h 00m,2027-01-11,Monday,Easy,AM Easy run · 60 min',
+    );
+    expect(csv).toContain(
+      '2,12h 00m,2027-01-12,Tuesday,Sub-Threshold,AM 5 × 6 min',
+    );
+    expect(csv).toContain(
+      '2,12h 00m,2027-01-12,Tuesday,Sub-Threshold,PM 8 × 3 min',
+    );
+  });
 });
 
 describe('inline Sub-T presets and builder handoff seam for #177', () => {
@@ -389,18 +600,19 @@ describe('inline Sub-T presets and builder handoff seam for #177', () => {
       },
     };
     const encoded = new URLSearchParams(encodePlanInput(input));
-    expect(encoded.get('pm')).toBe('bakken');
+    // Doubles default to Bakken so redundant pm=bakken is omitted from the URL
+    expect(encoded.has('pm')).toBe(false);
     expect(encoded.get('x')).toBe('1');
     expect(encoded.get('ov')).toBe('0:e65,1a:t6x6x60p6');
 
     const decoded = decodePlanInput(encoded);
     expect(decoded).not.toBeNull();
-    expect(decoded!.paceModel).toBe('bakken');
     expect(decoded!.xSession).toBe(true);
     expect(decoded!.sessionOverrides).toEqual(input.sessionOverrides);
 
     const bakkenPlan = createPlan(decoded!);
     const nsmPlan = createPlan({ ...decoded!, paceModel: 'nsm' });
+    expect(bakkenPlan.paces.model).toBe('bakken');
     expect(bakkenPlan.paces.rep6min).toBeGreaterThan(nsmPlan.paces.rep6min);
 
     const baseWeek = buildAdaptedWeeklyPlan(12, {
@@ -413,8 +625,8 @@ describe('inline Sub-T presets and builder handoff seam for #177', () => {
       bakkenPlan.paces,
     );
     const summary = computeWeeklyVolume(edited, bakkenPlan.paces);
-    // 106 base Sub-T - 4 min (Tue AM 4x10 -> 6x6) = 102 min Sub-T; 12h X = 25 x 45s = 18.75 min
-    expect(summary.subTMinutes).toBe(102);
+    // 108 base Sub-T + 6 min (Tue AM 5x6 -> 6x6) = 114 min Sub-T; 12h X = 25 x 45s = 18.75 min
+    expect(summary.subTMinutes).toBe(114);
     expect(summary.xMinutes).toBeCloseTo(18.75, 2);
   });
 
