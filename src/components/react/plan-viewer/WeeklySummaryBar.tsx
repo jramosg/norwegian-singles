@@ -4,6 +4,7 @@ import type { Locale } from '../../../types';
 
 export interface WeeklySummaryBarProps {
   locale: Locale;
+  includesX?: boolean;
   subTPct: number;
   easyPct: number;
 }
@@ -11,20 +12,20 @@ export interface WeeklySummaryBarProps {
 export function WeeklySummaryBar({
   locale,
   subTPct,
+  includesX,
   easyPct,
 }: WeeklySummaryBarProps) {
   const t = useTranslations(locale);
   const subTPctLabel = formatVolumePercent(subTPct, locale);
   const easyPctLabel = formatVolumePercent(easyPct, locale);
-  const subTShareText = t('plan.summarySubTShare').replace(
-    '{percent}',
-    subTPctLabel,
-  );
+  const subTShareText = includesX
+    ? `Sub-T + X ${subTPctLabel}%`
+    : t('plan.summarySubTShare').replace('{percent}', subTPctLabel);
   const easyShareText = t('plan.summaryEasyShare').replace(
     '{percent}',
     easyPctLabel,
   );
-  const summaryBarAriaLabel = `${t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+  const summaryBarAriaLabel = `${includesX ? t('plan.quality') : t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
 
   return (
     <div className="pv-summary-bar-wrap">

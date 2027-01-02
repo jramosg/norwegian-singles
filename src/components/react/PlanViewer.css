@@ -462,6 +462,20 @@
   font-weight: var(--font-medium);
   color: var(--color-text-muted);
 }
+.pv-advanced {
+  margin: var(--space-3) 0 var(--space-5);
+  max-width: 75ch;
+}
+.pv-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.pv-run + .pv-run {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+}
 .pv-day-content {
   display: flex;
   flex-direction: column;
