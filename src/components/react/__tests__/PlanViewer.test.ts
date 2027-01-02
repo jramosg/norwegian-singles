@@ -438,9 +438,31 @@ function mountReactTree(rootElement: React.ReactElement) {
 }
 
 describe('PlanViewer memoization and transient UI state isolation', () => {
+  const originalGlobals = new Map<string, PropertyDescriptor | undefined>();
+  const stubGlobal = (name: string, value: unknown) => {
+    if (!originalGlobals.has(name)) {
+      originalGlobals.set(
+        name,
+        Object.getOwnPropertyDescriptor(globalThis, name),
+      );
+    }
+    Object.defineProperty(globalThis, name, {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  };
+
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
+    for (const [name, desc] of originalGlobals) {
+      if (desc) {
+        Object.defineProperty(globalThis, name, desc);
+      } else {
+        delete (globalThis as Record<string, unknown>)[name];
+      }
+    }
+    originalGlobals.clear();
   });
 
   it('skips TaperTable computation while hidden, preserves panelProps ARIA, and avoids recomputations on transient UI updates', async () => {
@@ -472,7 +494,7 @@ describe('PlanViewer memoization and transient UI state isolation', () => {
     const buildMarathonSpy = vi.spyOn(marathonBuildLib, 'buildMarathonPlan');
 
     // Mock browser APIs for share actions and URL sync
-    vi.stubGlobal('window', {
+    stubGlobal('window', {
       location: {
         href: 'https://example.com/en/plan',
         hash: '',
@@ -489,7 +511,7 @@ describe('PlanViewer memoization and transient UI state isolation', () => {
       dispatchEvent: vi.fn(),
       print: vi.fn(),
     });
-    vi.stubGlobal('document', {
+    stubGlobal('document', {
       querySelectorAll: vi.fn(() => []),
     });
     vi.spyOn(shareCardLib, 'sharePlanLink').mockResolvedValue('clipboard');

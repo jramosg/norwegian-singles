@@ -81,7 +81,7 @@ describe('validateTrainingFormInput', () => {
     customDistanceUnit: 'km',
     marathonDate: '',
   } as const;
-  it.each(['', '0', '-1', '4', '10', '5x', 'Infinity'])(
+  it.each(['', '0', '-1', '4', '10.25', '10.5', '5x', 'Infinity'])(
     'rejects invalid weekly hours %s',
     (weeklyHoursRaw) => {
       const result = validateTrainingFormInput({ ...tenK, weeklyHoursRaw });
@@ -89,6 +89,19 @@ describe('validateTrainingFormInput', () => {
       expect(result.firstInvalidField).toBe('weeklyHours');
     },
   );
+  it('requires explicit doubles above ten hours and rejects a minute over fourteen', () => {
+    const validate = (minutes: number, doubleThreshold: boolean) =>
+      validateTrainingFormInput({
+        ...tenK,
+        weeklyHoursRaw: String(minutes / 60),
+        doubleThreshold,
+      }).errors.weeklyHours;
+    expect(validate(600, false)).toBeUndefined();
+    expect(validate(601, false)).toBe('INVALID_WEEKLY_HOURS');
+    expect(validate(601, true)).toBeUndefined();
+    expect(validate(840, true)).toBeUndefined();
+    expect(validate(841, true)).toBe('INVALID_WEEKLY_HOURS');
+  });
   it.each(['4.5', '6', '9'])(
     'preserves hour-long 10K times with valid hours %s',
     (weeklyHoursRaw) => {
