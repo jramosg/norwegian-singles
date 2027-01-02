@@ -95,6 +95,15 @@ describe('storage runtime validators', () => {
     ).toBe(true);
   });
 
+  it('accepts the timed workout preference on marathon plans', () => {
+    const input = { ...validInput, marathonWorkoutMode: 'time' };
+    expect(isValidSavedPlan({ ...validPlan, input })).toBe(true);
+    expect(isValidUserInput({ ...input, marathonDate: undefined })).toBe(false);
+    expect(isValidUserInput({ ...input, marathonWorkoutMode: 'unknown' })).toBe(
+      false,
+    );
+  });
+
   it('rejects partial or malformed UserInput objects', () => {
     expect(isValidUserInput(null)).toBe(false);
     expect(isValidUserInput({})).toBe(false);
@@ -175,6 +184,12 @@ describe('loadPlan and loadPlanWithStatus', () => {
     });
     expect(result.plan?.paces.ranges).toBeUndefined();
     expect(loadPlan()).not.toBeNull();
+  });
+
+  it('leaves unreadable plans untouched during builder prefill', () => {
+    localStorage.setItem('nsm-plan-v2', '{');
+    expect(loadPlanWithStatus({ clearCorrupt: false }).plan).toBeNull();
+    expect(localStorage.getItem('nsm-plan-v2')).toBe('{');
   });
 
   it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {

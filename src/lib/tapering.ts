@@ -336,7 +336,10 @@ export function adaptTaperPlan(
   );
 
   const adaptedDays: AdaptedTaperDay[] = orderedDays.map((day, idx) => {
-    const normalSession = weekly.days[idx];
+    const scheduled = weekly.days[idx];
+    // Taper days retain at most one workout.
+    const normalSession =
+      scheduled.kind === 'doubleSubT' ? scheduled.morning : scheduled;
     const base: TaperDay = {
       ...day,
       day: CANONICAL_DAY_NAMES[idx] ?? day.day,

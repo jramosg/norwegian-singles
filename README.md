@@ -59,10 +59,18 @@ MCP server, or agent skill.
 
 ## Commands
 
+Use the Node.js version in `.nvmrc` and pnpm version in `package.json`.
+Formatting and tests also require the Bun version in `.bun-version`.
+
 | Command | Action |
 | :--- | :--- |
 | `pnpm install` | Installs dependencies |
 | `pnpm dev` | Starts local dev server at `localhost:4321` |
+| `pnpm format` | Formats source files with Bun and the Prettier Astro plugin |
+| `pnpm format:check` | Checks formatting |
+| `pnpm check` | Runs Astro diagnostics |
+| `pnpm test` | Runs the test suite with Bun |
+| `pnpm test:watch` | Reruns tests when files change |
 | `pnpm build` | Build your production site to `./dist/` |
 | `pnpm preview` | Preview your build locally |
 | `docker build .` | Build the production Docker image and validate nginx configuration (`nginx -t`) |
@@ -100,3 +108,32 @@ items, conversion rate, and commission income.
 - Medium intervals run 6-8 minutes at half marathon pace.
 - Long intervals run 10-12 minutes at approximately 30K pace.
 - Automatic tapering adjusts volume for Race A (7-10 days) and Race B (3-4 days).
+
+### Marathon workout format
+
+The Marathon tab defaults to **Original distances**. **Timed adaptation**
+uses James Copeland's marathon adaptation guidance in *NSM: Subthreshold
+Running Kept Simple*, pp. 150–151.
+
+- Use 3, 6, 10 and 12 minutes for the 1 km, 1.6 km, 3 km and 3.2 km
+  repetitions. Standard workouts use the selected NSM or Bakken pace model.
+- Use 15–18 minutes for repeated 5 km bouts at 1–2% faster than estimated
+  current marathon speed. The planner starts with the estimated 5 km
+  duration at the midpoint speed, rounds to the nearest minute and keeps it
+  within that range.
+- Keep week 13's 10 km at current marathon pace with 25 minutes easy on each
+  side. Week 14 progresses through three 25–30 minute stages at 92%, 93%
+  and 100% of current marathon speed, without recovery, and with 10 minutes
+  easy on either side. The final Sunday uses 3 × 10 minutes at the runner's
+  goal marathon pace with two-minute recoveries and 30 minutes easy on each
+  side. The app has no goal-pace input, so it leaves those export targets
+  open and uses current fitness for any required estimate.
+- Keep distance for the 2 km workout. The planner uses the low end of the
+  5 km time range for each single taper effort, keeping its Sub-T pace. If
+  5 km at that pace takes less than 15 minutes, it rounds that time down
+  to the nearest minute.
+- Global warm-up and cool-down settings can override the easy segments.
+  The weekly estimate includes those segments and race time. If the week
+  exceeds the budget, the planner shortens only the 5 km and progressive
+  work in whole minutes within their time ranges and shows any remaining
+  overage.
