@@ -5,6 +5,10 @@
 
 import type { EasyStep, SavedPlan, UserInput } from '../types';
 import { decodePlanInput, encodePlanInput } from './plan-url';
+import {
+  encodeDatedSessionOverrides,
+  encodeSessionOverrides,
+} from './weekly-overrides';
 
 export const REFERRAL_SOURCES = [
   'plan-link',
@@ -37,6 +41,10 @@ const PLAN_QUERY_KEYS = [
   'o',
   'st',
   'pm',
+  'dt',
+  'x',
+  'ov',
+  'dov',
   'warmup',
   'cooldown',
 ];
@@ -127,8 +135,14 @@ export function arePlansEquivalent(a: SavedPlan, b: SavedPlan): boolean {
     (a.input.longRunDay ?? 'sunday') === (b.input.longRunDay ?? 'sunday') &&
     (a.input.weekStart ?? 'monday') === (b.input.weekStart ?? 'monday') &&
     (a.input.subTMode ?? 'time') === (b.input.subTMode ?? 'time') &&
-    (a.input.paceModel ?? 'nsm') === (b.input.paceModel ?? 'nsm') &&
+    a.paces.model === b.paces.model &&
+    Boolean(a.input.doubleThreshold) === Boolean(b.input.doubleThreshold) &&
+    Boolean(a.input.xSession) === Boolean(b.input.xSession) &&
     sameDayOrder(a.input.dayOrder, b.input.dayOrder) &&
+    encodeSessionOverrides(a.input.sessionOverrides) ===
+      encodeSessionOverrides(b.input.sessionOverrides) &&
+    encodeDatedSessionOverrides(a.input.datedOverrides) ===
+      encodeDatedSessionOverrides(b.input.datedOverrides) &&
     sameEasyStep(
       a.input.workoutSettings?.warmup,
       b.input.workoutSettings?.warmup,

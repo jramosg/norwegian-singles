@@ -1,6 +1,7 @@
 import { references, type PaceTarget } from './pace-percent';
 import type { TrainingPaces, UserInput } from '../types';
 import { parseIsoDate } from './marathon-build';
+import { calculateVDOT, estimateRaceTime } from './vdot';
 
 export interface Segment {
   amount: number;
@@ -165,8 +166,10 @@ export function planKey(input: UserInput) {
     time5K,
     time10K,
   } = input;
+  // A larger easy budget keeps the same dated singles replacements.
   return JSON.stringify([
-    weeklyHours,
+    weeklyHours > 9 && weeklyHours <= 10 ? 9 : weeklyHours,
+    ...(input.doubleThreshold ? ['doubleThreshold'] : []),
     raceDistance,
     raceTime,
     customDistanceKm,
@@ -249,4 +252,52 @@ export function saveLibrary(library: Library) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Progressive 45/15 X-session adapted from Marius Bakken's book (pp. 112-113):
+ * 15-18 reps in the middle model up to 25-30 reps in full double threshold,
+ * progressing from 10K to 5K race pace with 15 s easy float recovery.
+ * Fits inside Saturday's 55-minute slot and stays under 30 min of fast work.
+ */
+export function makeXSession(paces: TrainingPaces, reps = 18): Workout {
+  const clampedReps = Math.min(30, Math.max(15, Math.round(reps)));
+  const fiveKPace = Math.round(paces.fiveKSeconds / 5);
+  const vdot = calculateVDOT(5000, paces.fiveKSeconds);
+  const estimatedTenKPace =
+    Number.isFinite(vdot) && vdot > 0
+      ? Math.round(estimateRaceTime(vdot, '10K') / 10)
+      : Math.round(fiveKPace * 1.045);
+  const tenKPace = Math.max(fiveKPace + 1, estimatedTenKPace);
+  const remaining = Math.max(10, 55 - clampedReps);
+  const warmup = Math.ceil(remaining / 2);
+  const cooldown = remaining - warmup;
+  const recovery: Segment = {
+    kind: 'recovery',
+    amount: 15,
+    measure: 's',
+    pace: paces.easy,
+  };
+  return {
+    name: `X · ${clampedReps} × 45/15`,
+    warmup,
+    cooldown,
+    blocks: [
+      {
+        sets: 1,
+        reps: clampedReps,
+        gap: { ...recovery, amount: 120 },
+        steps: [
+          {
+            kind: 'work',
+            amount: 45,
+            measure: 's',
+            pace: tenKPace,
+            endPace: fiveKPace,
+          },
+          recovery,
+        ],
+      },
+    ],
+  };
 }
