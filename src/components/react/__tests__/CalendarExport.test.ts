@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createPlan } from '../../../lib/plan-generator';
 import { decodePlanTab, encodePlanInput } from '../../../lib/plan-url';
 import { buildAdaptedWeeklyPlan } from '../../../lib/training-plans';
+import { getPlanViewerCopy } from '../../../i18n/island-copy';
 import CalendarExport from '../CalendarExport';
 
 const samplePlan = createPlan({
@@ -14,12 +15,23 @@ const samplePlan = createPlan({
 });
 
 const weekly = buildAdaptedWeeklyPlan(samplePlan.input.weeklyHours, {});
+const planCopy = getPlanViewerCopy('en');
+const calendarCopy = {
+  locale: 'en' as const,
+  ui: planCopy.ui,
+  marathonLabels: planCopy.marathonBuild.labels,
+  mpSteadyTemplate: planCopy.marathonBuild.mpSteadyTemplate,
+  marathonGoalPace: planCopy.marathonBuild.timed.goalPace,
+  mpAbbr: planCopy.mpAbbr,
+  workouts: planCopy.workouts,
+};
 
 describe('CalendarExport with inline Intervals.icu sync', () => {
   it('renders the inline Intervals.icu sync form with masked key, default Athlete ID 0, unchecked remember box, and preserved export formats', () => {
     const html = renderToStaticMarkup(
       createElement(CalendarExport, {
         locale: 'en',
+        copy: calendarCopy,
         weekly,
         paces: samplePlan.paces,
         unit: 'km',
@@ -75,6 +87,7 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
     const originalHtml = renderToStaticMarkup(
       createElement(CalendarExport, {
         locale: 'en',
+        copy: calendarCopy,
         weekly: buildAdaptedWeeklyPlan(defaultPlan.input.weeklyHours, {}),
         paces: defaultPlan.paces,
         unit: 'km',
@@ -86,6 +99,7 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
     const customDaysHtml = renderToStaticMarkup(
       createElement(CalendarExport, {
         locale: 'en',
+        copy: calendarCopy,
         weekly: buildAdaptedWeeklyPlan(customDaysPlan.input.weeklyHours, {
           runDays: customDaysPlan.input.runDays,
         }),

@@ -3,6 +3,7 @@ import {
   formatBuildDistance,
   type MBMarathonSpecificDay,
 } from '../lib/marathon-build';
+import type { MarathonBuildClientCopy } from './island-copy-client';
 
 /** Localized labels for the marathon build across all seven supported locales. */
 const marathonBuildEn: Record<string, string> = {
@@ -427,4 +428,141 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
     },
   };
   return map[locale];
+}
+
+const MARATHON_BUILD_CLIENT_TEMPLATES: Record<
+  Locale,
+  Omit<MarathonBuildClientCopy, 'labels' | 'timed'>
+> = {
+  en: {
+    mpSteadyTemplate: '{wuCd} min WU + {dist} @ current MP + {wuCd} min CD',
+    title: 'Marathon Build',
+    weeks: 'wks',
+    subtitleTemplate: 'Original {tier} plan · {weeks}-week build',
+    startsOnTemplate: 'Build starts {date}.',
+    lowVolumeNoteTemplate:
+      'Showing the original {originalTier} marathon build. If you train closer to {tier}, trim weekday easy runs rather than shortening the long runs or marathon-pace sessions.',
+    longRunScalingNoteTemplate:
+      'Long runs build up to {peak} to match your estimated marathon time, capped at 3 h.',
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Shortened build',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  it: {
+    mpSteadyTemplate:
+      '{wuCd} min di riscaldamento + {dist} al ritmo maratona attuale + {wuCd} min di defaticamento',
+    title: 'Preparazione alla maratona',
+    weeks: 'sett.',
+    subtitleTemplate: 'Piano originale {tier} · {weeks} settimane',
+    startsOnTemplate: 'La preparazione inizia il {date}.',
+    lowVolumeNoteTemplate:
+      'Mostra il piano maratona originale da {originalTier}. Se ti alleni intorno a {tier}, accorcia le corse lente infrasettimanali invece dei lunghi o delle sedute a ritmo maratona.',
+    longRunScalingNoteTemplate:
+      'I lunghi salgono fino a {peak} in base al tempo stimato in maratona, con un limite di 3 h.',
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Preparazione ridotta',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  'pt-BR': {
+    mpSteadyTemplate:
+      '{wuCd} min de aquecimento + {dist} no ritmo atual de maratona + {wuCd} min de desaquecimento',
+    title: 'Preparação para maratona',
+    weeks: 'sem.',
+    subtitleTemplate: 'Plano original {tier} · {weeks} semanas',
+    startsOnTemplate: 'A preparação começa em {date}.',
+    lowVolumeNoteTemplate:
+      'Mostrando o plano original de maratona de {originalTier}. Se você treina perto de {tier}, reduza as corridas leves durante a semana em vez de encurtar os longões ou treinos em ritmo de maratona.',
+    longRunScalingNoteTemplate:
+      'Os longões chegam a {peak} para acompanhar o tempo estimado de maratona, com limite de 3 h.',
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Preparação reduzida',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  es: {
+    mpSteadyTemplate:
+      '{wuCd} min calentamiento + {dist} a ritmo maratón actual + {wuCd} min enfriamiento',
+    title: 'Preparación Maratón',
+    weeks: 'sem.',
+    subtitleTemplate: 'Plan original {tier} · {weeks} semanas',
+    startsOnTemplate: 'La preparación empieza el {date}.',
+    lowVolumeNoteTemplate:
+      'Mostrando el plan de maratón original de {originalTier}. Si entrenas cerca de {tier}, recorta los rodajes suaves entre semana en lugar de acortar las tiradas largas o sesiones a ritmo maratón.',
+    longRunScalingNoteTemplate:
+      'Las tiradas largas suben hasta {peak} según tu tiempo estimado de maratón, con un tope de 3 h.',
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Plan abreviado',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  ko: {
+    mpSteadyTemplate: '{wuCd}분 워밍업 + 현재 MP로 {dist} + {wuCd}분 쿨다운',
+    title: '마라톤 빌드업',
+    weeks: '주',
+    subtitleTemplate: '원본 {tier} 플랜 · {weeks}주 빌드업',
+    startsOnTemplate: '빌드업은 {date}에 시작합니다.',
+    lowVolumeNoteTemplate:
+      '원본 {originalTier} 마라톤 빌드업을 표시 중입니다. 주간 훈련량이 {tier}에 가깝다면 장거리주나 마라톤 페이스 세션 대신 평일 이지런 시간을 줄이세요.',
+    longRunScalingNoteTemplate:
+      '장거리주는 예상 마라톤 완주 시간에 맞춰 최대 {peak}까지 늘어나며, 상한은 3시간입니다.',
+    longRunPeak180Label: '180분(3시간)',
+    longRunPeakMinTemplate: '{peakMin}분',
+    shortenedBuildLabel: '단축 훈련 계획',
+    weekHoursPillTemplate: '~{hours}시간',
+  },
+  de: {
+    mpSteadyTemplate:
+      '{wuCd} min Einlaufen + {dist} im aktuellen Marathontempo + {wuCd} min Auslaufen',
+    title: 'Marathon-Aufbau',
+    weeks: 'Wo.',
+    subtitleTemplate: 'Originalplan {tier} · {weeks}-Wochen-Aufbau',
+    startsOnTemplate: 'Aufbau startet am {date}.',
+    lowVolumeNoteTemplate:
+      'Angezeigt wird der originale {originalTier}-Marathonplan. Wenn du eher {tier} trainierst, kürze lockere Läufe unter der Woche statt langer Läufe oder Marathontempo-Einheiten.',
+    longRunScalingNoteTemplate:
+      'Lange Läufe steigern sich auf bis zu {peak} entsprechend deiner geschätzten Marathonzeit, begrenzt auf 3 h.',
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Verkürzter Plan',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+  fr: {
+    mpSteadyTemplate:
+      '{wuCd} min échauffement + {dist} à allure marathon actuelle + {wuCd} min retour au calme',
+    title: 'Plan marathon',
+    weeks: 'sem.',
+    subtitleTemplate: 'Plan original {tier} · {weeks} semaines',
+    startsOnTemplate: 'Le plan commence le {date}.',
+    lowVolumeNoteTemplate:
+      "Affichage du plan marathon original {originalTier}. Si tu t'entraînes plutôt autour de {tier}, raccourcis les footings en semaine plutôt que les sorties longues ou séances à allure marathon.",
+    longRunScalingNoteTemplate:
+      "Les sorties longues montent jusqu'à {peak} selon ton temps estimé au marathon, plafonnées à 3 h.",
+    longRunPeak180Label: '180 min (3 h)',
+    longRunPeakMinTemplate: '{peakMin} min',
+    shortenedBuildLabel: 'Plan raccourci',
+    weekHoursPillTemplate: '~{hours} h',
+  },
+};
+
+export function getMarathonBuildClientCopy(
+  locale: Locale,
+): MarathonBuildClientCopy {
+  const templates = {
+    ...MARATHON_BUILD_CLIENT_TEMPLATES.en,
+    ...MARATHON_BUILD_CLIENT_TEMPLATES[locale],
+  };
+  const labels: Record<string, string> = {
+    ...marathonBuildEn,
+    ...marathonBuildCopy[locale],
+  };
+  return {
+    ...templates,
+    labels,
+    timed: {
+      ...timedMarathonCopy.en,
+      ...timedMarathonCopy[locale],
+    },
+  };
 }

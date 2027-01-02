@@ -5,6 +5,8 @@ import SupportCard from './SupportCard.astro';
 import RetestSignup from './RetestSignup.astro';
 import VdotCalculator from './react/VdotCalculator';
 import { useTranslations } from '../i18n/ui';
+import { getPaceModelCopy } from '../i18n/island-copy';
+import { builderText } from '../i18n/builder';
 import { vdotCopy } from '../i18n/vdot-page';
 import { getSeoPageByEnglishSlug, type SeoLandingPage } from '../lib/seo-pages';
 import { buildVdotChart, NSM_REP_KEYS } from '../lib/vdot-report';
@@ -90,7 +92,14 @@ const pageData = [
       </div>
     </div>
     <div class="container vp-tool">
-      <VdotCalculator locale={locale} copy={copy} client:load />
+      <VdotCalculator
+        locale={locale}
+        copy={copy}
+        paceModelCopy={getPaceModelCopy(locale)}
+        easyRunLabel={t('plan.easyRun')}
+        builderTitle={builderText[locale].title}
+        client:load
+      />
       <div class="vp-support">
         <SupportCard locale={locale} placement="vdot-results-support" />
         <RetestSignup

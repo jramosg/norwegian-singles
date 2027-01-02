@@ -9,8 +9,10 @@ import {
 } from '../../lib/pace-percent';
 import { parseBlocks } from '../../lib/workout-shorthand';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { workoutText } from '../../i18n/workouts';
-import { useTranslations } from '../../i18n/ui';
+import type {
+  WorkoutLibraryCopy,
+  WorkoutLibraryUiKey,
+} from '../../i18n/island-copy-client';
 import {
   validWorkout,
   workoutVolume,
@@ -35,6 +37,7 @@ interface Props {
   input: UserInput;
   vdot?: number;
   locale: Locale;
+  copy: WorkoutLibraryCopy;
   unit: Unit;
   paces: TrainingPaces;
   workouts: Workout[];
@@ -50,6 +53,7 @@ interface Props {
 
 export default function WorkoutLibrary({
   locale,
+  copy,
   unit,
   paces,
   vdot,
@@ -69,10 +73,9 @@ export default function WorkoutLibrary({
     computeSessionVolume(session, paces, input.workoutSettings).totalMinutes;
   const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
-  const t = useTranslations(locale),
-    c = workoutText[locale];
+  const t = (key: WorkoutLibraryUiKey) => copy.ui[key],
+    c = copy.workouts;
   const inline = useRef<HTMLElement>(null);
-
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<number | null>(
     initialDraft ? -1 : workouts.length ? null : -1,
@@ -280,7 +283,7 @@ export default function WorkoutLibrary({
                   <span>
                     <strong>{x.name}</strong>
                     <br />
-                    {buildCustomWorkout(x, paces, unit, locale).notes}
+                    {buildCustomWorkout(x, paces, unit, copy).notes}
                   </span>
                 </label>
               ))}
@@ -349,7 +352,7 @@ export default function WorkoutLibrary({
                           { ...draft, blocks: parsed, warmup: 0, cooldown: 0 },
                           paces,
                           unit,
-                          locale,
+                          copy,
                         ).notes
                       : c.invalid + ' · 4x1200m@3:45-800m@5:00'}
                   </div>
@@ -573,7 +576,7 @@ export default function WorkoutLibrary({
                           </select>
                           {s.relative && (
                             <PacePercent
-                              locale={locale}
+                              copy={c}
                               unit={unit}
                               values={values}
                               estimated={

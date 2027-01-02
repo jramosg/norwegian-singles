@@ -12,6 +12,7 @@ import {
 } from '../workout-export';
 import { KM_PER_MILE } from '../paces';
 import { createPlan } from '../plan-generator';
+import { getWorkoutExportCopy } from '../../i18n/island-copy';
 const { paces } = createPlan({
   raceDistance: '5K',
   raceTime: '20:00',
@@ -56,7 +57,12 @@ describe('percentage of pace', () => {
       '5K': 300 / KM_PER_MILE,
     });
     expect(w.blocks[0].steps[0].pace).toBe(252);
-    const workout = buildCustomWorkout(updated, paces, 'mile', 'en');
+    const workout = buildCustomWorkout(
+      updated,
+      paces,
+      'mile',
+      getWorkoutExportCopy('en'),
+    );
     expect(workout.totalDurationMin).toBeCloseTo(26.25);
     expect(generateIntervalsIcuWorkout(workout, 'mile')).toContain(
       '1.25mi 5:15/mi',

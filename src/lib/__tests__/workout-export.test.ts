@@ -4,6 +4,7 @@ import { createPlan } from '../plan-generator';
 import { describe, expect, it } from 'vitest';
 import type { Locale, TrainingPaces } from '../../types';
 import { locales, t } from '../../i18n/ui';
+import { getWorkoutExportCopy } from '../../i18n/island-copy';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -102,6 +103,7 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     expect(oneWeek).toHaveLength(7);
     expect(oneWeek[0].date).toBe('2026-12-21');
@@ -113,6 +115,7 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
       weeks: 6,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     expect(sixWeeks).toHaveLength(42);
     expect(sixWeeks[0].week).toBe(1);
@@ -127,6 +130,7 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     // 9 h/week has 3 double days (Wed, Fri, Sun) -> 7 + 3 = 10 sessions
     expect(sessions).toHaveLength(10);
@@ -144,6 +148,7 @@ describe('weekly plan schedules (regular, gateway, and double easy days)', () =>
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     expect(sessions[0].kind).toBe('rest');
     expect(sessions[1].kind).toBe('subT');
@@ -163,7 +168,7 @@ describe('taper schedules', () => {
       const sessions = buildTaperSchedule(taperPlan, plan6h, SAMPLE_PACES, {
         startDate: '2026-12-21',
         unit: 'km',
-        locale: 'en',
+        copy: getWorkoutExportCopy('en'),
       });
       expect(sessions).toHaveLength(7);
       expect(sessions[0].date).toBe('2026-12-21');
@@ -188,7 +193,7 @@ describe('15-week marathon build schedule', () => {
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate,
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     expect(sessions).toHaveLength(15 * 7);
@@ -217,17 +222,18 @@ describe('RFC 5545 .ics export', () => {
       weeks: 2,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     const ics1 = generateIcs(sessions, {
       scope: '6w',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const ics2 = generateIcs(sessions, {
       scope: '6w',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     // Deterministic output & UIDs
@@ -268,12 +274,12 @@ describe('RFC 5545 .ics export', () => {
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
-      locale: 'es',
+      copy: getWorkoutExportCopy('es'),
     });
     const ics = generateIcs(sessions, {
       scope: 'marathon_15w',
       unit: 'km',
-      locale: 'es',
+      copy: getWorkoutExportCopy('es'),
     });
     expect(ics).toContain(`X-WR-CALNAME:${t('es', 'marathon.calendarName')}`);
   });
@@ -287,7 +293,7 @@ describe('Intervals.icu workout text export', () => {
       tuesday,
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     const text = generateIntervalsIcuWorkout(workout, 'km');
     const easyRange = formatPaceRange(
@@ -314,23 +320,23 @@ describe('Intervals.icu workout text export', () => {
     const kmSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const miSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'mile',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     const kmText = generateIntervalsIcuSchedule(
       kmSessions.slice(0, 7),
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     const miText = generateIntervalsIcuSchedule(
       miSessions.slice(0, 7),
       'mile',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     const rep10Km = formatPaceRange(
       getSubTPaceRange(SAMPLE_PACES.rep10min),
@@ -359,6 +365,7 @@ describe('.zwo XML export', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const primary = selectPrimaryWorkoutForZwo(sessions);
     expect(primary).not.toBeNull();
@@ -385,6 +392,7 @@ describe('.zwo XML export', () => {
         weeks: 1,
         unit: 'mile',
         locale: 'en',
+        copy: getWorkoutExportCopy('en'),
       }),
     );
     const zwoMi = generateZwo(primaryMi!, 'mile');
@@ -397,7 +405,7 @@ describe('.zwo XML export', () => {
     const sessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     // Week 15 Tuesday is 1 x 5000m
     const w15Tue = sessions.find(
@@ -420,8 +428,9 @@ describe('localized CSV export', () => {
         weeks: 1,
         unit: 'km',
         locale,
+        copy: getWorkoutExportCopy(locale),
       });
-      const csv = generateCsv(sessions, locale);
+      const csv = generateCsv(sessions, getWorkoutExportCopy(locale));
       const lines = csv.trim().split('\r\n');
       const expectedHeader = [
         t(locale, 'export.week'),
@@ -449,16 +458,17 @@ describe('localized CSV export', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const rep10Range = getSubTPaceRange(SAMPLE_PACES.rep10min);
-    const csv = generateCsv(sessions, 'en');
+    const csv = generateCsv(sessions, getWorkoutExportCopy('en'));
     expect(csv).toContain(`${formatPaceRange(rep10Range, 'km')} min/km`);
     expect(csv).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
 
     const ics = generateIcs(sessions, {
       scope: '1w',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     }).replace(/\r\n /g, '');
     expect(ics).toContain(`@ ${formatPaceRange(rep10Range, 'km')}/km`);
     expect(ics).toContain(`${formatSpeedRange(rep10Range, 'km')} km/h`);
@@ -470,7 +480,7 @@ it('keeps a short build anchored to the actual weekday and scales peak long runs
     marathonDate: '2027-04-17',
     marathonWeeks: 4,
     unit: 'km',
-    locale: 'es',
+    copy: getWorkoutExportCopy('es'),
   } as const;
   const sessions = buildMarathonSchedule(SAMPLE_PACES, options);
   expect(sessions).toHaveLength(28);
@@ -486,14 +496,14 @@ it('keeps a short build anchored to the actual weekday and scales peak long runs
   const slowerFull = buildMarathonSchedule(SAMPLE_PACES, {
     marathonDate: '2027-04-18',
     unit: 'km',
-    locale: 'en',
+    copy: getWorkoutExportCopy('en'),
   });
   const fastFull = buildMarathonSchedule(
     { ...SAMPLE_PACES, marathonPace: 199 },
     {
       marathonDate: '2027-04-18',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     },
   );
   const peakDuration = (list: typeof slowerFull) =>
@@ -508,6 +518,7 @@ it('starts on Sunday without moving the workouts to a different weekday', () => 
     startDate: '2026-12-20',
     weeks: 1,
     locale: 'es',
+    copy: getWorkoutExportCopy('es'),
     unit: 'km',
   });
   expect(sessions[0]).toMatchObject({
@@ -538,7 +549,7 @@ describe('distance-mode weekly Sub-T exports', () => {
       satSession,
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(kmWorkout.repDistanceM).toBe(1000);
     expect(kmWorkout.repDurationSec).toBeUndefined();
@@ -563,7 +574,7 @@ describe('distance-mode weekly Sub-T exports', () => {
       satSession,
       SAMPLE_PACES,
       'mile',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(miWorkout.title).toBe(`${satSession.reps} × 0.62 mi`);
     const miIntervals = generateIntervalsIcuWorkout(miWorkout, 'mile');
@@ -575,17 +586,18 @@ describe('distance-mode weekly Sub-T exports', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const ics = generateIcs(sessions, {
       scope: '1w',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     expect(ics).toContain('× 3 km');
     expect(ics).toContain('× 2 km');
     expect(ics).toContain('× 1 km');
 
-    const csv = generateCsv(sessions, 'en');
+    const csv = generateCsv(sessions, getWorkoutExportCopy('en'));
     expect(csv).toContain('× 3 km');
     expect(csv).toContain('× 2 km');
     expect(csv).toContain('× 1 km');
@@ -756,7 +768,12 @@ describe('native FIT binary workout export', () => {
     });
     const session = getPlanByHours(6).days[5];
     if (session.kind !== 'subT') throw new Error('Expected Saturday reps');
-    const workout = buildSubTStructuredWorkout(session, paces, 'km', 'en');
+    const workout = buildSubTStructuredWorkout(
+      session,
+      paces,
+      'km',
+      getWorkoutExportCopy('en'),
+    );
     const { messages } = decodeFitFile(generateFitWorkout(workout));
     const steps = messages.filter((m) => m.globalMesgNum === 27);
     for (const [step, range] of [
@@ -782,7 +799,7 @@ describe('native FIT binary workout export', () => {
       tuesday,
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     const fitBytes = generateFitWorkout(workout, {
       timestamp: new Date('2026-12-21T08:00:00Z'),
@@ -842,12 +859,12 @@ describe('native FIT binary workout export', () => {
     const kmSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const miSessions = buildMarathonSchedule(SAMPLE_PACES, {
       marathonDate: '2027-04-18',
       unit: 'mile',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     const kmMp = kmSessions.find((s) => s.kind === 'marathon_specific')!;
@@ -887,6 +904,7 @@ describe('native FIT binary workout export', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const easySession = sessions.find((s) => s.kind === 'easy')!;
     const decoded = decodeFitFile(generateFitWorkout(easySession.workout!));
@@ -909,7 +927,7 @@ describe('timed marathon workouts', () => {
     unit: 'km' | 'mile' = 'km',
   ) =>
     buildMarathonSchedule(plan.paces, {
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
       unit,
       marathonDate,
       settings: plan.input.workoutSettings,
@@ -1101,10 +1119,10 @@ describe('timed marathon workouts', () => {
     for (const summary of [
       generateIcs([targeted], {
         unit: 'km',
-        locale: 'en',
+        copy: getWorkoutExportCopy('en'),
         scope: 'marathon_15w',
       }).replace(/\r\n /g, ''),
-      generateCsv([targeted], 'en'),
+      generateCsv([targeted], getWorkoutExportCopy('en')),
     ]) {
       for (const label of [
         '5 × 15 min',
@@ -1260,6 +1278,7 @@ describe('ZIP bundle export for FIT and ZWO', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     const fixedDate = new Date('2026-12-21T08:00:00Z');
 
@@ -1306,6 +1325,7 @@ describe('ZIP bundle export for FIT and ZWO', () => {
       weeks: 1,
       unit: 'km',
       locale: 'ko',
+      copy: getWorkoutExportCopy('ko'),
     });
     const workoutCount = sessions.filter((s) => s.workout).length;
     expect(workoutCount).toBeLessThan(sessions.length);
@@ -1361,7 +1381,7 @@ describe('custom schedule propagation in taper and marathon exports', () => {
     const sessions = buildTaperSchedule(TAPER_10K, weekly4d, SAMPLE_PACES, {
       startDate: '2026-12-21',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
       scheduleOptions,
     });
 
@@ -1386,7 +1406,7 @@ describe('custom schedule propagation in taper and marathon exports', () => {
       kind: 'race',
     });
 
-    const csv = generateCsv(sessions, 'en');
+    const csv = generateCsv(sessions, getWorkoutExportCopy('en'));
     expect(csv).not.toContain('30 min');
   });
 
@@ -1399,7 +1419,7 @@ describe('custom schedule propagation in taper and marathon exports', () => {
     const sessions = buildTaperSchedule(TAPER_10K, weekly, SAMPLE_PACES, {
       startDate: '2026-12-20', // Sunday
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
       scheduleOptions,
     });
 
@@ -1437,7 +1457,7 @@ describe('custom schedule propagation in taper and marathon exports', () => {
       marathonDate,
       scheduleOptions,
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
 
     expect(sessions).toHaveLength(15 * 7);
@@ -1464,7 +1484,7 @@ describe('custom schedule propagation in taper and marathon exports', () => {
     const ics = generateIcs(sessions, {
       scope: 'marathon_15w',
       unit: 'km',
-      locale: 'en',
+      copy: getWorkoutExportCopy('en'),
     });
     expect(ics).toContain('BEGIN:VCALENDAR');
     expect(ics).toContain('DTSTART;VALUE=DATE:20270418');
@@ -1490,7 +1510,7 @@ describe('session step breakdown helper', () => {
       { kind: 'weekly_subT', session: tuesday6h },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(kmBreakdown).toMatchObject({
       warmupLabel: '10 min',
@@ -1508,7 +1528,7 @@ describe('session step breakdown helper', () => {
       { kind: 'weekly_subT', session: tuesday6h },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
       'treadmill',
     );
     expect(treadmillKm.easyPace).toBe(
@@ -1522,7 +1542,7 @@ describe('session step breakdown helper', () => {
       { kind: 'weekly_subT', session: tuesday6h },
       SAMPLE_PACES,
       'mile',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(mileBreakdown.warmupMin).toBe(10);
     expect(mileBreakdown.cooldownMin).toBe(7);
@@ -1537,7 +1557,7 @@ describe('session step breakdown helper', () => {
       { kind: 'weekly_subT', session: tuesday6h },
       SAMPLE_PACES,
       'mile',
-      'en',
+      getWorkoutExportCopy('en'),
       'treadmill',
     );
     expect(treadmillMi.easyPace).toBe(
@@ -1553,7 +1573,7 @@ describe('session step breakdown helper', () => {
       { kind: 'weekly_subT', session: gatewayTue },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(gatewayBreakdown.warmupMin).toBeGreaterThanOrEqual(5);
     expect(gatewayBreakdown.cooldownMin).toBeGreaterThanOrEqual(5);
@@ -1583,7 +1603,7 @@ describe('session step breakdown helper', () => {
       { kind: 'marathon_subT', day: subTDay },
       slowPaces,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(breakdown.totalDurationMin).toBe(expectedTotal);
     expect(breakdown.warmupMin).toBe(10);
@@ -1620,7 +1640,7 @@ describe('session step breakdown helper', () => {
       { kind: 'marathon_specific', day: mpDay },
       SAMPLE_PACES,
       'mile',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(mpBreakdown.warmupMin + mpBreakdown.cooldownMin).toBe(
       mpDay.warmupCooldownMin,
@@ -1639,7 +1659,7 @@ describe('session step breakdown helper', () => {
       { kind: 'taper_modified', day: modifiedTaperDay },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(taperBreakdown.mainSetSummary).toBe('3 × 6 min');
     expect(taperBreakdown.warmupMin).toBe(10);
@@ -1652,6 +1672,8 @@ describe('session step breakdown helper', () => {
 });
 
 describe('buildIntervalsIcuEvents bulk serializer', () => {
+  const enCopy = getWorkoutExportCopy('en');
+
   it('maps 1w and 6w schedules to valid WORKOUT payloads with scope-independent external_ids and skips rest days', () => {
     const plan5d = buildAdaptedWeeklyPlan(6, { runDays: 5 });
     const oneWeek = buildWeeklySchedule(plan5d, SAMPLE_PACES, {
@@ -1659,6 +1681,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: enCopy,
     });
     expect(oneWeek.some((s) => s.kind === 'rest')).toBe(true);
 
@@ -1685,6 +1708,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       weeks: 6,
       unit: 'km',
       locale: 'en',
+      copy: enCopy,
     });
     const events6wSamePlan = buildIntervalsIcuEvents(sixWeeksSamePlan, {
       unit: 'km',
@@ -1698,6 +1722,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       weeks: 6,
       unit: 'mile',
       locale: 'en',
+      copy: enCopy,
     });
     const events6w = buildIntervalsIcuEvents(sixWeeks, { unit: 'mile' });
     expect(events6w).toHaveLength(sixWeeks.filter((s) => s.workout).length);
@@ -1715,6 +1740,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: enCopy,
     });
     const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
     const ids = events.map((e) => e.external_id);
@@ -1729,7 +1755,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     const taper10k = buildTaperSchedule(TAPER_10K, plan6h, SAMPLE_PACES, {
       startDate: '2026-12-28',
       unit: 'km',
-      locale: 'en',
+      copy: enCopy,
     });
     expect(taper10k.some((s) => s.kind === 'race')).toBe(true);
     const taper10kEvents = buildIntervalsIcuEvents(taper10k, { unit: 'km' });
@@ -1744,7 +1770,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     const taperHalf = buildTaperSchedule(TAPER_HALF, plan6h, SAMPLE_PACES, {
       startDate: '2026-12-28',
       unit: 'km',
-      locale: 'en',
+      copy: enCopy,
     });
     const taperHalfEvents = buildIntervalsIcuEvents(taperHalf, { unit: 'km' });
     expect(taperHalfEvents).toHaveLength(
@@ -1755,8 +1781,8 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
     ).toBe(true);
 
     const marathon = buildMarathonSchedule(SAMPLE_PACES, {
-      locale: 'en',
       unit: 'km',
+      copy: enCopy,
       marathonWeeks: 15,
       marathonDate: '2027-04-18',
     });
@@ -1783,6 +1809,7 @@ it.each([9, 9.5, 10, 11, 12, 14])(
       weeks: 1,
       unit: 'mile',
       locale: 'es',
+      copy: getWorkoutExportCopy('es'),
     });
     expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBe(
       hours * 60,
@@ -1802,11 +1829,13 @@ it.each([9, 9.5, 10, 11, 12, 14])(
   },
 );
 describe('plan-wide warm-up and cool-down', () => {
+  const enCopy = getWorkoutExportCopy('en');
   const weekly = getPlanByHours(6);
   const options = {
     startDate: '2026-12-21',
     unit: 'km',
     locale: 'en',
+    copy: enCopy,
     weeks: 1,
   } as const;
   const settings = { warmup: { meters: 2000 }, cooldown: { minutes: 12 } };
@@ -1868,11 +1897,12 @@ describe('plan-wide warm-up and cool-down', () => {
       expect(event.description).toMatch(/2km .*intensity=warmup/);
       expect(event.description).toMatch(/12m .*intensity=cooldown/);
       for (const file of [
-        generateCsv(sessions, 'en'),
-        generateIcs(sessions, { unit, locale: 'en', scope: '1w' }).replace(
-          /\r?\n /g,
-          '',
-        ),
+        generateCsv(sessions, enCopy),
+        generateIcs(sessions, {
+          unit,
+          copy: enCopy,
+          scope: '1w',
+        }).replace(/\r?\n /g, ''),
       ]) {
         expect(file).toContain(
           unit === 'km' ? 'Warm-up 2 km' : 'Warm-up 1.24 mi',
@@ -1938,7 +1968,7 @@ describe('dated library workouts', () => {
       },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(session.totalDurationMin).toBe(12);
     const text = generateIntervalsIcuWorkout(session, 'km');
@@ -1976,7 +2006,7 @@ describe('dated library workouts', () => {
       },
       SAMPLE_PACES,
       'km',
-      'en',
+      getWorkoutExportCopy('en'),
     );
     expect(session.totalDurationMin).toBeCloseTo(
       47 + (4 * (1.2 * 240 + 0.8 * 360)) / 60,
@@ -1990,13 +2020,21 @@ describe('dated library workouts', () => {
       'Repeat="4" OnDuration="288" OffDuration="288"',
     );
     expect(generateFitWorkout(session).length).toBeGreaterThan(
-      generateFitWorkout(buildCustomWorkout(workout, SAMPLE_PACES, 'km', 'en'))
-        .length,
+      generateFitWorkout(
+        buildCustomWorkout(
+          workout,
+          SAMPLE_PACES,
+          'km',
+          getWorkoutExportCopy('en'),
+        ),
+      ).length,
     );
   });
   const plan = getPlanByHours(6);
+  const enCopy = getWorkoutExportCopy('en');
   const options = {
     locale: 'en',
+    copy: enCopy,
     unit: 'km',
     startDate: '2026-12-27',
     weeks: 6,
@@ -2041,7 +2079,7 @@ describe('dated library workouts', () => {
     expect(generateZwo(changed[index].workout!, 'km')).toContain(
       'Repeat="20" OnDuration="45" OffDuration="15"',
     );
-    expect(generateCsv(changed, 'en')).toContain(workout.name);
+    expect(generateCsv(changed, enCopy)).toContain(workout.name);
     expect(generateIcs(changed, { ...options, scope: '6w' })).toContain(
       workout.name,
     );
@@ -2063,6 +2101,7 @@ describe('dated library workouts', () => {
 });
 
 it('exports double threshold AM/PM sessions without fixed clock times and includes custom warm-ups', () => {
+  const enCopy = getWorkoutExportCopy('en');
   const weekly = buildAdaptedWeeklyPlan(14, { doubleThreshold: true });
   const settings = { warmup: { minutes: 20 }, cooldown: { minutes: 15 } };
   const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
@@ -2070,6 +2109,7 @@ it('exports double threshold AM/PM sessions without fixed clock times and includ
     weeks: 1,
     unit: 'km',
     locale: 'en',
+    copy: enCopy,
     settings,
   });
   const totals = computeWeeklyVolume(weekly, SAMPLE_PACES, settings);
@@ -2087,7 +2127,7 @@ it('exports double threshold AM/PM sessions without fixed clock times and includ
   ]);
   const calendar = generateIcs(sessions, {
     unit: 'km',
-    locale: 'en',
+    copy: enCopy,
     scope: '1w',
   });
   expect(calendar).toContain('DTSTART;VALUE=DATE:20261222');
@@ -2098,6 +2138,7 @@ it('exports double threshold AM/PM sessions without fixed clock times and includ
 });
 
 it('exports the progressive 45/15 X reps and easy recoveries in the original Saturday slot', () => {
+  const enCopy = getWorkoutExportCopy('en');
   const plan = buildAdaptedWeeklyPlan(12, {
     doubleThreshold: true,
     xSession: true,
@@ -2106,6 +2147,7 @@ it('exports the progressive 45/15 X reps and easy recoveries in the original Sat
     startDate: '2026-12-21',
     unit: 'km',
     locale: 'en',
+    copy: enCopy,
     weeks: 1,
   });
   const sat = sessions.filter((s) => s.dayOfWeek === 'saturday');
@@ -2124,7 +2166,7 @@ it('exports the progressive 45/15 X reps and easy recoveries in the original Sat
   expect(buildIntervalsIcuEvents(sat, { unit: 'km' })[0].name).toContain(
     '25 × 45/15',
   );
-  expect(generateIcs(sat, { unit: 'km', locale: 'en', scope: '1w' })).toContain(
+  expect(generateIcs(sat, { unit: 'km', copy: enCopy, scope: '1w' })).toContain(
     '25 × 45/15',
   );
 });

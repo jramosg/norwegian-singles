@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { computeLivePreview } from '../../../lib/live-preview';
+import { getTrainingFormCopy } from '../../../i18n/island-copy';
 import TrainingForm, {
   convertThresholdInputsOnUnitChange,
 } from '../TrainingForm';
@@ -12,6 +13,7 @@ it.each([true, false])(
     const html = renderToStaticMarkup(
       createElement(TrainingForm, {
         locale: 'es',
+        copy: getTrainingFormCopy('es', { compact }),
         compact,
         initialValues: {
           raceDistance: '10K',
@@ -38,6 +40,7 @@ it.each([true, false])(
     const html = renderToStaticMarkup(
       createElement(TrainingForm, {
         locale: 'en',
+        copy: getTrainingFormCopy('en', { compact }),
         compact,
         initialValues: {
           inputMode: 'threshold',
@@ -63,6 +66,7 @@ it('places the workout display unit control in the preview card and keeps input 
   const html = renderToStaticMarkup(
     createElement(TrainingForm, {
       locale: 'en',
+      copy: getTrainingFormCopy('en'),
       initialValues: {
         inputMode: 'threshold',
         thresholdPace: '4:15',
@@ -87,6 +91,7 @@ it('omits the workout display unit control from compact edit forms', () => {
   const html = renderToStaticMarkup(
     createElement(TrainingForm, {
       locale: 'en',
+      copy: getTrainingFormCopy('en', { compact: true }),
       compact: true,
       initialValues: {
         raceDistance: '5K',
@@ -203,6 +208,7 @@ it.each([true, false])(
       renderToStaticMarkup(
         createElement(TrainingForm, {
           locale: 'en',
+          copy: getTrainingFormCopy('en', { compact }),
           compact,
           initialValues: {
             raceDistance: '5K',

@@ -41,12 +41,15 @@ import {
   generateZwo,
 } from '../workout-export';
 import { locales } from '../../i18n/ui';
+import { getWorkoutExportCopy } from '../../i18n/island-copy';
 import { sessionOverrideText } from '../../i18n/session-overrides';
 import type {
   DatedSessionOverrides,
   SessionOverrides,
   UserInput,
 } from '../../types';
+
+const enExportCopy = getWorkoutExportCopy('en');
 
 const fastInput: UserInput = {
   raceDistance: '5K',
@@ -331,6 +334,7 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: enExportCopy,
     });
     const mon = sessions.find((s) => s.dayOfWeek === 'monday')!;
     const tue = sessions.find((s) => s.dayOfWeek === 'tuesday')!;
@@ -338,7 +342,11 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     expect(tue.title).toBe('3 × 11 min');
     expect(tue.workout?.recoverySec).toBe(75);
 
-    const intervalsText = generateIntervalsIcuSchedule(sessions, 'km', 'en');
+    const intervalsText = generateIntervalsIcuSchedule(
+      sessions,
+      'km',
+      enExportCopy,
+    );
     expect(intervalsText).toContain('Tuesday: 3 × 11 min');
     expect(intervalsText).toContain('Main Set 2x');
     expect(intervalsText).toContain('- 11m');
@@ -348,9 +356,9 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     expect(generateFitWorkout(tue.workout!).byteLength).toBeGreaterThan(100);
     expect(generateZwo(tue.workout!, 'km')).toContain('OnDuration="660"');
     expect(
-      generateIcs(sessions, { unit: 'km', locale: 'en', scope: '1w' }),
+      generateIcs(sessions, { unit: 'km', copy: enExportCopy, scope: '1w' }),
     ).toContain('3 × 11 min');
-    expect(generateCsv(sessions, 'en')).toContain('3 × 11 min');
+    expect(generateCsv(sessions, enExportCopy)).toContain('3 × 11 min');
   });
 
   it('isolates typed dated single Sub-T 3x10->3x11 (+3 min Sub-T) to the selected week while keeping X subT=0', () => {
@@ -519,6 +527,7 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       datedOverrides: pruned,
       unit: 'km',
       locale: 'en',
+      copy: enExportCopy,
     });
     const monW1Am = twoWeeks.find(
       (s) => s.date === '2027-01-04' && s.slot === 'AM',
@@ -549,12 +558,12 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
 
     const ics = generateIcs(twoWeeks, {
       unit: 'km',
-      locale: 'en',
+      copy: enExportCopy,
       scope: '6w',
     });
     expect(ics).toContain('6 × 6 min');
     expect(ics).toContain('5 × 6 min');
-    const csv = generateCsv(twoWeeks, 'en');
+    const csv = generateCsv(twoWeeks, enExportCopy);
     expect(csv).toContain(
       '1,12h 00m,2027-01-04,Monday,Easy,AM Easy run · 50 min',
     );
@@ -611,6 +620,7 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: enExportCopy,
     }).filter((s) => s.date === '2027-01-04');
     expect(baseMondaySessions.map((s) => s.slot)).toEqual(['AM', 'PM']);
     const joinedMondaySessions = buildWeeklySchedule(joined, plan.paces, {
@@ -618,6 +628,7 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       weeks: 1,
       unit: 'km',
       locale: 'en',
+      copy: enExportCopy,
     }).filter((s) => s.date === '2027-01-04');
     expect(joinedMondaySessions).toHaveLength(1);
     expect(joinedMondaySessions[0].slot).toBeUndefined();
@@ -708,6 +719,7 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
       datedOverrides: pruned,
       unit: 'km',
       locale: 'en',
+      copy: enExportCopy,
     });
     const jan4 = twoWeeks.filter((s) => s.date === '2027-01-04');
     expect(jan4).toHaveLength(1);

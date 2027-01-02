@@ -1,24 +1,23 @@
 import { useId } from 'react';
-import { useTranslations } from '../../i18n/ui';
-import type { Locale, PaceModel } from '../../types';
+import type { PaceModelCopy } from '../../i18n/island-copy-client';
+import type { PaceModel } from '../../types';
 
 export default function PaceModelField({
-  locale,
+  copy,
   value,
   doubleThreshold = false,
   onChange,
 }: {
-  locale: Locale;
+  copy: PaceModelCopy;
   value: PaceModel;
   doubleThreshold?: boolean;
   onChange: (model: PaceModel) => void;
 }) {
   const id = useId();
-  const t = useTranslations(locale);
   return (
     <div className="form-group">
       <label className="form-label" htmlFor={id}>
-        {t('paceModel.label')}
+        {copy.label}
       </label>
       <select
         className="form-select"
@@ -31,18 +30,18 @@ export default function PaceModelField({
       >
         {doubleThreshold ? (
           <>
-            <option value="bakken">{t('paceModel.bakkenDoubles')}</option>
-            <option value="nsm">{t('paceModel.nsmDoubles')}</option>
+            <option value="bakken">{copy.bakkenDoubles}</option>
+            <option value="nsm">{copy.nsmDoubles}</option>
           </>
         ) : (
           <>
-            <option value="nsm">{t('paceModel.nsm')}</option>
-            <option value="bakken">{t('paceModel.bakken')}</option>
+            <option value="nsm">{copy.nsm}</option>
+            <option value="bakken">{copy.bakken}</option>
           </>
         )}
       </select>
       <p className="form-hint" id={`${id}-hint`}>
-        {t(doubleThreshold ? 'paceModel.doublesHint' : 'paceModel.hint')}
+        {doubleThreshold ? copy.doublesHint : copy.hint}
       </p>
     </div>
   );

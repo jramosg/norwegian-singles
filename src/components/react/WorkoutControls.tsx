@@ -1,5 +1,8 @@
 import React from 'react';
-import { useTranslations } from '../../i18n/ui';
+import type {
+  WorkoutControlsCopy,
+  WorkoutControlsUiKey,
+} from '../../i18n/island-copy-client';
 import type { Locale, Unit, WorkoutSettings, EasyStep } from '../../types';
 import {
   metersPerUnit,
@@ -10,17 +13,19 @@ import './WorkoutControls.css';
 
 export default function WorkoutControls({
   locale,
+  copy,
   unit,
   settings,
   onChange,
 }: {
   locale: Locale;
+  copy: WorkoutControlsCopy;
   unit: Unit;
   settings?: WorkoutSettings;
   onChange: (settings?: WorkoutSettings) => void;
 }) {
   const summaryRef = React.useRef<HTMLElement>(null);
-  const t = useTranslations(locale);
+  const t = (key: WorkoutControlsUiKey) => copy[key];
   const scale = metersPerUnit(unit);
   const steps = ['warmup', 'cooldown'] as const;
   const labels = {

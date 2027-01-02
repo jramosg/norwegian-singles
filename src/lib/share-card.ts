@@ -5,8 +5,7 @@
  * advertises the app for free.
  */
 
-import type { Locale } from '../types';
-import { useTranslations } from '../i18n/ui';
+import type { ShareCardCopy } from '../i18n/island-copy-client';
 
 /** One pace row on the card. */
 export interface PlanCardRow {
@@ -121,55 +120,17 @@ function clampLabel(
   return ellipsis;
 }
 
-const T = {
-  es: {
-    subtitle: 'Mis ritmos sub-umbral',
-    fiveK: '5K',
-    tagline: 'Calcula los tuyos gratis en',
-  },
-  en: {
-    subtitle: 'My sub-threshold paces',
-    fiveK: '5K',
-    tagline: 'Calculate yours free at',
-  },
-  it: {
-    subtitle: 'I miei ritmi sotto soglia',
-    fiveK: '5K',
-    tagline: 'Calcola gratis i tuoi ritmi su',
-  },
-  'pt-BR': {
-    subtitle: 'Meus ritmos sub-limiar',
-    fiveK: '5K',
-    tagline: 'Calcule seus ritmos grátis em',
-  },
-  ko: {
-    subtitle: '내 서브스레숄드 페이스',
-    fiveK: '5K',
-    tagline: '무료로 계산하기',
-  },
-  de: {
-    subtitle: 'Meine Sub-Threshold-Paces',
-    fiveK: '5K',
-    tagline: 'Kostenlos berechnen auf',
-  },
-  fr: {
-    subtitle: 'Mes allures sous-seuil',
-    fiveK: '5K',
-    tagline: 'Calculez les vôtres gratuitement sur',
-  },
-} as const;
-
 /** Draw the card onto a 1080×1350 canvas. */
 export function renderPlanCard(
   canvas: HTMLCanvasElement,
   data: PlanCardData,
-  locale: Locale,
+  copy: Pick<ShareCardCopy, 'subtitle' | 'fiveK' | 'tagline'>,
 ): void {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const t = T[locale];
+  const t = copy;
 
   // Background gradient
   const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -352,10 +313,10 @@ export function renderPlanCard(
 /** Render to a PNG Blob. */
 export function planCardBlob(
   data: PlanCardData,
-  locale: Locale,
+  copy: Pick<ShareCardCopy, 'subtitle' | 'fiveK' | 'tagline'>,
 ): Promise<Blob | null> {
   const canvas = document.createElement('canvas');
-  renderPlanCard(canvas, data, locale);
+  renderPlanCard(canvas, data, copy);
   return new Promise((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png'),
   );
@@ -367,13 +328,13 @@ export function planCardBlob(
  */
 export async function sharePlanCard(
   data: PlanCardData,
-  locale: Locale,
+  copy: Pick<ShareCardCopy, 'subtitle' | 'fiveK' | 'tagline' | 'caption'>,
   shareUrl: string,
 ): Promise<'shared' | 'downloaded' | 'failed' | 'cancelled'> {
   try {
     // Web fonts must be ready before drawing or the canvas falls back to serif.
     if (document.fonts?.ready) await document.fonts.ready;
-    const blob = await planCardBlob(data, locale);
+    const blob = await planCardBlob(data, copy);
     if (!blob) return 'failed';
 
     const file = new File([blob], 'norwegian-singles-plan.png', {
@@ -388,7 +349,7 @@ export async function sharePlanCard(
         files: [file],
         url: shareUrl,
         title: 'Norwegian Singles',
-        text: useTranslations(locale)('share.caption'),
+        text: copy.caption,
       });
       return 'shared';
     }

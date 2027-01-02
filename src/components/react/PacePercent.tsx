@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { workoutText } from '../../i18n/workouts';
-import type { Locale, Unit } from '../../types';
+import type { WorkoutTextCopy } from '../../i18n/island-copy-client';
+import type { Unit } from '../../types';
 import { KM_PER_MILE } from '../../lib/paces';
 import {
   references,
@@ -25,18 +25,18 @@ export default function PacePercent({
   estimated,
   target,
   values,
-  locale,
+  copy,
   unit,
   onChange,
 }: {
   estimated: boolean;
   target: PaceTarget;
   values: Record<Reference, number>;
-  locale: Locale;
+  copy: WorkoutTextCopy;
   unit: Unit;
   onChange: (target: PaceTarget, pace: number) => void;
 }) {
-  const c = workoutText[locale];
+  const c = copy;
   const [reverse, setReverse] = useState(false);
   const [split, setSplit] = useState<keyof typeof scales>(
     unit === 'mile' ? 'mi' : 'km',

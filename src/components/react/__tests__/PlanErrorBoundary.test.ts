@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Locale } from '../../../types';
+import { getPlanErrorBoundaryCopy } from '../../../i18n/island-copy';
 import PlanErrorBoundary from '../PlanErrorBoundary';
 
 const ALL_LOCALES: Locale[] = ['en', 'es', 'ko', 'de', 'fr', 'it', 'pt-BR'];
@@ -53,7 +54,7 @@ describe('PlanErrorBoundary', () => {
     const html = renderToStaticMarkup(
       React.createElement(
         PlanErrorBoundary,
-        { locale: 'en' },
+        { locale: 'en', copy: getPlanErrorBoundaryCopy('en') },
         React.createElement('div', null, 'Healthy plan content'),
       ),
     );
@@ -72,6 +73,7 @@ describe('PlanErrorBoundary', () => {
     (locale) => {
       const boundary = new PlanErrorBoundary({
         locale,
+        copy: getPlanErrorBoundaryCopy(locale),
         children: React.createElement('div', null, 'Child'),
       });
       boundary.state = { hasError: true };
@@ -91,6 +93,7 @@ describe('PlanErrorBoundary', () => {
     localStorage.setItem('nsm-plan-v2', '{"broken":true}');
     const boundary = new PlanErrorBoundary({
       locale: 'en',
+      copy: getPlanErrorBoundaryCopy('en'),
       children: React.createElement('div', null, 'Child'),
     });
     boundary.handleReset();

@@ -4,8 +4,6 @@ import {
   EasyInlineStepper,
   SubTInlineEditor,
 } from './SessionInlineEditor';
-import { sessionOverrideText } from '../../i18n/session-overrides';
-import { workoutText } from '../../i18n/workouts';
 import {
   applyDatedOverridesForWeek,
   applySessionOverrides,
@@ -65,16 +63,19 @@ import type {
   Unit,
 } from '../../types';
 import {
-  formatWeeklyPlanLabel,
-  useTranslations,
-  type TranslationKey,
-} from '../../i18n/ui';
-import {
-  formatMarathonPaceNote,
-  getMarathonBuildCopy,
-  localizeMarathonBuildText,
-  timedMarathonCopy,
-} from '../../i18n/marathon-build';
+  formatMarathonLongRunScalingNote,
+  formatMarathonPaceNoteWithCopy,
+  formatMarathonShortenedBanner,
+  formatMarathonWeekHoursPill,
+  formatWeeklyPlanLabelWithUnit,
+  localizeMarathonTextWithCopy,
+  type CalendarExportCopy,
+  type PlanViewerCopy,
+  type PlanViewerUiKey,
+  type WeeklySummaryBarCopy,
+  type WorkoutExportCopy,
+  type WorkoutLibraryCopy,
+} from '../../i18n/island-copy-client';
 import TrueLabsCard from './TrueLabsCard';
 import { loadPlanWithStatus, savePlan } from '../../lib/storage';
 import {
@@ -136,6 +137,7 @@ import {
   formatMarathonRepTime,
 } from '../../lib/workout-export';
 import type {
+  DayOfWeek,
   DaySession,
   SubTSession,
   PlanHours,
@@ -170,6 +172,7 @@ import type { MarathonBuildDay } from '../../lib/marathon-build';
 
 interface Props {
   locale: Locale;
+  copy: PlanViewerCopy;
   initialPlan?: SavedPlan;
 }
 
@@ -177,85 +180,20 @@ function SessionDistance({
   distanceKm,
   unit,
   locale,
+  label,
 }: {
   distanceKm: number;
   unit: Unit;
   locale: Locale;
+  label: string;
 }) {
-  const t = useTranslations(locale);
   return (
     <span className="pv-session-distance">
-      <span>{t('plan.summaryEstDistance')}</span>{' '}
+      <span>{label}</span>{' '}
       <strong>{formatEstimatedDistance(distanceKm, unit, locale)}</strong>
     </span>
   );
 }
-
-const DAY_LABELS: Record<string, Record<Locale, string>> = {
-  monday: {
-    en: 'Monday',
-    it: 'Lunedì',
-    'pt-BR': 'Segunda-feira',
-    es: 'Lunes',
-    ko: '월요일',
-    de: 'Montag',
-    fr: 'Lundi',
-  },
-  tuesday: {
-    en: 'Tuesday',
-    it: 'Martedì',
-    'pt-BR': 'Terça-feira',
-    es: 'Martes',
-    ko: '화요일',
-    de: 'Dienstag',
-    fr: 'Mardi',
-  },
-  wednesday: {
-    en: 'Wednesday',
-    it: 'Mercoledì',
-    'pt-BR': 'Quarta-feira',
-    es: 'Miércoles',
-    ko: '수요일',
-    de: 'Mittwoch',
-    fr: 'Mercredi',
-  },
-  thursday: {
-    en: 'Thursday',
-    it: 'Giovedì',
-    'pt-BR': 'Quinta-feira',
-    es: 'Jueves',
-    ko: '목요일',
-    de: 'Donnerstag',
-    fr: 'Jeudi',
-  },
-  friday: {
-    en: 'Friday',
-    it: 'Venerdì',
-    'pt-BR': 'Sexta-feira',
-    es: 'Viernes',
-    ko: '금요일',
-    de: 'Freitag',
-    fr: 'Vendredi',
-  },
-  saturday: {
-    en: 'Saturday',
-    it: 'Sabato',
-    'pt-BR': 'Sábado',
-    es: 'Sábado',
-    ko: '토요일',
-    de: 'Samstag',
-    fr: 'Samedi',
-  },
-  sunday: {
-    en: 'Sunday',
-    it: 'Domenica',
-    'pt-BR': 'Domingo',
-    es: 'Domingo',
-    ko: '일요일',
-    de: 'Sonntag',
-    fr: 'Dimanche',
-  },
-};
 
 /**
  * Preserve an explicit run-day preference whenever it can differ from the
@@ -270,7 +208,6 @@ export function normalizeRunDaysPreference(
   if (runDays === defaultRunDays && defaultRunDays === 7) return undefined;
   return runDays;
 }
-
 interface ScheduleSnapshot {
   runDays?: RunDays;
   longRunDay?: LongRunDay;
@@ -281,7 +218,7 @@ interface ScheduleSnapshot {
   datedOverrides?: DatedSessionOverrides;
 }
 
-const SHORT_DAY_KEYS: TranslationKey[] = [
+const SHORT_DAY_KEYS: PlanViewerUiKey[] = [
   'day.mon',
   'day.tue',
   'day.wed',
@@ -294,187 +231,6 @@ interface ShareStatus {
   message: string;
   tone: 'success' | 'error';
 }
-
-const PLAN_VIEWER_TEXT: Record<
-  Locale,
-  {
-    empty: string;
-    create: string;
-    paces: string;
-    marathon: string;
-    share: string;
-    copied: string;
-    image: string;
-    editInputs: string;
-    reset: string;
-    confirmReset: string;
-    sharePlan: string;
-    shareImage: string;
-    linkCopied: string;
-    shareFailed: string;
-    imageShared: string;
-    imageDownloaded: string;
-    imageFailed: string;
-    unit: string;
-    wucd: string;
-    recovery: string;
-  }
-> = {
-  en: {
-    empty: "You don't have a plan yet",
-    create: 'Create my plan',
-    paces: 'Paces',
-    marathon: 'Marathon',
-    share: 'Share',
-    copied: 'Copied',
-    image: 'Image',
-    editInputs: 'Edit inputs',
-    reset: 'Reset plan',
-    confirmReset: 'Delete your saved plan and start over?',
-    sharePlan: 'Share plan',
-    shareImage: 'Share as image',
-    linkCopied: 'Plan link copied',
-    shareFailed: 'Could not share plan link',
-    imageShared: 'Pace card shared',
-    imageDownloaded: 'Pace card downloaded',
-    imageFailed: 'Could not create pace card image',
-    unit: 'Unit',
-    wucd: 'WU+CD incl.',
-    recovery: 'recovery',
-  },
-  it: {
-    empty: 'Non hai ancora un piano',
-    create: 'Crea il mio piano',
-    paces: 'Ritmi',
-    marathon: 'Maratona',
-    share: 'Condividi',
-    copied: 'Copiato',
-    image: 'Immagine',
-    editInputs: 'Modifica dati',
-    reset: 'Azzera piano',
-    confirmReset: 'Eliminare il piano salvato e ricominciare?',
-    sharePlan: 'Condividi il piano',
-    shareImage: 'Condividi come immagine',
-    linkCopied: 'Link del piano copiato',
-    shareFailed: 'Impossibile condividere il link del piano',
-    imageShared: 'Scheda ritmi condivisa',
-    imageDownloaded: 'Scheda ritmi scaricata',
-    imageFailed: "Impossibile creare l'immagine dei ritmi",
-    unit: 'Unità',
-    wucd: 'risc. e defat. inclusi',
-    recovery: 'recupero',
-  },
-  'pt-BR': {
-    empty: 'Você ainda não tem um plano',
-    create: 'Criar meu plano',
-    paces: 'Ritmos',
-    marathon: 'Maratona',
-    share: 'Compartilhar',
-    copied: 'Copiado',
-    image: 'Imagem',
-    editInputs: 'Editar dados',
-    reset: 'Redefinir plano',
-    confirmReset: 'Excluir o plano salvo e recomeçar?',
-    sharePlan: 'Compartilhar plano',
-    shareImage: 'Compartilhar como imagem',
-    linkCopied: 'Link do plano copiado',
-    shareFailed: 'Não foi possível compartilhar o link do plano',
-    imageShared: 'Imagem dos ritmos compartilhada',
-    imageDownloaded: 'Imagem dos ritmos baixada',
-    imageFailed: 'Não foi possível gerar a imagem dos ritmos',
-    unit: 'Unidade',
-    wucd: 'aquec. e desaquec. incluídos',
-    recovery: 'recuperação',
-  },
-  es: {
-    empty: 'Aún no tienes un plan',
-    create: 'Crear mi plan',
-    paces: 'Ritmos',
-    marathon: 'Maratón',
-    share: 'Compartir',
-    copied: 'Copiado',
-    image: 'Imagen',
-    editInputs: 'Editar datos',
-    reset: 'Restablecer plan',
-    confirmReset: '¿Borrar el plan guardado y empezar de nuevo?',
-    sharePlan: 'Compartir plan',
-    shareImage: 'Compartir como imagen',
-    linkCopied: 'Enlace del plan copiado',
-    shareFailed: 'No se pudo compartir el enlace del plan',
-    imageShared: 'Tarjeta de ritmos compartida',
-    imageDownloaded: 'Tarjeta de ritmos descargada',
-    imageFailed: 'No se pudo crear la imagen de ritmos',
-    unit: 'Unidad',
-    wucd: 'cal.+vuelta a calma incl.',
-    recovery: 'recup.',
-  },
-  ko: {
-    empty: '아직 플랜이 없습니다',
-    create: '플랜 만들기',
-    paces: '페이스',
-    marathon: '마라톤',
-    share: '공유',
-    copied: '복사됨',
-    image: '이미지',
-    editInputs: '입력 수정',
-    reset: '계획 초기화',
-    confirmReset: '저장된 계획을 삭제하고 처음부터 시작할까요?',
-    sharePlan: '플랜 공유',
-    shareImage: '이미지로 공유',
-    linkCopied: '플랜 링크가 복사되었습니다',
-    shareFailed: '플랜 링크를 공유할 수 없습니다',
-    imageShared: '페이스 카드가 공유되었습니다',
-    imageDownloaded: '페이스 카드가 저장되었습니다',
-    imageFailed: '페이스 카드 이미지를 만들 수 없습니다',
-    unit: '단위',
-    wucd: '워밍업+쿨다운 포함',
-    recovery: '회복',
-  },
-  de: {
-    empty: 'Du hast noch keinen Plan',
-    create: 'Plan erstellen',
-    paces: 'Paces',
-    marathon: 'Marathon',
-    share: 'Teilen',
-    copied: 'Kopiert',
-    image: 'Bild',
-    editInputs: 'Eingaben ändern',
-    reset: 'Plan zurücksetzen',
-    confirmReset: 'Gespeicherten Plan löschen und neu beginnen?',
-    sharePlan: 'Plan teilen',
-    shareImage: 'Als Bild teilen',
-    linkCopied: 'Planlink kopiert',
-    shareFailed: 'Planlink konnte nicht geteilt werden',
-    imageShared: 'Pace-Karte geteilt',
-    imageDownloaded: 'Pace-Karte heruntergeladen',
-    imageFailed: 'Pace-Karte konnte nicht erstellt werden',
-    unit: 'Einheit',
-    wucd: 'inkl. Ein-/Auslaufen',
-    recovery: 'Pause',
-  },
-  fr: {
-    empty: "Tu n'as pas encore de plan",
-    create: 'Créer mon plan',
-    paces: 'Allures',
-    marathon: 'Marathon',
-    share: 'Partager',
-    copied: 'Copié',
-    image: 'Image',
-    editInputs: 'Modifier les données',
-    reset: 'Réinitialiser le plan',
-    confirmReset: 'Supprimer le plan enregistré et recommencer ?',
-    sharePlan: 'Partager le plan',
-    shareImage: 'Partager en image',
-    linkCopied: 'Lien du plan copié',
-    shareFailed: 'Impossible de partager le lien du plan',
-    imageShared: "Carte d'allures partagée",
-    imageDownloaded: "Carte d'allures téléchargée",
-    imageFailed: "Impossible de créer l'image des allures",
-    unit: 'Unité',
-    wucd: 'éch.+retour au calme incl.',
-    recovery: 'récup.',
-  },
-};
 
 type RecoveryReason =
   'invalid-link' | 'invalid-link-fallback' | 'corrupt-storage';
@@ -503,106 +259,9 @@ const PLAN_QUERY_KEYS = [
   'dov',
 ];
 
-const RECOVERY_COPY: Record<
-  Locale,
-  {
-    invalidLinkTitle: string;
-    invalidLinkBody: string;
-    invalidLinkFallbackTitle: string;
-    invalidLinkFallbackBody: string;
-    corruptStorageTitle: string;
-    corruptStorageBody: string;
-    createNew: string;
-  }
-> = {
-  en: {
-    invalidLinkTitle: 'This plan link could not be loaded',
-    invalidLinkBody:
-      'Some details in the shared link were invalid or incomplete. Create a new plan to continue.',
-    invalidLinkFallbackTitle: 'This plan link could not be loaded',
-    invalidLinkFallbackBody:
-      'Some details in the shared link were invalid, so we restored your saved plan instead.',
-    corruptStorageTitle: 'Your saved plan had to be reset',
-    corruptStorageBody:
-      'The plan saved in this browser was incomplete or corrupted and has been cleared. Create a new plan to continue.',
-    createNew: 'Create a new plan',
-  },
-  es: {
-    invalidLinkTitle: 'No se pudo cargar este enlace del plan',
-    invalidLinkBody:
-      'Algunos datos del enlace compartido no son válidos o están incompletos. Crea un nuevo plan para continuar.',
-    invalidLinkFallbackTitle: 'No se pudo cargar este enlace del plan',
-    invalidLinkFallbackBody:
-      'Algunos datos del enlace compartido no son válidos, así que restauramos tu plan guardado.',
-    corruptStorageTitle: 'Tuvimos que restablecer tu plan guardado',
-    corruptStorageBody:
-      'El plan guardado en este navegador estaba incompleto o dañado y se eliminó. Crea un nuevo plan para continuar.',
-    createNew: 'Crear un nuevo plan',
-  },
-  ko: {
-    invalidLinkTitle: '이 플랜 링크를 불러올 수 없습니다',
-    invalidLinkBody:
-      '공유된 링크의 일부 정보가 올바르지 않거나 누락되었습니다. 새 플랜을 만들어 계속 진행해 주세요.',
-    invalidLinkFallbackTitle: '이 플랜 링크를 불러올 수 없습니다',
-    invalidLinkFallbackBody:
-      '공유된 링크의 일부 정보가 올바르지 않아 저장된 플랜을 대신 불러왔습니다.',
-    corruptStorageTitle: '저장된 플랜을 초기화해야 했습니다',
-    corruptStorageBody:
-      '이 브라우저에 저장된 플랜 데이터가 손상되었거나 불완전하여 삭제되었습니다. 새 플랜을 만들어 계속 진행해 주세요.',
-    createNew: '새 플랜 만들기',
-  },
-  de: {
-    invalidLinkTitle: 'Dieser Plan-Link konnte nicht geladen werden',
-    invalidLinkBody:
-      'Einige Angaben im geteilten Link waren ungültig oder unvollständig. Erstelle einen neuen Plan, um fortzufahren.',
-    invalidLinkFallbackTitle: 'Dieser Plan-Link konnte nicht geladen werden',
-    invalidLinkFallbackBody:
-      'Einige Angaben im geteilten Link waren ungültig, daher wurde stattdessen dein gespeicherter Plan geladen.',
-    corruptStorageTitle: 'Dein gespeicherter Plan musste zurückgesetzt werden',
-    corruptStorageBody:
-      'Der in diesem Browser gespeicherte Plan war unvollständig oder beschädigt und wurde gelöscht. Erstelle einen neuen Plan, um fortzufahren.',
-    createNew: 'Neuen Plan erstellen',
-  },
-  fr: {
-    invalidLinkTitle: 'Impossible de charger ce lien de plan',
-    invalidLinkBody:
-      'Certaines informations du lien partagé étaient invalides ou incomplètes. Créez un nouveau plan pour continuer.',
-    invalidLinkFallbackTitle: 'Impossible de charger ce lien de plan',
-    invalidLinkFallbackBody:
-      'Certaines informations du lien partagé étaient invalides, nous avons donc restauré votre plan enregistré.',
-    corruptStorageTitle: 'Votre plan enregistré a dû être réinitialisé',
-    corruptStorageBody:
-      'Le plan enregistré dans ce navigateur était incomplet ou corrompu et a été effacé. Créez un nouveau plan pour continuer.',
-    createNew: 'Créer un nouveau plan',
-  },
-  it: {
-    invalidLinkTitle: 'Impossibile caricare questo link del piano',
-    invalidLinkBody:
-      'Alcuni dati nel link condiviso non erano validi o erano incompleti. Crea un nuovo piano per continuare.',
-    invalidLinkFallbackTitle: 'Impossibile caricare questo link del piano',
-    invalidLinkFallbackBody:
-      'Alcuni dati nel link condiviso non erano validi, quindi abbiamo ripristinato il tuo piano salvato.',
-    corruptStorageTitle: 'Il tuo piano salvato è stato ripristinato',
-    corruptStorageBody:
-      'Il piano salvato in questo browser era incompleto o danneggiato ed è stato rimosso. Crea un nuovo piano per continuare.',
-    createNew: 'Crea un nuovo piano',
-  },
-  'pt-BR': {
-    invalidLinkTitle: 'Não foi possível carregar este link do plano',
-    invalidLinkBody:
-      'Algumas informações do link compartilhado eram inválidas ou incompletas. Crie um novo plano para continuar.',
-    invalidLinkFallbackTitle: 'Não foi possível carregar este link do plano',
-    invalidLinkFallbackBody:
-      'Algumas informações do link compartilhado eram inválidas, então restauramos seu plano salvo.',
-    corruptStorageTitle: 'Seu plano salvo precisou ser redefinido',
-    corruptStorageBody:
-      'O plano salvo neste navegador estava incompleto ou corrompido e foi limpo. Crie um novo plano para continuar.',
-    createNew: 'Criar um novo plano',
-  },
-};
-
 export interface WeeklySummaryBarProps {
   locale: Locale;
+  copy: WeeklySummaryBarCopy;
   includesX?: boolean;
   subTPct: number;
   easyPct: number;
@@ -610,21 +269,21 @@ export interface WeeklySummaryBarProps {
 
 export function WeeklySummaryBar({
   locale,
+  copy,
   subTPct,
   includesX,
   easyPct,
 }: WeeklySummaryBarProps) {
-  const t = useTranslations(locale);
   const subTPctLabel = formatVolumePercent(subTPct, locale);
   const easyPctLabel = formatVolumePercent(easyPct, locale);
   const subTShareText = includesX
     ? `Sub-T + X ${subTPctLabel}%`
-    : t('plan.summarySubTShare').replace('{percent}', subTPctLabel);
-  const easyShareText = t('plan.summaryEasyShare').replace(
+    : copy['plan.summarySubTShare'].replace('{percent}', subTPctLabel);
+  const easyShareText = copy['plan.summaryEasyShare'].replace(
     '{percent}',
     easyPctLabel,
   );
-  const summaryBarAriaLabel = `${includesX ? t('plan.quality') : t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+  const summaryBarAriaLabel = `${includesX ? copy['plan.quality'] : copy['plan.summaryBarAria']}: ${subTShareText}, ${easyShareText}`;
 
   return (
     <div className="pv-summary-bar-wrap">
@@ -656,18 +315,50 @@ export function WeeklySummaryBar({
   );
 }
 
-export default function PlanViewer({ locale, initialPlan }: Props) {
+export default function PlanViewer({ locale, copy, initialPlan }: Props) {
   return (
-    <PlanErrorBoundary locale={locale}>
-      <PlanViewerContent locale={locale} initialPlan={initialPlan} />
+    <PlanErrorBoundary locale={locale} copy={copy.errorBoundary}>
+      <PlanViewerContent
+        locale={locale}
+        copy={copy}
+        initialPlan={initialPlan}
+      />
     </PlanErrorBoundary>
   );
 }
 
-function PlanViewerContent({ locale, initialPlan }: Props) {
-  const t = useTranslations(locale);
-  const text = PLAN_VIEWER_TEXT[locale];
-  const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
+function PlanViewerContent({ locale, copy, initialPlan }: Props) {
+  const t = (key: PlanViewerUiKey) => copy.ui[key];
+  const text = copy.text;
+  const planLabel = (label: string) =>
+    formatWeeklyPlanLabelWithUnit(label, locale, t('plan.hoursPerWeek'));
+  const workoutExportCopy: WorkoutExportCopy = {
+    locale,
+    ui: copy.ui,
+    marathonLabels: copy.marathonBuild.labels,
+    mpSteadyTemplate: copy.marathonBuild.mpSteadyTemplate,
+    marathonGoalPace: copy.marathonBuild.timed.goalPace,
+    mpAbbr: copy.mpAbbr,
+    workouts: copy.workouts,
+  };
+  const calendarExportCopy: CalendarExportCopy = {
+    locale,
+    ui: copy.ui,
+    marathonLabels: copy.marathonBuild.labels,
+    mpSteadyTemplate: copy.marathonBuild.mpSteadyTemplate,
+    marathonGoalPace: copy.marathonBuild.timed.goalPace,
+    mpAbbr: copy.mpAbbr,
+    workouts: copy.workouts,
+  };
+  const workoutLibraryCopy: WorkoutLibraryCopy = {
+    locale,
+    ui: copy.ui,
+    marathonLabels: copy.marathonBuild.labels,
+    mpSteadyTemplate: copy.marathonBuild.mpSteadyTemplate,
+    marathonGoalPace: copy.marathonBuild.timed.goalPace,
+    mpAbbr: copy.mpAbbr,
+    workouts: copy.workouts,
+  };
   const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
   const [unit, setUnit] = useState<'km' | 'mile'>(
     initialPlan?.input.unit ?? 'km',
@@ -694,8 +385,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     balance: EasyBalance4to1Plan;
   } | null>(null);
   const [failed, setFailed] = useState(false);
-  const copy = workoutText[locale];
-  const sc = sessionOverrideText[locale];
+  const workoutCopy = copy.workouts;
+  const sc = copy.sessionOverrides;
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
@@ -1149,33 +840,37 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         scheduleTitle: t('schedule.cardTitle'),
         rows: [
           {
-            label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
+            label: copy.shareCard.rowLabels.reps3,
             value: formatShareRange(shareRanges.rep3min),
             color: '#9c5308',
           },
           {
-            label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
+            label: copy.shareCard.rowLabels.reps6,
             value: formatShareRange(shareRanges.rep6min),
             color: '#9c5308',
           },
           {
-            label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
+            label: copy.shareCard.rowLabels.reps10,
             value: formatShareRange(shareRanges.rep10min),
             color: '#9c5308',
           },
           {
-            label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
+            label: copy.shareCard.rowLabels.marathonPace,
             value: formatShareRange(shareRanges.marathonPace),
             color: '#c8102e',
           },
           {
-            label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
+            label: copy.shareCard.rowLabels.easyPace,
             value: formatShareRange(shareRanges.easy),
             color: '#2e6b5a',
           },
         ],
       };
-      const outcome = await sharePlanCard(card, locale, window.location.href);
+      const outcome = await sharePlanCard(
+        card,
+        copy.shareCard,
+        window.location.href,
+      );
       if (outcome === 'cancelled') return;
       if (outcome === 'shared' || outcome === 'downloaded') {
         trackEvent('plan_share_image', {
@@ -1217,7 +912,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
-  const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
+  const recoveryCopy = copy.recovery;
 
   if (!plan) {
     const noticeTitle =
@@ -1780,7 +1475,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     };
   })();
 
-  const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
+  const dayLabel = (day: string) => copy.dayLabels[day as DayOfWeek] ?? day;
 
   const paceForSession = (session: DaySession): string | null => {
     if (session.kind === 'rest') return null;
@@ -2065,6 +1760,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         >
           <TrainingForm
             locale={locale}
+            copy={copy.trainingForm}
             compact
             initialValues={{ ...input, unit: selectedUnit }}
             onSubmitPlan={handlePlanUpdate}
@@ -2082,6 +1778,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       <TrueLabsCard
         locale={locale}
+        copy={copy.trueLabs}
         placement="plan"
         preview={isTrueLabsPreview()}
       />
@@ -2107,6 +1804,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       <WorkoutControls
         locale={locale}
+        copy={copy.ui}
         unit={unit}
         settings={settings}
         onChange={(workoutSettings) =>
@@ -2118,6 +1816,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         selectedWeek={tab === 'week' ? selectedWeek : undefined}
         replacements={replacements}
         locale={locale}
+        copy={calendarExportCopy}
         weekly={recurringWeekly}
         paces={paces}
         unit={unit}
@@ -2130,7 +1829,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           <div>
             <button
               type="button"
-              aria-label={copy.prev}
+              aria-label={workoutCopy.prev}
               onClick={() => setAnchor(addDays(start, -7))}
             >
               <svg width="16" height="16" aria-hidden="true">
@@ -2152,7 +1851,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             />
             <button
               type="button"
-              aria-label={copy.next}
+              aria-label={workoutCopy.next}
               onClick={() => setAnchor(addDays(start, 7))}
             >
               <svg width="16" height="16" aria-hidden="true">
@@ -2166,14 +1865,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             </button>
           </div>
           <button type="button" onClick={() => setPicker(-1)}>
-            {copy.library}
+            {workoutCopy.library}
           </button>
         </div>
-        {failed && picker === null && <p role="alert">{copy.error}</p>}
+        {failed && picker === null && <p role="alert">{workoutCopy.error}</p>}
         {picker !== null && (
           <WorkoutLibrary
             input={input}
             locale={locale}
+            copy={workoutLibraryCopy}
             unit={unit}
             paces={paces}
             workouts={library.workouts}
@@ -2284,6 +1984,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           {!hasChanges && (
             <WeeklySummaryBar
               locale={locale}
+              copy={copy.ui}
               subTPct={weeklySummary.xMinutes ? qualityPct : subTPct}
               includesX={Boolean(weeklySummary.xMinutes)}
               easyPct={easyPct}
@@ -2646,9 +2347,17 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                       distanceKm={volume.distanceKm}
                       unit={unit}
                       locale={locale}
+                      label={t('plan.summaryEstDistance')}
                     />
                     <span className="pv-day-desc">
-                      {buildCustomWorkout(custom, paces, unit, locale).notes}
+                      {
+                        buildCustomWorkout(
+                          custom,
+                          paces,
+                          unit,
+                          workoutExportCopy,
+                        ).notes
+                      }
                     </span>
                     {scheduled.kind === 'subT' && (
                       <div className="wl-actions">
@@ -2659,13 +2368,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                             setPicker(weekdayIdx);
                           }}
                         >
-                          {copy.replace}
+                          {workoutCopy.replace}
                         </button>
                         <button
                           type="button"
                           onClick={() => replace(weekdayIdx)}
                         >
-                          {copy.restore}
+                          {workoutCopy.restore}
                         </button>
                       </div>
                     )}
@@ -2741,7 +2450,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                               { kind: 'weekly_subT', session: runSession },
                               paces,
                               unit,
-                              locale,
+                              workoutExportCopy,
                               displayMode,
                               settings,
                             )
@@ -2781,7 +2490,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                           {desc && <span className="pv-day-desc">{desc}</span>}
                           {easyStepper && (
                             <EasyInlineStepper
-                              locale={locale}
+                              copy={sc}
                               durationMin={easyStepper.durationMin}
                               baseDurationMin={easyStepper.baseDurationMin}
                               forceEdited={easyStepper.forceEdited}
@@ -2821,7 +2530,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                       key={dblPart}
                                     >
                                       <EasyInlineStepper
-                                        locale={locale}
+                                        copy={sc}
                                         labelPrefix={prefix}
                                         durationMin={run.durationMin}
                                         baseDurationMin={
@@ -2847,6 +2556,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                         }
                                         unit={unit}
                                         locale={locale}
+                                        label={t('plan.summaryEstDistance')}
                                       />
                                     </div>
                                   );
@@ -2876,6 +2586,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                 }
                                 unit={unit}
                                 locale={locale}
+                                label={t('plan.summaryEstDistance')}
                               />
                             )
                           )}
@@ -2897,8 +2608,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                 className="pv-step-chip pv-step-chip--easy"
                                 role="listitem"
                               >
-                                {t('plan.stepWarmup')} {stepBreakdown.warmupMin}{' '}
-                                min · {stepBreakdown.easyPace}
+                                {t('plan.stepWarmup')}{' '}
+                                {stepBreakdown.warmupLabel} ·{' '}
+                                {stepBreakdown.easyPace}
                               </span>
                               <span
                                 className="pv-step-arrow"
@@ -2928,7 +2640,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                 role="listitem"
                               >
                                 {t('plan.stepCooldown')}{' '}
-                                {stepBreakdown.cooldownMin} min ·{' '}
+                                {stepBreakdown.cooldownLabel} ·{' '}
                                 {stepBreakdown.easyPace}
                               </span>
                             </div>
@@ -2952,7 +2664,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                     <button
                                       type="button"
                                       aria-label={
-                                        copy.replace +
+                                        workoutCopy.replace +
                                         ', ' +
                                         dateLabel(weekdayIdx)
                                       }
@@ -2985,7 +2697,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                 </div>
                                 {isSlotOpen && (
                                   <SubTInlineEditor
-                                    locale={locale}
+                                    copy={sc}
                                     session={runSession}
                                     baseSession={baseRunSession}
                                     paces={paces}
@@ -3029,6 +2741,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                     {dayBalance && (
                       <EasyBalance4to1Banner
                         locale={locale}
+                        copy={sc}
                         balance={dayBalance}
                         projectedSubTPct={
                           weeklySummary.totalMinutes +
@@ -3202,6 +2915,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          dayLabels={copy.dayLabels}
+          mpAbbr={copy.mpAbbr}
+          workoutExportCopy={workoutExportCopy}
           settings={settings}
           locale={locale}
           title={t('taper.title.10k')}
@@ -3216,6 +2932,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          dayLabels={copy.dayLabels}
+          mpAbbr={copy.mpAbbr}
+          workoutExportCopy={workoutExportCopy}
           settings={settings}
           locale={locale}
           title={t('taper.title.recovery10k')}
@@ -3230,6 +2949,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          dayLabels={copy.dayLabels}
+          mpAbbr={copy.mpAbbr}
+          workoutExportCopy={workoutExportCopy}
           settings={settings}
           locale={locale}
           title={t('taper.title.half')}
@@ -3244,6 +2966,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          dayLabels={copy.dayLabels}
+          mpAbbr={copy.mpAbbr}
+          workoutExportCopy={workoutExportCopy}
           settings={settings}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
@@ -3277,6 +3002,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               displayMode={displayMode}
               settings={settings}
               locale={locale}
+              copy={copy}
+              workoutExportCopy={workoutExportCopy}
             />
           )}
         </div>
@@ -3981,6 +3708,7 @@ function PaceCard({
 
 function TaperTable({
   settings,
+  locale,
   plan,
   weekly,
   scheduleOptions,
@@ -3989,11 +3717,14 @@ function TaperTable({
   unit,
   unitLabel,
   displayMode,
-  locale,
+  dayLabels,
+  mpAbbr,
+  workoutExportCopy,
   title,
   t,
 }: {
   settings?: WorkoutSettings;
+  locale: Locale;
   plan: import('../../lib/tapering').TaperPlan;
   weekly: import('../../lib/training-plans').WeeklyPlan;
   scheduleOptions: ScheduleOptions;
@@ -4002,9 +3733,11 @@ function TaperTable({
   unit: 'km' | 'mile';
   unitLabel: string;
   displayMode: DisplayMode;
-  locale: Locale;
+  dayLabels: Record<DayOfWeek, string>;
+  mpAbbr: string;
+  workoutExportCopy: WorkoutExportCopy;
   title: string;
-  t: (key: TranslationKey) => string;
+  t: (key: PlanViewerUiKey) => string;
 }) {
   const ranges = getTrainingPaceRanges(paces);
   const fmtTarget = (range: PaceRange) =>
@@ -4014,7 +3747,7 @@ function TaperTable({
   const adapted = adaptTaperPlan(plan, weekly, scheduleOptions);
   const displayIndices = getDisplayDayIndices(weekStart);
   const taperDayLabel = (day: string) =>
-    DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
+    dayLabels[day.toLowerCase() as DayOfWeek] ?? day;
 
   const descFor = (d: import('../../lib/tapering').AdaptedTaperDay): string => {
     switch (d.resolvedKind) {
@@ -4033,18 +3766,18 @@ function TaperTable({
           const subTLabel = fmtTarget(ranges[s.paceColumn]);
           return `${label} (${t('plan.normalWorkout')} · ${subTLabel})`;
         }
-        return t(d.description as TranslationKey);
+        return t(d.description as PlanViewerUiKey);
       }
       case 'subt_modified':
         // Inject the actual MP pace/speed range into the description where it says "@ MP"
-        return t(d.description as TranslationKey).replace(
+        return t(d.description as PlanViewerUiKey).replace(
           /@ (?:MP|AM)/,
-          `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
+          `@ ${mpAbbr} (${mpLabel})`,
         );
       case 'race':
         return t('session.race');
       default:
-        return t(d.description as TranslationKey);
+        return t(d.description as PlanViewerUiKey);
     }
   };
 
@@ -4056,7 +3789,7 @@ function TaperTable({
         { kind: 'weekly_subT', session: d.subTSession },
         paces,
         unit,
-        locale,
+        workoutExportCopy,
         displayMode,
         settings,
       );
@@ -4066,7 +3799,7 @@ function TaperTable({
         { kind: 'taper_modified', day: d },
         paces,
         unit,
-        locale,
+        workoutExportCopy,
         displayMode,
         settings,
       );
@@ -4129,12 +3862,15 @@ function mbSessionColor(day: MarathonBuildDay): string {
 function mbSessionLabel(
   day: MarathonBuildDay,
   unit: 'km' | 'mile',
-  locale: Locale,
+  copy: PlanViewerCopy,
 ): string {
-  if (day.kind === 'rest') return useTranslations(locale)('session.rest');
+  if (day.kind === 'rest') return copy.ui['session.rest'];
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
-    return localizeMarathonBuildText(day.raceName, locale);
+    return localizeMarathonTextWithCopy(
+      day.raceName,
+      copy.marathonBuild.labels,
+    );
   if (day.timed?.repSeconds !== undefined) {
     const time = formatMarathonRepTime(day.timed.repSeconds, true);
     const reps = day.reps > 1 ? `${day.reps}×${time}` : time;
@@ -4159,10 +3895,11 @@ function mbSessionDetail(
   unit: 'km' | 'mile',
   unitLabel: string,
   displayMode: DisplayMode,
-  locale: Locale,
+  copy: PlanViewerCopy,
+  workoutExportCopy: WorkoutExportCopy,
   settings?: WorkoutSettings,
 ): React.ReactNode {
-  const t = useTranslations(locale);
+  const t = (key: PlanViewerUiKey) => copy.ui[key];
   const ranges = getTrainingPaceRanges(paces);
   const fmtTarget = (range: PaceRange) =>
     displayMode === 'treadmill'
@@ -4188,7 +3925,7 @@ function mbSessionDetail(
   if (day.kind === 'race') {
     return (
       <div className="mb-day-main mb-day-race">
-        {localizeMarathonBuildText(day.raceName, locale)}
+        {localizeMarathonTextWithCopy(day.raceName, copy.marathonBuild.labels)}
       </div>
     );
   }
@@ -4200,7 +3937,7 @@ function mbSessionDetail(
         : { kind: 'marathon_specific', day },
       paces,
       unit,
-      locale,
+      workoutExportCopy,
       displayMode,
       settings,
     );
@@ -4244,7 +3981,7 @@ function mbSessionDetail(
       { kind: 'marathon_subT', day },
       paces,
       unit,
-      locale,
+      workoutExportCopy,
       displayMode,
       settings,
     );
@@ -4280,12 +4017,17 @@ function mbSessionDetail(
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
-    const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
+    const paceNote = formatMarathonPaceNoteWithCopy(
+      day,
+      unit,
+      copy.marathonBuild,
+      !!settings,
+    );
     const breakdown = getSessionStepBreakdown(
       { kind: 'marathon_specific', day },
       paces,
       unit,
-      locale,
+      workoutExportCopy,
       displayMode,
       settings,
     );
@@ -4331,6 +4073,8 @@ function MarathonBuildTab({
   unitLabel,
   displayMode,
   locale,
+  copy,
+  workoutExportCopy,
 }: {
   settings?: WorkoutSettings;
   marathonDate: string;
@@ -4347,16 +4091,23 @@ function MarathonBuildTab({
   unitLabel: string;
   displayMode: DisplayMode;
   locale: Locale;
+  copy: PlanViewerCopy;
+  workoutExportCopy: WorkoutExportCopy;
 }) {
-  const t = useTranslations(locale);
-  const copy = getMarathonBuildCopy(locale);
-  const timedCopy = timedMarathonCopy[locale];
+  const t = (key: PlanViewerUiKey) => copy.ui[key];
+  const mb = copy.marathonBuild;
+  const timedCopy = mb.timed;
   const formatHintId = useId();
   const matchedPlan = getPlanByHours(weeklyHours);
-  const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
-  const originalTierLabel = formatWeeklyPlanLabel(
+  const tierLabel = formatWeeklyPlanLabelWithUnit(
+    matchedPlan.label,
+    locale,
+    t('plan.hoursPerWeek'),
+  );
+  const originalTierLabel = formatWeeklyPlanLabelWithUnit(
     getPlanByHours(8).label,
     locale,
+    t('plan.hoursPerWeek'),
   );
   const isLowerVolume = matchedPlan.hours < 8;
   const targetPeakLongRunMin = getTargetPeakLongRunMin(paces.marathonPace);
@@ -4437,20 +4188,28 @@ function MarathonBuildTab({
   const noticeLines: string[] = [];
   if (isShortened) {
     noticeLines.push(
-      copy.shortenedBanner(
+      formatMarathonShortenedBanner(
+        mb.shortenedBuildLabel,
         totalWeeks,
         timedWork ? '' : originalTierLabel,
+        locale,
         notStarted ? fmt(startDate) : undefined,
       ),
     );
   } else if (notStarted) {
-    noticeLines.push(copy.startsOn(fmt(startDate)));
+    noticeLines.push(mb.startsOnTemplate.replace('{date}', fmt(startDate)));
   }
   if (isLowerVolume && !timedWork) {
-    noticeLines.push(copy.lowVolumeNote(originalTierLabel, tierLabel));
+    noticeLines.push(
+      mb.lowVolumeNoteTemplate
+        .replace('{originalTier}', originalTierLabel)
+        .replace('{tier}', tierLabel),
+    );
   }
   if (hasScaledLongRun) {
-    noticeLines.push(copy.longRunScalingNote(targetPeakLongRunMin));
+    noticeLines.push(
+      formatMarathonLongRunScalingNote(mb, targetPeakLongRunMin),
+    );
   }
 
   return (
@@ -4459,7 +4218,7 @@ function MarathonBuildTab({
       <div className="mb-header">
         <div className="mb-header-top">
           <div>
-            <div className="mb-header-title">{copy.title}</div>
+            <div className="mb-header-title">{mb.title}</div>
             <div className="mb-header-date">
               {marathonDateObj.toLocaleDateString(localeCode, {
                 weekday: 'long',
@@ -4475,14 +4234,16 @@ function MarathonBuildTab({
                     unit: 'week',
                     unitDisplay: 'long',
                   }).format(totalWeeks)
-                : copy.subtitle(originalTierLabel, totalWeeks)}
+                : mb.subtitleTemplate
+                    .replace('{tier}', originalTierLabel)
+                    .replace('{weeks}', String(totalWeeks))}
             </div>
           </div>
           <div className="mb-header-badge">
             {notStarted ? (
               <>
                 <span className="mb-badge-num">{weeksLeft}</span>
-                <span className="mb-badge-label">{copy.weeks}</span>
+                <span className="mb-badge-label">{mb.weeks}</span>
               </>
             ) : isFinished ? (
               <span className="mb-badge-done">✓</span>
@@ -4630,7 +4391,7 @@ function MarathonBuildTab({
                     {t('plan.week')} {week.weekNumber}
                   </span>
                   <span className="mb-week-label">
-                    {localizeMarathonBuildText(week.label, locale)}
+                    {localizeMarathonTextWithCopy(week.label, mb.labels)}
                   </span>
                   {overBudget > 0 && (
                     <span className="mb-week-budget">
@@ -4647,7 +4408,11 @@ function MarathonBuildTab({
                 <div className="mb-week-right">
                   <span className="mb-week-volume">
                     <span className="mb-week-hours">
-                      {copy.weekHoursPill(weekMinutes / 60)}
+                      {formatMarathonWeekHoursPill(
+                        mb.weekHoursPillTemplate,
+                        weekMinutes / 60,
+                        locale,
+                      )}
                     </span>
                     {timedWork && (
                       <span className="mb-week-distance">
@@ -4680,7 +4445,7 @@ function MarathonBuildTab({
                         style={{ background: mbSessionColor(day) }}
                       />
                       <span className="mb-strip-label">
-                        {mbSessionLabel(day, unit, locale)}
+                        {mbSessionLabel(day, unit, copy)}
                       </span>
                     </div>
                   );
@@ -4717,7 +4482,8 @@ function MarathonBuildTab({
                           unit,
                           unitLabel,
                           displayMode,
-                          locale,
+                          copy,
+                          workoutExportCopy,
                           settings,
                         )}
                         {day.kind !== 'rest' && (
@@ -4729,6 +4495,7 @@ function MarathonBuildTab({
                             )}
                             unit={unit}
                             locale={locale}
+                            label={t('plan.summaryEstDistance')}
                           />
                         )}
                       </div>

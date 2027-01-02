@@ -3,6 +3,7 @@ import AppLayout from '../../layouts/AppLayout.astro';
 import WorkoutBuilder from '../../components/react/WorkoutBuilder';
 import { locales } from '../../i18n/ui';
 import { builderText } from '../../i18n/builder';
+import { getWorkoutBuilderCopy } from '../../i18n/island-copy';
 export function getStaticPaths() {
   return locales.map((locale) => ({ params: { locale }, props: { locale } }));
 }
@@ -18,7 +19,11 @@ const c = builderText[locale];
   <div class="container section builder">
     <h1>{c.title}</h1>
     <p>{c.intro}</p>
-    <WorkoutBuilder locale={locale} client:load />
+    <WorkoutBuilder
+      locale={locale}
+      copy={getWorkoutBuilderCopy(locale)}
+      client:load
+    />
   </div>
 </AppLayout>
 <style>

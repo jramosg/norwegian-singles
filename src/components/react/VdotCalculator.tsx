@@ -1,7 +1,6 @@
-import { builderText } from '../../i18n/builder';
-import { useTranslations } from '../../i18n/ui';
 import PaceModelField from './PaceModelField';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { PaceModelCopy } from '../../i18n/island-copy-client';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
 import { triggerSupportPrompt } from '../../lib/support-prompt';
@@ -45,6 +44,9 @@ import {
 interface Props {
   locale: Locale;
   copy: VdotCopy;
+  paceModelCopy: PaceModelCopy;
+  easyRunLabel: string;
+  builderTitle?: string;
   defaultDistance?: VdotDistance;
   defaultTime?: string;
 }
@@ -81,11 +83,13 @@ export function syncPostChartPlanLinks(
 export default function VdotCalculator({
   locale,
   copy,
+  paceModelCopy,
+  easyRunLabel,
+  builderTitle,
   defaultDistance = '5K',
   defaultTime = '20:00',
 }: Props) {
   const id = useId();
-  const t = useTranslations(locale);
   const [mode, setMode] = useState<VdotInputMode>('time');
   const [distance, setDistance] = useState<RaceDistance>(defaultDistance);
   const [customDistance, setCustomDistance] = useState('8');
@@ -710,7 +714,7 @@ export default function VdotCalculator({
           </div>
           <div className="vc-nsm-model">
             <PaceModelField
-              locale={locale}
+              copy={paceModelCopy}
               value={paceModel}
               onChange={(model) => {
                 userEdited.current = true;
@@ -739,7 +743,7 @@ export default function VdotCalculator({
                 </tr>
               ))}
               <tr>
-                <th scope="row">{t('plan.easyRun')}</th>
+                <th scope="row">{easyRunLabel}</th>
                 <td>{formatPaceRange(nsmTargets.easy, unit)}</td>
                 <td>{formatSpeedRange(nsmTargets.easy, unit)}</td>
               </tr>
@@ -936,11 +940,11 @@ export default function VdotCalculator({
         <div>
           <h2>{copy.ctaTitle}</h2>
           <p>{copy.ctaText}</p>
-          {report && (
+          {report && builderTitle && (
             <a
               href={`/${locale}/workout-builder/?${encodeVdotQuery({ mode, distance, customDistance, customUnit, time, pace: paceInput, vdot: vdotInput, unit })}`}
             >
-              {builderText[locale].title}
+              {builderTitle}
             </a>
           )}
         </div>

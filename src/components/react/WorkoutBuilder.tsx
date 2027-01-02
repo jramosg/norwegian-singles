@@ -1,8 +1,8 @@
 import { loadPlanWithStatus } from '../../lib/storage';
 import { useEffect, useState } from 'react';
+import type { WorkoutBuilderCopy } from '../../i18n/island-copy-client';
 import type { Locale, Unit, RaceDistance } from '../../types';
 import { getLocalTodayISO } from '../../lib/race-validation';
-import { vdotCopy } from '../../i18n/vdot-page';
 import { convertPaceString, formatPace } from '../../lib/paces';
 import {
   builderFitness,
@@ -26,8 +26,14 @@ import WorkoutLibrary from './WorkoutLibrary';
 import CalendarExport from './CalendarExport';
 
 const settingsKey = 'nsm-workout-builder';
-export default function WorkoutBuilder({ locale }: { locale: Locale }) {
-  const c = vdotCopy[locale];
+export default function WorkoutBuilder({
+  locale,
+  copy,
+}: {
+  locale: Locale;
+  copy: WorkoutBuilderCopy;
+}) {
+  const c = copy.vdot;
   const [state, setState] = useState(defaultFitness);
   const [last, setLast] = useState(defaultFitness);
   const [workouts, setWorkouts] = useState<Workout[]>();
@@ -193,6 +199,7 @@ export default function WorkoutBuilder({ locale }: { locale: Locale }) {
         vdot={report.vdot}
         input={input}
         locale={locale}
+        copy={copy}
         paces={paces}
         unit={unit}
         workouts={workouts}
@@ -211,8 +218,10 @@ export default function WorkoutBuilder({ locale }: { locale: Locale }) {
               day={day}
               setDay={setDay}
               standalone={w}
+              builder={copy.builder}
               input={input}
               locale={locale}
+              copy={copy}
               unit={unit}
               paces={paces}
             />

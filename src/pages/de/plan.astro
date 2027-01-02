@@ -4,6 +4,7 @@ import PlanViewer from '../../components/react/PlanViewer';
 import MethodologySection from '../../components/MethodologySection.astro';
 import PlanRevenue from '../../components/PlanRevenue.astro';
 import { useTranslations } from '../../i18n/ui';
+import { getPlanViewerCopy } from '../../i18n/island-copy';
 
 const locale = 'de';
 const t = useTranslations(locale);
@@ -20,7 +21,11 @@ const t = useTranslations(locale);
         <h1>{t('plan.title')}</h1>
       </header>
 
-      <PlanViewer locale={locale} client:load />
+      <PlanViewer
+        locale={locale}
+        copy={getPlanViewerCopy(locale)}
+        client:load
+      />
 
       <PlanRevenue locale={locale} />
 

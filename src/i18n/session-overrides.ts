@@ -1,47 +1,7 @@
 import type { Locale } from '../types';
+import type { SessionOverrideCopy } from './island-copy-client';
 
-export interface SessionOverrideCopy {
-  scopeLabel: string;
-  scopeWeekly: string;
-  scopeDated: string;
-  modifiedOne: string;
-  modifiedMany: string;
-  resetAll: string;
-  resetSession: string;
-  joinEasySessions: string;
-  splitEasySessions: string;
-  editSession: string;
-  doneEditing: string;
-  moveDay: string;
-  editedBadge: string;
-  wasMinutes: string;
-  baseSummary: string;
-  repsLabel: string;
-  repDurationLabel: string;
-  repDistanceLabel: string;
-  recoveryLabel: string;
-  paceFamilyLabel: string;
-  familyShort: string;
-  familyMedium: string;
-  familyLong: string;
-  templatesBtn: string;
-  fullBuilderBtn: string;
-  balanceTitle: string;
-  balanceIncrease: string;
-  balanceDecrease: string;
-  balanceEvenAdd: string;
-  balanceEvenReduce: string;
-  balancePickDay: string;
-  balanceKeepEasy: string;
-  balanceApply: string;
-  balanceCapped: string;
-  qualityHighHint: string;
-  qualityLowHint: string;
-  easyDurationAria: string;
-  subTEditorAria: string;
-  durationMinShort: string;
-  recoverySecShort: string;
-}
+export type { SessionOverrideCopy };
 
 export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
   en: {

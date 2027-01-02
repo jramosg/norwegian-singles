@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { getWorkoutExportCopy } from '../../i18n/island-copy';
 import type { PaceRange, UserInput } from '../../types';
 import {
   bakkenBandForDuration,
@@ -42,7 +43,13 @@ const race: UserInput = {
 };
 const book = createPlan(race);
 const bakken = createPlan({ ...race, paceModel: 'bakken' });
-const options = { startDate: '2027-01-04', unit: 'km', locale: 'en' } as const;
+const exportCopy = getWorkoutExportCopy('en');
+const options = {
+  startDate: '2027-01-04',
+  unit: 'km',
+  locale: 'en',
+  copy: exportCopy,
+} as const;
 const rounded = (r: PaceRange) =>
   [r.minSecPerKm, r.maxSecPerKm].map(Math.round);
 
@@ -150,7 +157,7 @@ describe('training pace model', () => {
       { kind: 'weekly_subT', session },
       paces,
       'km',
-      'en',
+      exportCopy,
       'road',
       settings,
     );
@@ -163,7 +170,7 @@ describe('training pace model', () => {
     expect(
       workout.steps.filter((s) => s.kind !== 'work').map((s) => s.paceSecPerKm),
     ).toEqual([easy, easy, easy]);
-    expect(generateCsv(plan, 'en')).toContain('3:44–3:49 min/km');
+    expect(generateCsv(plan, exportCopy)).toContain('3:44–3:49 min/km');
     expect(generateZwo(workout, 'km')).toContain('3:44–3:49/km');
 
     const distanceWeek = applySubTModeToWeeklyPlan(weekly, paces, 'distance');

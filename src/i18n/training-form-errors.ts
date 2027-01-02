@@ -1,20 +1,10 @@
 import type { Distance, Locale, RaceDistance, Unit } from '../types';
 import type { PlanValidationErrorCode } from '../lib/race-validation';
-
-const DISTANCE_TIME_EXAMPLES: Record<Distance, { fast: string; slow: string }> =
-  {
-    '42K': { fast: '3:00:00', slow: '4:00:00' },
-    '21K': { fast: '1:25:00', slow: '1:50:00' },
-    '15K': { fast: '1:00:00', slow: '1:15:00' },
-    '10K': { fast: '38:00', slow: '50:00' },
-    '5K': { fast: '18:30', slow: '24:00' },
-    '2MI': { fast: '11:30', slow: '15:30' },
-    '3200M': { fast: '11:30', slow: '15:30' },
-    '3K': { fast: '10:30', slow: '14:00' },
-    '1MI': { fast: '5:30', slow: '7:30' },
-    '1600M': { fast: '5:30', slow: '7:30' },
-    '1500M': { fast: '5:00', slow: '7:00' },
-  };
+import {
+  formatTrainingFormError,
+  type TrainingFormErrorCopy,
+  type TrainingFormErrorTemplates,
+} from './island-copy-client';
 
 const DEFAULT_DISTANCE_LABELS: Record<Distance, Record<Locale, string>> = {
   '42K': {
@@ -118,25 +108,7 @@ const DEFAULT_DISTANCE_LABELS: Record<Distance, Record<Locale, string>> = {
   },
 };
 
-interface LocalizedErrorTemplates {
-  MISSING_RACE_TIME: string;
-  INVALID_RACE_TIME: string;
-  RACE_PACE_OUT_OF_RANGE: string;
-  RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE: string;
-  INVALID_RACE_DISTANCE: string;
-  MISSING_THRESHOLD_PACE: string;
-  INVALID_THRESHOLD_PACE: string;
-  THRESHOLD_PACE_OUT_OF_RANGE: string;
-  INVALID_WEEKLY_HOURS: string;
-  PAST_MARATHON_DATE: string;
-}
-
-const THRESHOLD_PACE_EXAMPLES: Record<Unit, { fast: string; slow: string }> = {
-  km: { fast: '3:45/km', slow: '5:30/km' },
-  mile: { fast: '6:00/mi', slow: '8:50/mi' },
-};
-
-const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
+const ERROR_MESSAGES: Record<Locale, TrainingFormErrorTemplates> = {
   en: {
     MISSING_RACE_TIME: 'Enter a recent race time.',
     INVALID_RACE_TIME: 'Invalid time format. Use mm:ss or h:mm:ss.',
@@ -245,36 +217,30 @@ const ERROR_MESSAGES: Record<Locale, LocalizedErrorTemplates> = {
   },
 };
 
+export function getTrainingFormErrorCopy(
+  locale: Locale,
+): TrainingFormErrorCopy {
+  const templates: TrainingFormErrorTemplates = {
+    ...ERROR_MESSAGES.en,
+    ...ERROR_MESSAGES[locale],
+  };
+  const distanceLabels = {} as Record<Distance, string>;
+  for (const distance of Object.keys(DEFAULT_DISTANCE_LABELS) as Distance[]) {
+    distanceLabels[distance] =
+      DEFAULT_DISTANCE_LABELS[distance][locale] ||
+      DEFAULT_DISTANCE_LABELS[distance].en;
+  }
+  return { templates, distanceLabels };
+}
+
 export function getTrainingFormErrorMessage(
   code: PlanValidationErrorCode,
   locale: Locale,
   options?: { distance?: RaceDistance; distanceLabel?: string; unit?: Unit },
 ): string {
-  const messages = ERROR_MESSAGES[locale];
-
-  if (code === 'RACE_PACE_OUT_OF_RANGE') {
-    const distance = options?.distance;
-    if (distance && distance !== 'custom') {
-      const examples = DISTANCE_TIME_EXAMPLES[distance];
-      const label =
-        options?.distanceLabel ?? DEFAULT_DISTANCE_LABELS[distance][locale];
-      return messages.RACE_PACE_OUT_OF_RANGE_WITH_EXAMPLE.replace(
-        '{distance}',
-        label,
-      )
-        .replace('{fast}', examples.fast)
-        .replace('{slow}', examples.slow);
-    }
-    return messages.RACE_PACE_OUT_OF_RANGE;
-  }
-
-  if (code === 'THRESHOLD_PACE_OUT_OF_RANGE') {
-    const examples = THRESHOLD_PACE_EXAMPLES[options?.unit ?? 'km'];
-    return messages.THRESHOLD_PACE_OUT_OF_RANGE.replace(
-      '{fast}',
-      examples.fast,
-    ).replace('{slow}', examples.slow);
-  }
-
-  return messages[code];
+  return formatTrainingFormError(
+    code,
+    getTrainingFormErrorCopy(locale),
+    options,
+  );
 }

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { useTranslations } from '../../../i18n/ui';
+import { getPlanViewerCopy } from '../../../i18n/island-copy';
 import { createPlan } from '../../../lib/plan-generator';
 import { buildAdaptedWeeklyPlan } from '../../../lib/training-plans';
 import {
@@ -28,7 +29,11 @@ describe('PlanViewer summary bar', () => {
     'renders role="img" with localized aria-label and gap styles for %s',
     (locale) => {
       const html = renderToStaticMarkup(
-        createElement(PlanViewer, { locale, initialPlan: samplePlan }),
+        createElement(PlanViewer, {
+          locale,
+          copy: getPlanViewerCopy(locale),
+          initialPlan: samplePlan,
+        }),
       );
 
       const t = useTranslations(locale);
@@ -78,6 +83,7 @@ describe('PlanViewer summary bar', () => {
     const html = renderToStaticMarkup(
       createElement(WeeklySummaryBar, {
         locale: 'en',
+        copy: getPlanViewerCopy('en').ui,
         subTPct: 0,
         easyPct: 100,
       }),
@@ -96,6 +102,7 @@ describe('PlanViewer summary bar', () => {
     const html = renderToStaticMarkup(
       createElement(WeeklySummaryBar, {
         locale: 'en',
+        copy: getPlanViewerCopy('en').ui,
         subTPct: 100,
         easyPct: 0,
       }),

@@ -9,6 +9,7 @@ import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
 import { useTranslations } from '../i18n/ui';
+import { getTrainingFormCopy, getTrueLabsCopy } from '../i18n/island-copy';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
 import { seoArticles } from '../i18n/seo-articles';
 import { getRacePagesByDistance } from '../lib/race-seo-pages';
@@ -1158,7 +1159,12 @@ const sessionShapes = [
         </div>
 
         <div class="container hero-tools">
-          <TrainingForm locale={locale} title={t('form.title')} client:load />
+          <TrainingForm
+            locale={locale}
+            copy={getTrainingFormCopy(locale)}
+            title={t('form.title')}
+            client:load
+          />
         </div>
       </div>
 
@@ -1168,7 +1174,12 @@ const sessionShapes = [
     </section>
 
     {!seoHeading && <div class="container">
-      <TrueLabsCard locale={locale} placement="home" client:idle />
+      <TrueLabsCard
+        locale={locale}
+        copy={getTrueLabsCopy(locale)}
+        placement="home"
+        client:idle
+      />
     </div>}
 
     <section class="sessions" aria-labelledby="sessions-title">

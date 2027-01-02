@@ -7,7 +7,7 @@ import type {
   TrainingPaces,
   Unit,
 } from '../../types';
-import { sessionOverrideText } from '../../i18n/session-overrides';
+import type { SessionOverrideCopy } from '../../i18n/island-copy-client';
 import {
   formatPaceRange,
   formatSpeedRange,
@@ -36,7 +36,7 @@ import { formatVolumePercent } from '../../lib/weekly-volume';
 import './SessionInlineEditor.css';
 
 export function EasyInlineStepper({
-  locale,
+  copy,
   labelPrefix,
   durationMin,
   baseDurationMin,
@@ -45,7 +45,7 @@ export function EasyInlineStepper({
   onChange,
   onReset,
 }: {
-  locale: Locale;
+  copy: SessionOverrideCopy;
   labelPrefix?: string;
   durationMin: number;
   baseDurationMin: number;
@@ -54,7 +54,7 @@ export function EasyInlineStepper({
   onChange: (nextMinutes: number) => void;
   onReset: () => void;
 }) {
-  const c = sessionOverrideText[locale];
+  const c = copy;
   const isEdited = forceEdited || durationMin !== baseDurationMin;
   const clamp = (n: number) =>
     Math.min(
@@ -135,7 +135,7 @@ export function EasyInlineStepper({
 }
 
 export function SubTInlineEditor({
-  locale,
+  copy,
   session,
   baseSession,
   paces,
@@ -148,7 +148,7 @@ export function SubTInlineEditor({
   onOpenBuilder,
   onClose,
 }: {
-  locale: Locale;
+  copy: SessionOverrideCopy;
   session: SubTSession;
   baseSession: SubTSession;
   paces: TrainingPaces;
@@ -161,7 +161,7 @@ export function SubTInlineEditor({
   onOpenBuilder?: () => void;
   onClose: () => void;
 }) {
-  const c = sessionOverrideText[locale];
+  const c = copy;
   const [showTemplates, setShowTemplates] = useState(false);
   const isDistance =
     session.repDistanceM !== undefined && session.repDistanceM > 0;
@@ -551,6 +551,7 @@ export function SubTInlineEditor({
 
 export function EasyBalance4to1Banner({
   locale,
+  copy,
   balance,
   projectedSubTPct,
   formatSlotLabel,
@@ -558,13 +559,14 @@ export function EasyBalance4to1Banner({
   onDismiss,
 }: {
   locale: Locale;
+  copy: SessionOverrideCopy;
   balance: EasyBalance4to1Plan;
   projectedSubTPct: number;
   formatSlotLabel: (alloc: EasySlotAllocation) => string;
   onApplyAllocations: (allocations: EasySlotAllocation[]) => void;
   onDismiss: () => void;
 }) {
-  const c = sessionOverrideText[locale];
+  const c = copy;
   const [pickingDay, setPickingDay] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string>(
     balance.singleSlotOptions[0]?.slot ?? '',

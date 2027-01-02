@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { locales } from '../../../i18n/ui';
+import { locales, t } from '../../../i18n/ui';
+import { getPaceModelCopy } from '../../../i18n/island-copy';
 import { vdotCopy } from '../../../i18n/vdot-page';
 import { VDOT_DISTANCES } from '../../../lib/vdot-report';
 import type { Locale } from '../../../types';
@@ -27,6 +28,8 @@ describe('VdotCalculator', () => {
       createElement(VdotCalculator, {
         locale: 'en',
         copy: vdotCopy.en,
+        paceModelCopy: getPaceModelCopy('en'),
+        easyRunLabel: t('en', 'plan.easyRun'),
       }),
     );
 
@@ -40,6 +43,8 @@ describe('VdotCalculator', () => {
       createElement(VdotCalculator, {
         locale: 'en',
         copy: vdotCopy.en,
+        paceModelCopy: getPaceModelCopy('en'),
+        easyRunLabel: t('en', 'plan.easyRun'),
         defaultDistance: '21K',
         defaultTime: '1:30:00',
       }),
@@ -53,6 +58,8 @@ describe('VdotCalculator', () => {
       createElement(VdotCalculator, {
         locale: 'es',
         copy: vdotCopy.es,
+        paceModelCopy: getPaceModelCopy('es'),
+        easyRunLabel: t('es', 'plan.easyRun'),
         defaultDistance: '42K',
         defaultTime: '3:15:00',
       }),
@@ -95,6 +102,8 @@ describe('VdotCalculator', () => {
         createElement(VdotCalculator, {
           locale,
           copy,
+          paceModelCopy: getPaceModelCopy(locale),
+          easyRunLabel: t(locale, 'plan.easyRun'),
         }),
       );
 

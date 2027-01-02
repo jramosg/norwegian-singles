@@ -1,8 +1,11 @@
 import type { Workout } from '../../lib/custom-workouts';
 import { parseIsoDate } from '../../lib/marathon-build';
-import { builderText } from '../../i18n/builder';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useTranslations } from '../../i18n/ui';
+import type {
+  BuilderCopy,
+  CalendarExportCopy,
+  CalendarExportUiKey,
+} from '../../i18n/island-copy-client';
 import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
@@ -54,17 +57,20 @@ type Props = (
       standalone?: never;
       day?: never;
       setDay?: never;
+      builder?: never;
       tab: string;
     }
   | {
       standalone: Workout;
       day: string;
       setDay: (value: string) => void;
+      builder: BuilderCopy;
       weekly?: never;
       tab?: never;
     }
 ) & {
   locale: Locale;
+  copy: CalendarExportCopy;
   paces: TrainingPaces;
   unit: Unit;
   input: UserInput;
@@ -90,7 +96,7 @@ export default function CalendarExport(props: Props) {
   const [apiKey, setApiKeyState] = useState('');
   const [remember, setRememberState] = useState(false);
   const [hasSavedCredentials, setHasSavedCredentials] = useState(false);
-  const t = useTranslations(props.locale);
+  const t = (key: CalendarExportUiKey) => props.copy.ui[key];
 
   useEffect(() => {
     const saved = loadSavedIntervalsCredentials();
@@ -165,7 +171,6 @@ export default function CalendarExport(props: Props) {
     setRemember,
     forgetKey,
   };
-
   return (
     <details
       className="calendar-export"
@@ -205,9 +210,11 @@ interface SyncErrorState {
 
 function Options({
   locale,
+  copy,
   standalone,
   day,
   setDay,
+  builder,
   weekly,
   paces,
   unit,
@@ -217,7 +224,7 @@ function Options({
   selectedWeek,
   credentials,
 }: Props & { credentials: SyncCredentialState }) {
-  const t = useTranslations(locale);
+  const t = (key: CalendarExportUiKey) => copy.ui[key];
   const athleteIdInputId = useId();
   const apiKeyInputId = useId();
   const [scope, setScope] = useState<ExportScope>(
@@ -241,7 +248,7 @@ function Options({
       ? [sunday, setSunday]
       : [monday, setMonday];
   const startLabel = standalone
-    ? builderText[locale].day
+    ? builder.day
     : t(sundayFirst ? 'export.startSunday' : 'export.startMonday');
   const [mode, setMode] = useState<'all' | 'single'>(
     standalone ? 'single' : 'all',
@@ -270,7 +277,13 @@ function Options({
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
-  const options = { locale, unit, startDate, settings: input.workoutSettings };
+  const options = {
+    locale,
+    unit,
+    startDate,
+    copy,
+    settings: input.workoutSettings,
+  };
   const valid = standalone
     ? day >= '1900-01-01' && !!parseIsoDate(day)
     : marathon ||
@@ -279,11 +292,11 @@ function Options({
   const sessions = !valid
     ? []
     : standalone
-      ? [scheduleWorkout(standalone, paces, unit, locale, day)]
+      ? [scheduleWorkout(standalone, paces, unit, copy, day)]
       : marathon
         ? buildMarathonSchedule(paces, {
-            locale,
             unit,
+            copy,
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
@@ -296,7 +309,10 @@ function Options({
               weekly,
               paces,
               {
-                ...options,
+                startDate,
+                unit,
+                copy,
+                settings: input.workoutSettings,
                 scheduleOptions,
               },
             )
@@ -382,7 +398,7 @@ function Options({
       if (result.ok) {
         setSyncStatus(
           standalone
-            ? builderText[locale].sent + ' · ' + date(day)
+            ? builder.sent + ' · ' + date(day)
             : t('export.intervalsSyncSuccess')
                 .replace('{count}', String(result.syncedCount))
                 .replace('{range}', intervalsDateRange),
@@ -422,7 +438,7 @@ function Options({
     if (format === 'ics') {
       downloadTextFile(
         file + '.ics',
-        generateIcs(sessions, { scope, unit, locale }),
+        generateIcs(sessions, { scope, unit, copy }),
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
@@ -430,12 +446,12 @@ function Options({
     } else if (format === 'csv') {
       downloadTextFile(
         file + '.csv',
-        generateCsv(sessions, locale),
+        generateCsv(sessions, copy),
         'text/csv;charset=utf-8',
       );
       promptAction = 'workout_export';
     } else if (format === 'intervals_icu_all') {
-      const text = generateIntervalsIcuSchedule(sessions, unit, locale);
+      const text = generateIntervalsIcuSchedule(sessions, unit, copy);
       try {
         await navigator.clipboard.writeText(text);
         setStatus(t('export.copied'));
@@ -591,7 +607,7 @@ function Options({
       </div>
       {standalone ? (
         <>
-          <p>{builderText[locale].sync}</p>
+          <p>{builder.sync}</p>
           {valid && actions}
         </>
       ) : valid ? (
@@ -719,7 +735,7 @@ function Options({
               {syncing
                 ? t('export.intervalsSyncing')
                 : standalone
-                  ? builderText[locale].send
+                  ? builder.send
                   : t('export.intervalsSyncButton').replace(
                       '{count}',
                       String(intervalsEvents.length),
