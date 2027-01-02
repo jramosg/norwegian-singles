@@ -43,6 +43,7 @@ import {
   type WeeklyPlan,
 } from './training-plans';
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
+import { getSubTPaces } from './nsa-pace-table';
 import {
   buildMarathonPlan,
   marathonTiming,
@@ -96,6 +97,8 @@ export interface StructuredWorkout {
   recoverySecMax?: number;
   easyPaceSecPerKm: number;
   easyPaceRange?: PaceRange;
+  /** Use the model's full bands for FIT speed targets. Legacy targets use fixed tolerances. */
+  fitPaceRanges?: 'easy' | 'all';
   /** Reference threshold pace (s/km) used to compute relative .zwo intensity */
   fiveKPaceSecPerKm: number;
   totalDurationMin: number;
@@ -103,6 +106,7 @@ export interface StructuredWorkout {
 }
 
 export interface ScheduledSession {
+  standalone?: boolean;
   /** Local ISO date YYYY-MM-DD */
   date: string;
   /** 1-based week index */
@@ -361,13 +365,14 @@ export function buildSubTStructuredWorkout(
     '{minutes}',
     String(timing.totalDurationMin),
   );
-  const noteExtra = session.intensityNote
-    ? ` · ${
-        session.intensityNote === '~95% of marathon pace (gateway intensity)'
-          ? t(locale, 'plan.gatewayIntensity')
-          : session.intensityNote
-      }`
-    : '';
+  const noteExtra =
+    session.intensityNote && paces.model !== 'bakken'
+      ? ` · ${
+          session.intensityNote === '~95% of marathon pace (gateway intensity)'
+            ? t(locale, 'plan.gatewayIntensity')
+            : session.intensityNote
+        }`
+      : '';
   const title = isDistance
     ? `${session.reps} × ${formatDistanceForUnit(repDistanceM!, unit)}`
     : `${session.reps} × ${session.repDurationMin} min`;
@@ -387,6 +392,7 @@ export function buildSubTStructuredWorkout(
     recoverySecMax: session.recoverySecondsMax,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -422,6 +428,7 @@ function buildEasyStructuredWorkout(
     recoverySec: 0,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin: durationMin,
     steps: [
@@ -471,6 +478,7 @@ function buildMarathonSubTWorkout(
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -519,6 +527,7 @@ function buildMarathonSpecificWorkout(
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'easy' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -555,8 +564,11 @@ function buildModifiedTaperWorkout(
   if (day.description === 'taper.desc.10k_taper_thursday') {
     reps = 6;
     repMin = 3;
-    repPace = paces.rep6min;
-    repPaceRange = ranges.rep6min;
+    // This taper prescribes the book's 6-minute target for its 3-minute reps.
+    const book =
+      paces.model === 'bakken' ? getSubTPaces(paces.fiveKSeconds) : null;
+    repPace = book?.rep6min ?? paces.rep6min;
+    repPaceRange = book?.ranges.rep6min ?? ranges.rep6min;
     recoverySec = 60;
     totalDurationMin = 40;
   } else if (day.description === 'taper.desc.half_taper_thursday') {
@@ -607,6 +619,7 @@ function buildModifiedTaperWorkout(
     recoverySec,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'easy' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -740,6 +753,28 @@ export function getSessionStepBreakdown(
 // ---------------------------------------------------------------------------
 // Schedule builders
 // ---------------------------------------------------------------------------
+
+export function scheduleWorkout(
+  w: Workout,
+  paces: TrainingPaces,
+  unit: Unit,
+  locale: Locale,
+  date: string,
+): ScheduledSession {
+  const workout = buildCustomWorkout(w, paces, unit, locale);
+  return {
+    standalone: true,
+    date,
+    week: 1,
+    phase: '',
+    dayOfWeek: DAYS_OF_WEEK[(new Date(date + 'T12:00:00').getDay() + 6) % 7],
+    kind: 'custom',
+    title: workout.title,
+    notes: workout.notes,
+    durationMin: workout.totalDurationMin,
+    workout,
+  };
+}
 
 export function buildCustomWorkout(
   w: Workout,
@@ -1332,7 +1367,9 @@ export function buildIntervalsIcuEvents(
     dateSlotCounts.set(session.date, slotIdx + 1);
 
     const slotTag = session.slot ? session.slot.toLowerCase() : String(slotIdx);
-    let externalId = `nsm-${session.date}-${slotTag}`;
+    let externalId = session.standalone
+      ? `nsm-builder-${session.date}`
+      : `nsm-${session.date}-${slotTag}`;
     if (usedIds.has(externalId)) {
       let suffix = 2;
       while (usedIds.has(`${externalId}-${suffix}`)) {
@@ -1442,7 +1479,7 @@ export function generateIcs(
     const slotIdx = dateSlotCounts.get(session.date) ?? 0;
     dateSlotCounts.set(session.date, slotIdx + 1);
 
-    const uid = `nsm-${scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
+    const uid = `nsm-${session.standalone ? 'builder' : scope}-${session.date}-${slotIdx}@norwegian-singles.app`;
     const dtStart = compactIsoDate(session.date);
     const dtEnd = compactIsoDate(addDays(session.date, 1));
 

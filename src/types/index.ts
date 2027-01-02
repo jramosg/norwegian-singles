@@ -23,6 +23,7 @@ export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
 export type SubTPaceColumn = 'rep3min' | 'rep6min' | 'rep10min';
 export type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type PaceModel = 'nsm' | 'bakken';
 
 export interface SubTWorkoutOverride {
   kind: 'subT';
@@ -122,6 +123,7 @@ export interface UserInput {
   subTMode?: SubTMode;
   /** Optional per-day workout overrides keyed by weekday index ('0'=Mon .. '6'=Sun) */
   workoutOverrides?: WorkoutOverrides;
+  paceModel?: PaceModel;
   workoutSettings?: WorkoutSettings;
 }
 
@@ -142,6 +144,8 @@ export interface TrainingPaceRanges {
 
 /** Resolved NSA/NSM-style training paces. */
 export interface TrainingPaces {
+  /** Model used for the easy and regular Sub-T targets. */
+  model?: PaceModel;
   /** 5K time used for the lookup (seconds) */
   fiveKSeconds: number;
   /** Sub-T pace for 3-min reps (s/km) */
