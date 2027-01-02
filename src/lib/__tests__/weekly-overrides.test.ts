@@ -15,16 +15,14 @@ import {
   computeEasyBalance4to1,
   decodeSessionOverrides,
   encodeSessionOverrides,
+  isValidSessionOverride,
   makeSlotKey,
   pruneSessionOverrides,
   sessionToBuilderWorkout,
+  SUB_T_PRESETS,
+  subTPresetToOverride,
   swapSessionOverrides,
 } from '../weekly-overrides';
-import {
-  CURATED_WORKOUT_TEMPLATES,
-  SUB_T_TEMPLATES,
-  subTTemplateToOverride,
-} from '../workout-templates';
 import {
   buildWeeklySchedule,
   generateCsv,
@@ -343,22 +341,18 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
   });
 });
 
-describe('curated workout templates (#177) and Sub-T workoutVolume classification', () => {
-  it('builds valid workouts from every curated template without mutating built-ins', () => {
-    const plan = createPlan(fastInput);
-    for (const tpl of CURATED_WORKOUT_TEMPLATES) {
-      const a = tpl.build(plan.paces, 'km');
-      const b = tpl.build(plan.paces, 'km');
-      expect(validWorkout(a), tpl.id).toBe(true);
-      a.name = 'Mutated Copy';
-      expect(b.name).not.toBe('Mutated Copy');
+describe('inline Sub-T presets and builder handoff seam for #177', () => {
+  it('converts every inline Sub-T preset to a valid shareable SubTSessionOverride', () => {
+    expect(SUB_T_PRESETS.length).toBeGreaterThan(15);
+    for (const preset of SUB_T_PRESETS) {
+      const ov = subTPresetToOverride(preset);
+      expect(isValidSessionOverride(ov), preset.id).toBe(true);
+      const encoded = encodeSessionOverrides({ '1': ov });
+      expect(decodeSessionOverrides(encoded)?.['1'], preset.id).toEqual(ov);
     }
-    expect(SUB_T_TEMPLATES.map(subTTemplateToOverride).length).toBeGreaterThan(
-      15,
-    );
   });
 
-  it('prefills Workout Builder from the scheduled Sub-T session and counts Sub-T work minutes accurately', () => {
+  it('prefills Workout Builder from the scheduled Sub-T session', () => {
     const plan = createPlan(fastInput);
     const tue = buildAdaptedWeeklyPlan(7).days[1] as SubTSession;
     const prefilled = sessionToBuilderWorkout(tue, plan.paces, 'km', 'en');
@@ -370,10 +364,58 @@ describe('curated workout templates (#177) and Sub-T workoutVolume classificatio
     expect(vol.workMinutes).toBeCloseTo(30, 1);
     expect(vol.totalMinutes).toBeCloseTo(61.5, 1);
 
-    // X session at 5K pace stays out of subTMinutes
+    // Progressive 45/15 X session (default 18 reps = 13.5 min) stays out of subTMinutes
     const xVol = workoutVolume(makeXSession(plan.paces), plan.paces);
     expect(xVol.subTMinutes).toBe(0);
-    expect(xVol.workMinutes).toBeCloseTo(2, 1);
+    expect(xVol.workMinutes).toBeCloseTo(13.5, 1);
+  });
+
+  it('preserves Bakken pace model and scaled X session alongside recurring overrides', () => {
+    const input: UserInput = {
+      ...fastInput,
+      weeklyHours: 12,
+      doubleThreshold: true,
+      xSession: true,
+      paceModel: 'bakken',
+      sessionOverrides: {
+        '1a': {
+          kind: 'subT',
+          reps: 6,
+          repDurationMin: 6,
+          recoverySeconds: 60,
+          paceColumn: 'rep6min',
+        },
+        '0': { kind: 'easy', durationMin: 65 },
+      },
+    };
+    const encoded = new URLSearchParams(encodePlanInput(input));
+    expect(encoded.get('pm')).toBe('bakken');
+    expect(encoded.get('x')).toBe('1');
+    expect(encoded.get('ov')).toBe('0:e65,1a:t6x6x60p6');
+
+    const decoded = decodePlanInput(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.paceModel).toBe('bakken');
+    expect(decoded!.xSession).toBe(true);
+    expect(decoded!.sessionOverrides).toEqual(input.sessionOverrides);
+
+    const bakkenPlan = createPlan(decoded!);
+    const nsmPlan = createPlan({ ...decoded!, paceModel: 'nsm' });
+    expect(bakkenPlan.paces.rep6min).toBeGreaterThan(nsmPlan.paces.rep6min);
+
+    const baseWeek = buildAdaptedWeeklyPlan(12, {
+      doubleThreshold: true,
+      xSession: true,
+    });
+    const edited = applySessionOverrides(
+      baseWeek,
+      decoded!.sessionOverrides,
+      bakkenPlan.paces,
+    );
+    const summary = computeWeeklyVolume(edited, bakkenPlan.paces);
+    // 106 base Sub-T - 4 min (Tue AM 4x10 -> 6x6) = 102 min Sub-T; 12h X = 25 x 45s = 18.75 min
+    expect(summary.subTMinutes).toBe(102);
+    expect(summary.xMinutes).toBeCloseTo(18.75, 2);
   });
 
   it('provides complete localized strings across all 7 locales', () => {
@@ -382,13 +424,6 @@ describe('curated workout templates (#177) and Sub-T workoutVolume classificatio
       expect(Object.keys(sessionOverrideText[loc]).sort()).toEqual(enKeys);
       for (const [k, v] of Object.entries(sessionOverrideText[loc])) {
         expect(v.trim(), `${loc}.${k}`).not.toBe('');
-      }
-      for (const tpl of CURATED_WORKOUT_TEMPLATES) {
-        expect(tpl.name[loc].trim(), `${tpl.id}.name.${loc}`).not.toBe('');
-        expect(tpl.purpose[loc].trim(), `${tpl.id}.purpose.${loc}`).not.toBe(
-          '',
-        );
-        expect(tpl.effort[loc].trim(), `${tpl.id}.effort.${loc}`).not.toBe('');
       }
     }
   });

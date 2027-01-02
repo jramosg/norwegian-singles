@@ -693,3 +693,257 @@ export function sessionToBuilderWorkout(
     ],
   };
 }
+
+export interface SubTPreset {
+  id: string;
+  category: 'subTShort' | 'subTMedium' | 'subTLong';
+  mode: 'time' | 'distance';
+  reps: number;
+  repDurationMin?: number;
+  repDistanceM?: number;
+  paceColumn: SubTPaceColumn;
+  recoverySeconds: number;
+}
+
+/**
+ * Lightweight structured Sub-T presets for the inline card picker.
+ * Kept intentionally narrow to SubTSessionOverride structures so the dedicated
+ * Workout Library catalog (#177 / src/lib/workout-catalog.ts) can own full
+ * curated running workouts and plug directly into SubTInlineEditor via `presets`.
+ */
+export const SUB_T_PRESETS: readonly SubTPreset[] = [
+  {
+    id: 'subt-7x3',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 7,
+    repDurationMin: 3,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-8x3',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 8,
+    repDurationMin: 3,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-9x3',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 9,
+    repDurationMin: 3,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-10x3',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 10,
+    repDurationMin: 3,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-11x3',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 11,
+    repDurationMin: 3,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-8x4',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 8,
+    repDurationMin: 4,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-10x4',
+    category: 'subTShort',
+    mode: 'time',
+    reps: 10,
+    repDurationMin: 4,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-4x5',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 4,
+    repDurationMin: 5,
+    paceColumn: 'rep6min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-5x6',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 5,
+    repDurationMin: 6,
+    paceColumn: 'rep6min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-5x7',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 5,
+    repDurationMin: 7,
+    paceColumn: 'rep6min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-6x6',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 6,
+    repDurationMin: 6,
+    paceColumn: 'rep6min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-5x8',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 5,
+    repDurationMin: 8,
+    paceColumn: 'rep6min',
+    recoverySeconds: 75,
+  },
+  {
+    id: 'subt-6x8',
+    category: 'subTMedium',
+    mode: 'time',
+    reps: 6,
+    repDurationMin: 8,
+    paceColumn: 'rep6min',
+    recoverySeconds: 75,
+  },
+  {
+    id: 'subt-2x10',
+    category: 'subTLong',
+    mode: 'time',
+    reps: 2,
+    repDurationMin: 10,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-3x10',
+    category: 'subTLong',
+    mode: 'time',
+    reps: 3,
+    repDurationMin: 10,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-3x11',
+    category: 'subTLong',
+    mode: 'time',
+    reps: 3,
+    repDurationMin: 11,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-3x12',
+    category: 'subTLong',
+    mode: 'time',
+    reps: 3,
+    repDurationMin: 12,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-4x10',
+    category: 'subTLong',
+    mode: 'time',
+    reps: 4,
+    repDurationMin: 10,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-8x1k',
+    category: 'subTShort',
+    mode: 'distance',
+    reps: 8,
+    repDistanceM: 1000,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-10x1k',
+    category: 'subTShort',
+    mode: 'distance',
+    reps: 10,
+    repDistanceM: 1000,
+    paceColumn: 'rep3min',
+    recoverySeconds: 60,
+  },
+  {
+    id: 'subt-4x2k',
+    category: 'subTMedium',
+    mode: 'distance',
+    reps: 4,
+    repDistanceM: 2000,
+    paceColumn: 'rep6min',
+    recoverySeconds: 75,
+  },
+  {
+    id: 'subt-5x2k',
+    category: 'subTMedium',
+    mode: 'distance',
+    reps: 5,
+    repDistanceM: 2000,
+    paceColumn: 'rep6min',
+    recoverySeconds: 75,
+  },
+  {
+    id: 'subt-3x3k',
+    category: 'subTLong',
+    mode: 'distance',
+    reps: 3,
+    repDistanceM: 3000,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+  {
+    id: 'subt-4x3k',
+    category: 'subTLong',
+    mode: 'distance',
+    reps: 4,
+    repDistanceM: 3000,
+    paceColumn: 'rep10min',
+    recoverySeconds: 90,
+  },
+];
+
+export function subTPresetToOverride(preset: SubTPreset): SubTSessionOverride {
+  return preset.mode === 'distance'
+    ? {
+        kind: 'subT',
+        reps: preset.reps,
+        repDistanceM: preset.repDistanceM!,
+        paceColumn: preset.paceColumn,
+        recoverySeconds: preset.recoverySeconds,
+      }
+    : {
+        kind: 'subT',
+        reps: preset.reps,
+        repDurationMin: preset.repDurationMin!,
+        paceColumn: preset.paceColumn,
+        recoverySeconds: preset.recoverySeconds,
+      };
+}

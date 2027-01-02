@@ -25,13 +25,12 @@ import {
   MIN_SUBT_REP_DISTANCE_M,
   MIN_SUBT_REP_MIN,
   MIN_SUBT_REPS,
+  SUB_T_PRESETS,
+  subTPresetToOverride,
   type EasyBalance4to1Plan,
   type EasySlotAllocation,
+  type SubTPreset,
 } from '../../lib/weekly-overrides';
-import {
-  SUB_T_TEMPLATES,
-  subTTemplateToOverride,
-} from '../../lib/workout-templates';
 import { formatDistanceForUnit } from '../../lib/workout-export';
 import { formatVolumePercent } from '../../lib/weekly-volume';
 import './SessionInlineEditor.css';
@@ -137,6 +136,7 @@ export function SubTInlineEditor({
   unit,
   displayMode,
   isEdited,
+  presets = SUB_T_PRESETS,
   onApply,
   onReset,
   onOpenBuilder,
@@ -149,6 +149,7 @@ export function SubTInlineEditor({
   unit: Unit;
   displayMode: DisplayMode;
   isEdited: boolean;
+  presets?: readonly SubTPreset[];
   onApply: (override: SubTSessionOverride) => void;
   onReset: () => void;
   onOpenBuilder?: () => void;
@@ -179,7 +180,7 @@ export function SubTInlineEditor({
     onApply(next);
   };
 
-  const templatesForMode = SUB_T_TEMPLATES.filter((t) =>
+  const templatesForMode = presets.filter((t) =>
     isDistance ? t.mode === 'distance' : t.mode === 'time',
   );
   const groups: Array<{
@@ -521,7 +522,7 @@ export function SubTInlineEditor({
                         aria-pressed={active}
                         className={`sie-template-pill ${active ? 'is-active' : ''}`}
                         onClick={() => {
-                          onApply(subTTemplateToOverride(tpl));
+                          onApply(subTPresetToOverride(tpl));
                           setShowTemplates(false);
                         }}
                       >

@@ -36,19 +36,6 @@ export interface SessionOverrideCopy {
   qualityHighHint: string;
   qualityLowHint: string;
   amPmRecurringHint: string;
-  tabMyWorkouts: string;
-  tabTemplates: string;
-  catAll: string;
-  catSubT: string;
-  catXSession: string;
-  catVo2max: string;
-  catHills: string;
-  catFartlek: string;
-  catProgression: string;
-  useTemplate: string;
-  customizeTemplate: string;
-  templateCopyNote: string;
-  noTemplatesMatch: string;
   easyDurationAria: string;
   subTEditorAria: string;
   durationMinShort: string;
@@ -95,19 +82,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityHighHint: 'Sub-T is above 25% of weekly time.',
     qualityLowHint: 'Sub-T is below 20% of weekly time.',
     amPmRecurringHint: 'AM and PM edits apply to the recurring week.',
-    tabMyWorkouts: 'My workouts',
-    tabTemplates: 'Templates',
-    catAll: 'All',
-    catSubT: 'Sub-T',
-    catXSession: 'X session',
-    catVo2max: 'VO2max',
-    catHills: 'Hills',
-    catFartlek: 'Fartlek',
-    catProgression: 'Progression',
-    useTemplate: 'Use template',
-    customizeTemplate: 'Customize copy',
-    templateCopyNote: 'Built-in templates open as editable copies.',
-    noTemplatesMatch: 'No templates match your filter.',
     easyDurationAria: 'Easy run duration in minutes',
     subTEditorAria: 'Edit Sub-T session',
     durationMinShort: 'min',
@@ -153,20 +127,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityLowHint: 'El trabajo Sub-T baja del 20% del tiempo semanal.',
     amPmRecurringHint:
       'Los ajustes de AM y PM se aplican a la semana recurrente.',
-    tabMyWorkouts: 'Mis entrenamientos',
-    tabTemplates: 'Plantillas',
-    catAll: 'Todas',
-    catSubT: 'Sub-T',
-    catXSession: 'Sesión X',
-    catVo2max: 'VO2max',
-    catHills: 'Cuestas',
-    catFartlek: 'Fartlek',
-    catProgression: 'Progresivo',
-    useTemplate: 'Usar plantilla',
-    customizeTemplate: 'Personalizar copia',
-    templateCopyNote:
-      'Las plantillas integradas se abren como copias editables.',
-    noTemplatesMatch: 'Ninguna plantilla coincide con tu filtro.',
     easyDurationAria: 'Duración del rodaje fácil en minutos',
     subTEditorAria: 'Editar sesión Sub-T',
     durationMinShort: 'min',
@@ -212,19 +172,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityLowHint: 'Sub-T liegt unter 20% der Wochenzeit.',
     amPmRecurringHint:
       'AM- und PM-Anpassungen gelten für die wiederkehrende Woche.',
-    tabMyWorkouts: 'Meine Trainings',
-    tabTemplates: 'Vorlagen',
-    catAll: 'Alle',
-    catSubT: 'Sub-T',
-    catXSession: 'X-Einheit',
-    catVo2max: 'VO2max',
-    catHills: 'Berge',
-    catFartlek: 'Fartlek',
-    catProgression: 'Steigerung',
-    useTemplate: 'Vorlage nutzen',
-    customizeTemplate: 'Kopie anpassen',
-    templateCopyNote: 'Eingebaute Vorlagen öffnen als bearbeitbare Kopien.',
-    noTemplatesMatch: 'Keine passende Vorlage gefunden.',
     easyDurationAria: 'Dauer des lockeren Laufs in Minuten',
     subTEditorAria: 'Sub-T-Einheit bearbeiten',
     durationMinShort: 'Min',
@@ -270,20 +217,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityLowHint: 'Le volume Sub-T est sous 20% du temps hebdomadaire.',
     amPmRecurringHint:
       "Les réglages AM et PM s'appliquent à la semaine récurrente.",
-    tabMyWorkouts: 'Mes séances',
-    tabTemplates: 'Modèles',
-    catAll: 'Tous',
-    catSubT: 'Sub-T',
-    catXSession: 'Séance X',
-    catVo2max: 'VO2max',
-    catHills: 'Côtes',
-    catFartlek: 'Fartlek',
-    catProgression: 'Progressif',
-    useTemplate: 'Utiliser ce modèle',
-    customizeTemplate: 'Personnaliser',
-    templateCopyNote:
-      "Les modèles intégrés s'ouvrent comme copies modifiables.",
-    noTemplatesMatch: 'Aucun modèle ne correspond.',
     easyDurationAria: 'Durée du footing en minutes',
     subTEditorAria: 'Modifier la séance Sub-T',
     durationMinShort: 'min',
@@ -329,19 +262,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityLowHint: 'Il lavoro Sub-T è sotto il 20% del tempo settimanale.',
     amPmRecurringHint:
       'Le modifiche AM e PM si applicano alla settimana ricorrente.',
-    tabMyWorkouts: 'I miei allenamenti',
-    tabTemplates: 'Modelli',
-    catAll: 'Tutti',
-    catSubT: 'Sub-T',
-    catXSession: 'Sessione X',
-    catVo2max: 'VO2max',
-    catHills: 'Salite',
-    catFartlek: 'Fartlek',
-    catProgression: 'Progressivo',
-    useTemplate: 'Usa modello',
-    customizeTemplate: 'Personalizza copia',
-    templateCopyNote: 'I modelli integrati si aprono come copie modificabili.',
-    noTemplatesMatch: 'Nessun modello corrisponde al filtro.',
     easyDurationAria: 'Durata della corsa facile in minuti',
     subTEditorAria: 'Modifica sessione Sub-T',
     durationMinShort: 'min',
@@ -386,19 +306,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityHighHint: 'O volume Sub-T passou de 25% do tempo semanal.',
     qualityLowHint: 'O volume Sub-T ficou abaixo de 20% do tempo semanal.',
     amPmRecurringHint: 'Os ajustes de AM e PM valem para a semana recorrente.',
-    tabMyWorkouts: 'Meus treinos',
-    tabTemplates: 'Modelos',
-    catAll: 'Todos',
-    catSubT: 'Sub-T',
-    catXSession: 'Sessão X',
-    catVo2max: 'VO2max',
-    catHills: 'Subidas',
-    catFartlek: 'Fartlek',
-    catProgression: 'Progressivo',
-    useTemplate: 'Usar modelo',
-    customizeTemplate: 'Personalizar cópia',
-    templateCopyNote: 'Modelos prontos abrem como cópias editáveis.',
-    noTemplatesMatch: 'Nenhum modelo corresponde ao filtro.',
     easyDurationAria: 'Duração da corrida leve em minutos',
     subTEditorAria: 'Editar sessão Sub-T',
     durationMinShort: 'min',
@@ -443,19 +350,6 @@ export const sessionOverrideText: Record<Locale, SessionOverrideCopy> = {
     qualityHighHint: '서브-T 비중이 주간 시간의 25%를 넘습니다.',
     qualityLowHint: '서브-T 비중이 주간 시간의 20% 미만입니다.',
     amPmRecurringHint: '오전/오후 수정은 반복 주간 계획에 적용됩니다.',
-    tabMyWorkouts: '내 운동',
-    tabTemplates: '템플릿',
-    catAll: '전체',
-    catSubT: '서브-T',
-    catXSession: 'X 세션',
-    catVo2max: 'VO2max',
-    catHills: '언덕',
-    catFartlek: '파틀렉',
-    catProgression: '빌드업',
-    useTemplate: '템플릿 사용',
-    customizeTemplate: '복사본 수정',
-    templateCopyNote: '기본 템플릿은 수정 가능한 복사본으로 열립니다.',
-    noTemplatesMatch: '일치하는 템플릿이 없습니다.',
     easyDurationAria: '이지 러닝 시간(분)',
     subTEditorAria: '서브-T 세션 수정',
     durationMinShort: '분',

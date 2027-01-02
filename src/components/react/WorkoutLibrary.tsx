@@ -10,12 +10,7 @@ import {
 import { parseBlocks } from '../../lib/workout-shorthand';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { workoutText } from '../../i18n/workouts';
-import { sessionOverrideText } from '../../i18n/session-overrides';
 import { useTranslations } from '../../i18n/ui';
-import {
-  CURATED_WORKOUT_TEMPLATES,
-  type TemplateCategory,
-} from '../../lib/workout-templates';
 import {
   validWorkout,
   workoutVolume,
@@ -75,24 +70,12 @@ export default function WorkoutLibrary({
   const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
   const t = useTranslations(locale),
-    c = workoutText[locale],
-    sc = sessionOverrideText[locale];
+    c = workoutText[locale];
   const inline = useRef<HTMLElement>(null);
 
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<number | null>(
-    initialDraft ? -1 : workouts.length ? null : null,
-  );
-  const [libraryTab, setLibraryTab] = useState<'mine' | 'templates'>(
-    workouts.length ? 'mine' : 'templates',
-  );
-  const [templateCat, setTemplateCat] = useState<
-    | 'all'
-    | 'subT'
-    | Exclude<TemplateCategory, 'subTShort' | 'subTMedium' | 'subTLong'>
-  >('all');
-  const [selectedTemplateId, setSelectedTemplateId] = useState(
-    CURATED_WORKOUT_TEMPLATES[0].id,
+    initialDraft ? -1 : workouts.length ? null : -1,
   );
   const previousEditing = useRef(editing);
   const [revision, setRevision] = useState(0);
@@ -131,30 +114,6 @@ export default function WorkoutLibrary({
   const parsed = quick.trim()
     ? parseBlocks(quick.trim(), paces, unit, values)
     : null;
-  const filteredTemplates = CURATED_WORKOUT_TEMPLATES.filter((tpl) => {
-    const catMatch =
-      templateCat === 'all'
-        ? true
-        : templateCat === 'subT'
-          ? tpl.category === 'subTShort' ||
-            tpl.category === 'subTMedium' ||
-            tpl.category === 'subTLong'
-          : tpl.category === templateCat;
-    if (!catMatch) return false;
-    const q = search.trim().toLocaleLowerCase(locale);
-    if (!q) return true;
-    return (
-      tpl.name[locale].toLocaleLowerCase(locale).includes(q) ||
-      tpl.purpose[locale].toLocaleLowerCase(locale).includes(q) ||
-      tpl.effort[locale].toLocaleLowerCase(locale).includes(q)
-    );
-  });
-  const activeTemplate =
-    filteredTemplates.find((tpl) => tpl.id === selectedTemplateId) ??
-    filteredTemplates[0];
-  const activeTemplateWorkout = activeTemplate
-    ? activeTemplate.build(paces, unit, input.workoutSettings)
-    : undefined;
   function arrange(blocks: Block[], undo = false) {
     setPast(undo ? past.slice(0, -1) : [...past.slice(-19), draft.blocks]);
     setDraft({ ...draft, blocks });
@@ -174,9 +133,7 @@ export default function WorkoutLibrary({
   }
   const w =
     editing === null
-      ? libraryTab === 'templates'
-        ? activeTemplateWorkout
-        : workouts[selected]
+      ? workouts[selected]
       : parsed
         ? { ...draft, blocks: parsed }
         : draft;
@@ -285,195 +242,70 @@ export default function WorkoutLibrary({
       >
         {editing === null ? (
           <>
-            <div className="wl-tabs" role="tablist" aria-label={c.library}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={libraryTab === 'mine'}
-                className={libraryTab === 'mine' ? 'is-active' : ''}
-                onClick={() => {
-                  setLibraryTab('mine');
-                  setSearch('');
+            {workouts.length > 3 && (
+              <input
+                type="search"
+                aria-label={c.search}
+                placeholder={c.search}
+                value={search}
+                onChange={(e) => {
+                  const q = e.target.value;
+                  setSearch(q);
+                  select(
+                    workouts.findIndex((x) =>
+                      x.name
+                        .toLocaleLowerCase(locale)
+                        .includes(q.toLocaleLowerCase(locale)),
+                    ),
+                  );
                 }}
-              >
-                {sc.tabMyWorkouts} ({workouts.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={libraryTab === 'templates'}
-                className={libraryTab === 'templates' ? 'is-active' : ''}
-                onClick={() => {
-                  setLibraryTab('templates');
-                  setSearch('');
-                }}
-              >
-                {sc.tabTemplates} ({CURATED_WORKOUT_TEMPLATES.length})
-              </button>
-            </div>
-
-            {libraryTab === 'mine' ? (
-              <>
-                {workouts.length > 3 && (
-                  <input
-                    type="search"
-                    aria-label={c.search}
-                    placeholder={c.search}
-                    value={search}
-                    onChange={(e) => {
-                      const q = e.target.value;
-                      setSearch(q);
-                      select(
-                        workouts.findIndex((x) =>
-                          x.name
-                            .toLocaleLowerCase(locale)
-                            .includes(q.toLocaleLowerCase(locale)),
-                        ),
-                      );
-                    }}
-                  />
-                )}
-                <div className="wl-list">
-                  {workouts.map((x, i) => (
-                    <label
-                      key={i}
-                      hidden={
-                        !x.name
-                          .toLocaleLowerCase(locale)
-                          .includes(search.toLocaleLowerCase(locale))
-                      }
-                    >
-                      <input
-                        type="radio"
-                        name="workout"
-                        checked={selected === i}
-                        onChange={() => select(i)}
-                      />
-                      <span>
-                        <strong>{x.name}</strong>
-                        <br />
-                        {buildCustomWorkout(x, paces, unit, locale).notes}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                <div className="wl-row">
-                  <button type="button" data-new onClick={() => edit(-1)}>
-                    {c.create}
-                  </button>
-                  {w && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        edit(-1);
-                        setDraft({ ...w, name: w.name.slice(0, 55) + ' (2)' });
-                      }}
-                    >
-                      {c.duplicate}
-                    </button>
-                  )}
-                  {w && (
-                    <button type="button" onClick={() => edit(selected)}>
-                      {c.edit}
-                    </button>
-                  )}
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="wl-template-note">{sc.templateCopyNote}</p>
-                <input
-                  type="search"
-                  aria-label={c.search}
-                  placeholder={c.search}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <div
-                  className="wl-cat-pills"
-                  role="group"
-                  aria-label={sc.tabTemplates}
-                >
-                  {(
-                    [
-                      ['all', sc.catAll],
-                      ['subT', sc.catSubT],
-                      ['xSession', sc.catXSession],
-                      ['vo2max', sc.catVo2max],
-                      ['hills', sc.catHills],
-                      ['fartlek', sc.catFartlek],
-                      ['progression', sc.catProgression],
-                    ] as const
-                  ).map(([catKey, catLabel]) => (
-                    <button
-                      key={catKey}
-                      type="button"
-                      aria-pressed={templateCat === catKey}
-                      className={templateCat === catKey ? 'is-active' : ''}
-                      onClick={() => setTemplateCat(catKey)}
-                    >
-                      {catLabel}
-                    </button>
-                  ))}
-                </div>
-                <div className="wl-list">
-                  {filteredTemplates.length === 0 ? (
-                    <p>{sc.noTemplatesMatch}</p>
-                  ) : (
-                    filteredTemplates.map((tpl) => {
-                      const built = tpl.build(
-                        paces,
-                        unit,
-                        input.workoutSettings,
-                      );
-                      const vol = workoutVolume(built, paces);
-                      const checked = activeTemplate?.id === tpl.id;
-                      return (
-                        <label key={tpl.id}>
-                          <input
-                            type="radio"
-                            name="curated-template"
-                            checked={checked}
-                            onChange={() => setSelectedTemplateId(tpl.id)}
-                          />
-                          <span>
-                            <strong>{tpl.name[locale]}</strong> ·{' '}
-                            {duration(vol.totalMinutes)} ·{' '}
-                            {formatEstimatedDistance(
-                              vol.distanceKm,
-                              unit,
-                              locale,
-                            )}
-                            <br />
-                            <small>
-                              {tpl.purpose[locale]} · {tpl.effort[locale]}
-                            </small>
-                          </span>
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-                <div className="wl-row">
-                  <button type="button" data-new onClick={() => edit(-1)}>
-                    {c.create}
-                  </button>
-                  {activeTemplateWorkout && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuick('');
-                        setPast([]);
-                        setDraft(structuredClone(activeTemplateWorkout));
-                        setEditing(-1);
-                      }}
-                    >
-                      {sc.customizeTemplate}
-                    </button>
-                  )}
-                </div>
-              </>
+              />
             )}
+            <div className="wl-list">
+              {workouts.map((x, i) => (
+                <label
+                  key={i}
+                  hidden={
+                    !x.name
+                      .toLocaleLowerCase(locale)
+                      .includes(search.toLocaleLowerCase(locale))
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="workout"
+                    checked={selected === i}
+                    onChange={() => select(i)}
+                  />
+                  <span>
+                    <strong>{x.name}</strong>
+                    <br />
+                    {buildCustomWorkout(x, paces, unit, locale).notes}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="wl-row">
+              <button type="button" data-new onClick={() => edit(-1)}>
+                {c.create}
+              </button>
+              {w && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    edit(-1);
+                    setDraft({ ...w, name: w.name.slice(0, 55) + ' (2)' });
+                  }}
+                >
+                  {c.duplicate}
+                </button>
+              )}
+              {w && (
+                <button type="button" onClick={() => edit(selected)}>
+                  {c.edit}
+                </button>
+              )}
+            </div>
           </>
         ) : (
           <>
@@ -898,7 +730,7 @@ export default function WorkoutLibrary({
               </button>
             )}
           </div>
-          {w && v && (!quick.trim() || parsed) && (
+          {v && (!quick.trim() || parsed) && (
             <div className="wl-preview" aria-live="polite">
               <div
                 className="wl-plot"
@@ -991,10 +823,12 @@ export default function WorkoutLibrary({
                   {c.remove}
                 </button>
               )}
-              {(!renderExport || editing !== null) && (
+              {(!renderExport || (editing !== null && workouts.length > 0)) && (
                 <button
                   type="button"
-                  onClick={() => (editing !== null ? editList() : close?.())}
+                  onClick={() =>
+                    editing !== null && workouts.length ? editList() : close?.()
+                  }
                 >
                   {t('schedule.cancelSwap')}
                 </button>
