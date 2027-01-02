@@ -148,9 +148,85 @@ describe('storage runtime validators', () => {
     ).toBe(false);
     expect(isValidTrainingPaces({ ...validPaces, rep3min: -10 })).toBe(false);
     expect(isValidSavedPlan(validPlan)).toBe(true);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        workoutLog: {
+          weeks: { '2026-W50': [1, 3, 5] },
+          marathonWeeks: { '1': [2, 6] },
+        },
+        retestHistory: [
+          {
+            date: '2026-06-01T00:00:00.000Z',
+            inputMode: 'threshold',
+            thresholdPace: '4:15',
+            thresholdPaceUnit: 'km',
+            fiveKSeconds: 1200,
+            paces: validPaces,
+          },
+        ],
+      }),
+    ).toBe(true);
     expect(isValidSavedPlan({ ...validPlan, input: {} })).toBe(false);
     expect(isValidSavedPlan({ ...validPlan, paces: {} })).toBe(false);
     expect(isValidSavedPlan({ ...validPlan, createdAt: 123 })).toBe(false);
+    expect(isValidSavedPlan({ ...validPlan, workoutLog: 'bad' })).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        workoutLog: { weeks: { '2025-W53': [1] }, marathonWeeks: {} },
+      }),
+    ).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        workoutLog: { weeks: { '2026-W50': [9] }, marathonWeeks: {} },
+      }),
+    ).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        workoutLog: { weeks: {}, marathonWeeks: { '16': [1] } },
+      }),
+    ).toBe(false);
+    expect(isValidSavedPlan({ ...validPlan, retestHistory: {} })).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        retestHistory: [
+          {
+            date: 'not-a-date',
+            fiveKSeconds: 1200,
+            paces: validPaces,
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        retestHistory: [
+          {
+            date: '2026-06-01T00:00:00.000Z',
+            fiveKSeconds: 1200,
+            paces: { ...validPaces, rep10min: -5 },
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      isValidSavedPlan({
+        ...validPlan,
+        retestHistory: [
+          {
+            date: '2026-06-01T00:00:00.000Z',
+            inputMode: 'bad',
+            fiveKSeconds: 1200,
+            paces: validPaces,
+          },
+        ],
+      }),
+    ).toBe(false);
   });
 });
 

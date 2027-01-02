@@ -179,12 +179,42 @@ export interface TrainingPaces {
   ranges?: TrainingPaceRanges;
 }
 
+/** Local workout completion log keyed by ISO week and marathon build week */
+export interface WorkoutLog {
+  /** ISO week ("YYYY-Www") -> sorted unique day indices (0=Mon .. 6=Sun) */
+  weeks: Record<string, number[]>;
+  /** Marathon week number ("1".."15") -> sorted unique day indices (0=Mon .. 6=Sun) */
+  marathonWeeks: Record<string, number[]>;
+}
+
+/** Snapshot of a logged race, 5K, or threshold pace retest */
+export interface RetestEntry {
+  /** ISO 8601 timestamp when the test was recorded */
+  date: string;
+  /** Input mode used for this test ('race' or 'threshold'), if recorded */
+  inputMode?: FitnessInputMode;
+  /** Race distance used for the test, if provided */
+  raceDistance?: RaceDistance;
+  /** Entered race time string, if provided */
+  raceTime?: string;
+  /** Entered lactate threshold pace string, if provided */
+  thresholdPace?: string;
+  /** Unit for thresholdPace ('km' or 'mile'), if provided */
+  thresholdPaceUnit?: Unit;
+  /** Resolved 5K equivalent time in seconds */
+  fiveKSeconds: number;
+  /** Training paces snapshot for this test */
+  paces: TrainingPaces;
+}
+
 /** Complete training plan saved in storage */
 export interface SavedPlan {
   input: UserInput;
   paces: TrainingPaces;
   createdAt: string;
   updatedAt: string;
+  workoutLog?: WorkoutLog;
+  retestHistory?: RetestEntry[];
 }
 
 /** Time parsing result */

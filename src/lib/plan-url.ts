@@ -26,7 +26,7 @@ import {
   VALID_RUN_DAYS,
 } from './training-plans';
 
-export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
+export type PlanTab = 'week' | 'paces' | 'taper' | 'progress' | 'marathon';
 
 export interface PlanViewState {
   tab?: PlanTab;
@@ -141,7 +141,7 @@ export function decodePlanTab(
   hasMarathon: boolean,
 ): PlanTab {
   const raw = params.get('tab');
-  if (raw === 'paces' || raw === 'taper') return raw;
+  if (raw === 'paces' || raw === 'taper' || raw === 'progress') return raw;
   if (raw === 'marathon' && hasMarathon) return 'marathon';
   return 'week';
 }

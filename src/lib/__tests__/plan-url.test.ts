@@ -270,6 +270,9 @@ describe('plan-url view state (tab & marathon original)', () => {
     expect(encodePlanInput(marathonInput, { tab: 'taper' })).toContain(
       'tab=taper',
     );
+    expect(encodePlanInput(marathonInput, { tab: 'progress' })).toContain(
+      'tab=progress',
+    );
     expect(encodePlanInput(marathonInput, { tab: 'marathon' })).toContain(
       'tab=marathon',
     );
@@ -302,6 +305,9 @@ describe('plan-url view state (tab & marathon original)', () => {
     );
     expect(decodePlanTab(new URLSearchParams('tab=taper'), false)).toBe(
       'taper',
+    );
+    expect(decodePlanTab(new URLSearchParams('tab=progress'), false)).toBe(
+      'progress',
     );
     expect(decodePlanTab(new URLSearchParams('tab=invalid'), true)).toBe(
       'week',

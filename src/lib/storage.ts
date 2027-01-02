@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
+import { isValidRetestHistory, isValidWorkoutLog } from './training-log';
 
 const KEY = 'nsm-plan-v2';
 const VALID_RACE_DISTANCES = new Set<string>([
@@ -210,18 +211,23 @@ export function isValidSavedPlan(value: unknown): value is SavedPlan {
     isValidUserInput(value.input) &&
     isValidTrainingPaces(value.paces) &&
     typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string'
+    typeof value.updatedAt === 'string' &&
+    (value.workoutLog === undefined || isValidWorkoutLog(value.workoutLog)) &&
+    (value.retestHistory === undefined ||
+      isValidRetestHistory(value.retestHistory))
   );
 }
 
-export function savePlan(plan: SavedPlan): void {
+export function savePlan(plan: SavedPlan): boolean {
   try {
     localStorage.setItem(
       KEY,
       JSON.stringify({ ...plan, updatedAt: new Date().toISOString() }),
     );
+    return true;
   } catch {
-    // Storage unavailable (SSR or private mode)
+    // Storage unavailable (SSR, quota exceeded, or private mode)
+    return false;
   }
 }
 
