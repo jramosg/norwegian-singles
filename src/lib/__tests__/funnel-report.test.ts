@@ -304,4 +304,48 @@ describe('funnel-report', () => {
     expect(markdown).toContain('| `6` | 2 |');
     expect(markdown).toContain('| `8` | 1 |');
   });
+
+  it('tracks plan_share_open counts, source/existing-plan breakdown, and share-to-open ratio in Section 6', () => {
+    const lines = [
+      'funnel 2026-12-22T08:00:00+00:00 event=plan_share locale=en path=%2Fen%2Fplan%2F detail=method%3Dclipboard',
+      'funnel 2026-12-22T08:01:00+00:00 event=plan_share locale=en path=%2Fen%2Fplan%2F detail=method%3Dnative',
+      'funnel 2026-12-22T08:02:00+00:00 event=plan_share_image locale=es path=%2Fes%2Fplan%2F detail=weeklyHours%3D7',
+      'funnel 2026-12-22T08:03:00+00:00 event=plan_share_open locale=en path=%2Fen%2Fplan%2F detail=source%3Dlink%2ChasExistingPlan%3Dtrue',
+      'funnel 2026-12-22T08:04:00+00:00 event=plan_share_open locale=es path=%2Fes%2Fplan%2F detail=source%3Dlink%2ChasExistingPlan%3Dfalse',
+      'funnel 2026-12-22T08:05:00+00:00 event=plan_share_open locale=fr path=%2Ffr%2Fplan%2F detail=source%3Dcard%2ChasExistingPlan%3Dfalse',
+    ];
+    const records = lines.map(parseKvLine).filter(Boolean);
+    const summary = summarize(records);
+    expect(summary.shareOpenTotal).toBe(3);
+    expect(summary.shareOpenSource.get('link')).toBe(2);
+    expect(summary.shareOpenSource.get('card')).toBe(1);
+    expect(summary.shareOpenExistingPlan.get('true')).toBe(1);
+    expect(summary.shareOpenExistingPlan.get('false')).toBe(2);
+
+    const json = buildJsonSummary(
+      records,
+      { stdin: true, container: 'norwegian-singles', since: '14d', days: 7 },
+      '',
+    );
+    expect(json.current.planShareOpenTotal).toBe(3);
+    expect(json.current.planShareOpenBySource).toEqual({ link: 2, card: 1 });
+    expect(json.current.planShareOpenByExistingPlan).toEqual({
+      true: 1,
+      false: 2,
+    });
+    expect(json.current.events.plan_share_open).toBe(3);
+
+    const markdown = runReportCli(lines.join('\n'), ['--stdin']);
+    expect(markdown).toContain(
+      '- Shared-link opens ÷ outbound shares: **3 / 3** (100.0%)',
+    );
+    expect(markdown).toContain('| Shared-link open source | Opens |');
+    expect(markdown).toContain('| `link` | 2 |');
+    expect(markdown).toContain('| `card` | 1 |');
+    expect(markdown).toContain(
+      '| Shared-link open (`hasExistingPlan`) | Opens |',
+    );
+    expect(markdown).toContain('| `false` | 2 |');
+    expect(markdown).toContain('| `true` | 1 |');
+  });
 });

@@ -22,8 +22,34 @@ import {
 
 export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
 
+export type ShareRef = 'share' | 'share_card';
+export type ShareOpenSource = 'link' | 'card';
+
 export interface PlanViewState {
   tab?: PlanTab;
+}
+
+/** Parse a recognized shared-link referral marker from query params. */
+export function parseShareRef(params: URLSearchParams): ShareRef | null {
+  const raw = params.get('ref');
+  if (raw === 'share' || raw === 'share_card') return raw;
+  return null;
+}
+
+/** Map a shared-link referral parameter to its analytics source value. */
+export function shareRefToSource(ref: ShareRef): ShareOpenSource {
+  return ref === 'share_card' ? 'card' : 'link';
+}
+
+/** Append or update the referral query parameter on a shared plan URL. */
+export function buildShareUrl(href: string, ref: ShareRef): string {
+  try {
+    const url = new URL(href);
+    url.searchParams.set('ref', ref);
+    return url.toString();
+  } catch {
+    return href;
+  }
 }
 
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);

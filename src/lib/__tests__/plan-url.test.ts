@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, decodePlanTab, encodePlanInput } from '../plan-url';
+import {
+  buildShareUrl,
+  decodePlanInput,
+  decodePlanTab,
+  encodePlanInput,
+  parseShareRef,
+  shareRefToSource,
+} from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -289,5 +296,43 @@ describe('plan-url view state (tab & marathon original)', () => {
       'week',
     );
     expect(decodePlanTab(new URLSearchParams(''), true)).toBe('week');
+  });
+});
+
+describe('shared-plan referral URL helpers', () => {
+  it('parses recognized share referral params and ignores unknown values', () => {
+    expect(parseShareRef(new URLSearchParams('ref=share'))).toBe('share');
+    expect(parseShareRef(new URLSearchParams('ref=share_card'))).toBe(
+      'share_card',
+    );
+    expect(parseShareRef(new URLSearchParams('ref=other'))).toBeNull();
+    expect(parseShareRef(new URLSearchParams('d=5K&rt=20:00'))).toBeNull();
+  });
+
+  it('maps referral params to analytics source values', () => {
+    expect(shareRefToSource('share')).toBe('link');
+    expect(shareRefToSource('share_card')).toBe('card');
+  });
+
+  it('appends or replaces ref without mutating encodePlanInput', () => {
+    const input: UserInput = {
+      raceDistance: '5K',
+      raceTime: '19:30',
+      weeklyHours: 7,
+      unit: 'km',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).not.toContain('ref=');
+
+    const base = `https://norwegian-singles.app/en/plan/?${encoded}`;
+    const linkShare = new URL(buildShareUrl(base, 'share'));
+    expect(linkShare.searchParams.get('ref')).toBe('share');
+    expect(linkShare.searchParams.get('rt')).toBe('19:30');
+
+    const cardShare = new URL(
+      buildShareUrl(linkShare.toString(), 'share_card'),
+    );
+    expect(cardShare.searchParams.get('ref')).toBe('share_card');
+    expect(cardShare.searchParams.getAll('ref')).toEqual(['share_card']);
   });
 });

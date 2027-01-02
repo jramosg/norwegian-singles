@@ -245,6 +245,8 @@ export function summarize(records) {
   const vdotPlanPlacement = new Map();
   const shareMethod = new Map();
   const shareImageHours = new Map();
+  const shareOpenSource = new Map();
+  const shareOpenExistingPlan = new Map();
   const exportFormat = new Map();
   const exportScope = new Map();
   const exportUnit = new Map();
@@ -270,6 +272,7 @@ export function summarize(records) {
 
   let funnelTotal = 0;
   let shareImageTotal = 0;
+  let shareOpenTotal = 0;
   let monetizationImpressionTotal = 0;
   let newsletterImpressionTotal = 0;
   let truelabsImpressionTotal = 0;
@@ -363,6 +366,10 @@ export function summarize(records) {
       } else if (ev === 'plan_share_image') {
         shareImageTotal += 1;
         inc(shareImageHours, d.get('weeklyHours') || 'unknown');
+      } else if (ev === 'plan_share_open') {
+        shareOpenTotal += 1;
+        inc(shareOpenSource, d.get('source') || 'unknown');
+        inc(shareOpenExistingPlan, d.get('hasExistingPlan') || 'unknown');
       } else if (ev === 'plan_export') {
         inc(exportFormat, d.get('format'));
         inc(exportScope, d.get('scope'));
@@ -456,6 +463,9 @@ export function summarize(records) {
     vdotPlanPlacement,
     shareMethod,
     shareImageHours,
+    shareOpenTotal,
+    shareOpenSource,
+    shareOpenExistingPlan,
     exportFormat,
     exportScope,
     exportUnit,
@@ -569,6 +579,7 @@ export function buildJsonSummary(records, opts, startedAt) {
       total: cur.total,
       funnelTotal: cur.funnelTotal,
       planShareImageTotal: cur.shareImageTotal,
+      planShareOpenTotal: cur.shareOpenTotal,
       monetizationImpressions: cur.monetizationImpressionTotal,
       newsletterImpressions: cur.newsletterImpressionTotal,
       truelabsImpressions: cur.truelabsImpressionTotal,
@@ -579,6 +590,8 @@ export function buildJsonSummary(records, opts, startedAt) {
       newsletterProxyUpstreamErrors: cur.newsletterProxyUpstreamErrors,
       events: mapToObj(cur.events),
       planShareImageByWeeklyHours: mapToObj(cur.shareImageHours),
+      planShareOpenBySource: mapToObj(cur.shareOpenSource),
+      planShareOpenByExistingPlan: mapToObj(cur.shareOpenExistingPlan),
       outboundClicksByType: mapToObj(cur.outboundClicksByType),
       outboundClicksByPlacement: mapToObj(cur.outboundClicksByPlacement),
       outboundClicksByChannelPlacement: mapToObj(
@@ -604,6 +617,7 @@ export function buildJsonSummary(records, opts, startedAt) {
       total: old.total,
       funnelTotal: old.funnelTotal,
       planShareImageTotal: old.shareImageTotal,
+      planShareOpenTotal: old.shareOpenTotal,
       monetizationImpressions: old.monetizationImpressionTotal,
       newsletterImpressions: old.newsletterImpressionTotal,
       truelabsImpressions: old.truelabsImpressionTotal,
@@ -855,6 +869,11 @@ function main() {
   );
 
   console.log(`## 6. Engagement, Exports & Retention (last ${opts.days}d)\n`);
+  const outboundShares =
+    (cur.events.get('plan_share') || 0) + cur.shareImageTotal;
+  console.log(
+    `- Shared-link opens ÷ outbound shares: **${cur.shareOpenTotal} / ${outboundShares}** (${pct(cur.shareOpenTotal, outboundShares)})\n`,
+  );
   printTable(
     ['Share method', 'Count'],
     sortedEntries(cur.shareMethod).map(([k, v]) => [`\`${k}\``, v]),
@@ -862,6 +881,14 @@ function main() {
   printTable(
     ['Plan image share (`weeklyHours`)', 'Count'],
     sortedEntries(cur.shareImageHours).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Shared-link open source', 'Opens'],
+    sortedEntries(cur.shareOpenSource).map(([k, v]) => [`\`${k}\``, v]),
+  );
+  printTable(
+    ['Shared-link open (`hasExistingPlan`)', 'Opens'],
+    sortedEntries(cur.shareOpenExistingPlan).map(([k, v]) => [`\`${k}\``, v]),
   );
   printTable(
     ['Export format', 'Count'],

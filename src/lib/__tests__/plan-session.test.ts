@@ -112,4 +112,18 @@ describe('plan editor session', () => {
       expect(url.searchParams.has('tab')).toBe(false);
     }
   });
+
+  it('preserves shareRef in URL and language links only while in preview mode', () => {
+    syncPlanLinks(edited, true, { tab: 'paces' }, 'share');
+    for (const url of [location, ...links]) {
+      expect(url.searchParams.get('ref')).toBe('share');
+      expect(url.searchParams.get('tab')).toBe('paces');
+    }
+    expect(loadPlan()?.input).toEqual(original.input);
+
+    syncPlanLinks(edited, true, { tab: 'paces' });
+    for (const url of [location, ...links]) {
+      expect(url.searchParams.has('ref')).toBe(false);
+    }
+  });
 });
