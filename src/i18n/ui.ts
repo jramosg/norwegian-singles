@@ -85,6 +85,7 @@ export const ui = {
     'nav.vdot': 'Calculadora VDOT',
     'nav.guides': 'Guías',
     'nav.main': 'Navegación principal',
+    'nav.language': 'Idioma',
     'nav.method': 'El Método',
 
     // Hero
@@ -209,6 +210,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'El Método Norwegian Singles',
+    'method.notesTitle': 'Notas metodológicas',
+    'chart.threshold': 'Umbral',
     'method.principle1.title': 'Margen Sub-Umbral',
     'method.principle1.desc':
       'Corre las sesiones clave por debajo del umbral. Manténlas cerca del 20-25% del volumen semanal.',
@@ -296,6 +299,7 @@ export const ui = {
     'nav.vdot': 'VDOT Calculator',
     'nav.guides': 'Guides',
     'nav.main': 'Main navigation',
+    'nav.language': 'Language',
     'nav.method': 'The Method',
 
     // Hero
@@ -420,6 +424,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'The Norwegian Singles Method',
+    'method.notesTitle': 'Methodology Notes',
+    'chart.threshold': 'Threshold',
     'method.principle1.title': 'The Sub-T Margin',
     'method.principle1.desc':
       'Run key sessions below threshold. Keep them near 20-25% of weekly volume.',
@@ -506,6 +512,7 @@ export const ui = {
     'nav.vdot': 'Calcolatore VDOT',
     'nav.guides': 'Guide',
     'nav.main': 'Navigazione principale',
+    'nav.language': 'Lingua',
     'nav.method': 'Il metodo',
 
     // Hero
@@ -637,6 +644,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'Il Norwegian Singles Method',
+    'method.notesTitle': 'Note sul metodo',
+    'chart.threshold': 'Soglia',
     'method.principle1.title': 'Il margine sotto soglia',
     'method.principle1.desc':
       'Corri le sedute principali sotto soglia. Mantienile intorno al 20–25% del volume settimanale.',
@@ -724,6 +733,7 @@ export const ui = {
     'nav.vdot': 'Calculadora VDOT',
     'nav.guides': 'Guias',
     'nav.main': 'Navegação principal',
+    'nav.language': 'Idioma',
     'nav.method': 'O método',
 
     // Hero
@@ -852,6 +862,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'O Norwegian Singles Method',
+    'method.notesTitle': 'Orientações sobre o método',
+    'chart.threshold': 'Limiar',
     'method.principle1.title': 'A margem abaixo do limiar',
     'method.principle1.desc':
       'Faça os treinos principais abaixo do limiar. Mantenha esse trabalho em cerca de 20–25% do volume semanal.',
@@ -939,6 +951,7 @@ export const ui = {
     'nav.vdot': 'VDOT 계산기',
     'nav.guides': '가이드',
     'nav.main': '메인 내비게이션',
+    'nav.language': '언어',
     'nav.method': '훈련법',
 
     // Hero
@@ -1062,6 +1075,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'Norwegian Singles Method',
+    'method.notesTitle': '훈련법 메모',
+    'chart.threshold': '역치',
     'method.principle1.title': '서브스레숄드 여유',
     'method.principle1.desc':
       '핵심 세션은 여유 있는 임계값 아래 페이스로 달리며, 주간 볼륨의 약 20-25%를 차지합니다.',
@@ -1148,6 +1163,7 @@ export const ui = {
     'nav.vdot': 'VDOT-Rechner',
     'nav.guides': 'Guides',
     'nav.main': 'Hauptnavigation',
+    'nav.language': 'Sprache',
     'nav.method': 'Die Methode',
 
     // Hero
@@ -1272,6 +1288,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'Die Norwegian Singles Method',
+    'method.notesTitle': 'Methodik-Hinweise',
+    'chart.threshold': 'Schwelle',
     'method.principle1.title': 'Der Sub-T-Spielraum',
     'method.principle1.desc':
       'Laufe die Schlüsseleinheiten unter der Schwelle. Halte sie bei rund 20-25 % des Wochenumfangs.',
@@ -1358,6 +1376,7 @@ export const ui = {
     'nav.vdot': 'Calculateur VDOT',
     'nav.guides': 'Guides',
     'nav.main': 'Navigation principale',
+    'nav.language': 'Langue',
     'nav.method': 'La méthode',
 
     // Hero
@@ -1484,6 +1503,8 @@ export const ui = {
 
     // Methodology
     'method.title': 'La Norwegian Singles Method',
+    'method.notesTitle': 'Notes méthodologiques',
+    'chart.threshold': 'Seuil',
     'method.principle1.title': 'La marge sous-seuil',
     'method.principle1.desc':
       'Cours les séances clés sous le seuil. Garde-les autour de 20-25 % du volume hebdomadaire.',

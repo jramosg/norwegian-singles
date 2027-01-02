@@ -81,15 +81,6 @@ const localizedPath = (lang: Locale) =>
   getAlternateSeoPath(currentPath, locale, lang) ||
   getPathInLocale(currentPath, lang);
 const currentLanguage = languageLabels[locale];
-const languageMenuLabel = {
-  en: 'Language',
-  it: 'Lingua',
-  'pt-BR': 'Idioma',
-  es: 'Idioma',
-  ko: '언어',
-  de: 'Sprache',
-  fr: 'Langue',
-}[locale];
 ---
 
 <header class="header" id="site-header">
@@ -198,7 +189,7 @@ const languageMenuLabel = {
   </nav>
 
   <div class="mobile-lang">
-    <p class="mobile-lang-label">{languageMenuLabel}</p>
+    <p class="mobile-lang-label">{t('nav.language')}</p>
     <div class="mobile-lang-grid">
       {locales.map((lang) => {
         const label = languageLabels[lang];

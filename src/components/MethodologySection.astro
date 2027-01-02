@@ -8,6 +8,10 @@
 
 import type { Locale } from '../types';
 import { useTranslations, type TranslationKey } from '../i18n/ui';
+import {
+  getMethodologyGuideLink,
+  methodologySectionCopy,
+} from '../i18n/methodology-section';
 
 interface Props {
   locale: Locale;
@@ -40,91 +44,9 @@ const principles: {
   },
 ];
 
-const notesList = {
-  en: [
-    'Short recoveries (60s) to maintain elevated lactate state',
-    'Recovery: standing, walking or very easy jog',
-    'Quality work = 20-25% of weekly volume',
-    'Easy runs: extremely easy, ≤70% max HR',
-  ],
-  it: [
-    'Recuperi brevi (60 s) per mantenere elevato il lattato',
-    'Recupero da fermo, camminando o correndo molto lentamente',
-    'Lavoro di qualità = 20–25% del volume settimanale',
-    'Corse lente: molto facili, ≤70% della FC massima',
-  ],
-  'pt-BR': [
-    'Recuperações curtas (60 s) para manter o lactato elevado',
-    'Recuperação parado, caminhando ou trotando bem leve',
-    'Trabalho de qualidade = 20–25% do volume semanal',
-    'Rodagens leves: bem leves, ≤70% da FC máxima',
-  ],
-  es: [
-    'Recuperaciones cortas (60s) para mantener el lactato elevado',
-    'Recuperación: de pie, caminando o trote muy suave',
-    'Trabajo de calidad = 20-25% del volumen semanal',
-    'Rodajes fáciles: muy suaves, ≤70% FC máx',
-  ],
-  ko: [
-    '짧은 회복(60초)으로 젖산이 약간 높은 상태 유지',
-    '회복은 서 있기, 걷기 또는 아주 가벼운 조깅',
-    '품질 훈련은 주간 볼륨의 20-25%',
-    '이지런은 매우 편하게, 최대 심박의 70% 이하',
-  ],
-  de: [
-    'Kurze Pausen (60 s), um den leicht erhöhten Laktatzustand zu halten',
-    'Pause: stehen, gehen oder sehr lockerer Trab',
-    'Qualitätsarbeit = 20-25 % des Wochenumfangs',
-    'Lockere Läufe: extrem locker, ≤70 % der maximalen HF',
-  ],
-  fr: [
-    'Récupérations courtes (60 s) pour garder un lactate légèrement élevé',
-    'Récupération : debout, en marchant ou en trottinant très doucement',
-    'Travail de qualité = 20-25 % du volume hebdomadaire',
-    'Footings faciles : très lents, ≤70 % de la FC max',
-  ],
-}[locale];
-
-const notesTitle = {
-  en: 'Methodology Notes',
-  it: 'Note sul metodo',
-  'pt-BR': 'Orientações sobre o método',
-  es: 'Notas metodológicas',
-  ko: '훈련법 메모',
-  de: 'Methodik-Hinweise',
-  fr: 'Notes méthodologiques',
-}[locale];
-
-const guideLink = {
-  en: {
-    href: '/en/nsm-training-method/',
-    label: 'Read the complete NSM method guide',
-  },
-  it: {
-    href: '/it/metodo-allenamento-nsm/',
-    label: 'Leggi la guida completa al metodo NSM',
-  },
-  'pt-BR': {
-    href: '/pt-BR/metodo-treino-nsm/',
-    label: 'Leia o guia completo do método NSM',
-  },
-  es: {
-    href: '/es/entrenamiento-nsm/',
-    label: 'Leer la guía completa del método NSM',
-  },
-  ko: {
-    href: '/ko/nsm-training/',
-    label: 'NSM 훈련법 전체 가이드 보기',
-  },
-  de: {
-    href: '/de/nsm-trainingsmethode/',
-    label: 'Den vollständigen NSM-Leitfaden lesen',
-  },
-  fr: {
-    href: '/fr/methode-entrainement-nsm/',
-    label: 'Lire le guide complet de la méthode NSM',
-  },
-}[locale];
+const { notesList } = methodologySectionCopy[locale];
+const notesTitle = t('method.notesTitle');
+const guideLink = getMethodologyGuideLink(locale);
 const isGuidePage =
   Astro.url.pathname.replace(/\/$/, '') === guideLink.href.replace(/\/$/, '');
 ---
