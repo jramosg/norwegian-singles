@@ -193,7 +193,26 @@ const isGuidePage =
 
   .manifesto-text :global(.rw) {
     display: inline-block;
-    will-change: opacity, filter;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .manifesto-text.is-reveal-ready :global(.rw) {
+      opacity: 0.14;
+      transform: translateY(0.35em);
+      will-change: opacity, transform;
+      transition:
+        opacity 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--rw-delay, 0ms),
+        transform 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--rw-delay, 0ms);
+    }
+
+    .manifesto-text.is-revealed :global(.rw) {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .manifesto-text.is-settled :global(.rw) {
+      will-change: auto;
+    }
   }
 
   .manifesto-link {
@@ -248,3 +267,120 @@ const isGuidePage =
     transform: translateY(-0.3em);
   }
 </style>
+
+<script>
+  const STAGGER_MS = 16;
+  const MAX_STAGGER_MS = 960;
+  const TRANSITION_MS = 450;
+
+  function splitWords(el: HTMLElement): HTMLElement[] {
+    const text = el.textContent?.trim() ?? '';
+    if (!text) return [];
+
+    const readable = document.createElement('span');
+    readable.className = 'sr-only';
+    readable.textContent = text;
+    el.textContent = '';
+    el.append(readable);
+
+    return text.split(/\s+/).map((word, index) => {
+      if (index > 0) el.append(document.createTextNode(' '));
+      const span = document.createElement('span');
+      span.className = 'rw';
+      span.setAttribute('aria-hidden', 'true');
+      span.style.setProperty(
+        '--rw-delay',
+        `${Math.min(index * STAGGER_MS, MAX_STAGGER_MS)}ms`,
+      );
+      span.textContent = word;
+      el.append(span);
+      return span;
+    });
+  }
+
+  function initManifestoReveal(): void {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+
+    const targets = document.querySelectorAll<HTMLElement>(
+      '[data-reveal-words]',
+    );
+    if (targets.length === 0) return;
+
+    const wordMap = new Map<HTMLElement, HTMLElement[]>();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          observer.unobserve(el);
+
+          const words = wordMap.get(el) ?? [];
+          wordMap.delete(el);
+
+          const reveal = () => {
+            el.classList.add('is-revealed');
+
+            const lastWord = words[words.length - 1];
+            const maxDelay = Math.min(
+              Math.max(0, words.length - 1) * STAGGER_MS,
+              MAX_STAGGER_MS,
+            );
+            let settled = false;
+            const settle = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(fallbackTimer);
+              el.classList.add('is-settled');
+            };
+            const fallbackTimer = setTimeout(
+              settle,
+              maxDelay + TRANSITION_MS + 100,
+            );
+
+            if (lastWord) {
+              lastWord.addEventListener(
+                'transitionend',
+                (event) => {
+                  if (
+                    event.target === lastWord &&
+                    event.propertyName === 'opacity'
+                  ) {
+                    settle();
+                  }
+                },
+                { once: true },
+              );
+            } else {
+              settle();
+            }
+          };
+
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(reveal);
+          } else {
+            reveal();
+          }
+        }
+      },
+      { rootMargin: '0px 0px -10% 0px', threshold: 0.05 },
+    );
+
+    targets.forEach((el) => {
+      if (el.dataset.revealInit === '1') return;
+      el.dataset.revealInit = '1';
+      const words = splitWords(el);
+      if (words.length === 0) return;
+      wordMap.set(el, words);
+      el.classList.add('is-reveal-ready');
+      observer.observe(el);
+    });
+  }
+
+  initManifestoReveal();
+</script>
