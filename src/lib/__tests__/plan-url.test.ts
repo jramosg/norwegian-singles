@@ -129,6 +129,85 @@ describe('plan-url', () => {
     expect(decoded?.dayOrder).toEqual([1, 0, 2, 3, 4, 5, 6]);
   });
 
+  it('round-trips optional Max HR and LTHR calibration params', () => {
+    const maxHrInput: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      maxHr: 190,
+    };
+    const encodedMaxHr = encodePlanInput(maxHrInput);
+    expect(encodedMaxHr).toContain('mhr=190');
+    expect(decodePlanInput(new URLSearchParams(encodedMaxHr))).toEqual(
+      maxHrInput,
+    );
+
+    const lthrInput: UserInput = {
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      lthr: 172,
+    };
+    const encodedLthr = encodePlanInput(lthrInput);
+    expect(encodedLthr).toContain('lthr=172');
+    expect(decodePlanInput(new URLSearchParams(encodedLthr))).toEqual(
+      lthrInput,
+    );
+  });
+
+  it('ignores out-of-range and non-numeric HR params safely', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20:00&h=6&u=km&mhr=99&lthr=250'),
+    );
+    expect(decoded).toMatchObject({
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+    });
+    expect(decoded?.maxHr).toBeUndefined();
+    expect(decoded?.lthr).toBeUndefined();
+
+    const nonNumeric = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20:00&h=6&u=km&mhr=abc&lthr=NaN'),
+    );
+    expect(nonNumeric?.maxHr).toBeUndefined();
+    expect(nonNumeric?.lthr).toBeUndefined();
+    expect(nonNumeric && 'maxHr' in nonNumeric).toBe(false);
+    expect(nonNumeric && 'lthr' in nonNumeric).toBe(false);
+  });
+
+  it('does not write empty HR keys onto decoded plans without HR params', () => {
+    const decoded = decodePlanInput(
+      new URLSearchParams('d=5K&rt=20%3A00&h=6&u=km'),
+    );
+    expect(decoded).not.toBeNull();
+    expect(decoded && 'maxHr' in decoded).toBe(false);
+    expect(decoded && 'lthr' in decoded).toBe(false);
+  });
+
+  it('round-trips HR params alongside threshold pace (tp/tpu) and distance Sub-T mode (st=dist)', () => {
+    const input: UserInput = {
+      inputMode: 'threshold',
+      thresholdPace: '4:15',
+      thresholdPaceUnit: 'km',
+      weeklyHours: 6.5,
+      unit: 'km',
+      maxHr: 190,
+      subTMode: 'distance',
+    };
+    const encoded = encodePlanInput(input);
+    expect(encoded).toContain('tp=4%3A15');
+    expect(encoded).toContain('tpu=km');
+    expect(encoded).toContain('mhr=190');
+    expect(encoded).toContain('st=dist');
+    const decoded = decodePlanInput(new URLSearchParams(encoded));
+    expect(decoded).toEqual(input);
+    expect(decoded && 'lthr' in decoded).toBe(false);
+  });
+
   it('drops malformed or impossible ?m= marathon dates', () => {
     for (const badDate of [
       'foo',

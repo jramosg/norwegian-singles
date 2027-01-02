@@ -12,6 +12,7 @@ import {
 } from '../types';
 import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
+import { HR_MAX_BPM, HR_MIN_BPM } from './paces';
 
 const KEY = 'nsm-plan-v2';
 const VALID_RACE_DISTANCES = new Set<string>([
@@ -36,6 +37,15 @@ function isPositiveFiniteNumber(value: unknown): value is number {
 
 function isUnit(value: unknown): value is Unit {
   return value === 'km' || value === 'mile';
+}
+
+function isValidHrBpm(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= HR_MIN_BPM &&
+    value <= HR_MAX_BPM
+  );
 }
 
 export function isValidUserInput(value: unknown): value is UserInput {
@@ -145,6 +155,14 @@ export function isValidUserInput(value: unknown): value is UserInput {
     (typeof value.marathonDate !== 'string' ||
       parseIsoDate(value.marathonDate) === null)
   ) {
+    return false;
+  }
+
+  if (value.maxHr !== undefined && !isValidHrBpm(value.maxHr)) {
+    return false;
+  }
+
+  if (value.lthr !== undefined && !isValidHrBpm(value.lthr)) {
     return false;
   }
 

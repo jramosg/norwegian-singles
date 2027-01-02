@@ -13,6 +13,7 @@ import {
   type UserInput,
   type WeekStart,
 } from '../types';
+import { parseHrBpm } from './paces';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
   isDefaultDayOrder,
@@ -82,6 +83,10 @@ export function encodePlanInput(
     if (isBuildLength(input.marathonWeeks))
       params.set('mw', String(input.marathonWeeks));
   }
+  const maxHr = parseHrBpm(input.maxHr);
+  if (maxHr !== undefined) params.set('mhr', String(maxHr));
+  const lthr = parseHrBpm(input.lthr);
+  if (lthr !== undefined) params.set('lthr', String(lthr));
   if (input.runDays && validRunDays.has(input.runDays)) {
     params.set('rd', String(input.runDays));
   }
@@ -167,6 +172,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     rawMarathonDate && parseIsoDate(rawMarathonDate)
       ? rawMarathonDate
       : undefined;
+  const maxHr = parseHrBpm(params.get('mhr'));
+  const lthr = parseHrBpm(params.get('lthr'));
 
   const weeks = Number(params.get('mw'));
   const rawRunDays = Number(params.get('rd'));
@@ -216,6 +223,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
+    ...(maxHr !== undefined ? { maxHr } : {}),
+    ...(lthr !== undefined ? { lthr } : {}),
     ...(runDays !== undefined ? { runDays } : {}),
     ...(longRunDay !== undefined ? { longRunDay } : {}),
     ...(weekStart !== undefined ? { weekStart } : {}),

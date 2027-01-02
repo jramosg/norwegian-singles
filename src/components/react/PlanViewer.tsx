@@ -73,11 +73,19 @@ import {
 import { trackEvent } from '../../lib/analytics';
 import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
+  formatEffortCue,
   formatPaceRange,
   formatSpeedRange,
+  getEffortZoneGuidance,
   getTrainingPaceRanges,
+  HR_MAX_BPM,
+  HR_MIN_BPM,
   paceUnitLabel,
+  parseHrBpm,
+  type EffortZoneKey,
+  type HeartRateCalibration,
 } from '../../lib/paces';
+import { InfoTooltip } from './InfoTooltip';
 import {
   computeSessionVolume,
   computeWeeklyVolume,
@@ -455,6 +463,8 @@ const PLAN_QUERY_KEYS = [
   'u',
   'm',
   'mw',
+  'mhr',
+  'lthr',
   'rd',
   'lr',
   'ws',
@@ -634,6 +644,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const [loading, setLoading] = useState(!initialPlan);
   const [copied, setCopied] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
+  const [hrMode, setHrMode] = useState<'maxHr' | 'lthr'>('maxHr');
+  const [hrInput, setHrInput] = useState('');
   const [library, setLibrary] = useState<Library>({ workouts: [], plans: {} });
   const easyPace = plan?.paces.easy;
   useEffect(() => {
@@ -748,6 +760,18 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       setPlan(saved);
       setUnit(saved.input.unit);
+      const validMaxHr = parseHrBpm(saved.input.maxHr);
+      const validLthr = parseHrBpm(saved.input.lthr);
+      if (validMaxHr !== undefined) {
+        setHrMode('maxHr');
+        setHrInput(String(validMaxHr));
+      } else if (validLthr !== undefined) {
+        setHrMode('lthr');
+        setHrInput(String(validLthr));
+      } else {
+        setHrMode('maxHr');
+        setHrInput('');
+      }
       setTab(initialTabFromUrl);
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
@@ -791,6 +815,57 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     };
     setPlan(updated);
     commitPlanEdit(updated, { tab });
+  };
+
+  const syncHrCalibration = (
+    nextMode: 'maxHr' | 'lthr',
+    nextBpm: number | undefined,
+  ) => {
+    if (!plan) return;
+    const nextInput: SavedPlan['input'] = {
+      ...plan.input,
+      unit,
+    };
+    if (nextMode === 'maxHr' && nextBpm !== undefined) {
+      nextInput.maxHr = nextBpm;
+    } else {
+      delete nextInput.maxHr;
+    }
+    if (nextMode === 'lthr' && nextBpm !== undefined) {
+      nextInput.lthr = nextBpm;
+    } else {
+      delete nextInput.lthr;
+    }
+    syncPlanInput(nextInput);
+  };
+
+  const handleHrInputChange = (raw: string) => {
+    setHrInput(raw);
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      syncHrCalibration(hrMode, undefined);
+      return;
+    }
+    const parsed = parseHrBpm(trimmed);
+    if (parsed !== undefined) {
+      syncHrCalibration(hrMode, parsed);
+    } else if (
+      plan &&
+      (plan.input.maxHr !== undefined || plan.input.lthr !== undefined)
+    ) {
+      syncHrCalibration(hrMode, undefined);
+    }
+  };
+
+  const handleHrModeChange = (nextMode: 'maxHr' | 'lthr') => {
+    setHrMode(nextMode);
+    const parsed = parseHrBpm(hrInput);
+    syncHrCalibration(nextMode, parsed);
+  };
+
+  const handleHrClear = () => {
+    setHrInput('');
+    syncHrCalibration(hrMode, undefined);
   };
 
   const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
@@ -853,11 +928,14 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
-    const updatedPlan = {
+    const { maxHr, lthr, runDays, longRunDay, weekStart, dayOrder, subTMode } =
+      plan.input;
+    const updatedPlan: SavedPlan = {
       ...edited,
       input: {
         ...edited.input,
+        ...(maxHr !== undefined ? { maxHr } : {}),
+        ...(lthr !== undefined ? { lthr } : {}),
         workoutSettings: plan.input.workoutSettings,
         runDays,
         longRunDay,
@@ -1133,6 +1211,22 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     paces,
     activeSubTMode,
   );
+  const hrCalibration: HeartRateCalibration = {
+    maxHr: parseHrBpm(input.maxHr),
+    lthr: parseHrBpm(input.lthr),
+  };
+  const hrCueLabels = {
+    hrMax: t('hr.hrMaxShort'),
+    lthr: t('hr.lthrShort'),
+    bpm: 'bpm',
+    rpe: 'RPE',
+  };
+  const effortCueFor = (zone: EffortZoneKey) =>
+    formatEffortCue(getEffortZoneGuidance(zone, hrCalibration), hrCueLabels);
+  const easyGuidance = getEffortZoneGuidance('easy', hrCalibration);
+  const hrInputTrimmed = hrInput.trim();
+  const hrInputInvalid =
+    hrInputTrimmed !== '' && parseHrBpm(hrInputTrimmed) === undefined;
   const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
   const focus = anchor || formatIsoDate(new Date());
   const start = addDays(
@@ -1325,8 +1419,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     return `${s.reps} × ${s.repDurationMin} min`;
   };
 
-  const sessionDesc = (session: DaySession, minutes?: number): string => {
-    if (session.kind === 'rest') return '';
+  const sessionDesc = (
+    session: DaySession,
+    minutes?: number,
+  ): React.ReactNode => {
+    if (session.kind === 'rest') return null;
     if (session.kind === 'easy') return `${session.durationMin} min`;
     if (session.kind === 'double') return '';
     const s = session as SubTSession;
@@ -1348,7 +1445,26 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       '{minutes}',
       String(minutes ?? s.totalDurationMin),
     );
-    return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
+    return (
+      <>
+        {duration} (
+        <InfoTooltip
+          label={wucd}
+          content={t('tooltip.wucd.body')}
+          ariaLabel={t('tooltip.wucd.label')}
+        />
+        ) · {rec} {recLabel}
+        {note}
+      </>
+    );
+  };
+
+  const sessionEffortCue = (session: DaySession): string | null => {
+    if (session.kind === 'rest') return null;
+    if (session.kind === 'easy' || session.kind === 'double') {
+      return effortCueFor('easy');
+    }
+    return effortCueFor((session as SubTSession).paceColumn);
   };
 
   const hasMarathon = Boolean(
@@ -1619,6 +1735,99 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </button>
         ))}
       </div>
+
+      {/* Inline HR calibration bar */}
+      <section className="pv-hr-bar" aria-label={t('hr.groupLabel')}>
+        <div className="pv-hr-controls">
+          <div
+            className="pv-hr-toggle"
+            role="group"
+            aria-label={t('hr.groupLabel')}
+          >
+            <button
+              type="button"
+              className={`pv-hr-mode ${hrMode === 'maxHr' ? 'is-active' : ''}`}
+              aria-pressed={hrMode === 'maxHr'}
+              onClick={() => handleHrModeChange('maxHr')}
+            >
+              {t('hr.maxHr')}
+            </button>
+            <button
+              type="button"
+              className={`pv-hr-mode ${hrMode === 'lthr' ? 'is-active' : ''}`}
+              aria-pressed={hrMode === 'lthr'}
+              onClick={() => handleHrModeChange('lthr')}
+            >
+              {t('hr.lthr')}
+            </button>
+          </div>
+          <div
+            className={`pv-hr-input-wrap ${hrInputInvalid ? 'is-invalid' : ''}`}
+          >
+            <input
+              type="number"
+              inputMode="numeric"
+              min={HR_MIN_BPM}
+              max={HR_MAX_BPM}
+              step={1}
+              value={hrInput}
+              placeholder={hrMode === 'maxHr' ? '190' : '172'}
+              aria-label={t('hr.inputLabel')}
+              aria-invalid={hrInputInvalid}
+              className="pv-hr-input"
+              onChange={(e) => handleHrInputChange(e.target.value)}
+            />
+            <span className="pv-hr-suffix">bpm</span>
+          </div>
+          {hrInputInvalid && (
+            <span className="pv-hr-hint" role="status">
+              {t('hr.rangeHint')}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="pv-hr-clear"
+          onClick={handleHrClear}
+          disabled={hrInput === ''}
+        >
+          {t('hr.clear')}
+        </button>
+      </section>
+
+      {/* Compact NSM execution guardrails strip */}
+      <section className="pv-rules-strip" aria-label={t('rules.title')}>
+        <span className="pv-rules-title">{t('rules.title')}</span>
+        <span className="pv-rules-sep" aria-hidden="true">
+          |
+        </span>
+        <span>{t('rules.recovery')}</span>
+        <span className="pv-rules-dot" aria-hidden="true">
+          ·
+        </span>
+        <span>{t('rules.qualityShare')}</span>
+        <span className="pv-rules-dot" aria-hidden="true">
+          ·
+        </span>
+        <span>
+          {easyGuidance.bpm?.basis === 'lthr'
+            ? t('rules.easyCapLthr')
+            : t('rules.easyCap')}
+          {easyGuidance.bpm ? ` (<=${easyGuidance.bpm.max} bpm)` : ''}
+        </span>
+        <span className="pv-rules-dot" aria-hidden="true">
+          ·
+        </span>
+        <span>
+          {t('rules.weeklyMixPrefix')}{' '}
+          <InfoTooltip
+            label={t('rules.weeklyMixTerm')}
+            content={t('tooltip.subt.body')}
+            ariaLabel={t('tooltip.subt.label')}
+          />{' '}
+          {t('rules.weeklyMixSuffix')}
+        </span>
+      </section>
 
       <WorkoutControls
         locale={locale}
@@ -1958,7 +2167,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             session.kind === 'rest'
               ? t('schedule.restSubtitle')
               : sessionDesc(session, stepBreakdown?.totalDurationMin);
-
+          const effortCue = sessionEffortCue(session);
           return (
             <div
               key={day}
@@ -2076,11 +2285,25 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                             locale={locale}
                           />
                         )}
-                    {pace && (
-                      <span className="pv-day-pace">
-                        {pace}{' '}
-                        <span className="pv-day-pace-unit">{unitLabel}</span>
-                      </span>
+                    {(pace || effortCue) && (
+                      <div className="pv-day-metrics">
+                        {pace && (
+                          <span className="pv-day-pace">
+                            {pace}{' '}
+                            <span className="pv-day-pace-unit">
+                              {unitLabel}
+                            </span>
+                          </span>
+                        )}
+                        {pace && effortCue && (
+                          <span className="pv-day-sep" aria-hidden="true">
+                            |
+                          </span>
+                        )}
+                        {effortCue && (
+                          <span className="pv-day-effort">{effortCue}</span>
+                        )}
+                      </div>
                     )}
                     {stepBreakdown && (
                       <div
@@ -2212,6 +2435,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
           note={t('plan.reps3Note')}
+          effortCue={effortCueFor('rep3min')}
+          tooltip={{
+            content: t('tooltip.subt.body'),
+            ariaLabel: t('tooltip.subt.label'),
+          }}
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2220,6 +2448,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
           note={t('plan.reps6Note')}
+          effortCue={effortCueFor('rep6min')}
+          tooltip={{
+            content: t('tooltip.subt.body'),
+            ariaLabel: t('tooltip.subt.label'),
+          }}
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2228,6 +2461,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
           note={t('plan.reps10Note')}
+          effortCue={effortCueFor('rep10min')}
+          tooltip={{
+            content: t('tooltip.subt.body'),
+            ariaLabel: t('tooltip.subt.label'),
+          }}
         />
         <PaceCard
           label={t('plan.mpTitle')}
@@ -2236,6 +2474,11 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.marathonPace)}
           color="var(--color-threshold)"
           note={t('plan.mpNote')}
+          effortCue={effortCueFor('marathonPace')}
+          tooltip={{
+            content: t('tooltip.mp.body'),
+            ariaLabel: t('tooltip.mp.label'),
+          }}
         />
         <PaceCard
           label={t('plan.easyRun')}
@@ -2244,6 +2487,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           secondary={formatSecondaryEquivalent(ranges.easy)}
           color="var(--color-easy)"
           note={t('plan.easyNote')}
+          effortCue={effortCueFor('easy')}
         />
         <div className="pv-recovery-note">
           <svg
@@ -2294,6 +2538,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           settings={settings}
           locale={locale}
           title={t('taper.title.recovery10k')}
+          isReverseTaper
           t={t}
         />
         <TaperTable
@@ -2322,6 +2567,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           settings={settings}
           locale={locale}
           title={t('taper.title.recoveryHalf')}
+          isReverseTaper
           t={t}
         />
       </div>
@@ -2343,6 +2589,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               unit={unit}
               unitLabel={unitLabel}
               displayMode={displayMode}
+              effortCueFor={effortCueFor}
               settings={settings}
               locale={locale}
             />
@@ -2475,7 +2722,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           overflow-y: hidden;
           gap: var(--space-1);
           border-bottom: 1px solid var(--color-border);
-          margin-bottom: var(--space-6);
+          margin-bottom: var(--space-4);
         }
         .pv-tab {
           flex-shrink: 0;
@@ -2493,6 +2740,128 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
         .pv-tab:hover { color: var(--color-text-primary); }
         .pv-tab.is-active { color: var(--color-text-primary); border-bottom-color: var(--color-accent-primary); }
+        .pv-hr-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
+          padding: var(--space-2) var(--space-4);
+          margin-bottom: var(--space-3);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-hr-controls {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-3);
+        }
+        .pv-hr-toggle {
+          display: inline-flex;
+          padding: 2px;
+          background: var(--snow);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+        }
+        .pv-hr-mode {
+          padding: 4px var(--space-3);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+          background: transparent;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all var(--transition-fast);
+        }
+        .pv-hr-mode:hover { color: var(--color-text-primary); }
+        .pv-hr-mode.is-active {
+          background: var(--paper);
+          color: var(--color-text-primary);
+          font-weight: var(--font-semibold);
+          box-shadow: var(--shadow-sm);
+        }
+        .pv-hr-input-wrap {
+          display: inline-flex;
+          align-items: center;
+          padding: 4px var(--space-3);
+          background: var(--paper);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-sm);
+          transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+        }
+        .pv-hr-input-wrap:focus-within {
+          border-color: var(--ink);
+          box-shadow: 0 0 0 1px var(--ink);
+        }
+        .pv-hr-input-wrap.is-invalid {
+          border-color: var(--color-accent-primary);
+          box-shadow: 0 0 0 1px rgba(200, 16, 46, 0.25);
+        }
+        .pv-hr-input {
+          width: 3.25rem;
+          padding: 0;
+          border: none;
+          background: transparent;
+          text-align: right;
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+          outline: none;
+          -moz-appearance: textfield;
+        }
+        .pv-hr-input::-webkit-outer-spin-button,
+        .pv-hr-input::-webkit-inner-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+        .pv-hr-suffix {
+          margin-left: var(--space-1);
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+        }
+        .pv-hr-hint {
+          font-size: var(--text-xs);
+          color: var(--color-accent-primary);
+        }
+        .pv-hr-clear {
+          padding: 2px var(--space-2);
+          font-size: var(--text-xs);
+          font-weight: var(--font-medium);
+          color: var(--color-text-muted);
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          transition: color var(--transition-fast);
+        }
+        .pv-hr-clear:hover:not(:disabled) { color: var(--color-text-primary); }
+        .pv-hr-clear:disabled { opacity: 0.45; cursor: default; }
+        .pv-rules-strip {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-1) var(--space-2);
+          padding: var(--space-3) var(--space-4);
+          margin-bottom: var(--space-5);
+          background: var(--mist);
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-lg);
+          font-size: var(--text-xs);
+          line-height: 1.5;
+          color: var(--color-text-muted);
+        }
+        .pv-rules-title {
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
+        .pv-rules-sep,
+        .pv-rules-dot {
+          color: var(--color-border-accent);
+        }
         .pv-week { display: grid; gap: var(--space-3); }
         .pv-summary {
           padding: var(--space-5);
@@ -2730,8 +3099,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           color: var(--color-text-muted);
         }
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-        .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-sm); }
-        .pv-day-desc { font-size: var(--text-xs); color: var(--color-text-muted); }
+        .pv-day-title { font-weight: var(--font-semibold); font-size: var(--text-base); }
+        .pv-day-desc { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
         .pv-session-distance {
           color: var(--color-text-secondary);
           font-size: var(--text-xs);
@@ -2749,8 +3118,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           align-items: baseline;
           gap: 0 var(--space-2);
         }
-        .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-bold); color: var(--color-text-primary); margin-top: 2px; }
+        .pv-day-metrics {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-1) var(--space-2);
+          margin-top: 2px;
+        }
+        .pv-day-pace { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: var(--font-bold); color: var(--color-text-primary); }
         .pv-day-pace-unit { font-weight: var(--font-normal); color: var(--color-text-muted); font-size: var(--text-xs); }
+        .pv-day-sep { color: var(--color-border-accent); font-size: var(--text-xs); }
+        .pv-day-effort {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          font-variant-numeric: tabular-nums;
+        }
         .pv-step-chips {
           display: flex;
           flex-wrap: wrap;
@@ -2857,9 +3239,21 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           border-radius: var(--radius-lg);
         }
         .pv-pace-info { display: flex; flex-direction: column; gap: var(--space-1); }
-        .pv-pace-name { font-weight: var(--font-semibold); color: var(--color-text-primary); }
+        .pv-pace-name {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-1);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-primary);
+        }
         .pv-pace-note { font-size: var(--text-xs); color: var(--color-text-muted); }
-        .pv-pace-right { text-align: right; }
+        .pv-pace-effort {
+          font-size: var(--text-xs);
+          color: var(--color-text-secondary);
+          font-variant-numeric: tabular-nums;
+        }
+        .pv-pace-right { text-align: right; flex-shrink: 0; margin-left: var(--space-3); }
         .pv-pace-val { font-family: var(--font-mono); font-size: var(--text-3xl); font-weight: var(--font-bold); font-variant-numeric: tabular-nums; line-height: 1.1; }
         .pv-pace-unit-label { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 4px; }
         .pv-pace-secondary { font-size: 0.72rem; color: var(--color-text-muted); opacity: 0.85; font-variant-numeric: tabular-nums; margin-top: 2px; }
@@ -2878,12 +3272,79 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         .pv-recovery-icon { flex-shrink: 0; color: var(--color-accent-primary); margin-top: 2px; }
         .pv-taper { display: grid; gap: var(--space-8); }
         .pv-taper-section {}
-        .pv-taper-title { font-size: var(--text-lg); font-weight: var(--font-semibold); margin-bottom: var(--space-3); }
+        .pv-taper-title {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+          font-size: var(--text-lg);
+          font-weight: var(--font-semibold);
+          margin-bottom: var(--space-3);
+        }
         .pv-taper-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
         .pv-taper-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); vertical-align: top; }
         .pv-taper-table td:first-child { font-weight: var(--font-semibold); color: var(--color-text-secondary); white-space: nowrap; width: 110px; }
         .pv-taper-table td:last-child { color: var(--color-text-primary); }
         .pv-taper-table tr:last-child td { border-bottom: none; }
+        .pv-tip {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          vertical-align: baseline;
+        }
+        .pv-tip-term {
+          text-decoration: underline;
+          text-decoration-style: dotted;
+          text-decoration-color: var(--color-border-accent);
+          text-underline-offset: 2px;
+        }
+        .pv-tip-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 15px;
+          height: 15px;
+          padding: 0;
+          border-radius: 50%;
+          border: 1px solid var(--color-border-accent);
+          background: var(--paper);
+          color: var(--color-text-muted);
+          font-family: var(--font-sans);
+          font-size: 10px;
+          font-weight: var(--font-semibold);
+          line-height: 1;
+          cursor: pointer;
+          transition: border-color var(--transition-fast), color var(--transition-fast);
+        }
+        .pv-tip-btn:hover,
+        .pv-tip-btn:focus-visible {
+          border-color: var(--ink);
+          color: var(--ink);
+          outline: none;
+          box-shadow: 0 0 0 2px rgba(13, 34, 54, 0.12);
+        }
+        .pv-tip-popover {
+          position: absolute;
+          left: 50%;
+          top: calc(100% + 8px);
+          transform: translateX(calc(-50% + var(--pv-tip-shift, 0px)));
+          z-index: var(--z-dropdown);
+          width: max-content;
+          max-width: min(260px, calc(100vw - 24px));
+          padding: var(--space-2) var(--space-3);
+          background: var(--paper);
+          border: 1px solid var(--color-border-accent);
+          border-radius: var(--radius-sm);
+          box-shadow: var(--shadow-md);
+          color: var(--color-text-primary);
+          font-family: var(--font-sans);
+          font-size: 12px;
+          font-weight: var(--font-normal);
+          line-height: 1.45;
+          text-align: left;
+          white-space: normal;
+        }
         @media screen and (max-width: 520px) {
           .pv-tabs {
             margin-bottom: var(--space-3);
@@ -2964,6 +3425,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             padding-left: 26px;
           }
           .pv-day-name { font-size: var(--text-xs); }
+          .pv-pace-card {
+            padding: var(--space-3) var(--space-4);
+          }
+          .pv-pace-val { font-size: var(--text-2xl); }
           .pv-step-chips { gap: 4px; }
           .pv-step-chip {
             white-space: normal;
@@ -3013,6 +3478,8 @@ function PaceCard({
   secondary,
   color,
   note,
+  effortCue,
+  tooltip,
 }: {
   label: string;
   pace: string;
@@ -3020,12 +3487,23 @@ function PaceCard({
   secondary?: string;
   color: string;
   note: string;
+  effortCue?: string;
+  tooltip?: { content: string; ariaLabel: string };
 }) {
   return (
     <div className="pv-pace-card">
       <div className="pv-pace-info">
-        <span className="pv-pace-name">{label}</span>
+        <span className="pv-pace-name">
+          <span>{label}</span>
+          {tooltip && (
+            <InfoTooltip
+              content={tooltip.content}
+              ariaLabel={tooltip.ariaLabel}
+            />
+          )}
+        </span>
         <span className="pv-pace-note">{note}</span>
+        {effortCue && <span className="pv-pace-effort">{effortCue}</span>}
       </div>
       <div className="pv-pace-right">
         <div className="pv-pace-val" style={{ color }}>
@@ -3050,6 +3528,7 @@ function TaperTable({
   displayMode,
   locale,
   title,
+  isReverseTaper = false,
   t,
 }: {
   settings?: WorkoutSettings;
@@ -3063,6 +3542,7 @@ function TaperTable({
   displayMode: DisplayMode;
   locale: Locale;
   title: string;
+  isReverseTaper?: boolean;
   t: (key: TranslationKey) => string;
 }) {
   const ranges = getTrainingPaceRanges(paces);
@@ -3075,7 +3555,9 @@ function TaperTable({
   const taperDayLabel = (day: string) =>
     DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
 
-  const descFor = (d: import('../../lib/tapering').AdaptedTaperDay): string => {
+  const descFor = (
+    d: import('../../lib/tapering').AdaptedTaperDay,
+  ): React.ReactNode => {
     switch (d.resolvedKind) {
       case 'rest':
         return t('session.rest');
@@ -3094,12 +3576,28 @@ function TaperTable({
         }
         return t(d.description as TranslationKey);
       }
-      case 'subt_modified':
+      case 'subt_modified': {
         // Inject the actual MP pace/speed range into the description where it says "@ MP"
-        return t(d.description as TranslationKey).replace(
-          /@ (?:MP|AM)/,
-          `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
+        const raw = t(d.description as TranslationKey);
+        const match = raw.match(/@ (MP|AM)/);
+        if (!match || match.index === undefined) return raw;
+        const mpCode = locale === 'fr' ? 'AM' : 'MP';
+        const before = raw.slice(0, match.index);
+        const after = raw.slice(match.index + match[0].length);
+        return (
+          <>
+            {before}
+            {'@ '}
+            <InfoTooltip
+              label={mpCode}
+              content={t('tooltip.mp.body')}
+              ariaLabel={t('tooltip.mp.label')}
+            />
+            {` (${mpLabel})`}
+            {after}
+          </>
         );
+      }
       case 'race':
         return t('session.race');
       default:
@@ -3135,7 +3633,15 @@ function TaperTable({
 
   return (
     <div className="pv-taper-section">
-      <h3 className="pv-taper-title">{title}</h3>
+      <h3 className="pv-taper-title">
+        <span>{title}</span>
+        {isReverseTaper && (
+          <InfoTooltip
+            content={t('tooltip.reverseTaper.body')}
+            ariaLabel={t('tooltip.reverseTaper.label')}
+          />
+        )}
+      </h3>
       <table className="pv-taper-table">
         <tbody>
           {displayIndices.map((idx) => {
@@ -3213,6 +3719,7 @@ function mbSessionDetail(
   unit: 'km' | 'mile',
   unitLabel: string,
   displayMode: DisplayMode,
+  effortCueFor: (zone: EffortZoneKey) => string,
   locale: Locale,
   settings?: WorkoutSettings,
 ): React.ReactNode {
@@ -3235,6 +3742,7 @@ function mbSessionDetail(
           {fmtTarget(ranges.easy)}{' '}
           <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor('easy')}</div>
       </>
     );
   }
@@ -3270,6 +3778,7 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor(day.paceColumn)}</div>
         <div className="mb-day-meta">
           {t('plan.totalMinutes').replace(
             '{minutes}',
@@ -3306,6 +3815,7 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
+        <div className="mb-day-effort">{effortCueFor('marathonPace')}</div>
         {paceNote && <div className="mb-day-meta">{paceNote}</div>}
         <div className="mb-day-meta">
           {day.warmupCooldownMin !== undefined ? '~' : ''}
@@ -3339,6 +3849,7 @@ function MarathonBuildTab({
   unit,
   unitLabel,
   displayMode,
+  effortCueFor,
   locale,
 }: {
   settings?: WorkoutSettings;
@@ -3353,6 +3864,7 @@ function MarathonBuildTab({
   unit: 'km' | 'mile';
   unitLabel: string;
   displayMode: DisplayMode;
+  effortCueFor: (zone: EffortZoneKey) => string;
   locale: Locale;
 }) {
   const t = useTranslations(locale);
@@ -3641,6 +4153,7 @@ function MarathonBuildTab({
                           unit,
                           unitLabel,
                           displayMode,
+                          effortCueFor,
                           locale,
                           settings,
                         )}
@@ -3919,6 +4432,12 @@ function MarathonBuildTab({
           color: var(--color-text-muted);
           line-height: 1.3;
         }
+        .mb-day-effort {
+          font-size: 9px;
+          color: var(--color-text-secondary);
+          line-height: 1.3;
+          font-variant-numeric: tabular-nums;
+        }
         .mb-day-steps {
           font-size: 9px;
           color: var(--color-easy);
@@ -3935,7 +4454,7 @@ function MarathonBuildTab({
           .mb-day-card:nth-child(even) { border-right: none; }
           .mb-day-card:nth-child(-n+2) { border-top: none; }
           .mb-day-main { font-size: var(--text-sm); }
-          .mb-day-pace, .mb-day-meta, .mb-day-steps { font-size: var(--text-xs); }
+          .mb-day-pace, .mb-day-meta, .mb-day-effort, .mb-day-steps { font-size: var(--text-xs); }
           .mb-week-dates { display: none; }
         }
         @media print {
@@ -3968,6 +4487,7 @@ function MarathonBuildTab({
           .mb-day-main { font-size: var(--text-xs); }
           .mb-day-pace { font-size: 10px; }
           .mb-day-meta,
+          .mb-day-effort,
           .mb-day-steps {
             font-size: 9px;
             print-color-adjust: exact;

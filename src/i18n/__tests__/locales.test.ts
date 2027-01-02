@@ -206,6 +206,30 @@ it('provides localized marathon.print labels for all seven locales', () => {
   }
 });
 
+it('provides HR calibration, NSM rules, and jargon tooltip strings in all 7 locales', () => {
+  const requiredKeys = [
+    'hr.maxHr',
+    'hr.lthr',
+    'hr.clear',
+    'rules.title',
+    'rules.recovery',
+    'rules.qualityShare',
+    'rules.easyCap',
+    'rules.weeklyMixTerm',
+    'tooltip.wucd.body',
+    'tooltip.subt.body',
+    'tooltip.mp.body',
+    'tooltip.reverseTaper.body',
+  ] as const;
+
+  for (const locale of locales) {
+    const dict = getTranslations(locale) as Record<string, string>;
+    for (const key of requiredKeys) {
+      expect(dict[key]?.trim(), `${locale}:${key}`).toBeTruthy();
+    }
+  }
+});
+
 describe('untranslated English fallback guard', () => {
   const completeNonEnglishLocales = ['ko', 'de', 'fr', 'it', 'pt-BR'] as const;
 
@@ -223,6 +247,9 @@ describe('untranslated English fallback guard', () => {
     'plan.unitMph',
     'distance.5K',
     'distance.10K',
+    'hr.lthr',
+    'hr.lthrShort',
+    'rules.weeklyMixTerm',
     'schedule.subTMode',
   ]);
 
@@ -231,7 +258,7 @@ describe('untranslated English fallback guard', () => {
     (typeof completeNonEnglishLocales)[number],
     ReadonlySet<string>
   > = {
-    ko: new Set(),
+    ko: new Set(['hr.hrMaxShort']),
     de: new Set([
       'plan.summaryMinutes',
       'export.horizon',
@@ -246,6 +273,7 @@ describe('untranslated English fallback guard', () => {
       'taper.tab',
       'race.name',
       'footer.toolsGuides',
+      'rules.weeklyMixPrefix',
     ]),
     fr: new Set([
       'plan.summaryMinutes',
