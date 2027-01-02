@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, decodePlanTab, encodePlanInput } from '../plan-url';
+import {
+  decodePlanInput,
+  decodePlanTab,
+  encodePlanInput,
+  extractPlanQueryParams,
+} from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -129,6 +134,29 @@ describe('plan-url', () => {
     expect(decoded?.dayOrder).toEqual([1, 0, 2, 3, 4, 5, 6]);
   });
 
+  it('re-encodes unit toggles cleanly while preserving all other inputs', () => {
+    const original: UserInput = {
+      raceDistance: '10K',
+      raceTime: '41:30',
+      weeklyHours: 7,
+      unit: 'km',
+      marathonDate: '2027-10-10',
+    };
+
+    const toggledToMile = encodePlanInput({ ...original, unit: 'mile' });
+    expect(new URLSearchParams(toggledToMile).get('u')).toBe('mile');
+    expect(decodePlanInput(new URLSearchParams(toggledToMile))).toEqual({
+      ...original,
+      unit: 'mile',
+    });
+
+    const toggledBackToKm = encodePlanInput({ ...original, unit: 'km' });
+    expect(new URLSearchParams(toggledBackToKm).get('u')).toBe('km');
+    expect(decodePlanInput(new URLSearchParams(toggledBackToKm))).toEqual(
+      original,
+    );
+  });
+
   it('drops malformed or impossible ?m= marathon dates', () => {
     for (const badDate of [
       'foo',
@@ -211,6 +239,37 @@ describe('plan-url', () => {
       unit: 'km',
     });
     expect(noTpu?.thresholdPaceUnit).toBeUndefined();
+  });
+
+  describe('extractPlanQueryParams', () => {
+    it('copies only recognized plan query keys and strips arbitrary params', () => {
+      const result = extractPlanQueryParams(
+        '?d=10K&rt=41%3A30&h=7&u=mile&st=dist&rd=5&lr=sat&ws=sun&o=1023456&m=2027-04-18&mw=12&tab=marathon&mo=1&utm_source=x&other=secret',
+      );
+      const parsed = new URLSearchParams(result);
+      expect(parsed.get('d')).toBe('10K');
+      expect(parsed.get('rt')).toBe('41:30');
+      expect(parsed.get('h')).toBe('7');
+      expect(parsed.get('u')).toBe('mile');
+      expect(parsed.get('st')).toBe('dist');
+      expect(parsed.get('rd')).toBe('5');
+      expect(parsed.get('lr')).toBe('sat');
+      expect(parsed.get('ws')).toBe('sun');
+      expect(parsed.get('o')).toBe('1023456');
+      expect(parsed.get('m')).toBe('2027-04-18');
+      expect(parsed.get('mw')).toBe('12');
+      expect(parsed.get('tab')).toBe('marathon');
+      expect(parsed.has('mo')).toBe(false);
+      expect(parsed.has('utm_source')).toBe(false);
+      expect(parsed.has('other')).toBe(false);
+    });
+
+    it('returns empty string when only unrecognized query params are present', () => {
+      expect(
+        extractPlanQueryParams('?utm_source=newsletter&other=secret'),
+      ).toBe('');
+      expect(extractPlanQueryParams('')).toBe('');
+    });
   });
 });
 it('preserves the original build length across shared links, ignoring invalid lengths', () => {

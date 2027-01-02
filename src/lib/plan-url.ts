@@ -29,6 +29,47 @@ export interface PlanViewState {
 const raceDistances = new Set([...Object.keys(DISTANCE_METERS), 'custom']);
 const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
+export const PLAN_QUERY_KEYS = [
+  't5',
+  't10',
+  'd',
+  'rt',
+  'cd',
+  'cu',
+  'tp',
+  'tpu',
+  'h',
+  'u',
+  'm',
+  'mw',
+  'rd',
+  'lr',
+  'ws',
+  'o',
+  'st',
+  'tab',
+] as const;
+
+/**
+ * Extract only recognized plan query parameters from a search string or
+ * URLSearchParams. Returns a query string without a leading "?", or ""
+ * when no recognized plan parameters are present.
+ */
+export function extractPlanQueryParams(
+  search: string | URLSearchParams,
+): string {
+  const source =
+    typeof search === 'string' ? new URLSearchParams(search) : search;
+  const filtered = new URLSearchParams();
+  for (const key of PLAN_QUERY_KEYS) {
+    const value = source.get(key);
+    if (value !== null) {
+      filtered.set(key, value);
+    }
+  }
+  return filtered.toString();
+}
+
 function parseDayOrderParam(raw: string | null): number[] | undefined {
   if (!raw) return undefined;
   const parts = raw.includes(',') ? raw.split(',') : raw.split('');

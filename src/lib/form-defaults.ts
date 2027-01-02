@@ -5,11 +5,23 @@
 
 import type {
   FitnessInputMode,
+  LongRunDay,
   RaceDistance,
+  RunDays,
   SavedPlan,
+  SubTMode,
   Unit,
   UserInput,
+  WeekStart,
 } from '../types';
+import { isBuildLength } from './marathon-build';
+import {
+  isDefaultDayOrder,
+  isValidDayOrder,
+  VALID_RUN_DAYS,
+} from './training-plans';
+
+const validRunDays = new Set<number>(VALID_RUN_DAYS);
 
 export interface ResolvedFormValues {
   inputMode?: FitnessInputMode;
@@ -22,6 +34,12 @@ export interface ResolvedFormValues {
   weeklyHoursRaw: string;
   unit: Unit;
   marathonDate: string;
+  marathonWeeks?: number;
+  subTMode?: SubTMode;
+  runDays?: RunDays;
+  longRunDay?: LongRunDay;
+  weekStart?: WeekStart;
+  dayOrder?: number[];
 }
 
 /**
@@ -69,6 +87,35 @@ export function resolveInitialFormValues(
 
   const unit: Unit = initialValues?.unit === 'mile' ? 'mile' : 'km';
   const marathonDate = initialValues?.marathonDate ?? '';
+  const marathonWeeks =
+    marathonDate && isBuildLength(initialValues?.marathonWeeks)
+      ? initialValues.marathonWeeks
+      : undefined;
+  const subTMode: SubTMode | undefined =
+    initialValues?.subTMode === 'distance' || initialValues?.subTMode === 'time'
+      ? initialValues.subTMode
+      : undefined;
+  const runDays: RunDays | undefined =
+    typeof initialValues?.runDays === 'number' &&
+    validRunDays.has(initialValues.runDays)
+      ? initialValues.runDays
+      : undefined;
+  const longRunDay: LongRunDay | undefined =
+    initialValues?.longRunDay === 'saturday' ||
+    initialValues?.longRunDay === 'sunday'
+      ? initialValues.longRunDay
+      : undefined;
+  const weekStart: WeekStart | undefined =
+    initialValues?.weekStart === 'monday' ||
+    initialValues?.weekStart === 'sunday'
+      ? initialValues.weekStart
+      : undefined;
+  const dayOrder =
+    initialValues?.dayOrder &&
+    isValidDayOrder(initialValues.dayOrder) &&
+    !isDefaultDayOrder(initialValues.dayOrder)
+      ? [...initialValues.dayOrder]
+      : undefined;
 
   const isThresholdMode =
     initialValues?.inputMode === 'threshold' ||
@@ -92,6 +139,12 @@ export function resolveInitialFormValues(
     weeklyHoursRaw,
     unit,
     marathonDate,
+    ...(marathonWeeks !== undefined ? { marathonWeeks } : {}),
+    ...(subTMode !== undefined ? { subTMode } : {}),
+    ...(runDays !== undefined ? { runDays } : {}),
+    ...(longRunDay !== undefined ? { longRunDay } : {}),
+    ...(weekStart !== undefined ? { weekStart } : {}),
+    ...(dayOrder !== undefined ? { dayOrder } : {}),
   };
 }
 

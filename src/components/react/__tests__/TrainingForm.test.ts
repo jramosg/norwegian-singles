@@ -101,6 +101,33 @@ it('omits the workout display unit control from compact edit forms', () => {
   expect(html).not.toContain('Workout display unit');
 });
 
+it('preserves subTMode, runDays, and marathonWeeks when provided via initialValues', () => {
+  const html = renderToStaticMarkup(
+    createElement(TrainingForm, {
+      locale: 'en',
+      initialValues: {
+        raceDistance: '5K',
+        raceTime: '20:00',
+        weeklyHours: 6,
+        unit: 'km',
+        marathonDate: '2027-04-18',
+        marathonWeeks: 12,
+        subTMode: 'distance',
+        runDays: 5,
+        longRunDay: 'saturday',
+        weekStart: 'sunday',
+        dayOrder: [1, 0, 2, 3, 4, 5, 6],
+      },
+    }),
+  );
+
+  expect(html).toContain('Shortened build: 12 weeks, ending on race day.');
+  expect(html).toContain(
+    'aria-pressed="true" class="tf-vdot-subtab is-active">Distance</button>',
+  );
+  expect(html).toContain('Nearest plan: <strong>4.42 h/week</strong>');
+});
+
 describe('convertThresholdInputsOnUnitChange', () => {
   it('converts threshold pace in place and keeps LivePreview paces consistent', () => {
     const before = computeLivePreview({

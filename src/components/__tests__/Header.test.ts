@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
 import { locales, t, ui } from '../../i18n/ui';
+import { extractPlanQueryParams } from '../../lib/plan-url';
 
 const headerSource = readFileSync(
   new URL('../Header.astro', import.meta.url),
@@ -66,13 +67,22 @@ function createMockElement() {
   };
 }
 
-function setupHeaderScript() {
+function setupHeaderScript(options?: {
+  pathname?: string;
+  search?: string;
+  langLinks?: Array<{ href: string; target: string }>;
+}) {
   const menuToggle = createMockElement();
   menuToggle.setAttribute('aria-expanded', 'false');
   const menuClose = createMockElement();
   const header = createMockElement();
   const navLink = createMockElement();
   const langLink = createMockElement();
+  const langTargets = (options?.langLinks ?? []).map((item) => {
+    const el = Object.assign(createMockElement(), { href: item.href });
+    el.setAttribute('data-lang-target', item.target);
+    return el;
+  });
 
   const mobileMenuBase = createMockElement();
   const mobileMenu = {
@@ -110,7 +120,11 @@ function setupHeaderScript() {
 
   const mockWindow = {
     scrollY: 0,
-    location: { pathname: '/en' },
+    location: {
+      origin: 'https://example.org',
+      pathname: options?.pathname ?? '/en',
+      search: options?.search ?? '',
+    },
     addEventListener: vi.fn(),
     matchMedia: vi.fn((query: string) => ({
       media: query,
@@ -125,19 +139,24 @@ function setupHeaderScript() {
     body,
     documentElement: { dataset: { locale: 'en' } },
     getElementById: (id: string) => elements[id] ?? null,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector: string) =>
+      selector === '[data-lang-target]' ? langTargets : [],
     addEventListener: documentAddEventListener,
   };
 
   const trackEvent = vi.fn();
 
   runInNewContext(compiledScript, {
+    URL,
     document: mockDocument,
     window: mockWindow,
     exports: {},
     require: (id: string) => {
       if (id === '../lib/analytics') {
         return { trackEvent };
+      }
+      if (id === '../lib/plan-url') {
+        return { extractPlanQueryParams };
       }
       throw new Error(`Unexpected require in Header.astro script: ${id}`);
     },
@@ -149,6 +168,7 @@ function setupHeaderScript() {
     mobileMenu,
     navLink,
     langLink,
+    langTargets,
     body,
     documentAddEventListener,
     triggerDesktopChange(matches: boolean) {
@@ -304,5 +324,41 @@ describe('Header and footer navigation i18n and structure', () => {
     expect(headerSource).toContain('data-monetization-block="header-support"');
     expect(headerSource).toContain('data-placement="header"');
     expect(headerSource).toContain('data-item="buy-me-a-coffee"');
+  });
+
+  it('copies only recognized plan query keys on language switch and preserves synced plan links', () => {
+    const { langTargets } = setupHeaderScript({
+      pathname: '/en/',
+      search: '?d=5K&rt=20%3A00&h=6&u=mile&st=dist&other=secret&utm_source=x',
+      langLinks: [
+        { href: '/es/', target: 'es' },
+        { href: '/de/?d=10K&rt=40%3A00&h=7&u=km', target: 'de' },
+      ],
+    });
+
+    langTargets[0].dispatch('click');
+    const esUrl = new URL(langTargets[0].href, 'https://example.org');
+    expect(esUrl.pathname).toBe('/es/');
+    expect(esUrl.searchParams.get('d')).toBe('5K');
+    expect(esUrl.searchParams.get('rt')).toBe('20:00');
+    expect(esUrl.searchParams.get('u')).toBe('mile');
+    expect(esUrl.searchParams.get('st')).toBe('dist');
+    expect(esUrl.searchParams.has('other')).toBe(false);
+    expect(esUrl.searchParams.has('utm_source')).toBe(false);
+
+    // Existing search (e.g. set by syncPlanLinks on plan pages) is left intact
+    langTargets[1].dispatch('click');
+    expect(langTargets[1].href).toBe('/de/?d=10K&rt=40%3A00&h=7&u=km');
+  });
+
+  it('does not append query params on language switch when none are recognized plan keys', () => {
+    const { langTargets } = setupHeaderScript({
+      pathname: '/en/',
+      search: '?other=secret&utm_source=x',
+      langLinks: [{ href: '/es/', target: 'es' }],
+    });
+
+    langTargets[0].dispatch('click');
+    expect(langTargets[0].href).toBe('/es/');
   });
 });

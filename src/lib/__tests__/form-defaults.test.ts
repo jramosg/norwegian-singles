@@ -124,6 +124,53 @@ describe('resolveInitialFormValues', () => {
       unit: 'mile',
     });
   });
+
+  it('hydrates subTMode, runDays, longRunDay, weekStart, dayOrder, and marathonWeeks', () => {
+    const resolved = resolveInitialFormValues({
+      raceDistance: '10K',
+      raceTime: '41:00',
+      weeklyHours: 7,
+      unit: 'km',
+      marathonDate: '2027-04-18',
+      marathonWeeks: 12,
+      subTMode: 'distance',
+      runDays: 5,
+      longRunDay: 'saturday',
+      weekStart: 'sunday',
+      dayOrder: [1, 0, 2, 3, 4, 5, 6],
+    });
+
+    expect(resolved).toEqual({
+      raceDistance: '10K',
+      raceTime: '41:00',
+      customDistanceRaw: '',
+      customDistanceUnit: 'km',
+      weeklyHoursRaw: '7',
+      unit: 'km',
+      marathonDate: '2027-04-18',
+      marathonWeeks: 12,
+      subTMode: 'distance',
+      runDays: 5,
+      longRunDay: 'saturday',
+      weekStart: 'sunday',
+      dayOrder: [1, 0, 2, 3, 4, 5, 6],
+    });
+  });
+
+  it('drops default dayOrder and invalid marathonWeeks or runDays', () => {
+    const resolved = resolveInitialFormValues({
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      marathonDate: '2027-04-18',
+      marathonWeeks: 99,
+      dayOrder: [0, 1, 2, 3, 4, 5, 6],
+    });
+
+    expect(resolved.marathonWeeks).toBeUndefined();
+    expect(resolved.dayOrder).toBeUndefined();
+  });
 });
 
 describe('applyUnitToPlan', () => {

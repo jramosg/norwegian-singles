@@ -15,12 +15,15 @@ import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
   type FitnessInputMode,
+  type LongRunDay,
+  type RunDays,
   type SavedPlan,
   type SubTMode,
   type UserInput,
   type Locale,
   type RaceDistance,
   type Unit,
+  type WeekStart,
 } from '../../types';
 import {
   convertDistanceString,
@@ -45,8 +48,8 @@ import {
   type TrainingFormField,
   type TrainingFormFieldErrors,
 } from '../../lib/training-form-validation';
-import { savePlan } from '../../lib/storage';
-import { encodePlanInput } from '../../lib/plan-url';
+import { loadPlan, savePlan } from '../../lib/storage';
+import { decodePlanInput, encodePlanInput } from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
   buildAdaptedWeeklyPlan,
@@ -314,8 +317,24 @@ export default function TrainingForm({
   const [localUnit, setUnit] = useState<'km' | 'mile'>(initial.unit);
   const unit = compact ? initial.unit : localUnit;
   const [marathonDate, setMarathonDate] = useState(initial.marathonDate);
+  const [initialMarathonDate, setInitialMarathonDate] = useState(
+    initial.marathonDate,
+  );
+  const [initialMarathonWeeks, setInitialMarathonWeeks] = useState<
+    number | undefined
+  >(initial.marathonWeeks);
   const [subTMode, setSubTMode] = useState<SubTMode>(
-    initialValues?.subTMode === 'distance' ? 'distance' : 'time',
+    initial.subTMode === 'distance' ? 'distance' : 'time',
+  );
+  const [runDays, setRunDays] = useState<RunDays | undefined>(initial.runDays);
+  const [longRunDay, setLongRunDay] = useState<LongRunDay | undefined>(
+    initial.longRunDay,
+  );
+  const [weekStart, setWeekStart] = useState<WeekStart | undefined>(
+    initial.weekStart,
+  );
+  const [dayOrder, setDayOrder] = useState<number[] | undefined>(
+    initial.dayOrder,
   );
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -350,10 +369,38 @@ export default function TrainingForm({
   // Earliest selectable marathon date: today in the user's local calendar.
   const todayISO = getLocalTodayISO();
   const marathonWeeks = marathonDate
-    ? marathonDate === initialValues?.marathonDate
-      ? (initialValues.marathonWeeks ?? 15)
+    ? marathonDate === initialMarathonDate
+      ? (initialMarathonWeeks ?? 15)
       : getAvailableBuildWeeks(marathonDate)
     : undefined;
+
+  useEffect(() => {
+    if (compact || initialValues) return;
+    const fromUrl = decodePlanInput(
+      new URLSearchParams(window.location.search),
+    );
+    const hydratedInput = fromUrl ?? loadPlan()?.input;
+    if (!hydratedInput) return;
+
+    const normalized = resolveInitialFormValues(hydratedInput);
+    setInputMode(normalized.inputMode ?? 'race');
+    setThresholdPace(normalized.thresholdPace ?? '');
+    setThresholdPaceUnit(normalized.thresholdPaceUnit ?? normalized.unit);
+    setRaceDistance(normalized.raceDistance);
+    setRaceTime(normalized.raceTime);
+    setCustomDistanceRaw(normalized.customDistanceRaw);
+    setCustomDistanceUnit(normalized.customDistanceUnit);
+    setWeeklyHoursRaw(normalized.weeklyHoursRaw);
+    setUnit(normalized.unit);
+    setMarathonDate(normalized.marathonDate);
+    setInitialMarathonDate(normalized.marathonDate);
+    setInitialMarathonWeeks(normalized.marathonWeeks);
+    setSubTMode(normalized.subTMode === 'distance' ? 'distance' : 'time');
+    setRunDays(normalized.runDays);
+    setLongRunDay(normalized.longRunDay);
+    setWeekStart(normalized.weekStart);
+    setDayOrder(normalized.dayOrder);
+  }, [compact, initialValues]);
 
   const weeklyHours = Number(weeklyHoursRaw);
   const validHours = isValidWeeklyHours(weeklyHours);
@@ -381,6 +428,10 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(runDays !== undefined ? { runDays } : {}),
+            ...(longRunDay !== undefined ? { longRunDay } : {}),
+            ...(weekStart !== undefined ? { weekStart } : {}),
+            ...(dayOrder !== undefined ? { dayOrder } : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           }
         : {
@@ -401,21 +452,29 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(runDays !== undefined ? { runDays } : {}),
+            ...(longRunDay !== undefined ? { longRunDay } : {}),
+            ...(weekStart !== undefined ? { weekStart } : {}),
+            ...(dayOrder !== undefined ? { dayOrder } : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           },
     [
       customDistance,
       customDistanceUnit,
+      dayOrder,
       inputMode,
+      longRunDay,
       marathonDate,
       marathonWeeks,
       matchedPlan.hours,
       raceDistance,
       raceTime,
+      runDays,
       subTMode,
       thresholdPace,
       thresholdPaceUnit,
       unit,
+      weekStart,
     ],
   );
 
@@ -1121,8 +1180,12 @@ export default function TrainingForm({
                 {T.hoursHint}{' '}
                 <strong>
                   {formatWeeklyPlanLabel(
-                    compact && initialValues?.runDays
-                      ? buildAdaptedWeeklyPlan(weeklyHours, initialValues).label
+                    runDays
+                      ? buildAdaptedWeeklyPlan(weeklyHours, {
+                          runDays,
+                          longRunDay,
+                          dayOrder,
+                        }).label
                       : matchedPlan.label,
                     locale,
                   )}
