@@ -1,4 +1,4 @@
-import { workoutVolume, type Workout } from './custom-workouts';
+import { makeXSession, workoutVolume, type Workout } from './custom-workouts';
 /**
  * Deterministic weekly volume and Sub-T quality share calculator.
  *
@@ -28,6 +28,8 @@ export interface WeeklyVolumeSummary {
   subTMinutes: number;
   /** Remaining easy, warm-up, cool-down, and recovery minutes */
   easyMinutes: number;
+  xMinutes: number;
+  qualityPercent: number;
   /** Share of total weekly time spent at Sub-T pace (0–100) */
   subTPercent: number;
   /** Share of total weekly time spent at easy / WU+CD pace (0–100) */
@@ -46,7 +48,18 @@ export function computeSessionVolume(
   session: DaySession,
   paces: TrainingPaces,
   settings?: WorkoutSettings,
-) {
+): { totalMinutes: number; subTMinutes: number; distanceKm: number } {
+  if (session.kind === 'easy' && session.xSession)
+    return workoutVolume(makeXSession(paces, session.xSessionReps), paces);
+  if (session.kind === 'doubleSubT') {
+    const am = computeSessionVolume(session.morning, paces, settings);
+    const pm = computeSessionVolume(session.afternoon, paces, settings);
+    return {
+      totalMinutes: am.totalMinutes + pm.totalMinutes,
+      subTMinutes: am.subTMinutes + pm.subTMinutes,
+      distanceKm: am.distanceKm + pm.distanceKm,
+    };
+  }
   const totalMinutes = getSessionMinutes(session);
   let subTMinutes = 0;
   let workKm = 0;
@@ -128,6 +141,7 @@ export function computeWeeklyVolume(
   let subTMinutes = 0;
   let distanceKm = 0;
   let customMinutes = 0;
+  let xMinutes = 0;
 
   for (const [i, session] of plan.days.entries()) {
     const w = replacements[i];
@@ -135,23 +149,35 @@ export function computeWeeklyVolume(
       w && session.kind === 'subT'
         ? workoutVolume(w, paces)
         : computeSessionVolume(session, paces, settings);
-    if ('workMinutes' in volume) customMinutes += Number(volume.workMinutes);
+    if ('workMinutes' in volume) {
+      if (session.kind === 'easy' && session.xSession)
+        xMinutes += Number(volume.workMinutes);
+      else
+        customMinutes += Math.max(
+          0,
+          Number(volume.workMinutes) - volume.subTMinutes,
+        );
+    }
     totalMinutes += volume.totalMinutes;
     subTMinutes += volume.subTMinutes;
     distanceKm += volume.distanceKm;
   }
 
-  const easyMinutes = Math.max(0, totalMinutes - subTMinutes - customMinutes);
+  const easyMinutes = Math.max(
+    0,
+    totalMinutes - subTMinutes - customMinutes - xMinutes,
+  );
 
   const distanceMi = distanceKm / KM_PER_MILE;
   const subTPercent = totalMinutes ? (subTMinutes / totalMinutes) * 100 : 0;
-  const easyPercent =
-    totalMinutes > 0
-      ? 100 - subTPercent - (customMinutes / totalMinutes) * 100
-      : 0;
+  const easyPercent = totalMinutes > 0 ? (easyMinutes / totalMinutes) * 100 : 0;
 
   return {
     totalMinutes,
+    xMinutes,
+    qualityPercent: totalMinutes
+      ? ((subTMinutes + xMinutes) / totalMinutes) * 100
+      : 0,
     subTMinutes: Math.round(subTMinutes),
     easyMinutes: Math.round(easyMinutes),
     subTPercent,

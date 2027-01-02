@@ -128,7 +128,7 @@ export default function CalendarExportOptions({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements]);
+  }, [unit, replacements, input.datedOverrides]);
 
   function setAthleteId(value: string) {
     setAthleteIdState(value);
@@ -214,6 +214,7 @@ export default function CalendarExportOptions({
           : buildWeeklySchedule(weekly, paces, {
               ...options,
               replacements,
+              datedOverrides: input.datedOverrides,
               weeks: scope === '1w' ? 1 : 6,
             });
   const workouts = sessions.filter((s) => s.workout);
