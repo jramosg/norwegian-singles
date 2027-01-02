@@ -97,7 +97,11 @@ export function resolvePlanUrl({
   if (selector && querySelector) {
     try {
       const link = querySelector(selector);
-      const rawHref = link?.getAttribute?.('href') ?? link?.href;
+      const attrMatch = selector.match(/^\[([a-z0-9-]+)\]$/i);
+      const rawHref =
+        link?.getAttribute?.('href') ||
+        link?.href ||
+        (attrMatch ? link?.getAttribute?.(attrMatch[1]) : null);
       const resolved = toAbsoluteUrl(rawHref, origin);
       if (resolved) return resolved;
     } catch {
@@ -114,6 +118,9 @@ export function resolvePlanUrl({
 export function bindRetestSignup(root: HTMLElement): void {
   const form = root.querySelector<HTMLFormElement>('form');
   const status = root.querySelector<HTMLElement>('.retest-status');
+  const supportCue = root.querySelector<HTMLElement>(
+    '[data-retest-confirmed-support]',
+  );
   const email = form?.querySelector<HTMLInputElement>('[name=email]');
   const consent = form?.querySelector<HTMLInputElement>('[name=consent]');
   const button = form?.querySelector<HTMLButtonElement>('button');
@@ -122,6 +129,12 @@ export function bindRetestSignup(root: HTMLElement): void {
   const show = (message = '', isError = false) => {
     status.textContent = message;
     status.classList.toggle('is-error', isError);
+  };
+
+  const setSupportCueVisible = (visible: boolean) => {
+    if (supportCue) {
+      supportCue.hidden = !visible;
+    }
   };
 
   email.addEventListener('input', () => {
@@ -138,6 +151,7 @@ export function bindRetestSignup(root: HTMLElement): void {
     if (!isValidEmail(email.value)) {
       email.setAttribute('aria-invalid', 'true');
       consent.removeAttribute('aria-invalid');
+      setSupportCueVisible(false);
       show(root.dataset.msgEmail, true);
       email.focus();
       return;
@@ -145,6 +159,7 @@ export function bindRetestSignup(root: HTMLElement): void {
     if (!consent.checked) {
       email.removeAttribute('aria-invalid');
       consent.setAttribute('aria-invalid', 'true');
+      setSupportCueVisible(false);
       show(root.dataset.msgConsent, true);
       consent.focus();
       return;
@@ -169,6 +184,7 @@ export function bindRetestSignup(root: HTMLElement): void {
     body.set(NEWSLETTER.fields.retestDate, retestDate(new Date()));
 
     button.disabled = true;
+    setSupportCueVisible(false);
     show(root.dataset.msgSending);
 
     let succeeded = false;
@@ -187,15 +203,25 @@ export function bindRetestSignup(root: HTMLElement): void {
       if (isMailerLiteAccepted(payload)) {
         form.reset();
         show(root.dataset.msgSuccess);
+        setSupportCueVisible(true);
+        if (
+          typeof window !== 'undefined' &&
+          typeof window.dispatchEvent === 'function'
+        ) {
+          window.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+        }
         succeeded = true;
       } else if (isMailerLiteEmailError(payload)) {
+        setSupportCueVisible(false);
         email.setAttribute('aria-invalid', 'true');
         show(root.dataset.msgEmail, true);
         email.focus();
       } else {
+        setSupportCueVisible(false);
         show(root.dataset.msgError, true);
       }
     } catch {
+      setSupportCueVisible(false);
       show(root.dataset.msgError, true);
     } finally {
       button.disabled = false;

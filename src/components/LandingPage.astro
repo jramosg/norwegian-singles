@@ -12,6 +12,12 @@ import { useTranslations } from '../i18n/ui';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
 import { seoArticles } from '../i18n/seo-articles';
 import { getRacePagesByDistance } from '../lib/race-seo-pages';
+import {
+  DEFAULT_SAMPLE_RACE_DISTANCE,
+  DEFAULT_SAMPLE_RACE_TIME,
+  DEFAULT_SAMPLE_WEEKLY_HOURS,
+} from '../lib/live-preview';
+import { encodePlanInput } from '../lib/plan-url';
 import type { Locale } from '../types';
 
 interface PaceCardData {
@@ -56,6 +62,12 @@ const showBookCard = [
 ].includes(getEnglishSlug(locale, pageSlug ?? '') ?? '');
 const racePagesByDistance = getRacePagesByDistance(locale);
 const isSeoLanding = Boolean(seoHeading);
+const defaultPlanUrl = `/${locale}/plan?${encodePlanInput({
+  raceDistance: DEFAULT_SAMPLE_RACE_DISTANCE,
+  raceTime: DEFAULT_SAMPLE_RACE_TIME,
+  weeklyHours: DEFAULT_SAMPLE_WEEKLY_HOURS,
+  unit: 'km',
+})}`;
 const currentPath = Astro.url.pathname.replace(/\/$/, '');
 const isCurrentHref = (href: string) =>
   href.split('#')[0].replace(/\/$/, '') === currentPath;
@@ -1227,11 +1239,13 @@ const sessionShapes = [
     <MethodologySection locale={locale} />
 
     <div class="container landing-support">
+      <SupportCard locale={locale} placement="landing" />
       <RetestSignup
         locale={locale}
         placement={isSeoLanding ? 'seo-article' : 'homepage'}
+        planUrl={defaultPlanUrl}
+        planUrlSelector="[data-live-preview-plan-link]"
       />
-      <SupportCard locale={locale} placement="landing" />
     </div>
 
     <Recommendations locale={locale} />
