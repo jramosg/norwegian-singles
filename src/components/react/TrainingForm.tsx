@@ -29,7 +29,7 @@ import {
   formatPace,
   formatTimeInput,
 } from '../../lib/paces';
-import { createPlan } from '../../lib/plan-generator';
+import { createPlan, resolvePaceModel } from '../../lib/plan-generator';
 import {
   getLocalTodayISO,
   PlanValidationError,
@@ -323,9 +323,10 @@ export default function TrainingForm({
   const [subTMode, setSubTMode] = useState<SubTMode>(
     initialValues?.subTMode === 'distance' ? 'distance' : 'time',
   );
-  const [paceModel, setPaceModel] = useState<PaceModel>(
-    initialValues?.paceModel === 'bakken' ? 'bakken' : 'nsm',
+  const [paceModel, setPaceModel] = useState<PaceModel>(() =>
+    resolvePaceModel(initialValues ?? {}),
   );
+  const paceModelTouchedRef = useRef(Boolean(initialValues?.paceModel));
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -381,6 +382,14 @@ export default function TrainingForm({
   );
   const validHours = isValidWeeklyHours(weeklyHours, useDoubles);
   const doubleThreshold = validHours && weeklyHours >= 9 && useDoubles;
+  const prevDoubleThresholdRef = useRef(doubleThreshold);
+  useEffect(() => {
+    if (prevDoubleThresholdRef.current === doubleThreshold) return;
+    prevDoubleThresholdRef.current = doubleThreshold;
+    if (!paceModelTouchedRef.current) {
+      setPaceModel(doubleThreshold ? 'bakken' : 'nsm');
+    }
+  }, [doubleThreshold]);
   const [useX, setUseX] = useState(initialValues?.xSession ?? false);
   const xSession =
     doubleThreshold && useX && (initialValues?.runDays ?? 7) >= 6;
@@ -414,7 +423,13 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
-            ...(paceModel === 'bakken' ? { paceModel } : {}),
+            ...(doubleThreshold
+              ? paceModel === 'nsm'
+                ? { paceModel: 'nsm' as const }
+                : { paceModel: 'bakken' as const }
+              : paceModel === 'bakken'
+                ? { paceModel: 'bakken' as const }
+                : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           }
         : {
@@ -437,7 +452,13 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
-            ...(paceModel === 'bakken' ? { paceModel } : {}),
+            ...(doubleThreshold
+              ? paceModel === 'nsm'
+                ? { paceModel: 'nsm' as const }
+                : { paceModel: 'bakken' as const }
+              : paceModel === 'bakken'
+                ? { paceModel: 'bakken' as const }
+                : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           },
     [
@@ -1348,7 +1369,11 @@ export default function TrainingForm({
           <PaceModelField
             locale={locale}
             value={paceModel}
-            onChange={setPaceModel}
+            doubleThreshold={doubleThreshold}
+            onChange={(nextModel) => {
+              paceModelTouchedRef.current = true;
+              setPaceModel(nextModel);
+            }}
           />
         </div>
         <div className="tf-actions">

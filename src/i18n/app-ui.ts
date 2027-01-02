@@ -12,8 +12,12 @@ export const appUiEn = {
   'paceModel.label': 'Training pace model',
   'paceModel.nsm': 'NSM book (default)',
   'paceModel.bakken': 'Bakken-inspired (conservative)',
+  'paceModel.bakkenDoubles': 'Bakken-inspired (recommended)',
+  'paceModel.nsmDoubles': 'NSM book (faster singles paces)',
   'paceModel.hint':
     'Bakken starts from estimated threshold pace and backs off more for longer reps. Both models estimate training paces from the same fitness input.',
+  'paceModel.doublesHint':
+    'Strongly recommended for double threshold. Bakken paces stay more conservative across four weekly threshold sessions so fatigue stays controlled.',
   'plan.easyRun': 'Easy run',
   'plan.doubleEasy': 'Double easy',
   'plan.nextLevel': 'Next level',
@@ -260,8 +264,12 @@ export const appUiEs = {
   'paceModel.label': 'Modelo de ritmos de entrenamiento',
   'paceModel.nsm': 'Libro de NSM (predeterminado)',
   'paceModel.bakken': 'Inspirado en Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado en Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Libro de NSM (ritmos de sesiones únicas)',
   'paceModel.hint':
     'El modelo de Bakken parte del ritmo de umbral estimado y reduce más la intensidad en las repeticiones largas. Ambos modelos estiman los ritmos a partir del mismo dato de forma física.',
+  'paceModel.doublesHint':
+    'Muy recomendado para doble umbral. Los ritmos de Bakken son más conservadores al acumular cuatro sesiones de umbral por semana y mantienen la fatiga bajo control.',
   'plan.easyRun': 'Rodaje fácil',
   'plan.doubleEasy': 'Doble rodaje',
   'plan.nextLevel': 'Siguiente nivel',
@@ -460,8 +468,12 @@ export const appUiDe = {
   'paceModel.label': 'Modell für Trainingspaces',
   'paceModel.nsm': 'NSM-Buch (Standard)',
   'paceModel.bakken': 'Nach Bakken (konservativ)',
+  'paceModel.bakkenDoubles': 'Nach Bakken (empfohlen)',
+  'paceModel.nsmDoubles': 'NSM-Buch (schnellere Einzel-Paces)',
   'paceModel.hint':
     'Das Bakken-Modell geht vom geschätzten Schwellentempo aus und setzt für längere Wiederholungen ein langsameres Tempo an. Beide Modelle nutzen dieselbe Formangabe für ihre Schätzungen.',
+  'paceModel.doublesHint':
+    'Für Doppelschwelle ausdrücklich empfohlen. Bakken-Paces bleiben über vier Schwelleneinheiten pro Woche konservativer und halten die Ermüdung kontrollierbar.',
   'plan.easyRun': 'Lockerer Lauf',
   'plan.doubleEasy': 'Zwei lockere Läufe',
   'plan.nextLevel': 'Nächste Stufe',
@@ -710,8 +722,12 @@ export const appUiFr = {
   'paceModel.label': "Modèle d'allures d'entraînement",
   'paceModel.nsm': 'Livre NSM (par défaut)',
   'paceModel.bakken': 'Inspiré de Bakken (prudent)',
+  'paceModel.bakkenDoubles': 'Inspiré de Bakken (recommandé)',
+  'paceModel.nsmDoubles': 'Livre NSM (allures de séances uniques)',
   'paceModel.hint':
     "Le modèle Bakken part de l'allure au seuil estimée et ralentit davantage pour les répétitions longues. Les deux modèles estiment les allures à partir de la même donnée de forme.",
+  'paceModel.doublesHint':
+    'Vivement recommandé pour le double seuil. Les allures Bakken restent plus prudentes sur quatre séances au seuil par semaine pour garder la fatigue sous contrôle.',
   'plan.easyRun': 'Footing facile',
   'plan.doubleEasy': 'Deux footings faciles',
   'plan.nextLevel': 'Palier suivant',
@@ -957,8 +973,12 @@ export const appUiIt = {
   'paceModel.label': 'Modello dei ritmi di allenamento',
   'paceModel.nsm': 'Libro NSM (predefinito)',
   'paceModel.bakken': 'Ispirato a Bakken (prudente)',
+  'paceModel.bakkenDoubles': 'Ispirato a Bakken (consigliato)',
+  'paceModel.nsmDoubles': 'Libro NSM (ritmi per sedute singole)',
   'paceModel.hint':
     'Il modello Bakken parte dal ritmo di soglia stimato e rallenta di più nelle ripetute lunghe. Entrambi i modelli stimano i ritmi a partire dallo stesso dato di forma.',
+  'paceModel.doublesHint':
+    'Fortemente consigliato per la doppia soglia. I ritmi Bakken restano più prudenti su quattro sedute di soglia a settimana per tenere sotto controllo la fatica.',
   'plan.easyRun': 'Corsa lenta',
   'plan.doubleEasy': 'Due corse lente',
   'plan.nextLevel': 'Livello successivo',
@@ -1204,8 +1224,12 @@ export const appUiPtBr = {
   'paceModel.label': 'Modelo de ritmos de treino',
   'paceModel.nsm': 'Livro do NSM (padrão)',
   'paceModel.bakken': 'Inspirado em Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado em Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Livro do NSM (ritmos de sessões únicas)',
   'paceModel.hint':
     'O modelo Bakken parte do ritmo de limiar estimado e reduz mais a intensidade nas repetições longas. Os dois modelos estimam os ritmos a partir do mesmo dado de condicionamento.',
+  'paceModel.doublesHint':
+    'Altamente recomendado para limiar duplo. Os ritmos de Bakken são mais conservadores em quatro sessões de limiar por semana e mantêm a fadiga sob controle.',
   'plan.easyRun': 'Rodagem leve',
   'plan.doubleEasy': 'Duas rodagens leves',
   'plan.nextLevel': 'Próximo nível',
@@ -1452,8 +1476,12 @@ export const appUiKo = {
   'paceModel.label': '훈련 페이스 모델',
   'paceModel.nsm': 'NSM 책 기준 (기본값)',
   'paceModel.bakken': '바켄 방식 (보수적)',
+  'paceModel.bakkenDoubles': '바켄 방식 (권장)',
+  'paceModel.nsmDoubles': 'NSM 책 기준 (싱글 세션 페이스)',
   'paceModel.hint':
     '바켄 모델은 추정 역치 페이스를 기준으로 반복 구간이 길수록 페이스를 낮춥니다. 두 모델 모두 같은 체력 정보를 바탕으로 훈련 페이스를 추정합니다.',
+  'paceModel.doublesHint':
+    '더블 역치에는 바켄 방식을 강력히 권장합니다. 주 4회 역치 세션에서도 피로를 안정적으로 관리할 수 있도록 페이스가 더 보수적으로 설정됩니다.',
   'plan.easyRun': '이지런',
   'plan.doubleEasy': '더블 이지런',
   'plan.nextLevel': '다음 단계',

@@ -2313,7 +2313,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         <p className="pv-pace-model">
           {t('paceModel.label')} ·{' '}
           {t(
-            input.paceModel === 'bakken' ? 'paceModel.bakken' : 'paceModel.nsm',
+            paces.model === 'bakken'
+              ? input.doubleThreshold
+                ? 'paceModel.bakkenDoubles'
+                : 'paceModel.bakken'
+              : input.doubleThreshold
+                ? 'paceModel.nsmDoubles'
+                : 'paceModel.nsm',
           )}
         </p>
         <PaceCard
@@ -2322,7 +2328,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep3min)}
           color="var(--color-threshold)"
-          note={input.paceModel === 'bakken' ? undefined : t('plan.reps3Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps3Note')}
         />
         <PaceCard
           label={t('plan.reps6Title')}
@@ -2330,7 +2336,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep6min)}
           color="var(--color-threshold)"
-          note={input.paceModel === 'bakken' ? undefined : t('plan.reps6Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps6Note')}
         />
         <PaceCard
           label={t('plan.reps10Title')}
@@ -2338,7 +2344,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           unit={unitLabel}
           secondary={formatSecondaryEquivalent(ranges.rep10min)}
           color="var(--color-threshold)"
-          note={input.paceModel === 'bakken' ? undefined : t('plan.reps10Note')}
+          note={paces.model === 'bakken' ? undefined : t('plan.reps10Note')}
         />
         <PaceCard
           label={t('plan.mpTitle')}

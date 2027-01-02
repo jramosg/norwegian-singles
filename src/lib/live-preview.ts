@@ -192,6 +192,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
         weeklyHours: baseWeeklyPlan.hours,
         unit,
         subTMode,
+        ...(input.doubleThreshold ? { doubleThreshold: true } : {}),
         paceModel: input.paceModel,
       };
 

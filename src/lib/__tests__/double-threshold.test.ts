@@ -200,3 +200,53 @@ it('keeps X off on short weeks, singles and adjacent quality days', () => {
     expect(computeLivePreview({ ...base, ...options }).volume.xMinutes).toBe(0);
   }
 });
+
+it('defaults double threshold weeks to Bakken paces while allowing explicit NSM override', () => {
+  const doublesDefault = createPlan({
+    ...input,
+    weeklyHours: 12,
+    doubleThreshold: true,
+  });
+  const doublesNsm = createPlan({
+    ...input,
+    weeklyHours: 12,
+    doubleThreshold: true,
+    paceModel: 'nsm',
+  });
+  const singlesDefault = createPlan({
+    ...input,
+    weeklyHours: 7,
+  });
+  expect(doublesDefault.paces.model).toBe('bakken');
+  expect(doublesNsm.paces.model).toBeUndefined();
+  expect(singlesDefault.paces.model).toBeUndefined();
+  expect(doublesDefault.paces.rep10min).toBeGreaterThan(
+    doublesNsm.paces.rep10min,
+  );
+
+  // URL omits redundant default pm=bakken on doubles, but preserves explicit pm=nsm
+  const defaultParams = new URLSearchParams(
+    encodePlanInput({
+      ...input,
+      weeklyHours: 12,
+      doubleThreshold: true,
+      paceModel: 'bakken',
+    }),
+  );
+  expect(defaultParams.has('pm')).toBe(false);
+  expect(createPlan(decodePlanInput(defaultParams)!).paces.model).toBe(
+    'bakken',
+  );
+
+  const nsmParams = new URLSearchParams(
+    encodePlanInput({
+      ...input,
+      weeklyHours: 12,
+      doubleThreshold: true,
+      paceModel: 'nsm',
+    }),
+  );
+  expect(nsmParams.get('pm')).toBe('nsm');
+  expect(decodePlanInput(nsmParams)?.paceModel).toBe('nsm');
+  expect(createPlan(decodePlanInput(nsmParams)!).paces.model).toBeUndefined();
+});
