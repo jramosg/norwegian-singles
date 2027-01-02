@@ -1,6 +1,6 @@
 // Internationalization utilities for Norwegian Singles
 
-import type { Locale } from '../types';
+import type { Locale, RaceDistance } from '../types';
 import {
   appUiDe,
   appUiEn,
@@ -1622,4 +1622,152 @@ export function getPathInLocale(path: string, targetLocale: Locale): string {
   }
 
   return '/' + segments.join('/');
+}
+
+const SHORT_DAY_KEYS = [
+  'day.mon',
+  'day.tue',
+  'day.wed',
+  'day.thu',
+  'day.fri',
+  'day.sat',
+  'day.sun',
+] as const satisfies readonly TranslationKey[];
+
+const FULL_DAY_KEY_MAP = {
+  monday: 'day.monday',
+  tuesday: 'day.tuesday',
+  wednesday: 'day.wednesday',
+  thursday: 'day.thursday',
+  friday: 'day.friday',
+  saturday: 'day.saturday',
+  sunday: 'day.sunday',
+} as const satisfies Record<string, TranslationKey>;
+
+const buildShortDayLabels = (locale: Locale): readonly string[] =>
+  SHORT_DAY_KEYS.map((key) => t(locale, key));
+
+const SHORT_DAY_LABELS: Record<Locale, readonly string[]> = {
+  en: buildShortDayLabels('en'),
+  es: buildShortDayLabels('es'),
+  ko: buildShortDayLabels('ko'),
+  de: buildShortDayLabels('de'),
+  fr: buildShortDayLabels('fr'),
+  it: buildShortDayLabels('it'),
+  'pt-BR': buildShortDayLabels('pt-BR'),
+};
+
+/**
+ * Get localized short weekday labels (Mon..Sun) backed by ui day.mon..day.sun.
+ */
+export function getShortDayLabels(locale: Locale): readonly string[] {
+  return SHORT_DAY_LABELS[locale];
+}
+
+/**
+ * Get localized full weekday name backed by ui day.monday..day.sunday.
+ * Returns the original string if the day name is not recognized.
+ */
+export function getDayLabel(day: string, locale: Locale): string {
+  const key =
+    FULL_DAY_KEY_MAP[day.toLowerCase() as keyof typeof FULL_DAY_KEY_MAP];
+  return key ? t(locale, key) : day;
+}
+
+const UI_DISTANCE_KEYS = {
+  '5K': 'distance.5K',
+  '10K': 'distance.10K',
+  '21K': 'distance.21K',
+  '42K': 'distance.42K',
+} as const satisfies Partial<Record<RaceDistance, TranslationKey>>;
+
+const INVARIANT_DISTANCE_LABELS = {
+  '15K': '15K',
+  '3K': '3K',
+} as const satisfies Partial<Record<RaceDistance, string>>;
+
+const LOCALIZED_DISTANCE_LABELS: Record<
+  Exclude<
+    RaceDistance,
+    keyof typeof UI_DISTANCE_KEYS | keyof typeof INVARIANT_DISTANCE_LABELS
+  >,
+  Record<Locale, string>
+> = {
+  '2MI': {
+    en: '2Mi',
+    it: '2Mi',
+    'pt-BR': '2Mi',
+    es: '2 mi',
+    ko: '2마일',
+    de: '2 mi',
+    fr: '2 mi',
+  },
+  '3200M': {
+    en: '3200m',
+    it: '3200m',
+    'pt-BR': '3200m',
+    es: '3200 m',
+    ko: '3200m',
+    de: '3200 m',
+    fr: '3200 m',
+  },
+  '1MI': {
+    en: '1Mi',
+    it: '1Mi',
+    'pt-BR': '1Mi',
+    es: '1 mi',
+    ko: '1마일',
+    de: '1 mi',
+    fr: '1 mi',
+  },
+  '1600M': {
+    en: '1600m',
+    it: '1600m',
+    'pt-BR': '1600m',
+    es: '1600 m',
+    ko: '1600m',
+    de: '1600 m',
+    fr: '1600 m',
+  },
+  '1500M': {
+    en: '1500m',
+    it: '1500m',
+    'pt-BR': '1500m',
+    es: '1500 m',
+    ko: '1500m',
+    de: '1500 m',
+    fr: '1500 m',
+  },
+  custom: {
+    en: 'Other',
+    it: 'Altra',
+    'pt-BR': 'Outra',
+    es: 'Otra',
+    ko: '기타',
+    de: 'Andere',
+    fr: 'Autre',
+  },
+};
+
+/**
+ * Get localized race distance label, reusing ui distance.* keys and invariant codes.
+ */
+export function getRaceDistanceLabel(
+  distance: RaceDistance,
+  locale: Locale,
+): string {
+  if (distance in UI_DISTANCE_KEYS) {
+    return t(
+      locale,
+      UI_DISTANCE_KEYS[distance as keyof typeof UI_DISTANCE_KEYS],
+    );
+  }
+  if (distance in INVARIANT_DISTANCE_LABELS) {
+    return INVARIANT_DISTANCE_LABELS[
+      distance as keyof typeof INVARIANT_DISTANCE_LABELS
+    ];
+  }
+  return LOCALIZED_DISTANCE_LABELS[
+    distance as keyof typeof LOCALIZED_DISTANCE_LABELS
+  ][locale];
 }
