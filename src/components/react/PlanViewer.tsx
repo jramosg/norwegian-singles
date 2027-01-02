@@ -2114,7 +2114,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         }
       />
       <CalendarExport
-        key={tab + (input.marathonDate ?? '') + (selectedWeek ?? '')}
         selectedWeek={tab === 'week' ? selectedWeek : undefined}
         replacements={replacements}
         locale={locale}

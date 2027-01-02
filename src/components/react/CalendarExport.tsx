@@ -1,5 +1,4 @@
 import type { Workout } from '../../lib/custom-workouts';
-import { parseIsoDate } from '../../lib/marathon-build';
 import { builderText } from '../../i18n/builder';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from '../../i18n/ui';
@@ -42,7 +41,8 @@ import {
   generateIntervalsIcuWorkout,
   generateZwo,
   generateZwoZip,
-  getUpcomingMonday,
+  getUpcomingWeekStart,
+  isValidIsoDate,
   type ExportScope,
   type ExportFormat,
 } from '../../lib/workout-export';
@@ -82,6 +82,12 @@ interface SyncCredentialState {
   setApiKey: (value: string) => void;
   setRemember: (checked: boolean) => void;
   forgetKey: () => void;
+}
+
+function defaultScopeForTab(tab?: string, marathonDate?: string): ExportScope {
+  if (tab === 'marathon' && marathonDate) return 'marathon_15w';
+  if (tab === 'taper') return 'taper_10k';
+  return '1w';
 }
 
 export default function CalendarExport(props: Props) {
@@ -220,29 +226,22 @@ function Options({
   const t = useTranslations(locale);
   const athleteIdInputId = useId();
   const apiKeyInputId = useId();
-  const [scope, setScope] = useState<ExportScope>(
-    tab === 'marathon' ? 'marathon_15w' : tab === 'taper' ? 'taper_10k' : '1w',
+  const [scope, setScope] = useState<ExportScope>(() =>
+    defaultScopeForTab(tab, input.marathonDate),
   );
-
-  const [monday, setMonday] = useState(() =>
-    selectedWeek && input.weekStart !== 'sunday'
-      ? selectedWeek
-      : getUpcomingMonday(),
+  const [scopeManuallySet, setScopeManuallySet] = useState(false);
+  const [localStartDate, setLocalStartDate] = useState(
+    () =>
+      selectedWeek ??
+      getUpcomingWeekStart(input.weekStart === 'sunday' ? 'sunday' : 'monday'),
   );
-  const [sunday, setSunday] = useState(() =>
-    selectedWeek && input.weekStart === 'sunday'
-      ? selectedWeek
-      : addDays(monday, new Date().getDay() === 1 ? 6 : -1),
-  );
-  const sundayFirst = input.weekStart === 'sunday' && scope !== 'marathon_15w';
-  const [startDate, setStart] = standalone
+  const [startDateManuallySet, setStartDateManuallySet] = useState(false);
+  const [startDate, setStartDate] = standalone
     ? [day, setDay]
-    : sundayFirst
-      ? [sunday, setSunday]
-      : [monday, setMonday];
+    : [localStartDate, setLocalStartDate];
   const startLabel = standalone
     ? builderText[locale].day
-    : t(sundayFirst ? 'export.startSunday' : 'export.startMonday');
+    : t('export.startDate');
   const [mode, setMode] = useState<'all' | 'single'>(
     standalone ? 'single' : 'all',
   );
@@ -264,18 +263,72 @@ function Options({
       syncRequestRef.current += 1;
     };
   }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
-  const marathon = scope === 'marathon_15w' && input.marathonDate;
+
+  useEffect(() => {
+    if (!standalone && !startDateManuallySet && selectedWeek) {
+      setLocalStartDate((prev) => {
+        if (prev !== selectedWeek) {
+          syncRequestRef.current += 1;
+          setSyncing(false);
+          setSyncStatus('');
+          setSyncError(null);
+        }
+        return selectedWeek;
+      });
+    }
+  }, [standalone, selectedWeek, startDateManuallySet]);
+
+  useEffect(() => {
+    if (!scopeManuallySet) {
+      const nextScope = defaultScopeForTab(tab, input.marathonDate);
+      setScope((prev) => {
+        if (prev !== nextScope) {
+          syncRequestRef.current += 1;
+          setSyncing(false);
+          setIndex(0);
+          setSyncStatus('');
+          setSyncError(null);
+        }
+        return nextScope;
+      });
+    }
+  }, [tab, input.marathonDate, scopeManuallySet]);
+
+  useEffect(() => {
+    if (scope === 'marathon_15w' && !input.marathonDate) {
+      syncRequestRef.current += 1;
+      setSyncing(false);
+      setScope('1w');
+      setIndex(0);
+      setSyncStatus('');
+      setSyncError(null);
+    }
+  }, [scope, input.marathonDate]);
+
+  const effectiveScope: ExportScope =
+    scope === 'marathon_15w' && !input.marathonDate ? '1w' : scope;
+  const marathon = effectiveScope === 'marathon_15w' && input.marathonDate;
+  const sundayFirst =
+    input.weekStart === 'sunday' && effectiveScope !== 'marathon_15w';
   const scheduleOptions = {
     runDays: input.runDays,
     longRunDay: input.longRunDay,
     dayOrder: input.dayOrder,
   };
   const options = { locale, unit, startDate, settings: input.workoutSettings };
+  const hasValidDate = isValidIsoDate(startDate);
   const valid = standalone
-    ? day >= '1900-01-01' && !!parseIsoDate(day)
-    : marathon ||
-      (startDate &&
-        new Date(startDate + 'T12:00:00').getDay() === (sundayFirst ? 0 : 1));
+    ? startDate >= '1900-01-01' && hasValidDate
+    : Boolean(marathon) || hasValidDate;
+  const targetWeekStartDay = sundayFirst ? 0 : 1;
+  const currentDay = hasValidDate
+    ? new Date(startDate + 'T12:00:00').getDay()
+    : targetWeekStartDay;
+  const showSnap =
+    !standalone &&
+    !marathon &&
+    hasValidDate &&
+    currentDay !== targetWeekStartDay;
   const sessions = !valid
     ? []
     : standalone
@@ -290,9 +343,9 @@ function Options({
             timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })
-        : scope === 'taper_10k' || scope === 'taper_half'
+        : effectiveScope === 'taper_10k' || effectiveScope === 'taper_half'
           ? buildTaperSchedule(
-              scope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
+              effectiveScope === 'taper_10k' ? TAPER_10K : TAPER_HALF,
               weekly,
               paces,
               {
@@ -304,7 +357,7 @@ function Options({
               ...options,
               replacements,
               datedOverrides: input.datedOverrides,
-              weeks: scope === '1w' ? 1 : 6,
+              weeks: effectiveScope === '1w' ? 1 : 6,
             });
   const workouts = sessions.filter((s) => s.workout);
   const intervalsEvents = valid
@@ -325,6 +378,18 @@ function Options({
     workouts.length > 0
       ? `${date(workouts[0].date)} - ${date(workouts[workouts.length - 1].date)}`
       : dateRange;
+
+  function snapToWeekStart() {
+    if (!hasValidDate) return;
+    const delta = (targetWeekStartDay - currentDay + 7) % 7;
+    syncRequestRef.current += 1;
+    setSyncing(false);
+    setStartDate(addDays(startDate, delta));
+    setStartDateManuallySet(true);
+    setStatus('');
+    setSyncStatus('');
+    setSyncError(null);
+  }
 
   function formatSyncError(
     code: IntervalsSyncErrorCode,
@@ -389,7 +454,7 @@ function Options({
         );
         trackEvent('plan_export', {
           format: 'intervals_icu_sync',
-          scope,
+          scope: effectiveScope,
           unit,
           locale,
         });
@@ -416,13 +481,13 @@ function Options({
   }
 
   async function save(format: ExportFormat) {
-    const file = 'norwegian-singles-' + (standalone ? day : scope);
+    const file = 'norwegian-singles-' + (standalone ? day : effectiveScope);
     let promptAction: SupportPromptAction | null = null;
     setStatus('');
     if (format === 'ics') {
       downloadTextFile(
         file + '.ics',
-        generateIcs(sessions, { scope, unit, locale }),
+        generateIcs(sessions, { scope: effectiveScope, unit, locale }),
         'text/calendar;charset=utf-8',
       );
       setStatus(t('export.downloaded'));
@@ -493,7 +558,7 @@ function Options({
         promptAction = 'intervals_copy';
       }
     }
-    trackEvent('plan_export', { format, scope, unit, locale });
+    trackEvent('plan_export', { format, scope: effectiveScope, unit, locale });
     if (promptAction) {
       triggerSupportPrompt(promptAction);
     }
@@ -538,11 +603,12 @@ function Options({
           <label>
             {t('export.horizon')}
             <select
-              value={scope}
+              value={effectiveScope}
               onChange={(e) => {
                 syncRequestRef.current += 1;
                 setSyncing(false);
                 setScope(e.target.value as ExportScope);
+                setScopeManuallySet(true);
                 setIndex(0);
                 setSyncStatus('');
                 setSyncError(null);
@@ -566,14 +632,13 @@ function Options({
             <input
               type="date"
               required
-              min={sundayFirst ? '1900-01-07' : '1900-01-01'}
-              step={standalone ? 1 : 7}
               value={startDate}
               aria-invalid={!valid}
               onChange={(e) => {
                 syncRequestRef.current += 1;
                 setSyncing(false);
-                setStart(e.target.value);
+                setStartDate(e.target.value);
+                setStartDateManuallySet(true);
                 setSyncStatus('');
                 setSyncError(null);
               }}
@@ -592,14 +657,23 @@ function Options({
       {standalone ? (
         <>
           <p>{builderText[locale].sync}</p>
-          {valid && actions}
+          {valid ? actions : <p role="alert">{t('export.invalidDate')}</p>}
         </>
-      ) : valid ? (
-        <p>
+      ) : valid && sessions.length > 0 ? (
+        <div className="calendar-range">
           <strong>{dateRange}</strong>
-        </p>
+          {showSnap && (
+            <button
+              type="button"
+              className="calendar-snap"
+              onClick={snapToWeekStart}
+            >
+              {t(sundayFirst ? 'export.snapSunday' : 'export.snapMonday')}
+            </button>
+          )}
+        </div>
       ) : (
-        <p role="alert">{startLabel}</p>
+        <p role="alert">{t('export.invalidDate')}</p>
       )}
       {!standalone && <p>{t('export.help')}</p>}
       {valid && (
