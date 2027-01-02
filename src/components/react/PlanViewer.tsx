@@ -1765,6 +1765,20 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           )}
         </section>
 
+        {weekly.advancedDoubles && (
+          <p className="form-hint pv-advanced" role="status">
+            {Math.round(weeklySummary.totalMinutes) >
+              Math.round(input.weeklyHours * 60) && (
+              <strong>
+                {t('plan.overBudget')} (+
+                {Math.round(weeklySummary.totalMinutes) -
+                  Math.round(input.weeklyHours * 60)}{' '}
+                min).{' '}
+              </strong>
+            )}
+            {t('plan.advancedWarning')} {t('plan.budgetNote')}
+          </p>
+        )}
         {/* Schedule Toolbar */}
         <section
           className="pv-schedule-toolbar"
@@ -2065,9 +2079,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                         <div className="pv-run" key={index}>
                           {sessions.length > 1 && (
                             <strong>
-                              {index === 0
-                                ? t('plan.morning')
-                                : t('plan.afternoon')}{' '}
+                              {weekly.advancedDoubles
+                                ? index === 0
+                                  ? '08:00'
+                                  : '16:00'
+                                : index === 0
+                                  ? t('plan.morning')
+                                  : t('plan.afternoon')}{' '}
                             </strong>
                           )}
                           <span
@@ -2087,8 +2105,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                       key={part}
                                     >
                                       <span className="pv-day-desc">
-                                        {t(`plan.${part}`)} {run.durationMin}{' '}
-                                        min
+                                        {weekly.advancedDoubles
+                                          ? part === 'morning'
+                                            ? '08:00'
+                                            : '16:00'
+                                          : t(`plan.${part}`)}{' '}
+                                        {run.durationMin} min
                                       </span>{' '}
                                       <SessionDistance
                                         distanceKm={
@@ -2781,6 +2803,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           font-weight: var(--font-medium);
           color: var(--color-text-muted);
         }
+        .pv-advanced {margin:var(--space-3) 0 var(--space-5);max-width:75ch;}
         .pv-run {display:flex;flex-direction:column;gap:var(--space-1);}
         .pv-run + .pv-run {border-top:1px solid var(--color-border);padding-top:var(--space-3);margin-top:var(--space-2);}
         .pv-day-content { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }

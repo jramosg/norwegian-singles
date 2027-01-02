@@ -84,7 +84,12 @@ export function splitThresholdDay(day: DaySession): Array<{
     : [{ session: day }];
 }
 
+export const MAX_SINGLES_HOURS = 10;
+// Six weekday easy runs of up to 80 min plus 215 min of workouts and 145 min at weekends.
+export const MAX_DOUBLE_HOURS = (6 * 80 + 215 + 145) / 60;
+
 export interface WeeklyPlan {
+  advancedDoubles?: boolean;
   extraEasyMinutes?: number;
   /** Label shown to user */
   label: string;
@@ -844,7 +849,7 @@ export function buildAdaptedWeeklyPlan(
 
   let adaptedDays: WeeklyPlan['days'];
 
-  if (options.doubleThreshold && hours >= 9 && hours <= 10) {
+  if (options.doubleThreshold && hours >= 9 && hours <= MAX_DOUBLE_HOURS) {
     adaptedDays = doubleThresholdDays(hours, runDays);
   } else if (runDays === 4) {
     const easy = FOUR_DAY_EASY[tier];
@@ -898,7 +903,7 @@ export function buildAdaptedWeeklyPlan(
   }
 
   let extraEasyMinutes = 0;
-  if (hours > 9 && hours <= 10 && !options.doubleThreshold) {
+  if (hours > 9 && hours <= MAX_SINGLES_HOURS && !options.doubleThreshold) {
     // Leave rest days and the long run intact, even on shorter schedules.
     const extra =
       Math.round(hours * 60) -
@@ -945,12 +950,16 @@ export function buildAdaptedWeeklyPlan(
   const actualHours = minutes / 60;
   return {
     hours: actualHours,
+    ...(hours > MAX_SINGLES_HOURS &&
+    hours <= MAX_DOUBLE_HOURS &&
+    options.doubleThreshold
+      ? { advancedDoubles: true }
+      : {}),
     ...(extraEasyMinutes ? { extraEasyMinutes } : {}),
     label:
-      hours >= 9 && hours <= 10 && (extraEasyMinutes || options.doubleThreshold)
+      extraEasyMinutes || adaptedDays.some((day) => day.kind === 'doubleSubT')
         ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
-        : runDays === defaultDays &&
-            !adaptedDays.some((day) => day.kind === 'doubleSubT')
+        : runDays === defaultDays
           ? base.label
           : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,

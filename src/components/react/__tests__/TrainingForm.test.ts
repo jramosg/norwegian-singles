@@ -220,5 +220,9 @@ it.each([true, false])(
     expect(render(9.25)).toContain('value="15"');
     expect(render(10, true)).toContain('Long reps');
     expect(render(10)).not.toContain('role="alert"');
+    expect(render(11)).toContain('Choose double threshold');
+    expect(render(14, true)).toContain('For experienced runners');
+    expect(render(14, true)).not.toContain('role="alert"');
+    expect(render(14.25, true)).toContain('role="alert"');
   },
 );

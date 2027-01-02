@@ -115,6 +115,7 @@ export interface ScheduledSession {
   kind: 'custom' | 'easy' | 'subT' | 'marathon_specific' | 'race' | 'rest';
   /** Optional AM/PM tag for double easy days */
   slot?: 'AM' | 'PM';
+  startHour?: number;
   title: string;
   notes: string;
   durationMin: number;
@@ -957,6 +958,10 @@ export function buildWeeklySchedule(
       }
     }
   }
+  if (weekly.advancedDoubles) {
+    for (const run of sessions)
+      if (run.slot) run.startHour = run.slot === 'AM' ? 8 : 16;
+  }
   return sessions;
 }
 
@@ -1367,7 +1372,7 @@ export function buildIntervalsIcuEvents(
 
     events.push({
       category: 'WORKOUT',
-      start_date_local: `${session.date}T00:00:00`,
+      start_date_local: `${session.date}T${String(session.startHour ?? 0).padStart(2, '0')}:00:00`,
       type: 'Run',
       name: session.title,
       description: generateIntervalsIcuWorkout(session.workout, unit),
@@ -1496,8 +1501,12 @@ export function generateIcs(
       'TRANSP:TRANSPARENT',
       `UID:${uid}`,
       `DTSTAMP:${dtstamp}`,
-      `DTSTART;VALUE=DATE:${dtStart}`,
-      `DTEND;VALUE=DATE:${dtEnd}`,
+      ...(session.startHour !== undefined
+        ? [
+            `DTSTART:${dtStart}T${String(session.startHour).padStart(2, '0')}0000`,
+            `DURATION:PT${Math.round(session.durationMin * 60)}S`,
+          ]
+        : [`DTSTART;VALUE=DATE:${dtStart}`, `DTEND;VALUE=DATE:${dtEnd}`]),
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
       'END:VEVENT',

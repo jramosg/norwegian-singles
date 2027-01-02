@@ -20,14 +20,30 @@ or afternoon workouts and optional 4:1 progression belong to #183.
 pairs longer morning intervals with shorter afternoon intervals on Tuesday and
 Thursday. He describes easy doubles on Monday, Wednesday and Friday and a
 single Sunday long run. His example covers 180 km and uses lactate monitoring.
-The nine to ten hour range and the workout lengths here are app adaptations.
+The calculator offers double threshold from 9 to 14 hours. Ten hours was
+the previous product limit. Bakken gives distances, so the equivalent time
+depends on pace. For example, 180 km at an average of 4:40/km takes 14 hours.
+That example illustrates scale. The calculator does not target 180 km or
+add an intensive Saturday session.
+
+The seven-day template reserves 215 minutes for four complete threshold
+sessions and 145 minutes for Saturday and Sunday. Capping each weekday easy
+run at 80 minutes keeps it shorter than Sunday's 90 minutes. That gives
+360 + 6 × 80 = 840 minutes. This is a scheduling choice, not a physiological
+limit. Custom warm-ups and cool-downs can push the actual total above the
+target. The plan reports that difference and keeps the recoveries intact.
+
+[Bakken describes six to eight hours between sessions](https://www.mariusbakken.com/double-threshold-training.html)
+and emphasizes intensity control. For weeks above ten hours, the calendar
+and Intervals.icu use 08:00 and 16:00 local starts on double days. FIT
+files contain the individual workouts. The app does not measure lactate.
 
 For seven days, keep the nine-hour template's Tuesday and Thursday intervals.
 Split Saturday's ten three-minute reps equally between the two afternoons.
 This keeps 106 minutes of work at the existing paces. Saturday becomes easy.
 Sunday stays at 90 minutes. Each additional half hour adds five minutes to
 each of the six easy runs on Monday, Wednesday and Friday. The share of
-quality work falls to 17.7% at ten hours. Distance mode rounds repeats down
+quality work falls to 17.7% at ten hours and 12.6% at fourteen hours. Distance mode rounds repeats down
 to 50 m to avoid increasing quality time.
 
 Six days removes Monday. Five also removes Friday, and four removes Saturday.

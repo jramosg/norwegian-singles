@@ -49,12 +49,13 @@ import { savePlan } from '../../lib/storage';
 import { encodePlanInput } from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
+  MAX_DOUBLE_HOURS,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
 } from '../../lib/training-plans';
 import { computeLivePreview } from '../../lib/live-preview';
 import { trackEvent } from '../../lib/analytics';
-import { formatWeeklyPlanLabel } from '../../i18n/ui';
+import { useTranslations, formatWeeklyPlanLabel } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
 import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
 
@@ -369,10 +370,11 @@ export default function TrainingForm({
       ? (Number(hoursRaw) * 60 + minutes) / 60
       : NaN;
   const weeklyHoursRaw = String(weeklyHours);
-  const validHours = isValidWeeklyHours(weeklyHours);
+  const t = useTranslations(locale);
   const [useDoubles, setUseDoubles] = useState(
     initialValues?.doubleThreshold ?? false,
   );
+  const validHours = isValidWeeklyHours(weeklyHours, useDoubles);
   const doubleThreshold = validHours && weeklyHours >= 9 && useDoubles;
   const matchedPlan =
     validHours && (weeklyHours > 9 || doubleThreshold)
@@ -496,7 +498,11 @@ export default function TrainingForm({
     : '';
   const hoursError = validHours
     ? ''
-    : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
+    : weeklyHours > MAX_DOUBLE_HOURS
+      ? t('plan.advancedLimit')
+      : weeklyHours > MAX_PLAN_HOURS
+        ? t('plan.chooseDoubles')
+        : getTrainingFormErrorMessage('INVALID_WEEKLY_HOURS', locale);
   const marathonDateError = fieldErrors.marathonDate
     ? getTrainingFormErrorMessage(fieldErrors.marathonDate, locale)
     : '';
@@ -528,6 +534,7 @@ export default function TrainingForm({
       thresholdPace,
       thresholdPaceUnit,
       weeklyHoursRaw,
+      doubleThreshold,
       marathonDate,
     });
 
@@ -1168,7 +1175,7 @@ export default function TrainingForm({
                   type="number"
                   className={`form-input tf-hours-input${hoursError ? ' is-invalid' : ''}`}
                   min={Math.floor(MIN_PLAN_HOURS)}
-                  max={MAX_PLAN_HOURS}
+                  max={MAX_DOUBLE_HOURS}
                   step={1}
                   value={hoursRaw}
                   onChange={(e) => {
@@ -1199,7 +1206,7 @@ export default function TrainingForm({
               </div>
             </div>
             <div>
-              {validHours && weeklyHours >= 9 && (
+              {weeklyHours >= 9 && (
                 <label className="tf-double">
                   <input
                     type="checkbox"
@@ -1211,11 +1218,22 @@ export default function TrainingForm({
                 </label>
               )}
               <p className="form-hint tf-hours-hint" id={hoursLimitId}>
-                {weeklyHours >= 9 &&
-                  validHours &&
+                {validHours &&
+                  weeklyHours >= 9 &&
                   !doubleThreshold &&
                   T.hoursLimit}{' '}
-                {doubleThreshold && T.doubleHint}
+                {doubleThreshold &&
+                  (weeklyHours > MAX_PLAN_HOURS
+                    ? t('plan.advancedWarning')
+                    : T.doubleHint)}
+                {validHours &&
+                  weeklyHours >= 9 &&
+                  weeklyHours <= MAX_PLAN_HOURS &&
+                  !doubleThreshold && (
+                    <span className="tf-advanced-range">
+                      {t('plan.chooseDoubles')}
+                    </span>
+                  )}
               </p>
               {hoursError ? (
                 <p className="form-error" id={hoursErrorId} role="alert">

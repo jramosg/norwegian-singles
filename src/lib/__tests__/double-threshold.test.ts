@@ -112,3 +112,45 @@ it('keeps dated singles edits across budget changes and isolates double days', (
   expect(planKey({ ...input, weeklyHours: 9.25 })).toBe(planKey(input));
   expect(planKey({ ...input, doubleThreshold: true })).not.toBe(planKey(input));
 });
+
+it.each([11, 12, 13.25, 14])(
+  'scales only weekday easy doubles at %s hours',
+  (weeklyHours) => {
+    const preview = (hours: number) =>
+      computeLivePreview({
+        ...input,
+        raceTime: '17:00',
+        weeklyHours: hours,
+        doubleThreshold: true,
+      });
+    const decoded = decodePlanInput(
+      new URLSearchParams(
+        encodePlanInput({ ...input, weeklyHours, doubleThreshold: true }),
+      ),
+    )!;
+    expect(decoded).toMatchObject({ weeklyHours, doubleThreshold: true });
+    const high = preview(weeklyHours);
+    expect(high.volume.totalMinutes).toBe(weeklyHours * 60);
+    expect(high.volume.subTMinutes).toBe(106);
+    expect(high.weekSessions).toEqual(preview(10).weekSessions);
+    expect(high.volume.distanceKm).toBeGreaterThan(
+      preview(10).volume.distanceKm,
+    );
+    for (const runDays of [4, 5, 6, 7] as const) {
+      const plan = buildAdaptedWeeklyPlan(weeklyHours, {
+        doubleThreshold: true,
+        runDays,
+      });
+      expect(plan.days.filter((day) => day.kind !== 'rest')).toHaveLength(
+        runDays,
+      );
+      expect(findAdjacentSubTDays(plan.days)).toEqual([]);
+      expect(plan.days[6]).toEqual({ kind: 'easy', durationMin: 90 });
+      for (const day of plan.days)
+        if (day.kind === 'double')
+          expect(
+            Math.max(day.morning.durationMin, day.afternoon.durationMin),
+          ).toBeLessThanOrEqual(80);
+    }
+  },
+);

@@ -5,7 +5,11 @@ import {
   type RaceDistance,
   type Unit,
 } from '../types';
-import { PLAN_HOURS } from './training-plans';
+import {
+  PLAN_HOURS,
+  MAX_SINGLES_HOURS,
+  MAX_DOUBLE_HOURS,
+} from './training-plans';
 import { KM_PER_MILE, parseTime } from './paces';
 import {
   isPastLocalDate,
@@ -43,6 +47,7 @@ export interface TrainingFormValidationInput {
   thresholdPace?: string;
   thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
+  doubleThreshold?: boolean;
   marathonDate: string;
   now?: Date;
 }
@@ -75,10 +80,16 @@ export function mapErrorCodeToField(
 }
 
 export const MIN_PLAN_HOURS = PLAN_HOURS[0];
-export const MAX_PLAN_HOURS = 10;
+export const MAX_PLAN_HOURS = MAX_SINGLES_HOURS;
 
-export function isValidWeeklyHours(hours: number): boolean {
-  return hours >= MIN_PLAN_HOURS && hours <= MAX_PLAN_HOURS;
+export function isValidWeeklyHours(
+  hours: number,
+  doubleThreshold = false,
+): boolean {
+  return (
+    hours >= MIN_PLAN_HOURS &&
+    hours <= (doubleThreshold ? MAX_DOUBLE_HOURS : MAX_PLAN_HOURS)
+  );
 }
 
 export function validateTrainingFormInput(
@@ -142,7 +153,9 @@ export function validateTrainingFormInput(
     }
   }
 
-  if (!isValidWeeklyHours(Number(input.weeklyHoursRaw))) {
+  if (
+    !isValidWeeklyHours(Number(input.weeklyHoursRaw), input.doubleThreshold)
+  ) {
     errors.weeklyHours = 'INVALID_WEEKLY_HOURS';
   }
 

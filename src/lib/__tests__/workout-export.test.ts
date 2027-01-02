@@ -1386,7 +1386,7 @@ describe('buildIntervalsIcuEvents bulk serializer', () => {
   });
 });
 
-it.each([9, 9.5, 10])(
+it.each([9, 9.5, 10, 11, 12, 14])(
   'exports distinct double threshold sessions at %s hours',
   (hours) => {
     const plan = buildAdaptedWeeklyPlan(hours, { doubleThreshold: true });
@@ -1672,4 +1672,38 @@ describe('dated library workouts', () => {
     });
     expect(summary.subTPercent).toBeCloseTo(16.52);
   });
+});
+
+it('keeps advanced sessions eight hours apart and includes custom warm-ups in exports', () => {
+  const weekly = buildAdaptedWeeklyPlan(14, { doubleThreshold: true });
+  const settings = { warmup: { minutes: 20 }, cooldown: { minutes: 15 } };
+  const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    weeks: 1,
+    unit: 'km',
+    locale: 'en',
+    settings,
+  });
+  const totals = computeWeeklyVolume(weekly, SAMPLE_PACES, settings);
+  expect(totals.totalMinutes).toBeGreaterThan(840);
+  expect(totals.subTMinutes).toBe(106);
+  expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBeCloseTo(
+    totals.totalMinutes,
+  );
+  const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
+  expect(events.slice(0, 4).map((e) => e.start_date_local)).toEqual([
+    '2026-12-21T08:00:00',
+    '2026-12-21T16:00:00',
+    '2026-12-22T08:00:00',
+    '2026-12-22T16:00:00',
+  ]);
+  const calendar = generateIcs(sessions, {
+    unit: 'km',
+    locale: 'en',
+    scope: '1w',
+  });
+  expect(calendar).toContain('DTSTART:20261222T080000');
+  expect(calendar).toContain('DTSTART:20261222T160000');
+  for (const s of sessions.filter((s) => s.kind === 'subT'))
+    expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
 });

@@ -31,6 +31,15 @@ export const appUiEn = {
   'plan.recoveryNote':
     'Recovery between reps: 60 s (except 10-min reps: 2 min). Keeps lactate elevated.',
   'plan.summaryRegion': 'Weekly volume summary',
+  'plan.chooseDoubles':
+    'Singles go up to 10 h. Choose double threshold for up to 14 h.',
+  'plan.advancedLimit':
+    'The advanced plan stops at 14 h. Each weekday easy run reaches 80 min.',
+  'plan.advancedWarning':
+    'For experienced runners. Keep intensity controlled. Double runs start at 08:00 and 16:00 local time. Only easy runs get longer.',
+  'plan.budgetNote':
+    'Rest days reduce the total. Warm-ups, recoveries and cool-downs count toward it.',
+  'plan.overBudget': 'Above target',
   'plan.weeklyTarget': 'Target',
   'plan.summaryWeeklyTime': 'Weekly time',
   'plan.summaryMinutes': '{minutes} min',
@@ -255,6 +264,15 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'plan.summaryRegion': 'Resumen de volumen semanal',
+  'plan.chooseDoubles':
+    'Con umbral simple puedes llegar a 10 h. Activa el doble umbral para llegar a 14 h.',
+  'plan.advancedLimit':
+    'El máximo avanzado es de 14 h. Cada rodaje suave entre semana alcanza los 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experimentados. Controla la intensidad. Las sesiones dobles empiezan a las 08:00 y a las 16:00, hora local. Solo se alargan los rodajes suaves.',
+  'plan.budgetNote':
+    'Los días de descanso reducen el total. El cálculo incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.overBudget': 'Por encima del objetivo',
   'plan.weeklyTarget': 'Objetivo',
   'plan.summaryWeeklyTime': 'Tiempo semanal',
   'plan.summaryMinutes': '{minutes} min',
@@ -432,6 +450,15 @@ export const appUiDe = {
   'plan.recoveryNote':
     'Pause zwischen den Wiederholungen: 60 s, bei 10-Minuten-Intervallen 2 min. Hält den Laktatwert erhöht.',
   'plan.summaryRegion': 'Wochenumfang-Übersicht',
+  'plan.chooseDoubles':
+    'Bis 10 Std. mit einer Schwelleneinheit pro Tag, bis 14 Std. mit zwei.',
+  'plan.advancedLimit':
+    'Bei 14 Std. dauert jeder lockere Lauf unter der Woche 80 Min. Das ist die Obergrenze.',
+  'plan.advancedWarning':
+    'Für erfahrene Läufer. Kontrolliere die Intensität. Doppeleinheiten starten um 08:00 und 16:00 Uhr Ortszeit. Nur lockere Läufe werden länger.',
+  'plan.budgetNote':
+    'Ruhetage senken den Umfang. Einlaufen, Pausen und Auslaufen zählen mit.',
+  'plan.overBudget': 'Über dem Ziel',
   'plan.weeklyTarget': 'Ziel',
   'plan.summaryWeeklyTime': 'Wochenzeit',
   'plan.summaryMinutes': '{minutes} min',
@@ -659,6 +686,15 @@ export const appUiFr = {
   'plan.recoveryNote':
     'Récupération entre les répétitions : 60 s, sauf pour celles de 10 min : 2 min. Le lactate reste élevé.',
   'plan.summaryRegion': 'Résumé du volume hebdomadaire',
+  'plan.chooseDoubles':
+    "Jusqu'à 10 h en seuil simple. Active le double seuil pour aller jusqu'à 14 h.",
+  'plan.advancedLimit':
+    'La limite est de 14 h. Chaque footing en semaine atteint alors 80 min.',
+  'plan.advancedWarning':
+    "Pour les coureurs expérimentés. Contrôle ton intensité. Les séances doubles commencent à 08:00 et 16:00, heure locale. Seuls les footings s'allongent.",
+  'plan.budgetNote':
+    'Les jours de repos réduisent le total. Il inclut échauffements, récupérations et retours au calme.',
+  'plan.overBudget': 'Au-dessus de la cible',
   'plan.weeklyTarget': 'Objectif',
   'plan.summaryWeeklyTime': 'Temps hebdo',
   'plan.summaryMinutes': '{minutes} min',
@@ -881,6 +917,15 @@ export const appUiIt = {
   'plan.recoveryNote':
     'Recupero tra le ripetute: 60 s, oppure 2 min per quelle di 10 min. Mantiene elevato il lattato.',
   'plan.summaryRegion': 'Riepilogo volume settimanale',
+  'plan.chooseDoubles':
+    'Fino a 10 ore con soglia singola. Attiva la doppia soglia per arrivare a 14 ore.',
+  'plan.advancedLimit':
+    'Il limite è di 14 ore. Ogni corsa facile nei giorni feriali raggiunge 80 minuti.',
+  'plan.advancedWarning':
+    "Per chi ha esperienza. Controlla l'intensità. Le doppie sedute iniziano alle 08:00 e alle 16:00 locali. Si allungano solo le corse facili.",
+  'plan.budgetNote':
+    'Il riposo riduce il totale. Il calcolo include riscaldamento, recuperi e defaticamento.',
+  'plan.overBudget': 'Oltre il volume previsto',
   'plan.weeklyTarget': 'Obiettivo',
   'plan.summaryWeeklyTime': 'Tempo settimanale',
   'plan.summaryMinutes': '{minutes} min',
@@ -1104,6 +1149,15 @@ export const appUiPtBr = {
   'plan.recoveryNote':
     'Recuperação entre repetições: 60 s, ou 2 min nas repetições de 10 min. Mantém o lactato elevado.',
   'plan.summaryRegion': 'Resumo do volume semanal',
+  'plan.chooseDoubles':
+    'Até 10 h com limiar simples. Ative o limiar duplo para chegar a 14 h.',
+  'plan.advancedLimit':
+    'O limite é de 14 h. Cada corrida leve nos dias úteis chega a 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experientes. Controle a intensidade. As sessões duplas começam às 08:00 e às 16:00 no horário local. Só as corridas leves ficam mais longas.',
+  'plan.budgetNote':
+    'Os dias de descanso reduzem o total. O cálculo inclui aquecimento, recuperações e desaquecimento.',
+  'plan.overBudget': 'Acima da meta',
   'plan.weeklyTarget': 'Meta',
   'plan.summaryWeeklyTime': 'Tempo semanal',
   'plan.summaryMinutes': '{minutes} min',
@@ -1327,6 +1381,15 @@ export const appUiKo = {
   'plan.recoveryNote':
     '반복 간 회복: 60초 (10분 반복은 2분). 젖산 수치를 적절히 유지합니다.',
   'plan.summaryRegion': '주간 훈련량 요약',
+  'plan.chooseDoubles':
+    '싱글 역치는 최대 10시간입니다. 더블 역치를 선택하면 최대 14시간까지 가능합니다.',
+  'plan.advancedLimit':
+    '최대 14시간입니다. 이때 평일 이지런은 한 번에 80분입니다.',
+  'plan.advancedWarning':
+    '숙련된 러너용입니다. 강도를 조절하세요. 하루 두 번 달리는 날은 현지 시간 08:00와 16:00에 시작합니다. 이지런만 길어집니다.',
+  'plan.budgetNote':
+    '휴식일은 총시간을 줄입니다. 준비운동, 회복, 정리운동도 포함합니다.',
+  'plan.overBudget': '목표 초과',
   'plan.weeklyTarget': '목표',
   'plan.summaryWeeklyTime': '주간 시간',
   'plan.summaryMinutes': '{minutes}분',
