@@ -989,10 +989,6 @@ export function buildWeeklySchedule(
       }
     }
   }
-  if (weekly.advancedDoubles) {
-    for (const run of sessions)
-      if (run.slot) run.startHour = run.slot === 'AM' ? 8 : 16;
-  }
   return sessions;
 }
 

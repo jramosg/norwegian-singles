@@ -1704,7 +1704,7 @@ describe('dated library workouts', () => {
   });
 });
 
-it('keeps advanced sessions eight hours apart and includes custom warm-ups in exports', () => {
+it('exports double threshold AM/PM sessions without fixed clock times and includes custom warm-ups', () => {
   const weekly = buildAdaptedWeeklyPlan(14, { doubleThreshold: true });
   const settings = { warmup: { minutes: 20 }, cooldown: { minutes: 15 } };
   const sessions = buildWeeklySchedule(weekly, SAMPLE_PACES, {
@@ -1716,24 +1716,25 @@ it('keeps advanced sessions eight hours apart and includes custom warm-ups in ex
   });
   const totals = computeWeeklyVolume(weekly, SAMPLE_PACES, settings);
   expect(totals.totalMinutes).toBeGreaterThan(840);
-  expect(totals.subTMinutes).toBe(106);
+  expect(totals.subTMinutes).toBe(108);
   expect(sessions.reduce((sum, s) => sum + s.durationMin, 0)).toBeCloseTo(
     totals.totalMinutes,
   );
   const events = buildIntervalsIcuEvents(sessions, { unit: 'km' });
   expect(events.slice(0, 4).map((e) => e.start_date_local)).toEqual([
-    '2026-12-21T08:00:00',
-    '2026-12-21T16:00:00',
-    '2026-12-22T08:00:00',
-    '2026-12-22T16:00:00',
+    '2026-12-21T00:00:00',
+    '2026-12-21T00:00:00',
+    '2026-12-22T00:00:00',
+    '2026-12-22T00:00:00',
   ]);
   const calendar = generateIcs(sessions, {
     unit: 'km',
     locale: 'en',
     scope: '1w',
   });
-  expect(calendar).toContain('DTSTART:20261222T080000');
-  expect(calendar).toContain('DTSTART:20261222T160000');
+  expect(calendar).toContain('DTSTART;VALUE=DATE:20261222');
+  expect(calendar).not.toContain('T080000');
+  expect(calendar).not.toContain('T160000');
   for (const s of sessions.filter((s) => s.kind === 'subT'))
     expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
 });

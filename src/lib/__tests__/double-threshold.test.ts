@@ -43,7 +43,7 @@ it.each([4, 5, 6, 7] as const)(
     expect(findAdjacentSubTDays(plan.days)).toEqual([]);
     const work = (plan: ReturnType<typeof quality>) =>
       plan.days.reduce((sum, d) => sum + getSubTWorkMinutes(d), 0);
-    expect(work(plan)).toBeLessThanOrEqual(work(quality(9, false)));
+    expect(work(plan)).toBe(runDays >= 6 ? 108 : 68);
     expect(work(plan)).toBe(work(quality(9, true)));
   },
 );
@@ -62,7 +62,7 @@ it.each(['15:00', '20:00', '30:00'])(
       createPlan({ ...input, raceTime }).paces,
     );
     expect(volume.totalMinutes).toBe(600);
-    expect(volume.subTMinutes).toBeLessThanOrEqual(106);
+    expect(volume.subTMinutes).toBeLessThanOrEqual(108);
     expect(volume.distanceKm).toBeGreaterThan(0);
   },
 );
@@ -131,7 +131,7 @@ it.each([11, 12, 13.25, 14])(
     expect(decoded).toMatchObject({ weeklyHours, doubleThreshold: true });
     const high = preview(weeklyHours);
     expect(high.volume.totalMinutes).toBe(weeklyHours * 60);
-    expect(high.volume.subTMinutes).toBe(106);
+    expect(high.volume.subTMinutes).toBe(108);
     expect(high.weekSessions).toEqual(preview(10).weekSessions);
     expect(high.volume.distanceKm).toBeGreaterThan(
       preview(10).volume.distanceKm,
@@ -174,14 +174,14 @@ it.each([
     expect(xRow?.dayIndex).toBe(5);
     expect(xRow?.reps).toBe(expectedReps);
     expect(after.volume.totalMinutes).toBe(weeklyHours * 60);
-    expect(after.volume.subTMinutes).toBe(106);
+    expect(after.volume.subTMinutes).toBe(108);
     expect(after.volume.xMinutes).toBeCloseTo(expectedXMin, 2);
     expect(after.volume.xMinutes).toBeLessThan(30);
     expect(after.volume.easyMinutes).toBe(
-      Math.round(before.volume.totalMinutes - 106 - expectedXMin),
+      Math.round(before.volume.totalMinutes - 108 - expectedXMin),
     );
     expect(after.volume.qualityPercent).toBeCloseTo(
-      ((106 + expectedXMin) / (weeklyHours * 60)) * 100,
+      ((108 + expectedXMin) / (weeklyHours * 60)) * 100,
     );
     expect(after.volume.qualityPercent + after.volume.easyPercent).toBeCloseTo(
       100,

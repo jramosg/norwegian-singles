@@ -998,8 +998,11 @@ export function buildAdaptedWeeklyPlan(
   };
 }
 
-// Redistribute the 9 h template's 106 quality minutes over two days.
-// Extra time goes only to easy doubles. Short weeks lose easy days first.
+// Bakken Full Double Threshold structure (book p. 112):
+// Tue: 5x6 min AM (30 min) + 8x3 min PM (24 min) = 54 min Sub-T (105 min total)
+// Thu: 3x10 min AM (30 min) + 8x3 min PM (24 min) = 54 min Sub-T (110 min total)
+// Total: 108 min Sub-T (56% AM / 44% PM) inside the 215 min quality budget.
+// Extra time above 9 h goes only to weekday easy doubles; short weeks lose easy days first.
 function doubleThresholdDays(hours: number, days: RunDays): WeeklyPlan['days'] {
   const easy = (durationMin: number): EasySession => ({
     kind: 'easy',
@@ -1015,23 +1018,36 @@ function doubleThresholdDays(hours: number, days: RunDays): WeeklyPlan['days'] {
       afternoon: easy(Math.floor(minutes / 2)),
     };
   }
-  function quality(index: 1 | 3): DoubleThreshold {
-    const am = WEEKLY_PLANS[9].days[index] as SubTSession;
-    const pm = WEEKLY_PLANS[9].days[5] as SubTSession;
-    return {
-      kind: 'doubleSubT',
-      morning:
-        days >= 6
-          ? am
-          : { ...am, reps: index === 1 ? 2 : 3, totalDurationMin: 45 },
-      afternoon: { ...pm, reps: 5, totalDurationMin: 40 },
-    };
-  }
+  const rep6Base = WEEKLY_PLANS[9].days[3] as SubTSession;
+  const rep10Base = WEEKLY_PLANS[9].days[1] as SubTSession;
+  const rep3Base = WEEKLY_PLANS[9].days[5] as SubTSession;
+  const tuesday: DoubleThreshold = {
+    kind: 'doubleSubT',
+    morning:
+      days >= 6
+        ? { ...rep6Base, reps: 5, repDurationMin: 6, totalDurationMin: 55 }
+        : { ...rep6Base, reps: 3, repDurationMin: 6, totalDurationMin: 40 },
+    afternoon:
+      days >= 6
+        ? { ...rep3Base, reps: 8, repDurationMin: 3, totalDurationMin: 50 }
+        : { ...rep3Base, reps: 5, repDurationMin: 3, totalDurationMin: 40 },
+  };
+  const thursday: DoubleThreshold = {
+    kind: 'doubleSubT',
+    morning:
+      days >= 6
+        ? { ...rep10Base, reps: 3, repDurationMin: 10, totalDurationMin: 60 }
+        : { ...rep10Base, reps: 2, repDurationMin: 10, totalDurationMin: 45 },
+    afternoon:
+      days >= 6
+        ? { ...rep3Base, reps: 8, repDurationMin: 3, totalDurationMin: 50 }
+        : { ...rep3Base, reps: 5, repDurationMin: 3, totalDurationMin: 40 },
+  };
   return [
     days === 7 ? doubles(0) : rest,
-    quality(1),
+    tuesday,
     doubles(1),
-    quality(3),
+    thursday,
     days >= 6 ? doubles(2) : rest,
     days >= 5 ? easy(55) : rest,
     easy(90),

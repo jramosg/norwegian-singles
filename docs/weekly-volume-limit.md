@@ -34,16 +34,22 @@ limit. Custom warm-ups and cool-downs can push the actual total above the
 target. The plan reports that difference and keeps the recoveries intact.
 
 [Bakken describes six to eight hours between sessions](https://www.mariusbakken.com/double-threshold-training.html)
-and emphasizes intensity control. For weeks above ten hours, the calendar
-and Intervals.icu use 08:00 and 16:00 local starts on double days. FIT
-files contain the individual workouts. The app does not measure lactate.
+and emphasizes intensity control. Double days are labeled AM/PM (Morning /
+Afternoon) without imposing fixed clock hours in the UI or calendar exports.
+Double threshold weeks default to the conservative Bakken pace model (with
+explicit override to NSM paces if desired). FIT files contain the individual
+workouts. The app does not measure lactate.
 
-For seven days, keep the nine-hour template's Tuesday and Thursday intervals.
-Split Saturday's ten three-minute reps equally between the two afternoons.
-This keeps 106 minutes of work at the existing paces. Saturday becomes easy.
+Following Bakken's Full Double Threshold weekly structure (book p. 112),
+Tuesday pairs `5 × 6 min` (30 min) in the morning with `8 × 3 min` (24 min)
+in the afternoon, and Thursday pairs `3 × 10 min` (30 min) in the morning
+with `8 × 3 min` (24 min) in the afternoon. This gives 108 minutes of
+sub-threshold work (56% AM / 44% PM) inside the same 215-minute quality day
+budget. Saturday becomes easy (or the optional progressive `45/15` X session).
 Sunday stays at 90 minutes. Each additional half hour adds five minutes to
 each of the six easy runs on Monday, Wednesday and Friday. The share of
-quality work falls to 17.7% at ten hours and 12.6% at fourteen hours. Distance mode rounds repeats down
+sub-threshold work is 20.0% at nine hours, 18.0% at ten hours, 15.0% at
+twelve hours and 12.9% at fourteen hours. Distance mode rounds repeats down
 to 50 m to avoid increasing quality time.
 
 Six days removes Monday. Five also removes Friday, and four removes Saturday.

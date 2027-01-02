@@ -2110,13 +2110,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                         <div className="pv-run" key={index}>
                           {sessions.length > 1 && (
                             <strong>
-                              {weekly.advancedDoubles
-                                ? index === 0
-                                  ? '08:00'
-                                  : '16:00'
-                                : index === 0
-                                  ? t('plan.morning')
-                                  : t('plan.afternoon')}{' '}
+                              {index === 0
+                                ? t('plan.morning')
+                                : t('plan.afternoon')}{' '}
                             </strong>
                           )}
                           <span
@@ -2136,12 +2132,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                                       key={part}
                                     >
                                       <span className="pv-day-desc">
-                                        {weekly.advancedDoubles
-                                          ? part === 'morning'
-                                            ? '08:00'
-                                            : '16:00'
-                                          : t(`plan.${part}`)}{' '}
-                                        {run.durationMin} min
+                                        {t(`plan.${part}`)} {run.durationMin}{' '}
+                                        min
                                       </span>{' '}
                                       <SessionDistance
                                         distanceKm={
