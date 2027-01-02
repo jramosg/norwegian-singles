@@ -55,13 +55,17 @@ marathon build still uses its original schedule and three-hour long run cap.
 ## Optional X session
 
 On six or seven running days, runners using double threshold can opt into a
-short faster block inside the existing 55-minute easy slot. The calculator
-uses 22 minutes easy, six rounds of 20 seconds at current 5K pace and 100
-seconds easy, then 21 minutes easy. This fixed workout uses the Workout
-Builder format. Its easy segments are part of the workout. Moving the slot
+Saturday progressive 45/15 X session inside the existing 55-minute slot,
+adapted from Marius Bakken's book (15–18 × 45/15 progressive from 10K to 5K
+pace in the middle model, and 25–30 × 45/15 progressive in full double
+threshold, keeping weekly high-intensity work strictly under 30 minutes).
+
+Repetitions scale with weekly volume from 18 reps at 9 h (13.5 min fast) to
+20 at 10 h (15 min), 23 at 11 h (17.25 min), 25 at 12 h (18.75 min), 28 at
+13 h (21 min), and 30 at 14 h (22.5 min), with 15 s easy float recovery and
+warm-up/cool-down filling the remaining time to 55 minutes. Moving the slot
 next to a threshold day restores the easy run while the days are adjacent.
 
-The quality share counts timed work, including those two faster minutes,
+The quality share counts timed sub-threshold and fast X work separately,
 divided by scheduled time. Recovery, warm-up and cool-down count as easy.
 The 30% warning is a calculator reference, not a Bakken rule or a target.
-It does not estimate physiological strain or automatically add reps.

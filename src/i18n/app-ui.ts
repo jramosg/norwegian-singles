@@ -47,7 +47,7 @@ export const appUiEn = {
   'plan.overBudget': 'Above target',
   'plan.xSession': 'X session',
   'plan.xHint':
-    '6 × 20 s at 5K pace with 100 s easy. Adds 2 fast minutes within the 55 min run. Requires 6 or 7 days.',
+    '18-30 × 45/15 progressive from 10K to 5K pace, scaled by weekly volume inside the 55 min run (under 30 min high intensity). Requires 6 or 7 days.',
   'plan.quality': 'Quality',
   'plan.qualityWarning':
     'Over 30% of weekly time is quality work. Review the easy days and recoveries.',
@@ -295,7 +295,7 @@ export const appUiEs = {
   'plan.overBudget': 'Por encima del objetivo',
   'plan.xSession': 'Sesión X',
   'plan.xHint':
-    '6 × 20 s a ritmo de 5K con 100 s suaves. Añade 2 minutos rápidos dentro del rodaje de 55 min. Requiere 6 o 7 días.',
+    '18-30 × 45/15 progresivas de ritmo 10K a 5K, adaptadas al volumen semanal dentro de los 55 min (menos de 30 min de alta intensidad). Requiere 6 o 7 días.',
   'plan.quality': 'Calidad',
   'plan.qualityWarning':
     'El trabajo de calidad supera el 30 % del tiempo semanal. Revisa los días suaves y las recuperaciones.',
@@ -496,7 +496,7 @@ export const appUiDe = {
   'plan.overBudget': 'Über dem Ziel',
   'plan.xSession': 'X-Einheit',
   'plan.xHint':
-    '6 × 20 s im 5-km-Tempo mit 100 s locker. Zwei schnelle Minuten im 55-Minuten-Lauf. Für 6 oder 7 Lauftage.',
+    '18-30 × 45/15 steigernd von 10-km- zu 5-km-Tempo, angepasst an das Wochenvolumen im 55-Minuten-Lauf (unter 30 Min intensiv). Für 6 oder 7 Lauftage.',
   'plan.quality': 'Qualität',
   'plan.qualityWarning':
     'Über 30 % der Woche sind intensive Abschnitte. Prüfe lockere Tage und Pausen.',
@@ -747,7 +747,7 @@ export const appUiFr = {
   'plan.overBudget': 'Au-dessus de la cible',
   'plan.xSession': 'Séance X',
   'plan.xHint':
-    '6 × 20 s à allure 5 km avec 100 s faciles. Deux minutes rapides dans la sortie de 55 min. Pour 6 ou 7 jours.',
+    '18-30 × 45/15 progressives de 10 km à 5 km, adaptées au volume hebdomadaire dans la sortie de 55 min (moins de 30 min intenses). Pour 6 ou 7 jours.',
   'plan.quality': 'Qualité',
   'plan.qualityWarning':
     'Plus de 30 % du temps est intense. Vérifie les jours faciles et les récupérations.',
@@ -993,7 +993,7 @@ export const appUiIt = {
   'plan.overBudget': 'Oltre il volume previsto',
   'plan.xSession': 'Seduta X',
   'plan.xHint':
-    '6 × 20 s al ritmo dei 5 km con 100 s facili. Due minuti veloci nella corsa di 55 min. Per 6 o 7 giorni.',
+    '18-30 × 45/15 progressive da ritmo 10 km a 5 km, scalate sul volume settimanale nella corsa di 55 min (sotto i 30 min intensi). Per 6 o 7 giorni.',
   'plan.quality': 'Qualità',
   'plan.qualityWarning':
     'Oltre il 30% del tempo è di qualità. Controlla i giorni facili e i recuperi.',
@@ -1240,7 +1240,7 @@ export const appUiPtBr = {
   'plan.overBudget': 'Acima da meta',
   'plan.xSession': 'Sessão X',
   'plan.xHint':
-    '6 × 20 s em ritmo de 5 km com 100 s leves. Dois minutos rápidos na corrida de 55 min. Para 6 ou 7 dias.',
+    '18-30 × 45/15 progressivas de ritmo 10 km a 5 km, ajustadas ao volume semanal na corrida de 55 min (menos de 30 min intensos). Para 6 ou 7 dias.',
   'plan.quality': 'Qualidade',
   'plan.qualityWarning':
     'Mais de 30% do tempo é de qualidade. Revise os dias leves e as recuperações.',
@@ -1487,7 +1487,7 @@ export const appUiKo = {
   'plan.overBudget': '목표 초과',
   'plan.xSession': 'X 세션',
   'plan.xHint':
-    '5km 페이스로 20초씩 6회, 회복은 100초씩입니다. 55분 중 빠른 구간은 2분입니다. 주 6~7일 훈련에 적용됩니다.',
+    '주간 훈련량에 맞춘 18-30 × 45/15 점진 가속(10km에서 5km 페이스, 55분 내 고강도 30분 미만). 주 6~7일 훈련에 적용됩니다.',
   'plan.quality': '고강도',
   'plan.qualityWarning':
     '고강도 훈련이 주간 시간의 30%를 넘습니다. 이지런과 회복 시간을 확인하세요.',

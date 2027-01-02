@@ -879,7 +879,7 @@ export function buildWeeklySchedule(
           });
         } else if (session.kind === 'easy' && session.xSession) {
           const workout = buildCustomWorkout(
-            makeXSession(paces),
+            makeXSession(paces, session.xSessionReps),
             paces,
             unit,
             locale,

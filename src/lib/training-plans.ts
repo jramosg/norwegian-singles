@@ -30,6 +30,7 @@ export type SessionKind = 'rest' | 'easy' | 'subT';
 
 export interface EasySession {
   xSession?: boolean;
+  xSessionReps?: number;
   kind: 'easy';
   durationMin: number;
 }
@@ -88,6 +89,16 @@ export function splitThresholdDay(day: DaySession): Array<{
 export const MAX_SINGLES_HOURS = 10;
 // Six weekday easy runs of up to 80 min plus 215 min of workouts and 145 min at weekends.
 export const MAX_DOUBLE_HOURS = (6 * 80 + 215 + 145) / 60;
+
+/**
+ * Scale Bakken's progressive 45/15 X-session reps to weekly volume (9-14 h):
+ * 18 reps at 9 h (middle model 15-18) up to 30 reps at 14 h (full double
+ * threshold 25-30), keeping weekly high-intensity work strictly under 30 min.
+ */
+export function xSessionRepsForHours(weeklyHours: number): number {
+  const clamped = Math.min(MAX_DOUBLE_HOURS, Math.max(9, weeklyHours));
+  return Math.min(30, Math.max(15, Math.round(18 + ((clamped - 9) / 5) * 12)));
+}
 
 export interface WeeklyPlan {
   advancedDoubles?: boolean;
@@ -861,8 +872,10 @@ export function buildAdaptedWeeklyPlan(
 
   if (options.doubleThreshold && hours >= 9 && hours <= MAX_DOUBLE_HOURS) {
     adaptedDays = doubleThresholdDays(hours, runDays);
-    if (options.xSession && runDays >= 6 && adaptedDays[5].kind === 'easy')
+    if (options.xSession && runDays >= 6 && adaptedDays[5].kind === 'easy') {
       adaptedDays[5].xSession = true;
+      adaptedDays[5].xSessionReps = xSessionRepsForHours(hours);
+    }
   } else if (runDays === 4) {
     const easy = FOUR_DAY_EASY[tier];
     adaptedDays = [

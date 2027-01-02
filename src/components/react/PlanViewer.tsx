@@ -936,7 +936,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         const s = adapted.days[idx];
         let label = t('session.rest');
         if (s.kind === 'doubleSubT') label = '2× Sub-T';
-        else if (s.kind === 'easy' && s.xSession) label = 'X · 6×20s';
+        else if (s.kind === 'easy' && s.xSession)
+          label = `X · ${s.xSessionReps ?? 18}×45/15`;
         else if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
@@ -1763,7 +1764,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               </span>
               <span className="pv-summary-sub">
                 {weeklySummary.xMinutes
-                  ? `Sub-T ${weeklySummary.subTMinutes} min · X ${weeklySummary.xMinutes} min`
+                  ? `Sub-T ${weeklySummary.subTMinutes} min · X ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(weeklySummary.xMinutes)} min`
                   : input.doubleThreshold || input.weeklyHours > 9
                     ? `${weeklySummary.subTMinutes} min`
                     : t('plan.summarySubTSub').replace(
@@ -1991,7 +1992,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           const session = sessions[0];
           const custom =
             scheduled.kind === 'easy' && scheduled.xSession
-              ? makeXSession(paces)
+              ? makeXSession(paces, scheduled.xSessionReps)
               : chosen[weekdayIdx];
           const volume = custom && workoutVolume(custom, paces);
           const isSelected = swapSourceDay === weekdayIdx;

@@ -155,23 +155,34 @@ it.each([11, 12, 13.25, 14])(
   },
 );
 
-it.each([9, 10, 11, 12, 14])(
-  'counts X separately without changing the %i-hour budget',
-  (weeklyHours) => {
+it.each([
+  [9, 18, 13.5],
+  [10, 20, 15],
+  [11, 23, 17.25],
+  [12, 25, 18.75],
+  [14, 30, 22.5],
+])(
+  'scales Bakken 45/15 X session at %i h (%i reps = %s min fast) without changing the budget',
+  (weeklyHours, expectedReps, expectedXMin) => {
     const base = { ...input, weeklyHours, doubleThreshold: true };
     const before = computeLivePreview(base);
     const decoded = decodePlanInput(
       new URLSearchParams(encodePlanInput({ ...base, xSession: true })),
     )!;
     const after = computeLivePreview(decoded);
-    expect(after.weekSessions.find((row) => row.kind === 'x')?.dayIndex).toBe(
-      5,
-    );
+    const xRow = after.weekSessions.find((row) => row.kind === 'x');
+    expect(xRow?.dayIndex).toBe(5);
+    expect(xRow?.reps).toBe(expectedReps);
     expect(after.volume.totalMinutes).toBe(weeklyHours * 60);
     expect(after.volume.subTMinutes).toBe(106);
-    expect(after.volume.xMinutes).toBe(2);
-    expect(after.volume.easyMinutes).toBe(before.volume.easyMinutes - 2);
-    expect(after.volume.qualityPercent).toBeCloseTo(10800 / (weeklyHours * 60));
+    expect(after.volume.xMinutes).toBeCloseTo(expectedXMin, 2);
+    expect(after.volume.xMinutes).toBeLessThan(30);
+    expect(after.volume.easyMinutes).toBe(
+      Math.round(before.volume.totalMinutes - 106 - expectedXMin),
+    );
+    expect(after.volume.qualityPercent).toBeCloseTo(
+      ((106 + expectedXMin) / (weeklyHours * 60)) * 100,
+    );
     expect(after.volume.qualityPercent + after.volume.easyPercent).toBeCloseTo(
       100,
     );

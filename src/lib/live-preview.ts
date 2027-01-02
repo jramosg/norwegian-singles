@@ -235,15 +235,21 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
           treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
         });
       } else if (session.kind === 'easy' && session.xSession) {
-        const speed = paces.fiveKSeconds / 5;
-        const pace = formatPace(speed, unit);
+        const fiveKPace = paces.fiveKSeconds / 5;
+        const vdot = calculateVDOT(5000, paces.fiveKSeconds);
+        const tenKPace =
+          Number.isFinite(vdot) && vdot > 0
+            ? estimateRaceTime(vdot, '10K') / 10
+            : fiveKPace * 1.045;
+        const pace = `${formatPace(tenKPace, unit)}–${formatPace(fiveKPace, unit)}`;
         weekSessions.push({
           dayIndex,
           kind: 'x',
+          reps: session.xSessionReps ?? 18,
           totalDurationMin: session.durationMin,
           pace,
           paceWithUnit: pace + paceSuffix,
-          treadmillSpeed: '5K',
+          treadmillSpeed: '10K–5K',
         });
       } else if (dayIndex === 6 && session.kind === 'easy') {
         const pace = formatPaceRange(ranges.easy, unit);

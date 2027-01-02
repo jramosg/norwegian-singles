@@ -609,7 +609,9 @@ export default function LivePreview({
                     </>
                   ) : (
                     <strong>
-                      {row.kind === 'x' ? 'X · 6 × 20 s · 55 min' : easyTitle}
+                      {row.kind === 'x'
+                        ? `X · ${row.reps ?? 18} × 45/15 · 55 min`
+                        : easyTitle}
                     </strong>
                   )}
                 </div>

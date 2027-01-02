@@ -1738,7 +1738,7 @@ it('keeps advanced sessions eight hours apart and includes custom warm-ups in ex
     expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
 });
 
-it('exports the fast reps and easy recoveries in the original Saturday slot', () => {
+it('exports the progressive 45/15 X reps and easy recoveries in the original Saturday slot', () => {
   const plan = buildAdaptedWeeklyPlan(12, {
     doubleThreshold: true,
     xSession: true,
@@ -1751,26 +1751,21 @@ it('exports the fast reps and easy recoveries in the original Saturday slot', ()
   });
   const sat = sessions.filter((s) => s.dayOfWeek === 'saturday');
   expect(sat).toHaveLength(1);
-  expect(sat[0]).toMatchObject({
-    kind: 'custom',
-    durationMin: 55,
-    workout: {
-      groups: [
-        {
-          reps: 6,
-          steps: [
-            { kind: 'work', seconds: 20 },
-            { kind: 'recovery', seconds: 100 },
-          ],
-        },
-      ],
-    },
-  });
+  expect(sat[0].kind).toBe('custom');
+  expect(sat[0].durationMin).toBe(55);
+  // 25 progressive reps at 12 h expand into 25 groups of 45 s work + 15 s recovery
+  expect(sat[0].workout?.groups).toHaveLength(25);
+  expect(sat[0].workout?.groups?.[0].steps[0].seconds).toBe(45);
+  expect(sat[0].workout?.groups?.[0].steps[1].seconds).toBe(15);
+  // First rep starts near 10K pace and last rep finishes at 5K pace
+  const firstPace = sat[0].workout!.groups![0].steps[0].pace;
+  const lastPace = sat[0].workout!.groups![24].steps[0].pace;
+  expect(firstPace).toBeGreaterThan(lastPace);
   expect(generateFitWorkout(sat[0].workout!).length).toBeGreaterThan(0);
   expect(buildIntervalsIcuEvents(sat, { unit: 'km' })[0].name).toContain(
-    '6 × 20',
+    '25 × 45/15',
   );
   expect(generateIcs(sat, { unit: 'km', locale: 'en', scope: '1w' })).toContain(
-    '6 × 20',
+    '25 × 45/15',
   );
 });

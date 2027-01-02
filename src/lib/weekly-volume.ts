@@ -50,7 +50,7 @@ export function computeSessionVolume(
   settings?: WorkoutSettings,
 ): { totalMinutes: number; subTMinutes: number; distanceKm: number } {
   if (session.kind === 'easy' && session.xSession)
-    return workoutVolume(makeXSession(paces), paces);
+    return workoutVolume(makeXSession(paces, session.xSessionReps), paces);
   if (session.kind === 'doubleSubT') {
     const am = computeSessionVolume(session.morning, paces, settings);
     const pm = computeSessionVolume(session.afternoon, paces, settings);
