@@ -31,7 +31,7 @@ import {
   type EasySlotAllocation,
   type SubTPreset,
 } from '../../lib/weekly-overrides';
-import { formatDistanceForUnit } from '../../lib/workout-export';
+import { formatDistanceForUnit } from '../../lib/distance-format';
 import { formatVolumePercent } from '../../lib/weekly-volume';
 import './SessionInlineEditor.css';
 

@@ -131,10 +131,8 @@ import {
   isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
-import {
-  formatDistanceForUnit,
-  formatMarathonRepTime,
-} from '../../lib/workout-export';
+import { formatDistanceForUnit } from '../../lib/distance-format';
+import { formatMarathonRepTime } from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,

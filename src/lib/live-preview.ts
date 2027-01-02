@@ -35,8 +35,8 @@ import {
   type WeeklyPlan,
   splitThresholdDay,
 } from './training-plans';
+import { formatDistanceForUnit } from './distance-format';
 import { applySessionOverrides } from './weekly-overrides';
-import { formatDistanceForUnit } from './workout-export';
 import {
   calculateVDOT,
   calculateVDOTFromThresholdPace,

@@ -23,7 +23,7 @@ import {
   type SubTSession,
   type WeeklyPlan,
 } from './training-plans';
-import { formatDistanceForUnit } from './workout-export';
+import { formatDistanceForUnit } from './distance-format';
 import { workoutTiming } from './workout-settings';
 
 export const MIN_EASY_OVERRIDE_MIN = 15;
