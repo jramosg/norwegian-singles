@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useMemoryStorage } from '../../test-utils/storage';
 import type { SavedPlan, TrainingPaces, UserInput } from '../../types';
 import {
   isValidSavedPlan,
@@ -32,30 +33,6 @@ const validPlan: SavedPlan = {
   createdAt: '2026-06-01T00:00:00.000Z',
   updatedAt: '2026-06-01T00:00:00.000Z',
 };
-
-function createMemoryStorage(): Storage {
-  const store = new Map<string, string>();
-  return {
-    get length() {
-      return store.size;
-    },
-    clear() {
-      store.clear();
-    },
-    getItem(key: string) {
-      return store.get(key) ?? null;
-    },
-    key(index: number) {
-      return Array.from(store.keys())[index] ?? null;
-    },
-    removeItem(key: string) {
-      store.delete(key);
-    },
-    setItem(key: string, value: string) {
-      store.set(key, value);
-    },
-  };
-}
 
 describe('storage runtime validators', () => {
   it('accepts valid current and legacy UserInput objects', () => {
@@ -146,23 +123,7 @@ describe('storage runtime validators', () => {
 });
 
 describe('loadPlan and loadPlanWithStatus', () => {
-  const originalStorage = globalThis.localStorage;
-
-  beforeEach(() => {
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: createMemoryStorage(),
-      configurable: true,
-      writable: true,
-    });
-  });
-
-  afterEach(() => {
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: originalStorage,
-      configurable: true,
-      writable: true,
-    });
-  });
+  useMemoryStorage();
 
   it('preserves and loads a valid legacy nsm-plan-v2 record without ranges', () => {
     savePlan(validPlan);

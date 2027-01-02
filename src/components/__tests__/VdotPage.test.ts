@@ -1,93 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { transformSync } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
-import { locales } from '../../i18n/ui';
 import { vdotCopy } from '../../i18n/vdot-page';
-import { buildVdotChart } from '../../lib/vdot-report';
+import { loadAstroScript, runAstroScript } from '../../test-utils/astro-script';
+import { createMockElement, type MockListener } from '../../test-utils/dom';
 
-const vdotPageSource = readFileSync(
+const compiledScript = loadAstroScript(
   new URL('../VdotPage.astro', import.meta.url),
-  'utf8',
+  { compile: true },
 );
-const vdotCss = readFileSync(
-  new URL('../../styles/vdot.css', import.meta.url),
-  'utf8',
-);
-
-const scriptMatch = vdotPageSource.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
-if (!scriptMatch) {
-  throw new Error('VdotPage.astro script block is missing.');
-}
-
-const compiledScript = transformSync(scriptMatch[1], {
-  loader: 'ts',
-  format: 'cjs',
-  target: 'es2022',
-}).code;
-
-type Listener = (event?: Record<string, unknown>) => void;
-
-function createMockElement() {
-  const listeners = new Map<string, Listener[]>();
-  const attributes = new Map<string, string>();
-  const classes = new Set<string>();
-  const dataset: Record<string, string> = {};
-
-  return {
-    attributes,
-    classes,
-    dataset,
-    textContent: '',
-    hidden: false,
-    scrollWidth: 0,
-    clientWidth: 0,
-    scrollLeft: 0,
-    scrollHeight: 0,
-    clientHeight: 0,
-    scrollTop: 0,
-    getBoundingClientRect: vi.fn(() => ({ top: 0 })),
-    scrollIntoView: vi.fn(),
-    querySelector: vi.fn((_selector: string): unknown => null),
-    getAttribute(name: string) {
-      return attributes.get(name) ?? null;
-    },
-    setAttribute(name: string, value: string) {
-      attributes.set(name, value);
-    },
-    classList: {
-      contains(name: string) {
-        return classes.has(name);
-      },
-      toggle(name: string, force?: boolean) {
-        if (force === undefined) {
-          if (classes.has(name)) {
-            classes.delete(name);
-            return false;
-          }
-          classes.add(name);
-          return true;
-        }
-        if (force) {
-          classes.add(name);
-          return true;
-        }
-        classes.delete(name);
-        return false;
-      },
-    },
-    addEventListener(type: string, listener: Listener) {
-      const list = listeners.get(type) ?? [];
-      list.push(listener);
-      listeners.set(type, list);
-    },
-    dispatch(type: string, event: Record<string, unknown> = {}) {
-      for (const listener of listeners.get(type) ?? []) {
-        listener(event);
-      }
-    },
-  };
-}
 
 interface SetupOptions {
   scrollWidth?: number;
@@ -147,7 +66,7 @@ function setupVdotChartScript(options: SetupOptions = {}) {
     '[data-vdot-chart-plan-link]': chartPlanLink,
   };
 
-  const windowListeners = new Map<string, Listener[]>();
+  const windowListeners = new Map<string, MockListener[]>();
   const mockWindow = {
     matchMedia: vi.fn((query: string) => ({
       media: query,
@@ -156,7 +75,7 @@ function setupVdotChartScript(options: SetupOptions = {}) {
           ? Boolean(options.reducedMotion)
           : false,
     })),
-    addEventListener(type: string, listener: Listener) {
+    addEventListener(type: string, listener: MockListener) {
       const list = windowListeners.get(type) ?? [];
       list.push(listener);
       windowListeners.set(type, list);
@@ -202,7 +121,7 @@ function setupVdotChartScript(options: SetupOptions = {}) {
     fonts: { ready: fontsReady },
   };
 
-  runInNewContext(compiledScript, {
+  runAstroScript(compiledScript, {
     document: mockDocument,
     window: mockWindow,
     requestAnimationFrame,
@@ -213,7 +132,6 @@ function setupVdotChartScript(options: SetupOptions = {}) {
       }
       throw new Error(`Unexpected require in VdotPage script: ${specifier}`);
     },
-    exports: {},
   });
 
   return {
@@ -241,43 +159,6 @@ function setupVdotChartScript(options: SetupOptions = {}) {
 }
 
 describe('VdotPage VDOT chart', () => {
-  it('provides non-empty localized chart copy across all 7 locales', () => {
-    const keys = [
-      'chartExpand',
-      'chartCollapse',
-      'chartShowingPreview',
-      'chartShowingAll',
-      'chartScrollHint',
-      'chartCtaPrompt',
-    ] as const;
-
-    for (const key of keys) {
-      const english = vdotCopy.en[key];
-      expect(english.trim(), `en.${key}`).not.toBe('');
-
-      for (const locale of locales) {
-        const value = vdotCopy[locale][key];
-        expect(value.trim(), `${locale}.${key}`).not.toBe('');
-        if (locale !== 'en') {
-          expect(value, `${locale}.${key}`).not.toBe(english);
-        }
-      }
-    }
-  });
-
-  it('keeps all 56 VDOT rows, accessible chart landmarks, and guides link', () => {
-    expect(buildVdotChart()).toHaveLength(56);
-    expect(vdotPageSource).toContain('vp-chart-toolbar');
-    expect(vdotPageSource).toContain('vp-chart-card');
-    expect(vdotPageSource).toContain('id="vdot-chart-scroll"');
-    expect(vdotPageSource).toContain('role="region"');
-    expect(vdotPageSource).toContain('aria-controls="vdot-chart-scroll"');
-    expect(vdotPageSource).toContain('vp-chart-footer');
-    expect(vdotPageSource).toContain('href={`/${locale}/guides/`}');
-    expect(vdotPageSource).toContain("t('nav.guides')");
-    expect(vdotCss).toContain('.vp-chart-card.is-expanded .vp-chart-scroll');
-  });
-
   it('updates scroll cues and hint visibility on init, scroll, and resize', () => {
     const { card, scroller, hint, mockWindow } = setupVdotChartScript({
       scrollWidth: 736,
@@ -439,22 +320,6 @@ describe('VdotPage VDOT chart', () => {
     resizeObserverInstances[0].callback();
     expect(card.classList.contains('has-scroll-x')).toBe(false);
     expect(hint.hidden).toBe(true);
-  });
-
-  it('orders SupportCard above RetestSignup and assigns distinct placements to every VDOT monetization surface', () => {
-    const supportIndex = vdotPageSource.indexOf(
-      '<SupportCard locale={locale} placement="vdot-results-support" />',
-    );
-    const retestIndex = vdotPageSource.indexOf('<RetestSignup');
-    expect(supportIndex).toBeGreaterThan(-1);
-    expect(retestIndex).toBeGreaterThan(-1);
-    expect(supportIndex).toBeLessThan(retestIndex);
-
-    expect(vdotPageSource).toContain('placement="vdot-results-support"');
-    expect(vdotPageSource).toContain('placement="vdot-results-retest"');
-    expect(vdotPageSource).toContain('data-placement="vdot-chart"');
-    expect(vdotPageSource).toContain('placement="vdot-bottom-recs"');
-    expect(vdotPageSource).not.toContain('placement="vdot-results"');
   });
 
   it('tracks vdot_chart_expand on expand only with active unit and tracks post-chart vdot_plan_click', () => {

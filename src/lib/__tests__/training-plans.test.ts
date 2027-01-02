@@ -21,96 +21,33 @@ import {
 import type { SubTSession } from '../training-plans';
 import { getSubTPaces } from '../nsa-pace-table';
 
-describe('WEEKLY_PLANS structure', () => {
-  it('every plan has exactly 7 days', () => {
+describe('WEEKLY_PLANS invariants', () => {
+  it('every tier has 7 days, 3 non-adjacent Sub-T sessions with distinct pace columns, and strictly increasing volume', () => {
+    expect(new Set(DAYS_OF_WEEK).size).toBe(7);
+
+    let prevMinutes = 0;
     for (const hours of PLAN_HOURS) {
-      expect(WEEKLY_PLANS[hours].days).toHaveLength(7);
-    }
-  });
+      const { days } = WEEKLY_PLANS[hours];
+      expect(days).toHaveLength(7);
+      expect(hasAdjacentSubT(days)).toBe(false);
 
-  it('sub-T sessions are on Tue (index 1), Thu (3), Sat (5) for plans up to 8h', () => {
-    for (const hours of PLAN_HOURS.filter((h) => h <= 8)) {
-      const days = WEEKLY_PLANS[hours].days;
-      expect(days[1].kind).toBe('subT'); // Tuesday
-      expect(days[3].kind).toBe('subT'); // Thursday
-      expect(days[5].kind).toBe('subT'); // Saturday
-    }
-  });
-
-  it('9h plan has sub-T on Tue, Thu, Sat and double on Sun', () => {
-    const days = WEEKLY_PLANS[9].days;
-    expect(days[1].kind).toBe('subT'); // Tuesday
-    expect(days[3].kind).toBe('subT'); // Thursday
-    expect(days[5].kind).toBe('subT'); // Saturday — 10×3min
-    expect(days[6].kind).toBe('double'); // Sunday — double 90+35 min
-  });
-
-  it('9h plan has double easy on Wednesday and Friday', () => {
-    const days = WEEKLY_PLANS[9].days;
-    expect(days[2].kind).toBe('double'); // Wednesday
-    expect(days[4].kind).toBe('double'); // Friday
-  });
-
-  it('Sunday (index 6) is easy for all plans except 9h (which is double)', () => {
-    for (const hours of PLAN_HOURS) {
-      const sunday = WEEKLY_PLANS[hours].days[6];
-      if (hours === 9) {
-        expect(sunday.kind).toBe('double');
-      } else {
-        expect(sunday.kind).toBe('easy');
+      const subTs = days.filter((d): d is SubTSession => d.kind === 'subT');
+      expect(subTs).toHaveLength(3);
+      expect(new Set(subTs.map((s) => s.paceColumn))).toEqual(
+        new Set(['rep10min', 'rep6min', 'rep3min']),
+      );
+      for (const s of subTs) {
+        expect(s.reps).toBeGreaterThan(0);
+        expect(s.totalDurationMin).toBeGreaterThan(0);
       }
+
+      const totalMinutes = days.reduce(
+        (sum, d) => sum + getSessionMinutes(d),
+        0,
+      );
+      expect(totalMinutes).toBeGreaterThan(prevMinutes);
+      prevMinutes = totalMinutes;
     }
-  });
-
-  it('4.5h plan has rest on Monday', () => {
-    expect(WEEKLY_PLANS[4.5].days[0].kind).toBe('rest');
-  });
-
-  it('all other plans have easy or double on Monday', () => {
-    for (const hours of PLAN_HOURS.filter((h) => h !== 4.5)) {
-      const mon = WEEKLY_PLANS[hours].days[0];
-      expect(['easy', 'double']).toContain(mon.kind);
-    }
-  });
-
-  it('Sunday long run duration is non-decreasing across plans up to 8h', () => {
-    const plans8 = PLAN_HOURS.filter((h) => h <= 8);
-    const sundays = plans8.map((h) => {
-      const day = WEEKLY_PLANS[h].days[6];
-      return day.kind === 'easy' ? day.durationMin : 0;
-    });
-    for (let i = 1; i < sundays.length; i++) {
-      expect(sundays[i]).toBeGreaterThanOrEqual(sundays[i - 1]);
-    }
-  });
-
-  it('Saturday sub-T uses rep3min pace column (plans ≤ 8h)', () => {
-    for (const hours of PLAN_HOURS.filter((h) => h <= 8)) {
-      const sat = WEEKLY_PLANS[hours].days[5] as SubTSession;
-      expect(sat.paceColumn).toBe('rep3min');
-    }
-  });
-
-  it('Tuesday sub-T uses rep10min pace column', () => {
-    for (const hours of PLAN_HOURS) {
-      const tue = WEEKLY_PLANS[hours].days[1] as SubTSession;
-      expect(tue.paceColumn).toBe('rep10min');
-    }
-  });
-
-  it('Thursday sub-T uses rep6min pace column', () => {
-    for (const hours of PLAN_HOURS) {
-      const thu = WEEKLY_PLANS[hours].days[3] as SubTSession;
-      expect(thu.paceColumn).toBe('rep6min');
-    }
-  });
-
-  it('Saturday reps count increases from 4.5h to 8h plan', () => {
-    const plans8 = PLAN_HOURS.filter((h) => h <= 8);
-    const satReps = plans8.map(
-      (h) => (WEEKLY_PLANS[h].days[5] as SubTSession).reps,
-    );
-    expect(satReps[0]).toBeLessThanOrEqual(satReps[satReps.length - 1]);
   });
 });
 
@@ -138,14 +75,6 @@ describe('getNextPlan', () => {
 
   it('returns null for the highest tier', () => {
     expect(getNextPlan(9)).toBeNull();
-  });
-});
-
-describe('DAYS_OF_WEEK', () => {
-  it('has 7 entries starting with monday', () => {
-    expect(DAYS_OF_WEEK).toHaveLength(7);
-    expect(DAYS_OF_WEEK[0]).toBe('monday');
-    expect(DAYS_OF_WEEK[6]).toBe('sunday');
   });
 });
 

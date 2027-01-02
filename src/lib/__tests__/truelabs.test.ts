@@ -2,15 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import TrueLabsCard from '../../components/react/TrueLabsCard';
+import { createMemoryStorage } from '../../test-utils/storage';
 import { MONETIZATION_IMPRESSION_THRESHOLDS } from '../analytics';
 import { dismissTrueLabs, observeLinks, shouldShowTrueLabs } from '../truelabs';
 
 beforeEach(() => {
-  const data = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    setItem: data.set.bind(data),
-    getItem: data.get.bind(data),
-  });
+  vi.stubGlobal('localStorage', createMemoryStorage());
 });
 
 afterEach(() => {

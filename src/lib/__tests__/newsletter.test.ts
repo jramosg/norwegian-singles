@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engagementCopy } from '../../i18n/engagement';
+import { createMockElement } from '../../test-utils/dom';
 import {
   NEWSLETTER,
   bindRetestSignup,
@@ -10,77 +11,13 @@ import {
   retestDate,
 } from '../newsletter';
 
-interface MockInput {
-  value: string;
-  checked: boolean;
-  attrs: Map<string, string>;
-  listeners: Map<string, Array<(event?: unknown) => void>>;
-  focus: ReturnType<typeof vi.fn>;
-  setAttribute: (name: string, value: string) => void;
-  removeAttribute: (name: string) => void;
-  getAttribute: (name: string) => string | null;
-  addEventListener: (type: string, cb: (event?: unknown) => void) => void;
-  dispatch: (type: string) => void;
-}
-
-function createMockInput(
-  initial: { value?: string; checked?: boolean } = {},
-): MockInput {
-  const attrs = new Map<string, string>();
-  const listeners = new Map<string, Array<(event?: unknown) => void>>();
-  return {
-    value: initial.value ?? '',
-    checked: initial.checked ?? false,
-    attrs,
-    listeners,
-    focus: vi.fn(),
-    setAttribute(name, value) {
-      attrs.set(name, value);
-    },
-    removeAttribute(name) {
-      attrs.delete(name);
-    },
-    getAttribute(name) {
-      return attrs.get(name) ?? null;
-    },
-    addEventListener(type, cb) {
-      const list = listeners.get(type) ?? [];
-      list.push(cb);
-      listeners.set(type, list);
-    },
-    dispatch(type) {
-      for (const cb of listeners.get(type) ?? []) {
-        cb();
-      }
-    },
-  };
-}
-
 function createRetestFixture(
   datasetOverrides: Record<string, string | undefined> = {},
 ) {
-  const email = createMockInput({ value: 'runner@example.com' });
-  const consent = createMockInput({ checked: true });
-  const button = { disabled: false };
-  const classes = new Set<string>();
-  const status = {
-    textContent: '',
-    classList: {
-      toggle(name: string, force?: boolean) {
-        if (force === undefined) {
-          if (classes.has(name)) classes.delete(name);
-          else classes.add(name);
-        } else if (force) {
-          classes.add(name);
-        } else {
-          classes.delete(name);
-        }
-      },
-      contains(name: string) {
-        return classes.has(name);
-      },
-    },
-  };
+  const email = createMockElement({ value: 'runner@example.com' });
+  const consent = createMockElement({ checked: true });
+  const button = createMockElement();
+  const status = createMockElement();
 
   let submitHandler:
     | ((event: { preventDefault: () => void }) => Promise<void> | void)
@@ -519,22 +456,33 @@ describe('nginx newsletter proxy configuration', () => {
   );
 
   it('proxies POST /api/newsletter/subscribe to MailerLite with SNI, rate limiting, no-store, and no PII body logging', () => {
-    expect(nginxConf).toContain('location = /api/newsletter/subscribe');
-    expect(nginxConf).toContain(
-      'proxy_pass https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe;',
-    );
-    expect(nginxConf).toContain('proxy_ssl_server_name on;');
-    expect(nginxConf).toContain('if ($request_method != POST)');
-    expect(nginxConf).toContain('return 405;');
+    const start = nginxConf.indexOf('location = /api/newsletter/subscribe');
+    expect(start).toBeGreaterThan(-1);
+    const openBrace = nginxConf.indexOf('{', start);
+    let depth = 0;
+    let end = -1;
+    for (let i = openBrace; i < nginxConf.length; i++) {
+      if (nginxConf[i] === '{') depth++;
+      else if (nginxConf[i] === '}' && --depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+    const proxyBlock = nginxConf.slice(start, end);
+
     expect(nginxConf).toContain('limit_req_zone');
-    expect(nginxConf).toContain('limit_req zone=newsletter_subscribe');
-    expect(nginxConf).toContain('limit_req_status 429;');
-    const proxyBlock = nginxConf.match(
-      /location = \/api\/newsletter\/subscribe \{[\s\S]*?\n    \}/,
-    )?.[0];
-    expect(proxyBlock).toBeDefined();
-    expect(proxyBlock).toContain('include /etc/nginx/security-headers.conf;');
-    expect(proxyBlock).toContain('add_header Cache-Control "no-store" always;');
     expect(nginxConf).not.toContain('$request_body');
+    for (const directive of [
+      'proxy_pass https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe;',
+      'proxy_ssl_server_name on;',
+      'if ($request_method != POST)',
+      'return 405;',
+      'limit_req zone=newsletter_subscribe',
+      'limit_req_status 429;',
+      'include /etc/nginx/security-headers.conf;',
+      'add_header Cache-Control "no-store" always;',
+    ]) {
+      expect(proxyBlock, directive).toContain(directive);
+    }
   });
 });

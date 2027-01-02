@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryStorage } from '../../test-utils/storage';
 import { applyUnitToPlan, resolveInitialFormValues } from '../form-defaults';
 import { createPlan } from '../plan-generator';
 import { decodePlanInput } from '../plan-url';
@@ -21,12 +22,7 @@ describe('plan editor session', () => {
   let links: URL[];
   let location: URL & { replace: ReturnType<typeof vi.fn> };
   beforeEach(() => {
-    const cache = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => cache.get(key) ?? null,
-      setItem: (key: string, value: string) => cache.set(key, value),
-      removeItem: (key: string) => cache.delete(key),
-    });
+    vi.stubGlobal('localStorage', createMemoryStorage());
     savePlan(original);
     links = ['de', 'es'].map(
       (lang) => new URL('https://example.org/' + lang + '/plan/'),
