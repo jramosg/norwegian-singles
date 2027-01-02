@@ -515,7 +515,10 @@ export function resolveTaperSession(
   day: TaperDay,
   weekly: WeeklyPlan,
 ): ResolvedTaperSession {
-  const normalSession: DaySession = weekly.days[day.dayIndex];
+  const scheduled: DaySession = weekly.days[day.dayIndex];
+  // Taper days retain at most one workout.
+  const normalSession =
+    scheduled.kind === 'doubleSubT' ? scheduled.morning : scheduled;
 
   switch (day.kind) {
     case 'rest':
@@ -591,9 +594,12 @@ export interface AdaptedTaperPlan extends Omit<TaperPlan, 'days'> {
 
 function resolveAdaptedTaperDay(
   day: TaperDay,
-  normalSession: DaySession,
+  scheduled: DaySession,
   weekdayIndex: number,
 ): AdaptedTaperDay {
+  // Taper days retain at most one workout.
+  const normalSession =
+    scheduled.kind === 'doubleSubT' ? scheduled.morning : scheduled;
   const base: TaperDay = {
     ...day,
     day: CANONICAL_DAY_NAMES[weekdayIndex] ?? day.day,

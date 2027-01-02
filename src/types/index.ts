@@ -70,6 +70,8 @@ export interface UserInput {
   time10K?: string;
   /** Weekly training hours (4.5 to 8) */
   weeklyHours: number;
+  doubleThreshold?: boolean;
+  xSession?: boolean;
   unit: Unit;
   /** Target race distance for dated taper or marathon build, optional */
   targetRace?: TaperTargetRace;
