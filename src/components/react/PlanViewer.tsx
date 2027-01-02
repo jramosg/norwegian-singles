@@ -148,7 +148,10 @@ import {
   TAPER_HALF,
   REVERSE_TAPER_HALF,
 } from '../../lib/tapering';
-import { parseIsoDate } from '../../lib/marathon-build';
+import {
+  getTimedMarathonWorkOptions,
+  parseIsoDate,
+} from '../../lib/marathon-build';
 
 export { WeeklySummaryBar, type WeeklySummaryBarProps };
 
@@ -402,6 +405,7 @@ const PLAN_QUERY_KEYS = [
   'u',
   'm',
   'mw',
+  'mwork',
   'rd',
   'lr',
   'ws',
@@ -864,6 +868,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         subTMode,
         sessionOverrides: prunedOverrides,
         datedOverrides: prunedDatedOverrides,
+        marathonWorkoutMode: edited.input.marathonDate
+          ? plan.input.marathonWorkoutMode
+          : undefined,
       },
     };
     const hadMarathon = Boolean(
@@ -3112,6 +3119,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               key={input.marathonDate}
               marathonDate={input.marathonDate}
               weeklyHours={input.weeklyHours}
+              timedWork={getTimedMarathonWorkOptions(input, paces)}
+              onWorkoutModeChange={(timed) =>
+                syncPlanInput({
+                  ...input,
+                  marathonWorkoutMode: timed ? 'time' : undefined,
+                })
+              }
               availableWeeks={input.marathonWeeks}
               runDays={input.runDays}
               longRunDay={activeLongRunDay}

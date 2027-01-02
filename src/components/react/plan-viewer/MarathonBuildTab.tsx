@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import './MarathonBuildTab.css';
 import {
   formatMarathonPaceNote,
   getMarathonBuildCopy,
   localizeMarathonBuildText,
+  timedMarathonCopy,
 } from '../../../i18n/marathon-build';
 import { formatWeeklyPlanLabel, useTranslations } from '../../../i18n/ui';
 import {
@@ -14,6 +15,7 @@ import {
   getBuildStartDate,
   getCurrentBuildWeek,
   getTargetPeakLongRunMin,
+  getTimedMarathonWorkOptions,
   getWeekDurationMin,
   getWeekStartDate,
   getWeeksToMarathon,
@@ -26,8 +28,14 @@ import {
   getTrainingPaceRanges,
 } from '../../../lib/paces';
 import { getPlanByHours } from '../../../lib/training-plans';
-import { estimateMarathonSessionDistanceKm } from '../../../lib/weekly-volume';
-import { getSessionStepBreakdown } from '../../../lib/workout-export';
+import {
+  estimateMarathonSessionDistanceKm,
+  formatEstimatedDistance,
+} from '../../../lib/weekly-volume';
+import {
+  formatMarathonRepTime,
+  getSessionStepBreakdown,
+} from '../../../lib/workout-export';
 import SessionDistance from './SessionDistance';
 import type {
   DisplayMode,
@@ -56,6 +64,11 @@ function mbSessionLabel(
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
+  if (day.timed?.repSeconds !== undefined) {
+    const time = formatMarathonRepTime(day.timed.repSeconds, true);
+    const reps = day.reps > 1 ? `${day.reps}×${time}` : time;
+    return day.kind === 'marathon_specific' ? `${reps}*` : reps;
+  }
   if (day.kind === 'subT') {
     const dist = formatBuildDistance(day.distanceM, unit, true);
     if (day.reps === 1) return `${dist} S`;
@@ -106,6 +119,49 @@ function mbSessionDetail(
       <div className="mb-day-main mb-day-race">
         {localizeMarathonBuildText(day.raceName, locale)}
       </div>
+    );
+  }
+
+  if (day.timed || (day.kind === 'marathon_specific' && day.sourceSteps)) {
+    const breakdown = getSessionStepBreakdown(
+      day.kind === 'subT'
+        ? { kind: 'marathon_subT', day }
+        : { kind: 'marathon_specific', day },
+      paces,
+      unit,
+      locale,
+      displayMode,
+      settings,
+    );
+    return (
+      <>
+        <div className="mb-day-main mb-day-mp">{breakdown.mainSetSummary}</div>
+        {breakdown.progression ? (
+          <ol className="mb-progression mb-day-pace">
+            {breakdown.progression.map((target, index) => (
+              <li key={index}>{target}</li>
+            ))}
+          </ol>
+        ) : breakdown.repPace ? (
+          <div className="mb-day-pace">{breakdown.repPace}</div>
+        ) : null}
+        <div className="mb-day-meta">
+          {t('plan.totalMinutes').replace(
+            '{minutes}',
+            String(Math.round(breakdown.totalDurationMin)),
+          )}
+        </div>
+        {breakdown.recoveryInterval && (
+          <div className="mb-day-meta">
+            {breakdown.recoveryInterval} {t('plan.stepRecoveryShort')}
+          </div>
+        )}
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
+          {breakdown.easyPace}
+        </div>
+      </>
     );
   }
 
@@ -193,6 +249,8 @@ export interface MarathonBuildTabProps {
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
+  timedWork: ReturnType<typeof getTimedMarathonWorkOptions>;
+  onWorkoutModeChange: (timed: boolean) => void;
   runDays?: RunDays;
   longRunDay: LongRunDay;
   dayOrder: readonly number[];
@@ -209,6 +267,8 @@ export default function MarathonBuildTab({
   marathonDate,
   availableWeeks,
   weeklyHours,
+  timedWork,
+  onWorkoutModeChange,
   runDays,
   longRunDay,
   dayOrder,
@@ -221,6 +281,8 @@ export default function MarathonBuildTab({
 }: MarathonBuildTabProps) {
   const t = useTranslations(locale);
   const copy = getMarathonBuildCopy(locale);
+  const timedCopy = timedMarathonCopy[locale];
+  const formatHintId = useId();
   const matchedPlan = getPlanByHours(weeklyHours);
   const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
   const originalTierLabel = formatWeeklyPlanLabel(
@@ -234,6 +296,8 @@ export default function MarathonBuildTab({
     runDays,
     longRunDay,
     dayOrder,
+    timedWork,
+    settings,
   });
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
@@ -306,14 +370,14 @@ export default function MarathonBuildTab({
     noticeLines.push(
       copy.shortenedBanner(
         totalWeeks,
-        originalTierLabel,
+        timedWork ? '' : originalTierLabel,
         notStarted ? fmt(startDate) : undefined,
       ),
     );
   } else if (notStarted) {
     noticeLines.push(copy.startsOn(fmt(startDate)));
   }
-  if (isLowerVolume) {
+  if (isLowerVolume && !timedWork) {
     noticeLines.push(copy.lowVolumeNote(originalTierLabel, tierLabel));
   }
   if (hasScaledLongRun) {
@@ -324,33 +388,77 @@ export default function MarathonBuildTab({
     <div className="mb-root">
       {/* Header */}
       <div className="mb-header">
-        <div>
-          <div className="mb-header-title">{copy.title}</div>
-          <div className="mb-header-date">
-            {marathonDateObj.toLocaleDateString(localeCode, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
+        <div className="mb-header-top">
+          <div>
+            <div className="mb-header-title">{copy.title}</div>
+            <div className="mb-header-date">
+              {marathonDateObj.toLocaleDateString(localeCode, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </div>
+            <div className="mb-header-subtitle">
+              {timedWork
+                ? new Intl.NumberFormat(locale, {
+                    style: 'unit',
+                    unit: 'week',
+                    unitDisplay: 'long',
+                  }).format(totalWeeks)
+                : copy.subtitle(originalTierLabel, totalWeeks)}
+            </div>
           </div>
-          <div className="mb-header-subtitle">
-            {copy.subtitle(originalTierLabel, totalWeeks)}
+          <div className="mb-header-badge">
+            {notStarted ? (
+              <>
+                <span className="mb-badge-num">{weeksLeft}</span>
+                <span className="mb-badge-label">{copy.weeks}</span>
+              </>
+            ) : isFinished ? (
+              <span className="mb-badge-done">✓</span>
+            ) : (
+              <>
+                <span className="mb-badge-num">{currentWeek}</span>
+                <span className="mb-badge-label">/ {totalWeeks}</span>
+              </>
+            )}
           </div>
         </div>
-        <div className="mb-header-badge">
-          {notStarted ? (
-            <>
-              <span className="mb-badge-num">{weeksLeft}</span>
-              <span className="mb-badge-label">{copy.weeks}</span>
-            </>
-          ) : isFinished ? (
-            <span className="mb-badge-done">✓</span>
-          ) : (
-            <>
-              <span className="mb-badge-num">{currentWeek}</span>
-              <span className="mb-badge-label">/ {totalWeeks}</span>
-            </>
+        <div className="mb-format">
+          <fieldset aria-describedby={timedWork ? formatHintId : undefined}>
+            <legend>{timedCopy.format}</legend>
+            <div className="mb-format-options">
+              <label>
+                <input
+                  type="radio"
+                  name={formatHintId}
+                  checked={!timedWork}
+                  onChange={() => onWorkoutModeChange(false)}
+                />
+                {timedCopy.original}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={formatHintId}
+                  checked={Boolean(timedWork)}
+                  onChange={() => onWorkoutModeChange(true)}
+                />
+                {timedCopy.timed}
+              </label>
+            </div>
+          </fieldset>
+          {timedWork && (
+            <p id={formatHintId}>
+              {timedCopy.description.replace(
+                '{budget}',
+                new Intl.NumberFormat(locale, {
+                  style: 'unit',
+                  unit: 'hour',
+                }).format(timedWork.budgetHours),
+              )}
+            </p>
           )}
         </div>
       </div>
@@ -413,8 +521,25 @@ export default function MarathonBuildTab({
           if (!weekStartDate) return null;
           const weekEnd = new Date(weekStartDate);
           weekEnd.setDate(weekEnd.getDate() + 6);
-          const weekHours =
-            getWeekDurationMin(week, paces.marathonPace, paces, settings) / 60;
+          const weekMinutes = getWeekDurationMin(
+            week,
+            paces.marathonPace,
+            paces,
+            settings,
+          );
+          const overBudget = timedWork
+            ? Math.ceil(
+                Math.round((weekMinutes - timedWork.budgetHours * 60) * 60) /
+                  60,
+              )
+            : 0;
+          const weekDistance = timedWork
+            ? week.days.reduce(
+                (km, day) =>
+                  km + estimateMarathonSessionDistanceKm(day, paces, settings),
+                0,
+              )
+            : 0;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -438,10 +563,28 @@ export default function MarathonBuildTab({
                   <span className="mb-week-label">
                     {localizeMarathonBuildText(week.label, locale)}
                   </span>
+                  {overBudget > 0 && (
+                    <span className="mb-week-budget">
+                      {timedCopy.overBudget.replace(
+                        '{time}',
+                        new Intl.NumberFormat(locale, {
+                          style: 'unit',
+                          unit: 'minute',
+                        }).format(overBudget),
+                      )}
+                    </span>
+                  )}
                 </div>
                 <div className="mb-week-right">
-                  <span className="mb-week-hours">
-                    {copy.weekHoursPill(weekHours)}
+                  <span className="mb-week-volume">
+                    <span className="mb-week-hours">
+                      {copy.weekHoursPill(weekMinutes / 60)}
+                    </span>
+                    {timedWork && (
+                      <span className="mb-week-distance">
+                        {formatEstimatedDistance(weekDistance, unit, locale)}
+                      </span>
+                    )}
                   </span>
                   <span className="mb-week-dates">
                     {fmt(weekStartDate)} - {fmt(weekEnd)}
