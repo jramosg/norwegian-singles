@@ -9,6 +9,15 @@ export const appUiEn = {
   'plan.reps10': '10-min reps',
   'plan.marathonPace': 'Marathon pace',
   'plan.easyPace': 'Easy pace',
+  'paceModel.label': 'Training pace model',
+  'paceModel.nsm': 'NSM book (default)',
+  'paceModel.bakken': 'Bakken-inspired (conservative)',
+  'paceModel.bakkenDoubles': 'Bakken-inspired (recommended)',
+  'paceModel.nsmDoubles': 'NSM book (faster singles paces)',
+  'paceModel.hint':
+    'Bakken starts from estimated threshold pace and backs off more for longer reps. Both models estimate training paces from the same fitness input.',
+  'paceModel.doublesHint':
+    'Strongly recommended for double threshold. Bakken paces stay more conservative across four weekly threshold sessions so fatigue stays controlled.',
   'plan.easyRun': 'Easy run',
   'plan.doubleEasy': 'Double easy',
   'plan.nextLevel': 'Next level',
@@ -31,6 +40,26 @@ export const appUiEn = {
   'plan.recoveryNote':
     'Recovery between reps: 60 s (except 10-min reps: 2 min). Keeps lactate elevated.',
   'plan.summaryRegion': 'Weekly volume summary',
+  'plan.chooseDoubles':
+    'Singles go up to 10 h. Choose double threshold for up to 14 h.',
+  'plan.advancedLimit':
+    'The advanced plan stops at 14 h. Each weekday easy run reaches 80 min.',
+  'plan.advancedWarning':
+    'For experienced runners. Keep intensity controlled and leave 6-8 hours between AM and PM sessions. Only easy runs get longer.',
+  'plan.budgetNote':
+    'Rest days reduce the total. Warm-ups, recoveries and cool-downs count toward it.',
+  'plan.overBudget': 'Above target',
+  'plan.xSession': 'X session',
+  'plan.xHint':
+    '18-30 × 45/15 progressive from 10K to 5K pace, scaled by weekly volume inside the 55 min run (under 30 min high intensity). Requires 6 or 7 days.',
+  'plan.quality': 'Quality',
+  'plan.qualityWarning':
+    'Over 30% of weekly time is quality work. Review the easy days and recoveries.',
+  'plan.easyIncludes':
+    'Easy time includes warm-ups, recoveries and cool-downs.',
+  'plan.xBlocked':
+    'X stays easy next to a threshold day. Move the sessions apart to restore X.',
+  'plan.weeklyTarget': 'Target',
   'plan.summaryWeeklyTime': 'Weekly time',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Estimated distance',
@@ -283,6 +312,15 @@ export const appUiEs = {
   'plan.reps10': 'Interv. 10 min',
   'plan.marathonPace': 'Ritmo maratón',
   'plan.easyPace': 'Ritmo fácil',
+  'paceModel.label': 'Modelo de ritmos de entrenamiento',
+  'paceModel.nsm': 'Libro de NSM (predeterminado)',
+  'paceModel.bakken': 'Inspirado en Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado en Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Libro de NSM (ritmos de sesiones únicas)',
+  'paceModel.hint':
+    'El modelo de Bakken parte del ritmo de umbral estimado y reduce más la intensidad en las repeticiones largas. Ambos modelos estiman los ritmos a partir del mismo dato de forma física.',
+  'paceModel.doublesHint':
+    'Muy recomendado para doble umbral. Los ritmos de Bakken son más conservadores al acumular cuatro sesiones de umbral por semana y mantienen la fatiga bajo control.',
   'plan.easyRun': 'Rodaje fácil',
   'plan.doubleEasy': 'Doble rodaje',
   'plan.nextLevel': 'Siguiente nivel',
@@ -305,6 +343,26 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'plan.summaryRegion': 'Resumen de volumen semanal',
+  'plan.chooseDoubles':
+    'Con umbral simple puedes llegar a 10 h. Activa el doble umbral para llegar a 14 h.',
+  'plan.advancedLimit':
+    'El máximo avanzado es de 14 h. Cada rodaje suave entre semana alcanza los 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experimentados. Controla la intensidad y deja 6-8 horas entre las sesiones de mañana y tarde. Solo se alargan los rodajes suaves.',
+  'plan.budgetNote':
+    'Los días de descanso reducen el total. El cálculo incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.overBudget': 'Por encima del objetivo',
+  'plan.xSession': 'Sesión X',
+  'plan.xHint':
+    '18-30 × 45/15 progresivas de ritmo 10K a 5K, adaptadas al volumen semanal dentro de los 55 min (menos de 30 min de alta intensidad). Requiere 6 o 7 días.',
+  'plan.quality': 'Calidad',
+  'plan.qualityWarning':
+    'El trabajo de calidad supera el 30 % del tiempo semanal. Revisa los días suaves y las recuperaciones.',
+  'plan.easyIncludes':
+    'El tiempo suave incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.xBlocked':
+    'El rodaje sigue siendo suave si queda junto a un día de umbral. Separa las sesiones para recuperar la X.',
+  'plan.weeklyTarget': 'Objetivo',
   'plan.summaryWeeklyTime': 'Tiempo semanal',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distancia estimada',
@@ -509,6 +567,15 @@ export const appUiDe = {
   'plan.reps10': '10-Minuten-Intervalle',
   'plan.marathonPace': 'Marathontempo',
   'plan.easyPace': 'Lockeres Tempo',
+  'paceModel.label': 'Modell für Trainingspaces',
+  'paceModel.nsm': 'NSM-Buch (Standard)',
+  'paceModel.bakken': 'Nach Bakken (konservativ)',
+  'paceModel.bakkenDoubles': 'Nach Bakken (empfohlen)',
+  'paceModel.nsmDoubles': 'NSM-Buch (schnellere Einzel-Paces)',
+  'paceModel.hint':
+    'Das Bakken-Modell geht vom geschätzten Schwellentempo aus und setzt für längere Wiederholungen ein langsameres Tempo an. Beide Modelle nutzen dieselbe Formangabe für ihre Schätzungen.',
+  'paceModel.doublesHint':
+    'Für Doppelschwelle ausdrücklich empfohlen. Bakken-Paces bleiben über vier Schwelleneinheiten pro Woche konservativer und halten die Ermüdung kontrollierbar.',
   'plan.easyRun': 'Lockerer Lauf',
   'plan.doubleEasy': 'Zwei lockere Läufe',
   'plan.nextLevel': 'Nächste Stufe',
@@ -532,6 +599,26 @@ export const appUiDe = {
   'plan.recoveryNote':
     'Pause zwischen den Wiederholungen: 60 s, bei 10-Minuten-Intervallen 2 min. Hält den Laktatwert erhöht.',
   'plan.summaryRegion': 'Wochenumfang-Übersicht',
+  'plan.chooseDoubles':
+    'Bis 10 Std. mit einer Schwelleneinheit pro Tag, bis 14 Std. mit zwei.',
+  'plan.advancedLimit':
+    'Bei 14 Std. dauert jeder lockere Lauf unter der Woche 80 Min. Das ist die Obergrenze.',
+  'plan.advancedWarning':
+    'Für erfahrene Läufer. Kontrolliere die Intensität und plane 6-8 Stunden zwischen Morgen- und Abendeinheit ein. Nur lockere Läufe werden länger.',
+  'plan.budgetNote':
+    'Ruhetage senken den Umfang. Einlaufen, Pausen und Auslaufen zählen mit.',
+  'plan.overBudget': 'Über dem Ziel',
+  'plan.xSession': 'X-Einheit',
+  'plan.xHint':
+    '18-30 × 45/15 steigernd von 10-km- zu 5-km-Tempo, angepasst an das Wochenvolumen im 55-Minuten-Lauf (unter 30 Min intensiv). Für 6 oder 7 Lauftage.',
+  'plan.quality': 'Qualität',
+  'plan.qualityWarning':
+    'Über 30 % der Woche sind intensive Abschnitte. Prüfe lockere Tage und Pausen.',
+  'plan.easyIncludes':
+    'Einlaufen, Pausen und Auslaufen zählen zur lockeren Zeit.',
+  'plan.xBlocked':
+    'Neben einem Schwellentag bleibt der Lauf locker. Verschiebe die Einheiten, um X wiederherzustellen.',
+  'plan.weeklyTarget': 'Ziel',
   'plan.summaryWeeklyTime': 'Wochenzeit',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Geschätzte Distanz',
@@ -786,6 +873,15 @@ export const appUiFr = {
   'plan.reps10': 'Répétitions de 10 min',
   'plan.marathonPace': 'Allure marathon',
   'plan.easyPace': 'Allure facile',
+  'paceModel.label': "Modèle d'allures d'entraînement",
+  'paceModel.nsm': 'Livre NSM (par défaut)',
+  'paceModel.bakken': 'Inspiré de Bakken (prudent)',
+  'paceModel.bakkenDoubles': 'Inspiré de Bakken (recommandé)',
+  'paceModel.nsmDoubles': 'Livre NSM (allures de séances uniques)',
+  'paceModel.hint':
+    "Le modèle Bakken part de l'allure au seuil estimée et ralentit davantage pour les répétitions longues. Les deux modèles estiment les allures à partir de la même donnée de forme.",
+  'paceModel.doublesHint':
+    'Vivement recommandé pour le double seuil. Les allures Bakken restent plus prudentes sur quatre séances au seuil par semaine pour garder la fatigue sous contrôle.',
   'plan.easyRun': 'Footing facile',
   'plan.doubleEasy': 'Deux footings faciles',
   'plan.nextLevel': 'Palier suivant',
@@ -810,6 +906,26 @@ export const appUiFr = {
   'plan.recoveryNote':
     'Récupération entre les répétitions : 60 s, sauf pour celles de 10 min : 2 min. Le lactate reste élevé.',
   'plan.summaryRegion': 'Résumé du volume hebdomadaire',
+  'plan.chooseDoubles':
+    "Jusqu'à 10 h en seuil simple. Active le double seuil pour aller jusqu'à 14 h.",
+  'plan.advancedLimit':
+    'La limite est de 14 h. Chaque footing en semaine atteint alors 80 min.',
+  'plan.advancedWarning':
+    "Pour les coureurs expérimentés. Contrôle ton intensité et laisse 6-8 heures entre les séances du matin et du soir. Seuls les footings s'allongent.",
+  'plan.budgetNote':
+    'Les jours de repos réduisent le total. Il inclut échauffements, récupérations et retours au calme.',
+  'plan.overBudget': 'Au-dessus de la cible',
+  'plan.xSession': 'Séance X',
+  'plan.xHint':
+    '18-30 × 45/15 progressives de 10 km à 5 km, adaptées au volume hebdomadaire dans la sortie de 55 min (moins de 30 min intenses). Pour 6 ou 7 jours.',
+  'plan.quality': 'Qualité',
+  'plan.qualityWarning':
+    'Plus de 30 % du temps est intense. Vérifie les jours faciles et les récupérations.',
+  'plan.easyIncludes':
+    'Le temps facile inclut échauffements, récupérations et retours au calme.',
+  'plan.xBlocked':
+    'À côté du seuil, la séance X reste facile. Espace les séances pour rétablir X.',
+  'plan.weeklyTarget': 'Objectif',
   'plan.summaryWeeklyTime': 'Temps hebdo',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distance estimée',
@@ -1059,6 +1175,15 @@ export const appUiIt = {
   'plan.reps10': 'Ripetute di 10 min',
   'plan.marathonPace': 'Ritmo maratona',
   'plan.easyPace': 'Ritmo lento',
+  'paceModel.label': 'Modello dei ritmi di allenamento',
+  'paceModel.nsm': 'Libro NSM (predefinito)',
+  'paceModel.bakken': 'Ispirato a Bakken (prudente)',
+  'paceModel.bakkenDoubles': 'Ispirato a Bakken (consigliato)',
+  'paceModel.nsmDoubles': 'Libro NSM (ritmi per sedute singole)',
+  'paceModel.hint':
+    'Il modello Bakken parte dal ritmo di soglia stimato e rallenta di più nelle ripetute lunghe. Entrambi i modelli stimano i ritmi a partire dallo stesso dato di forma.',
+  'paceModel.doublesHint':
+    'Fortemente consigliato per la doppia soglia. I ritmi Bakken restano più prudenti su quattro sedute di soglia a settimana per tenere sotto controllo la fatica.',
   'plan.easyRun': 'Corsa lenta',
   'plan.doubleEasy': 'Due corse lente',
   'plan.nextLevel': 'Livello successivo',
@@ -1082,6 +1207,26 @@ export const appUiIt = {
   'plan.recoveryNote':
     'Recupero tra le ripetute: 60 s, oppure 2 min per quelle di 10 min. Mantiene elevato il lattato.',
   'plan.summaryRegion': 'Riepilogo volume settimanale',
+  'plan.chooseDoubles':
+    'Fino a 10 ore con soglia singola. Attiva la doppia soglia per arrivare a 14 ore.',
+  'plan.advancedLimit':
+    'Il limite è di 14 ore. Ogni corsa facile nei giorni feriali raggiunge 80 minuti.',
+  'plan.advancedWarning':
+    "Per chi ha esperienza. Controlla l'intensità e lascia 6-8 ore tra le sedute del mattino e del pomeriggio. Si allungano solo le corse facili.",
+  'plan.budgetNote':
+    'Il riposo riduce il totale. Il calcolo include riscaldamento, recuperi e defaticamento.',
+  'plan.overBudget': 'Oltre il volume previsto',
+  'plan.xSession': 'Seduta X',
+  'plan.xHint':
+    '18-30 × 45/15 progressive da ritmo 10 km a 5 km, scalate sul volume settimanale nella corsa di 55 min (sotto i 30 min intensi). Per 6 o 7 giorni.',
+  'plan.quality': 'Qualità',
+  'plan.qualityWarning':
+    'Oltre il 30% del tempo è di qualità. Controlla i giorni facili e i recuperi.',
+  'plan.easyIncludes':
+    'Il tempo facile include riscaldamento, recuperi e defaticamento.',
+  'plan.xBlocked':
+    'Accanto a un giorno di soglia la corsa resta facile. Distanzia le sedute per ripristinare X.',
+  'plan.weeklyTarget': 'Obiettivo',
   'plan.summaryWeeklyTime': 'Tempo settimanale',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distanza stimata',
@@ -1332,6 +1477,15 @@ export const appUiPtBr = {
   'plan.reps10': 'Repetições de 10 min',
   'plan.marathonPace': 'Ritmo de maratona',
   'plan.easyPace': 'Ritmo leve',
+  'paceModel.label': 'Modelo de ritmos de treino',
+  'paceModel.nsm': 'Livro do NSM (padrão)',
+  'paceModel.bakken': 'Inspirado em Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado em Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Livro do NSM (ritmos de sessões únicas)',
+  'paceModel.hint':
+    'O modelo Bakken parte do ritmo de limiar estimado e reduz mais a intensidade nas repetições longas. Os dois modelos estimam os ritmos a partir do mesmo dado de condicionamento.',
+  'paceModel.doublesHint':
+    'Altamente recomendado para limiar duplo. Os ritmos de Bakken são mais conservadores em quatro sessões de limiar por semana e mantêm a fadiga sob controle.',
   'plan.easyRun': 'Rodagem leve',
   'plan.doubleEasy': 'Duas rodagens leves',
   'plan.nextLevel': 'Próximo nível',
@@ -1355,6 +1509,26 @@ export const appUiPtBr = {
   'plan.recoveryNote':
     'Recuperação entre repetições: 60 s, ou 2 min nas repetições de 10 min. Mantém o lactato elevado.',
   'plan.summaryRegion': 'Resumo do volume semanal',
+  'plan.chooseDoubles':
+    'Até 10 h com limiar simples. Ative o limiar duplo para chegar a 14 h.',
+  'plan.advancedLimit':
+    'O limite é de 14 h. Cada corrida leve nos dias úteis chega a 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experientes. Controle a intensidade e deixe 6-8 horas entre as sessões da manhã e da tarde. Só as corridas leves ficam mais longas.',
+  'plan.budgetNote':
+    'Os dias de descanso reduzem o total. O cálculo inclui aquecimento, recuperações e desaquecimento.',
+  'plan.overBudget': 'Acima da meta',
+  'plan.xSession': 'Sessão X',
+  'plan.xHint':
+    '18-30 × 45/15 progressivas de ritmo 10 km a 5 km, ajustadas ao volume semanal na corrida de 55 min (menos de 30 min intensos). Para 6 ou 7 dias.',
+  'plan.quality': 'Qualidade',
+  'plan.qualityWarning':
+    'Mais de 30% do tempo é de qualidade. Revise os dias leves e as recuperações.',
+  'plan.easyIncludes':
+    'O tempo leve inclui aquecimento, recuperações e desaquecimento.',
+  'plan.xBlocked':
+    'Ao lado de um dia de limiar, a corrida continua leve. Separe as sessões para restaurar X.',
+  'plan.weeklyTarget': 'Meta',
   'plan.summaryWeeklyTime': 'Tempo semanal',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distância estimada',
@@ -1605,6 +1779,15 @@ export const appUiKo = {
   'plan.reps10': '10분 반복',
   'plan.marathonPace': '마라톤 페이스',
   'plan.easyPace': '이지 페이스',
+  'paceModel.label': '훈련 페이스 모델',
+  'paceModel.nsm': 'NSM 책 기준 (기본값)',
+  'paceModel.bakken': '바켄 방식 (보수적)',
+  'paceModel.bakkenDoubles': '바켄 방식 (권장)',
+  'paceModel.nsmDoubles': 'NSM 책 기준 (싱글 세션 페이스)',
+  'paceModel.hint':
+    '바켄 모델은 추정 역치 페이스를 기준으로 반복 구간이 길수록 페이스를 낮춥니다. 두 모델 모두 같은 체력 정보를 바탕으로 훈련 페이스를 추정합니다.',
+  'paceModel.doublesHint':
+    '더블 역치에는 바켄 방식을 강력히 권장합니다. 주 4회 역치 세션에서도 피로를 안정적으로 관리할 수 있도록 페이스가 더 보수적으로 설정됩니다.',
   'plan.easyRun': '이지런',
   'plan.doubleEasy': '더블 이지런',
   'plan.nextLevel': '다음 단계',
@@ -1627,6 +1810,25 @@ export const appUiKo = {
   'plan.recoveryNote':
     '반복 간 회복: 60초 (10분 반복은 2분). 젖산 수치를 적절히 유지합니다.',
   'plan.summaryRegion': '주간 훈련량 요약',
+  'plan.chooseDoubles':
+    '싱글 역치는 최대 10시간입니다. 더블 역치를 선택하면 최대 14시간까지 가능합니다.',
+  'plan.advancedLimit':
+    '최대 14시간입니다. 이때 평일 이지런은 한 번에 80분입니다.',
+  'plan.advancedWarning':
+    '숙련된 러너용입니다. 강도를 조절하고 오전과 오후 세션 사이에 6-8시간 간격을 두세요. 이지런만 길어집니다.',
+  'plan.budgetNote':
+    '휴식일은 총시간을 줄입니다. 준비운동, 회복, 정리운동도 포함합니다.',
+  'plan.overBudget': '목표 초과',
+  'plan.xSession': 'X 세션',
+  'plan.xHint':
+    '주간 훈련량에 맞춘 18-30 × 45/15 점진 가속(10km에서 5km 페이스, 55분 내 고강도 30분 미만). 주 6~7일 훈련에 적용됩니다.',
+  'plan.quality': '고강도',
+  'plan.qualityWarning':
+    '고강도 훈련이 주간 시간의 30%를 넘습니다. 이지런과 회복 시간을 확인하세요.',
+  'plan.easyIncludes': '이지런 시간에는 준비운동, 회복, 정리운동이 포함됩니다.',
+  'plan.xBlocked':
+    '역치 훈련일과 연이어 있으면 이지런으로 대체합니다. 하루 이상 간격을 두면 X 세션이 복원됩니다.',
+  'plan.weeklyTarget': '목표',
   'plan.summaryWeeklyTime': '주간 시간',
   'plan.summaryMinutes': '{minutes}분',
   'plan.summaryEstDistance': '예상 거리',

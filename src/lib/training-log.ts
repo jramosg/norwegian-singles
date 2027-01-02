@@ -5,13 +5,16 @@
 import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
+  type DatedSessionOverrides,
   type FitnessInputMode,
   type Locale,
   type LongRunDay,
+  type PaceModel,
   type RaceDistance,
   type RetestEntry,
   type RunDays,
   type SavedPlan,
+  type SessionOverrides,
   type SubTMode,
   type TrainingPaces,
   type Unit,
@@ -25,11 +28,20 @@ import { KM_PER_MILE } from './paces';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import { validStep } from './workout-settings';
 import {
+  applySubTModeToWeeklyPlan,
+  buildAdaptedWeeklyPlan,
   isValidDayOrder,
   VALID_RUN_DAYS,
   type DaySession,
   type WeeklyPlan,
 } from './training-plans';
+import {
+  applySessionOverrides,
+  isValidDatedSessionOverrides,
+  isValidSessionOverrides,
+  pruneDatedSessionOverrides,
+  pruneSessionOverrides,
+} from './weekly-overrides';
 import { isBuildLength, type MarathonBuildWeek } from './marathon-build';
 
 const MS_PER_DAY = 86_400_000;
@@ -267,6 +279,11 @@ export function getSessionDurationMin(session: DaySession): number {
   if (session.kind === 'double') {
     return session.morning.durationMin + session.afternoon.durationMin;
   }
+  if (session.kind === 'doubleSubT') {
+    return (
+      session.morning.totalDurationMin + session.afternoon.totalDurationMin
+    );
+  }
   return session.totalDurationMin;
 }
 
@@ -402,6 +419,9 @@ export function getRetestCycleStatus(
 /** Check whether two UserInputs represent the same plan configuration. */
 export function inputsMatch(a: UserInput, b: UserInput): boolean {
   if (a.weeklyHours !== b.weeklyHours) return false;
+  if (Boolean(a.doubleThreshold) !== Boolean(b.doubleThreshold)) return false;
+  if (Boolean(a.xSession) !== Boolean(b.xSession)) return false;
+  if ((a.paceModel ?? 'nsm') !== (b.paceModel ?? 'nsm')) return false;
   if ((a.marathonDate ?? '') !== (b.marathonDate ?? '')) return false;
 
   try {
@@ -444,6 +464,8 @@ export function mergeMatchingUrlPlan(
       dayOrder: fromUrl.dayOrder,
       subTMode: fromUrl.subTMode,
       workoutSettings: fromUrl.workoutSettings,
+      sessionOverrides: fromUrl.sessionOverrides,
+      datedOverrides: fromUrl.datedOverrides,
       ...(nextMarathonWeeks !== undefined
         ? { marathonWeeks: nextMarathonWeeks }
         : { marathonWeeks: undefined }),
@@ -460,7 +482,11 @@ export function mergeMatchingUrlPlan(
     JSON.stringify(fromUrl.dayOrder) !==
       JSON.stringify(existing.input.dayOrder) ||
     JSON.stringify(fromUrl.workoutSettings) !==
-      JSON.stringify(existing.input.workoutSettings);
+      JSON.stringify(existing.input.workoutSettings) ||
+    JSON.stringify(fromUrl.sessionOverrides) !==
+      JSON.stringify(existing.input.sessionOverrides) ||
+    JSON.stringify(fromUrl.datedOverrides) !==
+      JSON.stringify(existing.input.datedOverrides);
 
   return { plan: nextPlan, changed };
 }
@@ -480,7 +506,30 @@ export function mergePlanEdit(
     dayOrder,
     subTMode,
     workoutSettings,
+    sessionOverrides,
+    datedOverrides,
   } = existing.input;
+  const nextBase = applySubTModeToWeeklyPlan(
+    buildAdaptedWeeklyPlan(edited.input.weeklyHours, {
+      doubleThreshold: edited.input.doubleThreshold,
+      xSession: edited.input.xSession,
+      runDays,
+      longRunDay,
+      dayOrder,
+    }),
+    edited.paces,
+    subTMode,
+  );
+  const prunedOverrides = pruneSessionOverrides(nextBase, sessionOverrides);
+  const nextRecurring = applySessionOverrides(
+    nextBase,
+    prunedOverrides,
+    edited.paces,
+  );
+  const prunedDatedOverrides = pruneDatedSessionOverrides(
+    nextRecurring,
+    datedOverrides,
+  );
   return {
     ...edited,
     createdAt: existing.createdAt,
@@ -494,6 +543,8 @@ export function mergePlanEdit(
       weekStart,
       dayOrder,
       subTMode,
+      sessionOverrides: prunedOverrides,
+      datedOverrides: prunedDatedOverrides,
     },
   };
 }
@@ -525,6 +576,15 @@ export function applyRetest(
 ): SavedPlan {
   const sharedInput = {
     weeklyHours: plan.input.weeklyHours,
+    ...(plan.input.doubleThreshold !== undefined
+      ? { doubleThreshold: plan.input.doubleThreshold }
+      : {}),
+    ...(plan.input.xSession !== undefined
+      ? { xSession: plan.input.xSession }
+      : {}),
+    ...(plan.input.paceModel !== undefined
+      ? { paceModel: plan.input.paceModel }
+      : {}),
     unit: plan.input.unit,
     marathonDate: plan.input.marathonDate,
     ...(plan.input.marathonWeeks !== undefined
@@ -547,6 +607,12 @@ export function applyRetest(
       : {}),
     ...(plan.input.workoutSettings !== undefined
       ? { workoutSettings: plan.input.workoutSettings }
+      : {}),
+    ...(plan.input.sessionOverrides !== undefined
+      ? { sessionOverrides: plan.input.sessionOverrides }
+      : {}),
+    ...(plan.input.datedOverrides !== undefined
+      ? { datedOverrides: plan.input.datedOverrides }
       : {}),
   };
 
@@ -704,7 +770,15 @@ function validatePaces(raw: unknown): TrainingPaces | null {
       return null;
     }
   }
+  if (
+    raw.model !== undefined &&
+    raw.model !== 'nsm' &&
+    raw.model !== 'bakken'
+  ) {
+    return null;
+  }
   return {
+    ...(raw.model !== undefined ? { model: raw.model as PaceModel } : {}),
     fiveKSeconds: raw.fiveKSeconds,
     rep3min: raw.rep3min as number,
     rep6min: raw.rep6min as number,
@@ -1001,6 +1075,37 @@ export function parseAndValidateBackup(
   ) {
     return { ok: false, errorCode: 'invalid_schema' };
   }
+  if (
+    rawInput.doubleThreshold !== undefined &&
+    typeof rawInput.doubleThreshold !== 'boolean'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.xSession !== undefined &&
+    typeof rawInput.xSession !== 'boolean'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.paceModel !== undefined &&
+    rawInput.paceModel !== 'nsm' &&
+    rawInput.paceModel !== 'bakken'
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.sessionOverrides !== undefined &&
+    !isValidSessionOverrides(rawInput.sessionOverrides)
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
+    rawInput.datedOverrides !== undefined &&
+    !isValidDatedSessionOverrides(rawInput.datedOverrides)
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
   let workoutSettings: WorkoutSettings | undefined;
   if (rawInput.workoutSettings !== undefined) {
     if (!isPlainObject(rawInput.workoutSettings)) {
@@ -1093,6 +1198,19 @@ export function parseAndValidateBackup(
       : {}),
     ...(rawInput.thresholdPaceUnit !== undefined
       ? { thresholdPaceUnit: rawInput.thresholdPaceUnit as Unit }
+      : {}),
+    ...(rawInput.doubleThreshold !== undefined
+      ? { doubleThreshold: rawInput.doubleThreshold }
+      : {}),
+    ...(rawInput.xSession !== undefined ? { xSession: rawInput.xSession } : {}),
+    ...(rawInput.paceModel !== undefined
+      ? { paceModel: rawInput.paceModel as PaceModel }
+      : {}),
+    ...(rawInput.sessionOverrides !== undefined
+      ? { sessionOverrides: rawInput.sessionOverrides as SessionOverrides }
+      : {}),
+    ...(rawInput.datedOverrides !== undefined
+      ? { datedOverrides: rawInput.datedOverrides as DatedSessionOverrides }
       : {}),
     ...(workoutSettings ? { workoutSettings } : {}),
   };

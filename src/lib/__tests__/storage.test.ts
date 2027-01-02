@@ -253,6 +253,12 @@ describe('loadPlan and loadPlanWithStatus', () => {
     expect(loadPlan()).not.toBeNull();
   });
 
+  it('leaves unreadable plans untouched during builder prefill', () => {
+    localStorage.setItem('nsm-plan-v2', '{');
+    expect(loadPlanWithStatus({ clearCorrupt: false }).plan).toBeNull();
+    expect(localStorage.getItem('nsm-plan-v2')).toBe('{');
+  });
+
   it('clears nsm-plan-v2 and returns null for {} or partial payloads', () => {
     for (const payload of [
       '{}',

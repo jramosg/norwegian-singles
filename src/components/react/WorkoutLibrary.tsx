@@ -1,3 +1,5 @@
+import type { DaySession } from '../../lib/training-plans';
+import { computeSessionVolume } from '../../lib/weekly-volume';
 import PacePercent from './PacePercent';
 import {
   referencePaces,
@@ -31,37 +33,51 @@ export function duration(minutes: number) {
 
 interface Props {
   input: UserInput;
+  vdot?: number;
   locale: Locale;
   unit: Unit;
   paces: TrainingPaces;
   workouts: Workout[];
+  initialDraft?: Workout;
   date?: string;
-  original?: number;
+  session?: DaySession;
+  renderExport?: (workout: Workout) => React.ReactNode;
   save: (items: Workout[]) => boolean;
-  apply: (w: Workout) => boolean;
-  close: () => void;
+  disabled?: boolean;
+  apply?: (w: Workout) => boolean;
+  close?: () => void;
 }
 
 export default function WorkoutLibrary({
   locale,
   unit,
   paces,
+  vdot,
   workouts: templates,
+  initialDraft,
   input,
   date,
-  original,
+  session,
+  disabled,
+  renderExport,
   save,
   apply,
   close,
 }: Props) {
-  const values = referencePaces(paces, input);
+  const original =
+    session &&
+    computeSessionVolume(session, paces, input.workoutSettings).totalMinutes;
+  const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
   const t = useTranslations(locale),
     c = workoutText[locale];
+  const inline = useRef<HTMLElement>(null);
+
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<number | null>(
-    workouts.length ? null : -1,
+    initialDraft ? -1 : workouts.length ? null : -1,
   );
+  const previousEditing = useRef(editing);
   const [revision, setRevision] = useState(0);
   const [selected, select] = useState(0);
   const [error, setError] = useState(false);
@@ -89,7 +105,8 @@ export default function WorkoutLibrary({
     cooldown: 5,
     blocks: [block],
   };
-  const [draft, setDraft] = useState(initial);
+  const [storedDraft, setDraft] = useState<Workout | undefined>(initialDraft);
+  const draft = adaptWorkout(storedDraft ?? initial, values);
   const [search, setSearch] = useState('');
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [quick, setQuick] = useState('');
@@ -128,7 +145,8 @@ export default function WorkoutLibrary({
       : null;
   useLayoutEffect(() => {
     const trigger = document.activeElement;
-    const el = dialog.current!;
+    const el = dialog.current;
+    if (!el) return;
     el.showModal();
     return () => {
       el.close();
@@ -137,7 +155,9 @@ export default function WorkoutLibrary({
     };
   }, []);
   useEffect(() => {
-    dialog.current
+    if (inline.current && previousEditing.current === editing) return;
+    previousEditing.current = editing;
+    (dialog.current ?? inline.current)
       ?.querySelector<HTMLElement>(
         'input:checked,input[type=text],button[data-new]',
       )
@@ -148,11 +168,10 @@ export default function WorkoutLibrary({
     setEditing(null);
   }
   function edit(index: number) {
-    const item = workouts[index] ?? initial;
     setQuick('');
     setPast([]);
     setEditing(index);
-    setDraft(item);
+    setDraft(workouts[index]);
   }
   function number(
     key: 'warmup' | 'cooldown',
@@ -186,23 +205,12 @@ export default function WorkoutLibrary({
     setQuick('');
     setSearch('');
     select(index);
-    setEditing(null);
+    setEditing(renderExport && !items.length ? -1 : null);
+    if (!items.length) setDraft(undefined);
     setError(false);
   }
-  return (
-    <dialog
-      className="wl"
-      ref={dialog}
-      onCancel={close}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          close();
-        }
-      }}
-      aria-labelledby="wl-title"
-    >
+  const content = (
+    <>
       <h2 id="wl-title">
         {editing === null
           ? c.library
@@ -215,7 +223,7 @@ export default function WorkoutLibrary({
         onSubmit={(e) => {
           e.preventDefault();
           if (editing === null) {
-            if (w && !apply(w)) setError(true);
+            if (w && apply && !apply(w)) setError(true);
             return;
           }
           if (quick.trim()) {
@@ -223,7 +231,7 @@ export default function WorkoutLibrary({
             return;
           }
           const item = { ...draft, name: draft.name.trim() };
-          if (!validWorkout(item)) return;
+          if (disabled || !validWorkout(item)) return;
           if (editing < 0) persist([item, ...workouts], 0);
           else
             persist(
@@ -606,7 +614,15 @@ export default function WorkoutLibrary({
                     );
                   }
                   return (
-                    <fieldset key={revision + '-' + i}>
+                    <fieldset
+                      key={
+                        unit +
+                        (storedDraft ? '' : paces.fiveKSeconds.toString()) +
+                        revision +
+                        '-' +
+                        i
+                      }
+                    >
                       <legend>
                         {c.block} {i + 1}
                       </legend>
@@ -807,16 +823,18 @@ export default function WorkoutLibrary({
                   {c.remove}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() =>
-                  editing !== null && workouts.length ? editList() : close()
-                }
-              >
-                {t('schedule.cancelSwap')}
-              </button>
+              {(!renderExport || (editing !== null && workouts.length > 0)) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    editing !== null && workouts.length ? editList() : close?.()
+                  }
+                >
+                  {t('schedule.cancelSwap')}
+                </button>
+              )}
               {(editing !== null || (date && w)) && (
-                <button className="btn btn-primary" disabled={!v}>
+                <button className="btn btn-primary" disabled={!v || disabled}>
                   {editing === null ? c.apply : c.save}
                 </button>
               )}
@@ -824,6 +842,32 @@ export default function WorkoutLibrary({
           )}
         </footer>
       </form>
+    </>
+  );
+  if (renderExport)
+    return (
+      <>
+        <section ref={inline} className="wl" aria-labelledby="wl-title">
+          {content}
+        </section>
+        {editing === null && w && v && renderExport(w)}
+      </>
+    );
+  return (
+    <dialog
+      className="wl"
+      ref={dialog}
+      onCancel={close}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          close?.();
+        }
+      }}
+      aria-labelledby="wl-title"
+    >
+      {content}
     </dialog>
   );
 }

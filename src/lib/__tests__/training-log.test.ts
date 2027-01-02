@@ -14,6 +14,7 @@ import {
   getRetestCycleStatus,
   getRetestDelta,
   getRetestHistoryEntries,
+  getSessionDurationMin,
   getWeekAdherence,
   inputsMatch,
   mergeMatchingUrlPlan,
@@ -523,5 +524,87 @@ describe('JSON backup export and import validation', () => {
         }),
       ),
     ).toEqual({ ok: false, errorCode: 'invalid_schema' });
+  });
+
+  it('preserves doubleSubT durations, paceModel, doubleThreshold, and sessionOverrides across retest, edit, and backup', () => {
+    const doubleSubTDay = {
+      kind: 'doubleSubT' as const,
+      morning: {
+        kind: 'subT' as const,
+        reps: 5,
+        repDurationMin: 6,
+        totalDurationMin: 55,
+        paceColumn: 'rep6min' as const,
+        recoverySeconds: 60,
+      },
+      afternoon: {
+        kind: 'subT' as const,
+        reps: 10,
+        repDurationMin: 3,
+        totalDurationMin: 60,
+        paceColumn: 'rep3min' as const,
+        recoverySeconds: 60,
+      },
+    };
+    expect(getSessionDurationMin(doubleSubTDay)).toBe(115);
+
+    const base = createPlan({
+      raceDistance: '5K',
+      raceTime: '18:00',
+      weeklyHours: 10,
+      doubleThreshold: true,
+      xSession: true,
+      paceModel: 'bakken',
+      unit: 'km',
+      sessionOverrides: { '0': { kind: 'easy', durationMin: 50 } },
+    });
+    const withLog = {
+      ...base,
+      workoutLog: { weeks: { '2026-W51': [0, 1] }, marathonWeeks: {} },
+    };
+
+    const retested = applyRetest(
+      withLog,
+      { raceDistance: '5K', raceTime: '17:45' },
+      new Date('2026-12-20T10:00:00.000Z'),
+    );
+    expect(retested.input.doubleThreshold).toBe(true);
+    expect(retested.input.xSession).toBe(true);
+    expect(retested.input.paceModel).toBe('bakken');
+    expect(retested.paces.model).toBe('bakken');
+    expect(retested.input.sessionOverrides).toEqual({
+      '0': { kind: 'easy', durationMin: 50 },
+    });
+
+    const edited = createPlan({
+      raceDistance: '5K',
+      raceTime: '17:30',
+      weeklyHours: 10,
+      doubleThreshold: true,
+      xSession: true,
+      paceModel: 'bakken',
+      unit: 'km',
+    });
+    const mergedEdit = mergePlanEdit(retested, edited);
+    expect(mergedEdit.createdAt).toBe(retested.createdAt);
+    expect(mergedEdit.workoutLog).toEqual(retested.workoutLog);
+    expect(mergedEdit.retestHistory).toEqual(retested.retestHistory);
+    expect(mergedEdit.input.sessionOverrides).toEqual({
+      '0': { kind: 'easy', durationMin: 50 },
+    });
+
+    const roundTrip = parseAndValidateBackup(
+      JSON.stringify(createBackupPayload(mergedEdit)),
+    );
+    expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) {
+      expect(roundTrip.plan.input.doubleThreshold).toBe(true);
+      expect(roundTrip.plan.input.xSession).toBe(true);
+      expect(roundTrip.plan.input.paceModel).toBe('bakken');
+      expect(roundTrip.plan.paces.model).toBe('bakken');
+      expect(roundTrip.plan.input.sessionOverrides).toEqual({
+        '0': { kind: 'easy', durationMin: 50 },
+      });
+    }
   });
 });
