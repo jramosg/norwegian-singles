@@ -129,11 +129,19 @@ export interface TrainingFormRaceOption {
   label: string;
 }
 
+export interface PaceModelCopy {
+  label: string;
+  nsm: string;
+  bakken: string;
+  hint: string;
+}
+
 export interface TrainingFormCopy {
   labels: TrainingFormLabels;
   hoursPerWeek: string;
   raceOptions: readonly TrainingFormRaceOption[];
   errors: TrainingFormErrorCopy;
+  paceModel: PaceModelCopy;
   livePreview?: LivePreviewCopy;
 }
 
@@ -431,6 +439,9 @@ export const PLAN_VIEWER_ONLY_UI_KEYS = [
   'day.sat',
   'day.sun',
   'marathon.print',
+  'paceModel.bakken',
+  'paceModel.label',
+  'paceModel.nsm',
   'plan.displayModeAria',
   'plan.doubleEasy',
   'plan.easyNote',

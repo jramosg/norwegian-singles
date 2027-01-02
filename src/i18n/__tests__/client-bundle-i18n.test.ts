@@ -40,6 +40,7 @@ const REACT_ISLAND_ENTRIES = [
   'src/components/react/WorkoutControls.tsx',
   'src/components/react/WorkoutLibrary.tsx',
   'src/components/react/PacePercent.tsx',
+  'src/components/react/PaceModelField.tsx',
 ];
 
 /**

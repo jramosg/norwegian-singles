@@ -21,6 +21,7 @@ import {
   type BuilderCopy,
   type LivePreviewCopy,
   type LivePreviewLabels,
+  type PaceModelCopy,
   type PlanErrorBoundaryCopy,
   type PlanViewerCopy,
   type PlanViewerRecoveryCopy,
@@ -849,6 +850,16 @@ export function getLivePreviewCopy(locale: Locale): LivePreviewCopy {
   };
 }
 
+export function getPaceModelCopy(locale: Locale): PaceModelCopy {
+  const loc = resolveLocale(locale);
+  return {
+    label: t(loc, 'paceModel.label'),
+    nsm: t(loc, 'paceModel.nsm'),
+    bakken: t(loc, 'paceModel.bakken'),
+    hint: t(loc, 'paceModel.hint'),
+  };
+}
+
 export function getTrainingFormCopy(
   locale: Locale,
   options?: { compact?: boolean },
@@ -866,6 +877,7 @@ export function getTrainingFormCopy(
     hoursPerWeek: t(loc, 'plan.hoursPerWeek'),
     raceOptions,
     errors: getTrainingFormErrorCopy(loc),
+    paceModel: getPaceModelCopy(loc),
   };
   if (!options?.compact) {
     copy.livePreview = getLivePreviewCopy(locale);
