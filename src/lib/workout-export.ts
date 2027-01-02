@@ -15,12 +15,14 @@ import { formatPace } from './paces';
  */
 
 import type {
+  DatedSessionOverrides,
   DisplayMode,
   Locale,
   PaceRange,
   TrainingPaces,
   Unit,
 } from '../types';
+import { applyDatedOverrideToDay } from './weekly-overrides';
 import {
   formatMarathonPaceNoteWithCopy,
   formatWeeklyPlanLabelWithUnit,
@@ -869,6 +871,7 @@ export function buildWeeklySchedule(
     startDate: string;
     weeks: number;
     replacements?: Replacements;
+    datedOverrides?: DatedSessionOverrides;
     unit: Unit;
     locale: Locale;
     copy: WorkoutExportCopy;
@@ -891,7 +894,10 @@ export function buildWeeklySchedule(
       const date = addDays(start, w * 7 + d);
       const dayIndex = (firstDay + d) % 7;
       const dayOfWeek = DAYS_OF_WEEK[dayIndex];
-      const day = weekly.days[dayIndex];
+      const baseDay = weekly.days[dayIndex];
+      const day = options.datedOverrides
+        ? applyDatedOverrideToDay(baseDay, date, options.datedOverrides, paces)
+        : baseDay;
       for (const { session, part } of splitThresholdDay(day)) {
         if (session.kind === 'rest') {
           sessions.push({

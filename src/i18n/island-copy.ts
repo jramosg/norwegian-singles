@@ -14,6 +14,7 @@ import { getMarathonBuildClientCopy } from './marathon-build';
 import { workoutText } from './workouts';
 import { builderText } from './builder';
 import { vdotCopy } from './vdot-page';
+import { sessionOverrideText } from './session-overrides';
 import {
   PLAN_VIEWER_UI_KEYS,
   WORKOUT_BUILDER_UI_KEYS,
@@ -27,6 +28,7 @@ import {
   type PlanViewerRecoveryCopy,
   type PlanViewerTextCopy,
   type PlanViewerUiKey,
+  type SessionOverrideCopy,
   type ShareCardCopy,
   type TrainingFormCopy,
   type TrainingFormLabels,
@@ -1323,6 +1325,14 @@ export function getWorkoutBuilderCopy(locale: Locale): WorkoutBuilderCopy {
   };
 }
 
+export function getSessionOverrideCopy(locale: Locale): SessionOverrideCopy {
+  const loc = resolveLocale(locale);
+  return {
+    ...sessionOverrideText.en,
+    ...sessionOverrideText[loc],
+  };
+}
+
 export function getPlanViewerCopy(locale: Locale): PlanViewerCopy {
   const loc = resolveLocale(locale);
   const dayLabels = {} as Record<DayOfWeek, string>;
@@ -1348,5 +1358,6 @@ export function getPlanViewerCopy(locale: Locale): PlanViewerCopy {
     trueLabs: getTrueLabsCopy(loc),
     shareCard: getShareCardCopy(loc),
     workouts: getWorkoutTextCopy(loc),
+    sessionOverrides: getSessionOverrideCopy(loc),
   };
 }

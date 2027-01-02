@@ -7,6 +7,7 @@ import {
   getLivePreviewCopy,
   getPlanErrorBoundaryCopy,
   getPlanViewerCopy,
+  getSessionOverrideCopy,
   getShareCardCopy,
   getTrainingFormCopy,
   getTrueLabsCopy,
@@ -25,6 +26,7 @@ const FORBIDDEN_CLIENT_I18N_MODULES = [
   'src/i18n/vdot-page.ts',
   'src/i18n/workouts.ts',
   'src/i18n/builder.ts',
+  'src/i18n/session-overrides.ts',
   'src/i18n/island-copy.ts',
 ];
 
@@ -32,6 +34,7 @@ const REACT_ISLAND_ENTRIES = [
   'src/components/react/TrainingForm.tsx',
   'src/components/react/LivePreview.tsx',
   'src/components/react/PlanViewer.tsx',
+  'src/components/react/SessionInlineEditor.tsx',
   'src/components/react/TrueLabsCard.tsx',
   'src/components/react/CalendarExport.tsx',
   'src/components/react/PlanErrorBoundary.tsx',
@@ -184,6 +187,7 @@ describe('single-locale island copy builders', () => {
         getTrainingFormCopy(locale, { compact: true }),
         getWorkoutExportCopy(locale),
         getWorkoutBuilderCopy(locale),
+        getSessionOverrideCopy(locale),
         getPlanViewerCopy(locale),
       ];
 
@@ -209,6 +213,9 @@ describe('single-locale island copy builders', () => {
     );
     expect(getWorkoutBuilderCopy(unknownLocale)).toEqual(
       getWorkoutBuilderCopy('en'),
+    );
+    expect(getSessionOverrideCopy(unknownLocale)).toEqual(
+      getSessionOverrideCopy('en'),
     );
     expect(getPlanViewerCopy(unknownLocale)).toEqual(getPlanViewerCopy('en'));
   });
