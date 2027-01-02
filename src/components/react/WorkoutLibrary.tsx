@@ -38,6 +38,7 @@ interface Props {
   unit: Unit;
   paces: TrainingPaces;
   workouts: Workout[];
+  initialDraft?: Workout;
   date?: string;
   session?: DaySession;
   renderExport?: (workout: Workout) => React.ReactNode;
@@ -53,6 +54,7 @@ export default function WorkoutLibrary({
   paces,
   vdot,
   workouts: templates,
+  initialDraft,
   input,
   date,
   session,
@@ -73,7 +75,7 @@ export default function WorkoutLibrary({
 
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<number | null>(
-    workouts.length ? null : -1,
+    initialDraft ? -1 : workouts.length ? null : -1,
   );
   const previousEditing = useRef(editing);
   const [revision, setRevision] = useState(0);
@@ -103,7 +105,7 @@ export default function WorkoutLibrary({
     cooldown: 5,
     blocks: [block],
   };
-  const [storedDraft, setDraft] = useState<Workout>();
+  const [storedDraft, setDraft] = useState<Workout | undefined>(initialDraft);
   const draft = adaptWorkout(storedDraft ?? initial, values);
   const [search, setSearch] = useState('');
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
