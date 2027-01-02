@@ -396,6 +396,28 @@ describe('weekly session overrides and bidirectional 4:1 easy allocation (#183)'
     expect(xVol.workMinutes).toBeCloseTo(18.75, 2);
   });
 
+  it('supports exact minute-level weekly targets below 9h (e.g. 6h 15m and 4h 45m)', () => {
+    const plan615 = createPlan({ ...fastInput, weeklyHours: 6.25 });
+    const week615 = buildAdaptedWeeklyPlan(6.25);
+    const vol615 = computeWeeklyVolume(week615, plan615.paces);
+    expect(week615.label).toBe('6h 15m');
+    expect(vol615.totalMinutes).toBe(375);
+    expect(vol615.subTMinutes).toBe(87);
+    expect(vol615.subTPercent).toBeCloseTo(23.2, 1);
+
+    const encoded = new URLSearchParams(
+      encodePlanInput({ ...fastInput, weeklyHours: 6.25 }),
+    );
+    expect(decodePlanInput(encoded)?.weeklyHours).toBe(6.25);
+
+    // 4h 45m on its default 6-day plan (Mon rest) distributes +15 min across Wed + Fri
+    const week445 = buildAdaptedWeeklyPlan(4.75);
+    const vol445 = computeWeeklyVolume(week445, plan615.paces);
+    expect(week445.label).toBe('4h 45m');
+    expect(vol445.totalMinutes).toBe(285);
+    expect(week445.days[0].kind).toBe('rest');
+  });
+
   it('persists 12h dated easy and AM/PM Sub-T edits only for selected week across URL, storage, and multi-week export', () => {
     const input12h: UserInput = {
       ...fastInput,
