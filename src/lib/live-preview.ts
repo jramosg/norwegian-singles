@@ -197,6 +197,7 @@ export function computeLivePreview(
         weeklyHours: baseWeeklyPlan.hours,
         unit,
         subTMode,
+        paceModel: input.paceModel,
       };
 
   const plan = createPlan(effectiveInput);
