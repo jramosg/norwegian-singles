@@ -929,6 +929,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       }),
       plan.paces,
       normalizedSubTMode ?? 'time',
+      plan.input.unit,
     );
     const prunedOverrides = pruneSessionOverrides(previewBase, nextOverrides);
     const previewRecurring = applySessionOverrides(
@@ -987,6 +988,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       }),
       edited.paces,
       subTMode,
+      edited.input.unit,
     );
     const prunedOverrides = pruneSessionOverrides(nextBase, sessionOverrides);
     const nextRecurring = applySessionOverrides(
@@ -1086,6 +1088,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           }),
           paces,
           planInput.subTMode,
+          planInput.unit,
         ),
         planInput.sessionOverrides,
         paces,
@@ -1310,6 +1313,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     buildAdaptedWeeklyPlan(input.weeklyHours, scheduleOptions),
     paces,
     activeSubTMode,
+    unit,
   );
   const activeOverrides = pruneSessionOverrides(
     baseWeeklyPlan,

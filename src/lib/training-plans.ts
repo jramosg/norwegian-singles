@@ -12,6 +12,7 @@ import type {
   RunDays,
   SubTMode,
   TrainingPaces,
+  Unit,
   WeekStart,
 } from '../types';
 
@@ -583,13 +584,23 @@ export function getSessionMinutes(session: DaySession): number {
   return session.totalDurationMin;
 }
 
-/** Standard distance repeat lengths (meters) for each Sub-T pace column. */
+/** Standard metric distance repeat lengths (meters) for each Sub-T pace column. */
 export const SUB_T_REP_DISTANCES_M: Record<SubTSession['paceColumn'], number> =
   {
     rep3min: 1000,
     rep6min: 2000,
     rep10min: 3000,
   };
+
+/** Standard imperial distance repeat lengths (meters) for each Sub-T pace column (0.5 / 1 / 1.5 mi). */
+export const SUB_T_REP_DISTANCES_IMPERIAL_M: Record<
+  SubTSession['paceColumn'],
+  number
+> = {
+  rep3min: 805,
+  rep6min: 1609,
+  rep10min: 2414,
+};
 
 /** Sub-T quality work minutes for a day session (uses repDistanceM when paces are provided). */
 export function getSubTWorkMinutes(
@@ -650,13 +661,15 @@ function compareCandidateScores(
 
 /**
  * Convert weekly Sub-T sessions between time-based intervals and standard
- * pace-scaled distance repeats (1000m / 2000m / 3000m) while keeping weekly
- * Sub-T quality share inside (or closest to) the 20%–25% NSM target.
+ * pace-scaled distance repeats (1000m / 2000m / 3000m for metric, or
+ * 0.5 / 1 / 1.5 mi for imperial) while keeping weekly Sub-T quality share
+ * inside (or closest to) the 20%–25% NSM target.
  */
 export function applySubTModeToWeeklyPlan(
   plan: WeeklyPlan,
   paces: TrainingPaces,
   subTMode: SubTMode = 'time',
+  unit: Unit = 'km',
 ): WeeklyPlan {
   if (subTMode !== 'distance') return plan;
 
@@ -689,11 +702,14 @@ export function applySubTModeToWeeklyPlan(
 
   if (subTIndices.length === 0) return plan;
 
-  // Idempotent guard: if sessions are already converted to distance mode, return as-is.
+  const repDistances =
+    unit === 'mile' ? SUB_T_REP_DISTANCES_IMPERIAL_M : SUB_T_REP_DISTANCES_M;
+
+  // Idempotent guard: if sessions already match the active unit's repeat distances, return as-is.
   if (
     subTIndices.every((idx) => {
       const s = plan.days[idx] as SubTSession;
-      return s.repDistanceM !== undefined && s.repDistanceM > 0;
+      return s.repDistanceM === repDistances[s.paceColumn];
     })
   ) {
     return plan;
@@ -701,16 +717,20 @@ export function applySubTModeToWeeklyPlan(
 
   // Select distance repeats against the original template, before extra easy time.
   nonSubTMinutes -= plan.extraEasyMinutes ?? 0;
+  const templateTotalMin =
+    nonSubTMinutes +
+    subTIndices.reduce((sum, i) => sum + getSessionMinutes(plan.days[i]), 0);
   const baseRatio =
-    plan.days.reduce((sum, d) => sum + getSubTWorkMinutes(d), 0) /
-    (nonSubTMinutes +
-      subTIndices.reduce((sum, i) => sum + getSessionMinutes(plan.days[i]), 0));
+    templateTotalMin > 0
+      ? plan.days.reduce((sum, d) => sum + getSubTWorkMinutes(d, paces), 0) /
+        templateTotalMin
+      : 0;
   const candidatesPerSession: DistanceSessionCandidate[][] = subTIndices.map(
     (idx) => {
       const session = plan.days[idx] as SubTSession;
-      const repDistanceM = SUB_T_REP_DISTANCES_M[session.paceColumn];
+      const repDistanceM = repDistances[session.paceColumn];
       const repPaceSecPerKm = paces[session.paceColumn];
-      const targetWorkMin = session.reps * session.repDurationMin;
+      const targetWorkMin = getSubTWorkMinutes(session, paces);
       const baseRecoveryMin =
         Math.max(0, session.reps - 1) * (session.recoverySeconds / 60);
       const wuCdMin = Math.max(

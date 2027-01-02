@@ -60,7 +60,7 @@ export interface LiveWeekSessionRow {
   repDurationMin?: number;
   /** Distance per rep in meters when distance-based Sub-T mode is active */
   repDistanceM?: number;
-  /** Formatted rep distance label (e.g. "1 km", "0.62 mi") when distance mode is active */
+  /** Formatted rep distance label (e.g. "1 km", "0.5 mi") when distance mode is active */
   repDistanceLabel?: string;
   totalDurationMin: number;
   /** For double easy days (e.g., 9 h/week Sunday), preserves both segments */
@@ -205,7 +205,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
   const weeklyPlan = applySessionOverrides(
-    applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode),
+    applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode, unit),
     input.sessionOverrides,
     paces,
   );

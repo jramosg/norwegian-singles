@@ -177,11 +177,11 @@ it('renders pace-scaled distance repeats in LivePreview when subTMode is distanc
     subTMode: 'distance',
   });
   const miSubT = miPreview.weekSessions.filter((s) => s.kind === 'subT');
-  expect(miSubT.map((s) => s.repDistanceM)).toEqual([3000, 2000, 1000]);
+  expect(miSubT.map((s) => s.repDistanceM)).toEqual([2414, 1609, 805]);
   expect(miSubT.map((s) => s.repDistanceLabel)).toEqual([
-    '1.86 mi',
-    '1.24 mi',
-    '0.62 mi',
+    '1.5 mi',
+    '1 mi',
+    '0.5 mi',
   ]);
 
   // Faster runner gets more reps for the same weekly hours

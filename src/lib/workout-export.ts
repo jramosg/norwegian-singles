@@ -51,6 +51,7 @@ import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import { getSubTPaces } from './nsa-pace-table';
 import {
   buildMarathonPlan,
+  formatImperialDistance,
   marathonTiming,
   marathonRepPace,
   estimateRaceDurationMin,
@@ -242,8 +243,7 @@ export function formatDistanceForUnit(
     }
     return compact ? `${distanceM}m` : `${distanceM} m`;
   }
-  const miles = Math.round((distanceM / METERS_PER_MILE) * 100) / 100;
-  return compact ? `${miles}mi` : `${miles} mi`;
+  return formatImperialDistance(distanceM, compact);
 }
 
 function localizedDayName(day: DayOfWeek, locale: Locale): string {
