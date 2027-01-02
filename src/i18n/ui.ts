@@ -76,7 +76,219 @@ export const languageLabels: Record<
 };
 
 // UI translations
-export const ui = {
+const uiEn = {
+  ...appUiEn,
+  // Navigation
+  'nav.home': 'Home',
+  'nav.plan': 'My Plan',
+  'nav.vdot': 'VDOT Calculator',
+  'nav.guides': 'Guides',
+  'nav.main': 'Main navigation',
+  'nav.method': 'The Method',
+
+  // Hero
+  'hero.title': 'Norwegian Singles',
+  'hero.titleAccent': 'NSA / NSM Calculator',
+  'hero.subtitle':
+    'Enter any race to get NSA / NSM sub-threshold paces, your Jack Daniels VDOT score and training zones, and a 15-week marathon build.',
+  'hero.cta': 'Create my plan',
+  'hero.features': 'Calculator features',
+
+  // Form
+  'form.title': 'Configure your training',
+  'form.targetDistance': 'Target distance',
+  'form.time5K': 'Current 5K time',
+  'form.time10K': 'Current 10K time',
+  'form.timePlaceholder': 'mm:ss',
+  'form.timeHint':
+    "Enter at least one time (5K or 10K). We'll estimate the other automatically.",
+  'form.trainingDays': 'Training days',
+  'form.trainingDaysHint': 'We recommend 5-6 days for optimal results',
+  'form.daysPerWeek': 'days/week',
+  'form.unit': 'Pace unit',
+  'unit.km': 'km',
+  'unit.mile': 'mi',
+  'form.previewThreshold': 'Sub-Threshold',
+  'form.previewEasy': 'Easy',
+  'form.submit': 'Generate plan',
+  'form.validation.required': 'Enter at least one time',
+  'form.validation.format': 'Invalid format (use mm:ss)',
+
+  // Distances
+  'distance.5K': '5K',
+  'distance.10K': '10K',
+  'distance.21K': 'Half Marathon',
+  'distance.42K': 'Marathon',
+
+  // Session types
+  'session.easy': 'Easy',
+  'session.threshold': 'Sub-Threshold',
+  'session.long': 'Long Run',
+  'session.test': 'Test',
+  'session.rest': 'Rest',
+  'session.race': 'Race',
+
+  // Paces
+  'pace.threshold': 'Sub-Threshold',
+  'pace.easy': 'Easy',
+  'pace.unit': 'min/km',
+  'pace.intervals.short': "Sub-T Short (3-4')",
+  'pace.intervals.medium': "Sub-T Medium (6-8')",
+  'pace.intervals.long': "Sub-T Long (10-12')",
+
+  // Plan
+  'plan.title': 'Your Training Plan',
+  'plan.week': 'Week',
+  'plan.block': 'Block',
+  'plan.testWeek': 'Test Week',
+  'plan.paces': 'Your Paces',
+  'plan.intervals': 'NS Intervals',
+  'plan.addRace': 'Add race',
+  'plan.recalculate': 'Recalculate',
+
+  // Tapering
+  'taper.tab': 'Tapering',
+  'taper.title.10k': 'Taper into 10K (race week)',
+  'taper.title.recovery10k': 'Recovery after 10K',
+  'taper.title.half': 'Taper into Half Marathon (race week)',
+  'taper.title.recoveryHalf': 'Recovery after Half Marathon',
+  'taper.desc.easy_normal': 'Easy as per normal week',
+  'taper.desc.subt_normal': 'Normal sub-T workout',
+  'taper.desc.10k_taper_thursday':
+    '6–8 × 3 min @ ~HM pace, last 2 reps at goal 10K pace',
+  'taper.desc.easy_shorter_30': 'Very easy, 30% shorter than normal',
+  'taper.desc.easy_shorter_40': 'Very easy, 40% shorter than normal',
+  'taper.desc.race': 'Race',
+  'taper.desc.easy_shorter_20_25': 'Easy, 20–25% shorter than normal',
+  'taper.desc.3x10_mp_reduced': '3 × 10 min @ MP (reduced intensity)',
+  'taper.desc.scheduled_normal_workout': 'Scheduled normal workout',
+  'taper.desc.normal_long_run': 'Normal long run',
+  'taper.desc.half_taper_thursday':
+    '6–8 × 3 min @ MP, last 2 reps at goal HM pace',
+  'taper.desc.easy_shorter_50': 'Very easy, 50% shorter than normal',
+  'taper.desc.easy_shorter_30_40': 'Very easy, 30–40% shorter than normal',
+  'taper.desc.easy_or_shorter_30': 'Easy or 30% shorter than normal',
+  'taper.desc.3x6_mp_reduced': '3 × 6 min @ MP (reduced intensity)',
+  'taper.desc.long_run_or_15_shorter': 'Long run (or 15% shorter if fatigued)',
+
+  // Days
+  'day.monday': 'Monday',
+  'day.tuesday': 'Tuesday',
+  'day.wednesday': 'Wednesday',
+  'day.thursday': 'Thursday',
+  'day.friday': 'Friday',
+  'day.saturday': 'Saturday',
+  'day.sunday': 'Sunday',
+  'day.mon': 'Mon',
+  'day.tue': 'Tue',
+  'day.wed': 'Wed',
+  'day.thu': 'Thu',
+  'day.fri': 'Fri',
+  'day.sat': 'Sat',
+  'day.sun': 'Sun',
+
+  // Races
+  'race.title': 'Races',
+  'race.add': 'Add race',
+  'race.name': 'Name',
+  'race.date': 'Date',
+  'race.type': 'Type',
+  'race.typeA': 'Race A (priority)',
+  'race.typeB': 'Race B (secondary)',
+  'race.remove': 'Remove',
+
+  // Intervals table
+  'intervals.type': 'Type',
+  'intervals.structure': 'Structure',
+  'intervals.pace': 'Target pace',
+  'intervals.recovery': 'Recovery',
+  'intervals.byTime': 'By time',
+  'intervals.byDistance': 'By distance',
+
+  // Methodology
+  'method.title': 'The Norwegian Singles Method',
+  'method.principle1.title': 'The Sub-T Margin',
+  'method.principle1.desc':
+    'Run key sessions below threshold. Keep them near 20-25% of weekly volume.',
+  'method.principle2.title': 'Never to failure',
+  'method.principle2.desc':
+    'Use paces you can repeat week after week. Finish with room left.',
+  'method.principle3.title': 'Short recoveries',
+  'method.principle3.desc':
+    'Recover around 60 seconds so the workout keeps moving.',
+  'method.principle4.title': 'Repeatable Weeks',
+  'method.principle4.desc':
+    'Consistency over variety. Repeat a solid weekly structure and let your paces progress as your VDOT improves.',
+
+  // Books / affiliate
+  'books.title': 'Recommended books',
+  'books.subtitle': 'Reference books for the method.',
+  'books.cta': 'View on Amazon',
+  'books.affiliate': 'Affiliate links',
+
+  // Footer
+  'footer.toolsGuides': 'Tools & Guides',
+  'footer.allGuides': 'All guides & calculators',
+  'footer.credit': 'Based on the Norwegian Singles training method',
+  'footer.rights': 'All rights reserved.',
+  'footer.disclaimer':
+    'Unofficial planning tool. It has no relationship with the authors, coaches, or brands mentioned. Consult a professional before starting a plan.',
+  'footer.dev': 'Built by',
+  'footer.support': 'Support the project',
+  'footer.supportTagline':
+    'Help fund future features like sending to watch, calendar print, and more.',
+  'support.floatingMessage':
+    'Enjoying the free training planner? Fuel the next features with a coffee',
+  'support.floatingButton': 'Buy me a coffee',
+  'support.floatingAria':
+    'Enjoying the free training planner? Fuel the next features with a coffee',
+
+  // SEO
+  'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
+  'seo.description':
+    'Free Norwegian Singles calculator and app for NSA / NSM runners. Calculate sub-threshold paces from your 5K or 10K, build 4.5-9h weekly plans, and a 15-week marathon plan.',
+
+  // SEO Content Section
+  'seo.content.h2': 'What is the Norwegian Singles Method?',
+  'seo.content.intro':
+    'The <strong>Norwegian Singles Approach (NSA)</strong>, also known as the <strong>Norwegian Singles Method (NSM)</strong>, applies Norwegian-style sub-threshold training principles in <strong>single daily sessions</strong> accessible to everyday runners.',
+  'seo.content.doubleThreshold.title':
+    'From Double Threshold to Norwegian Singles',
+  'seo.content.doubleThreshold.text':
+    'The original <strong>Norwegian Method</strong> uses two threshold sessions per day, one in the morning and one in the evening. Most runners cannot hold that volume. NSM keeps three pieces: sub-threshold intensity, short recoveries, and a stable week.',
+  'seo.content.howItWorks.title': 'How the Method Works',
+  'seo.content.howItWorks.text':
+    'Every week follows the same repeatable structure: <strong>three sub-threshold workouts</strong> (Tuesday, Thursday, Saturday) plus easy runs on the other days. The sub-threshold sessions use three different interval lengths:',
+  'seo.content.howItWorks.rep3':
+    '<strong>3-minute reps</strong>: near 15K effort, with 60-second recovery',
+  'seo.content.howItWorks.rep6':
+    '<strong>6-minute reps</strong>: near 30K effort, with 60-90s recovery',
+  'seo.content.howItWorks.rep10':
+    '<strong>10-minute reps</strong>: close to marathon effort, with 90-120s recovery',
+  'seo.content.howItWorks.paces':
+    'The calculator uses your current <strong>5K or 10K race time</strong> to set workout targets. You run below lactate threshold and finish with room left.',
+  'seo.content.weeklyPlans.title': 'Weekly Plans: 4.5 to 9 Hours',
+  'seo.content.weeklyPlans.text':
+    'NSM provides plans from <strong>4.5 to 9 hours per week</strong>. As fitness grows, the plan adds reps and easy-run time. Move to the next tier after several comfortable weeks.',
+  'seo.content.marathon.title': 'Marathon Build: 15-Week Program',
+  'seo.content.marathon.text':
+    'For runners targeting a marathon, this app generates a <strong>15-week marathon build</strong> with progressive long runs, tune-up races, and <strong>marathon-pace specific sessions</strong> in the final weeks. Enter your marathon date and the app generates the entire countdown.',
+  'seo.content.whoIsItFor.title': 'Who Is This For?',
+  'seo.content.whoIsItFor.text':
+    'NSM works for many levels: from a 30-minute 5K to sub-15 athletes. The tables cover 5K times from 15:00 to 30:00. Use the same structure for a first 10K or a marathon PB.',
+
+  // Misc
+  loading: 'Loading...',
+  error: 'Error',
+  save: 'Save',
+  cancel: 'Cancel',
+  edit: 'Edit',
+  delete: 'Delete',
+} as const;
+
+export type TranslationKey = keyof typeof uiEn;
+
+export const ui: Record<Locale, Record<TranslationKey, string>> = {
   es: {
     ...appUiEs,
     // Navigation
@@ -288,216 +500,7 @@ export const ui = {
     edit: 'Editar',
     delete: 'Eliminar',
   },
-  en: {
-    ...appUiEn,
-    // Navigation
-    'nav.home': 'Home',
-    'nav.plan': 'My Plan',
-    'nav.vdot': 'VDOT Calculator',
-    'nav.guides': 'Guides',
-    'nav.main': 'Main navigation',
-    'nav.method': 'The Method',
-
-    // Hero
-    'hero.title': 'Norwegian Singles',
-    'hero.titleAccent': 'NSA / NSM Calculator',
-    'hero.subtitle':
-      'Enter any race to get NSA / NSM sub-threshold paces, your Jack Daniels VDOT score and training zones, and a 15-week marathon build.',
-    'hero.cta': 'Create my plan',
-    'hero.features': 'Calculator features',
-
-    // Form
-    'form.title': 'Configure your training',
-    'form.targetDistance': 'Target distance',
-    'form.time5K': 'Current 5K time',
-    'form.time10K': 'Current 10K time',
-    'form.timePlaceholder': 'mm:ss',
-    'form.timeHint':
-      "Enter at least one time (5K or 10K). We'll estimate the other automatically.",
-    'form.trainingDays': 'Training days',
-    'form.trainingDaysHint': 'We recommend 5-6 days for optimal results',
-    'form.daysPerWeek': 'days/week',
-    'form.unit': 'Pace unit',
-    'unit.km': 'km',
-    'unit.mile': 'mi',
-    'form.previewThreshold': 'Sub-Threshold',
-    'form.previewEasy': 'Easy',
-    'form.submit': 'Generate plan',
-    'form.validation.required': 'Enter at least one time',
-    'form.validation.format': 'Invalid format (use mm:ss)',
-
-    // Distances
-    'distance.5K': '5K',
-    'distance.10K': '10K',
-    'distance.21K': 'Half Marathon',
-    'distance.42K': 'Marathon',
-
-    // Session types
-    'session.easy': 'Easy',
-    'session.threshold': 'Sub-Threshold',
-    'session.long': 'Long Run',
-    'session.test': 'Test',
-    'session.rest': 'Rest',
-    'session.race': 'Race',
-
-    // Paces
-    'pace.threshold': 'Sub-Threshold',
-    'pace.easy': 'Easy',
-    'pace.unit': 'min/km',
-    'pace.intervals.short': "Sub-T Short (3-4')",
-    'pace.intervals.medium': "Sub-T Medium (6-8')",
-    'pace.intervals.long': "Sub-T Long (10-12')",
-
-    // Plan
-    'plan.title': 'Your Training Plan',
-    'plan.week': 'Week',
-    'plan.block': 'Block',
-    'plan.testWeek': 'Test Week',
-    'plan.paces': 'Your Paces',
-    'plan.intervals': 'NS Intervals',
-    'plan.addRace': 'Add race',
-    'plan.recalculate': 'Recalculate',
-
-    // Tapering
-    'taper.tab': 'Tapering',
-    'taper.title.10k': 'Taper into 10K (race week)',
-    'taper.title.recovery10k': 'Recovery after 10K',
-    'taper.title.half': 'Taper into Half Marathon (race week)',
-    'taper.title.recoveryHalf': 'Recovery after Half Marathon',
-    'taper.desc.easy_normal': 'Easy as per normal week',
-    'taper.desc.subt_normal': 'Normal sub-T workout',
-    'taper.desc.10k_taper_thursday':
-      '6–8 × 3 min @ ~HM pace, last 2 reps at goal 10K pace',
-    'taper.desc.easy_shorter_30': 'Very easy, 30% shorter than normal',
-    'taper.desc.easy_shorter_40': 'Very easy, 40% shorter than normal',
-    'taper.desc.race': 'Race',
-    'taper.desc.easy_shorter_20_25': 'Easy, 20–25% shorter than normal',
-    'taper.desc.3x10_mp_reduced': '3 × 10 min @ MP (reduced intensity)',
-    'taper.desc.scheduled_normal_workout': 'Scheduled normal workout',
-    'taper.desc.normal_long_run': 'Normal long run',
-    'taper.desc.half_taper_thursday':
-      '6–8 × 3 min @ MP, last 2 reps at goal HM pace',
-    'taper.desc.easy_shorter_50': 'Very easy, 50% shorter than normal',
-    'taper.desc.easy_shorter_30_40': 'Very easy, 30–40% shorter than normal',
-    'taper.desc.easy_or_shorter_30': 'Easy or 30% shorter than normal',
-    'taper.desc.3x6_mp_reduced': '3 × 6 min @ MP (reduced intensity)',
-    'taper.desc.long_run_or_15_shorter':
-      'Long run (or 15% shorter if fatigued)',
-
-    // Days
-    'day.monday': 'Monday',
-    'day.tuesday': 'Tuesday',
-    'day.wednesday': 'Wednesday',
-    'day.thursday': 'Thursday',
-    'day.friday': 'Friday',
-    'day.saturday': 'Saturday',
-    'day.sunday': 'Sunday',
-    'day.mon': 'Mon',
-    'day.tue': 'Tue',
-    'day.wed': 'Wed',
-    'day.thu': 'Thu',
-    'day.fri': 'Fri',
-    'day.sat': 'Sat',
-    'day.sun': 'Sun',
-
-    // Races
-    'race.title': 'Races',
-    'race.add': 'Add race',
-    'race.name': 'Name',
-    'race.date': 'Date',
-    'race.type': 'Type',
-    'race.typeA': 'Race A (priority)',
-    'race.typeB': 'Race B (secondary)',
-    'race.remove': 'Remove',
-
-    // Intervals table
-    'intervals.type': 'Type',
-    'intervals.structure': 'Structure',
-    'intervals.pace': 'Target pace',
-    'intervals.recovery': 'Recovery',
-    'intervals.byTime': 'By time',
-    'intervals.byDistance': 'By distance',
-
-    // Methodology
-    'method.title': 'The Norwegian Singles Method',
-    'method.principle1.title': 'The Sub-T Margin',
-    'method.principle1.desc':
-      'Run key sessions below threshold. Keep them near 20-25% of weekly volume.',
-    'method.principle2.title': 'Never to failure',
-    'method.principle2.desc':
-      'Use paces you can repeat week after week. Finish with room left.',
-    'method.principle3.title': 'Short recoveries',
-    'method.principle3.desc':
-      'Recover around 60 seconds so the workout keeps moving.',
-    'method.principle4.title': 'Repeatable Weeks',
-    'method.principle4.desc':
-      'Consistency over variety. Repeat a solid weekly structure and let your paces progress as your VDOT improves.',
-
-    // Books / affiliate
-    'books.title': 'Recommended books',
-    'books.subtitle': 'Reference books for the method.',
-    'books.cta': 'View on Amazon',
-    'books.affiliate': 'Affiliate links',
-
-    // Footer
-    'footer.toolsGuides': 'Tools & Guides',
-    'footer.allGuides': 'All guides & calculators',
-    'footer.credit': 'Based on the Norwegian Singles training method',
-    'footer.rights': 'All rights reserved.',
-    'footer.disclaimer':
-      'Unofficial planning tool. It has no relationship with the authors, coaches, or brands mentioned. Consult a professional before starting a plan.',
-    'footer.dev': 'Built by',
-    'footer.support': 'Support the project',
-    'footer.supportTagline':
-      'Help fund future features like sending to watch, calendar print, and more.',
-    'support.floatingMessage':
-      'Enjoying the free training planner? Fuel the next features with a coffee',
-    'support.floatingButton': 'Buy me a coffee',
-    'support.floatingAria':
-      'Enjoying the free training planner? Fuel the next features with a coffee',
-
-    // SEO
-    'seo.title': 'Norwegian Singles Calculator & App: NSA / NSM Paces & Plans',
-    'seo.description':
-      'Free Norwegian Singles calculator and app for NSA / NSM runners. Calculate sub-threshold paces from your 5K or 10K, build 4.5-9h weekly plans, and a 15-week marathon plan.',
-
-    // SEO Content Section
-    'seo.content.h2': 'What is the Norwegian Singles Method?',
-    'seo.content.intro':
-      'The <strong>Norwegian Singles Approach (NSA)</strong>, also known as the <strong>Norwegian Singles Method (NSM)</strong>, applies Norwegian-style sub-threshold training principles in <strong>single daily sessions</strong> accessible to everyday runners.',
-    'seo.content.doubleThreshold.title':
-      'From Double Threshold to Norwegian Singles',
-    'seo.content.doubleThreshold.text':
-      'The original <strong>Norwegian Method</strong> uses two threshold sessions per day, one in the morning and one in the evening. Most runners cannot hold that volume. NSM keeps three pieces: sub-threshold intensity, short recoveries, and a stable week.',
-    'seo.content.howItWorks.title': 'How the Method Works',
-    'seo.content.howItWorks.text':
-      'Every week follows the same repeatable structure: <strong>three sub-threshold workouts</strong> (Tuesday, Thursday, Saturday) plus easy runs on the other days. The sub-threshold sessions use three different interval lengths:',
-    'seo.content.howItWorks.rep3':
-      '<strong>3-minute reps</strong>: near 15K effort, with 60-second recovery',
-    'seo.content.howItWorks.rep6':
-      '<strong>6-minute reps</strong>: near 30K effort, with 60-90s recovery',
-    'seo.content.howItWorks.rep10':
-      '<strong>10-minute reps</strong>: close to marathon effort, with 90-120s recovery',
-    'seo.content.howItWorks.paces':
-      'The calculator uses your current <strong>5K or 10K race time</strong> to set workout targets. You run below lactate threshold and finish with room left.',
-    'seo.content.weeklyPlans.title': 'Weekly Plans: 4.5 to 9 Hours',
-    'seo.content.weeklyPlans.text':
-      'NSM provides plans from <strong>4.5 to 9 hours per week</strong>. As fitness grows, the plan adds reps and easy-run time. Move to the next tier after several comfortable weeks.',
-    'seo.content.marathon.title': 'Marathon Build: 15-Week Program',
-    'seo.content.marathon.text':
-      'For runners targeting a marathon, this app generates a <strong>15-week marathon build</strong> with progressive long runs, tune-up races, and <strong>marathon-pace specific sessions</strong> in the final weeks. Enter your marathon date and the app generates the entire countdown.',
-    'seo.content.whoIsItFor.title': 'Who Is This For?',
-    'seo.content.whoIsItFor.text':
-      'NSM works for many levels: from a 30-minute 5K to sub-15 athletes. The tables cover 5K times from 15:00 to 30:00. Use the same structure for a first 10K or a marathon PB.',
-
-    // Misc
-    loading: 'Loading...',
-    error: 'Error',
-    save: 'Save',
-    cancel: 'Cancel',
-    edit: 'Edit',
-    delete: 'Delete',
-  },
+  en: uiEn,
   it: {
     ...appUiIt,
     // Navigation
@@ -1562,18 +1565,13 @@ export const ui = {
     edit: 'Modifier',
     delete: 'Supprimer',
   },
-} as const;
-
-export type TranslationKey = keyof typeof ui.es;
+};
 
 /**
  * Get translation for a key in the specified locale
  */
 export function t(locale: Locale, key: TranslationKey): string {
-  const translations = ui[locale] as Partial<Record<TranslationKey, string>>;
-  const fallback = ui[defaultLocale] as Record<TranslationKey, string>;
-
-  return translations[key] || fallback[key] || key;
+  return ui[locale][key] || ui[defaultLocale][key] || key;
 }
 
 /**

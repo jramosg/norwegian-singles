@@ -973,27 +973,27 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         scheduleTitle: t('schedule.cardTitle'),
         rows: [
           {
-            label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
+            label: t('plan.reps3'),
             value: formatShareRange(shareRanges.rep3min),
             color: '#b5650d',
           },
           {
-            label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
+            label: t('plan.reps6'),
             value: formatShareRange(shareRanges.rep6min),
             color: '#b5650d',
           },
           {
-            label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
+            label: t('plan.reps10'),
             value: formatShareRange(shareRanges.rep10min),
             color: '#b5650d',
           },
           {
-            label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
+            label: t('plan.marathonPace'),
             value: formatShareRange(shareRanges.marathonPace),
             color: '#c8102e',
           },
           {
-            label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
+            label: t('plan.easyPace'),
             value: formatShareRange(shareRanges.easy),
             color: '#2e6b5a',
           },
@@ -3098,7 +3098,7 @@ function TaperTable({
         // Inject the actual MP pace/speed range into the description where it says "@ MP"
         return t(d.description as TranslationKey).replace(
           /@ (?:MP|AM)/,
-          `@ ${locale === 'fr' ? 'AM' : 'MP'} (${mpLabel})`,
+          `@ ${t('plan.mpShort')} (${mpLabel})`,
         );
       case 'race':
         return t('session.race');
@@ -3289,8 +3289,11 @@ function mbSessionDetail(
     const pace = fmtTarget(ranges.marathonPace);
 
     const dist = formatBuildDistance(day.distanceM, unit, false);
+    const mpShort = t('plan.mpShort');
     const repLabel =
-      day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
+      day.reps === 1
+        ? `${dist} @ ${mpShort}`
+        : `${day.reps} × ${dist} @ ${mpShort}`;
     const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
     const breakdown = getSessionStepBreakdown(
       { kind: 'marathon_specific', day },
@@ -3538,6 +3541,44 @@ function MarathonBuildTab({
         </div>
       )}
 
+      {/* Collapsible notation legend */}
+      <details className="mb-legend">
+        <summary className="mb-legend-summary">
+          <span>{t('marathon.legendTitle')}</span>
+          <span className="mb-legend-chevron" aria-hidden="true">
+            ▾
+          </span>
+        </summary>
+        <dl className="mb-legend-list">
+          <div className="mb-legend-item">
+            <dt className="mb-legend-sym mb-legend-sym--easy">E</dt>
+            <dd className="mb-legend-desc">{t('marathon.legendEasy')}</dd>
+          </div>
+          <div className="mb-legend-item">
+            <dt className="mb-legend-sym mb-legend-sym--subt">S</dt>
+            <dd className="mb-legend-desc">{t('marathon.legendSubT')}</dd>
+          </div>
+          <div className="mb-legend-item">
+            <dt className="mb-legend-sym mb-legend-sym--subt">
+              <em>S</em>
+            </dt>
+            <dd className="mb-legend-desc">{t('marathon.legendAtypical')}</dd>
+          </div>
+          <div className="mb-legend-item">
+            <dt className="mb-legend-sym mb-legend-sym--subt">*</dt>
+            <dd className="mb-legend-desc">
+              {t('marathon.legendMarathonSpecific')}
+            </dd>
+          </div>
+          <div className="mb-legend-item">
+            <dt className="mb-legend-sym mb-legend-sym--race">
+              <strong>{t('marathon.legendRaceSymbol')}</strong>
+            </dt>
+            <dd className="mb-legend-desc">{t('marathon.legendRace')}</dd>
+          </div>
+        </dl>
+      </details>
+
       {/* Week list */}
       <div className="mb-weeks">
         {weeks.map((week) => {
@@ -3603,7 +3644,9 @@ function MarathonBuildTab({
                         className="mb-strip-dot"
                         style={{ background: mbSessionColor(day) }}
                       />
-                      <span className="mb-strip-label">
+                      <span
+                        className={`mb-strip-label${day.kind === 'subT' && day.atypical ? ' mb-strip-label--atypical' : ''}${day.kind === 'race' ? ' mb-strip-label--race' : ''}`}
+                      >
                         {mbSessionLabel(day, unit, locale)}
                       </span>
                     </div>
@@ -3744,6 +3787,59 @@ function MarathonBuildTab({
           font-size: var(--text-xs);
           color: var(--color-text-muted);
         }
+        .mb-legend {
+          border: 1px solid var(--color-border);
+          border-radius: var(--radius-md);
+          background: var(--color-surface);
+          margin-bottom: var(--space-3);
+        }
+        .mb-legend-summary {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: var(--space-2) var(--space-4);
+          font-size: var(--text-xs);
+          font-weight: var(--font-semibold);
+          color: var(--color-text-secondary);
+          cursor: pointer;
+          list-style: none;
+          user-select: none;
+        }
+        .mb-legend-summary::-webkit-details-marker { display: none; }
+        .mb-legend-summary:hover { color: var(--color-text-primary); }
+        .mb-legend-chevron {
+          font-size: var(--text-xs);
+          color: var(--color-text-muted);
+          transition: transform var(--transition-fast);
+        }
+        .mb-legend[open] .mb-legend-chevron { transform: rotate(180deg); }
+        .mb-legend-list {
+          display: grid;
+          gap: var(--space-2);
+          margin: 0;
+          padding: var(--space-3) var(--space-4);
+          border-top: 1px solid var(--color-border);
+        }
+        .mb-legend-item {
+          display: grid;
+          grid-template-columns: minmax(48px, auto) 1fr;
+          align-items: baseline;
+          gap: var(--space-3);
+        }
+        .mb-legend-sym {
+          font-family: var(--font-mono);
+          font-size: var(--text-xs);
+          font-weight: var(--font-bold);
+        }
+        .mb-legend-sym--easy { color: var(--color-easy); }
+        .mb-legend-sym--subt { color: var(--color-threshold); }
+        .mb-legend-sym--race { color: var(--color-accent-primary); }
+        .mb-legend-desc {
+          margin: 0;
+          font-size: var(--text-xs);
+          color: var(--color-text-secondary);
+          line-height: 1.4;
+        }
         .mb-weeks { display: grid; gap: var(--space-2); }
         .mb-week {
           border: 1px solid var(--color-border);
@@ -3842,6 +3938,11 @@ function MarathonBuildTab({
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+        }
+        .mb-strip-label--atypical { font-style: italic; }
+        .mb-strip-label--race {
+          font-weight: var(--font-bold);
+          color: var(--color-accent-primary);
         }
         .mb-day-grid {
           display: grid;
