@@ -124,6 +124,8 @@ export interface UserInput {
   marathonDate?: string;
   /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
   marathonWeeks?: number;
+  /** Opt in to the unofficial time-based marathon workouts. */
+  marathonWorkoutMode?: 'time';
   /** Weekly run frequency (4, 5, 6, or 7 days), optional */
   runDays?: RunDays;
   /** Preferred long-run day ('saturday' or 'sunday'), optional */

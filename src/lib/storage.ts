@@ -177,6 +177,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     (typeof value.thresholdPace === 'string' &&
       value.thresholdPace.trim().length > 0);
   if (
+    value.marathonWorkoutMode !== undefined &&
+    (value.marathonWorkoutMode !== 'time' || !value.marathonDate)
+  )
+    return false;
+  if (
     value.marathonWeeks !== undefined &&
     (!value.marathonDate || !isBuildLength(value.marathonWeeks))
   )

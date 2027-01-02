@@ -95,6 +95,15 @@ describe('storage runtime validators', () => {
     ).toBe(true);
   });
 
+  it('accepts the timed workout preference on marathon plans', () => {
+    const input = { ...validInput, marathonWorkoutMode: 'time' };
+    expect(isValidSavedPlan({ ...validPlan, input })).toBe(true);
+    expect(isValidUserInput({ ...input, marathonDate: undefined })).toBe(false);
+    expect(isValidUserInput({ ...input, marathonWorkoutMode: 'unknown' })).toBe(
+      false,
+    );
+  });
+
   it('rejects partial or malformed UserInput objects', () => {
     expect(isValidUserInput(null)).toBe(false);
     expect(isValidUserInput({})).toBe(false);

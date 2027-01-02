@@ -94,6 +94,7 @@ export function encodePlanInput(
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
       params.set('mw', String(input.marathonWeeks));
+    if (input.marathonWorkoutMode === 'time') params.set('mwork', 'time');
   }
   if (input.runDays && validRunDays.has(input.runDays)) {
     params.set('rd', String(input.runDays));
@@ -223,6 +224,9 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
+    ...(marathonDate && params.get('mwork') === 'time'
+      ? { marathonWorkoutMode: 'time' as const }
+      : {}),
     ...(thresholdPace
       ? {
           inputMode: 'threshold' as const,

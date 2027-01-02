@@ -607,4 +607,74 @@ describe('JSON backup export and import validation', () => {
       });
     }
   });
+
+  it('preserves and validates marathonWorkoutMode across retest, edit, URL merge, and backup', () => {
+    const base = createPlan({
+      raceDistance: '5K',
+      raceTime: '19:30',
+      weeklyHours: 7,
+      unit: 'km',
+      marathonDate: '2027-06-06',
+      marathonWorkoutMode: 'time',
+    });
+
+    const retested = applyRetest(
+      base,
+      { raceDistance: '5K', raceTime: '19:00' },
+      new Date('2027-01-02T10:00:00.000Z'),
+    );
+    expect(retested.input.marathonWorkoutMode).toBe('time');
+
+    const editedWithMarathon = createPlan({
+      raceDistance: '5K',
+      raceTime: '19:00',
+      weeklyHours: 8,
+      unit: 'km',
+      marathonDate: '2027-06-06',
+    });
+    expect(
+      mergePlanEdit(retested, editedWithMarathon).input.marathonWorkoutMode,
+    ).toBe('time');
+
+    const editedWithoutMarathon = createPlan({
+      raceDistance: '5K',
+      raceTime: '19:00',
+      weeklyHours: 8,
+      unit: 'km',
+    });
+    expect(
+      mergePlanEdit(retested, editedWithoutMarathon).input.marathonWorkoutMode,
+    ).toBeUndefined();
+
+    const urlMerged = mergeMatchingUrlPlan(
+      {
+        ...base,
+        input: { ...base.input, marathonWorkoutMode: undefined },
+      },
+      { ...base.input, marathonWorkoutMode: 'time' },
+    );
+    expect(urlMerged.changed).toBe(true);
+    expect(urlMerged.plan.input.marathonWorkoutMode).toBe('time');
+
+    const backup = parseAndValidateBackup(
+      JSON.stringify(createBackupPayload(retested)),
+    );
+    expect(backup.ok).toBe(true);
+    if (backup.ok) {
+      expect(backup.plan.input.marathonWorkoutMode).toBe('time');
+    }
+
+    const orphanMode = parseAndValidateBackup(
+      JSON.stringify(
+        createBackupPayload({
+          ...editedWithoutMarathon,
+          input: {
+            ...editedWithoutMarathon.input,
+            marathonWorkoutMode: 'time',
+          },
+        }),
+      ),
+    );
+    expect(orphanMode).toEqual({ ok: false, errorCode: 'invalid_schema' });
+  });
 });

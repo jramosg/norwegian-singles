@@ -74,6 +74,7 @@ import {
   formatMarathonPaceNote,
   getMarathonBuildCopy,
   localizeMarathonBuildText,
+  timedMarathonCopy,
 } from '../../i18n/marathon-build';
 import TrueLabsCard from './TrueLabsCard';
 import ProgressTab from './ProgressTab';
@@ -142,7 +143,10 @@ import {
   isValidDayOrder,
   PLAN_HOURS,
 } from '../../lib/training-plans';
-import { formatDistanceForUnit } from '../../lib/workout-export';
+import {
+  formatDistanceForUnit,
+  formatMarathonRepTime,
+} from '../../lib/workout-export';
 import type {
   DaySession,
   SubTSession,
@@ -168,6 +172,7 @@ import {
   getCurrentBuildWeek,
   getWeeksToMarathon,
   getWeekDurationMin,
+  getTimedMarathonWorkOptions,
 } from '../../lib/marathon-build';
 import {
   getSessionStepBreakdown,
@@ -499,6 +504,7 @@ const PLAN_QUERY_KEYS = [
   'u',
   'm',
   'mw',
+  'mwork',
   'rd',
   'lr',
   'ws',
@@ -3332,6 +3338,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               key={input.marathonDate}
               marathonDate={input.marathonDate}
               weeklyHours={input.weeklyHours}
+              timedWork={getTimedMarathonWorkOptions(input, paces)}
+              onWorkoutModeChange={(timed) =>
+                syncPlanInput({
+                  ...input,
+                  marathonWorkoutMode: timed ? 'time' : undefined,
+                })
+              }
               availableWeeks={input.marathonWeeks}
               runDays={input.runDays}
               longRunDay={activeLongRunDay}
@@ -4259,6 +4272,11 @@ function mbSessionLabel(
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
+  if (day.timed?.repSeconds !== undefined) {
+    const time = formatMarathonRepTime(day.timed.repSeconds, true);
+    const reps = day.reps > 1 ? `${day.reps}×${time}` : time;
+    return day.kind === 'marathon_specific' ? `${reps}*` : reps;
+  }
   if (day.kind === 'subT') {
     const dist = formatBuildDistance(day.distanceM, unit, true);
     if (day.reps === 1) return `${dist} S`;
@@ -4309,6 +4327,49 @@ function mbSessionDetail(
       <div className="mb-day-main mb-day-race">
         {localizeMarathonBuildText(day.raceName, locale)}
       </div>
+    );
+  }
+
+  if (day.timed || (day.kind === 'marathon_specific' && day.sourceSteps)) {
+    const breakdown = getSessionStepBreakdown(
+      day.kind === 'subT'
+        ? { kind: 'marathon_subT', day }
+        : { kind: 'marathon_specific', day },
+      paces,
+      unit,
+      locale,
+      displayMode,
+      settings,
+    );
+    return (
+      <>
+        <div className="mb-day-main mb-day-mp">{breakdown.mainSetSummary}</div>
+        {breakdown.progression ? (
+          <ol className="mb-progression mb-day-pace">
+            {breakdown.progression.map((target, index) => (
+              <li key={index}>{target}</li>
+            ))}
+          </ol>
+        ) : breakdown.repPace ? (
+          <div className="mb-day-pace">{breakdown.repPace}</div>
+        ) : null}
+        <div className="mb-day-meta">
+          {t('plan.totalMinutes').replace(
+            '{minutes}',
+            String(Math.round(breakdown.totalDurationMin)),
+          )}
+        </div>
+        {breakdown.recoveryInterval && (
+          <div className="mb-day-meta">
+            {breakdown.recoveryInterval} {t('plan.stepRecoveryShort')}
+          </div>
+        )}
+        <div className="mb-day-steps">
+          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
+          {breakdown.easyPace}
+        </div>
+      </>
     );
   }
 
@@ -4396,6 +4457,8 @@ function MarathonBuildTab({
   marathonDate,
   availableWeeks,
   weeklyHours,
+  timedWork,
+  onWorkoutModeChange,
   runDays,
   longRunDay,
   dayOrder,
@@ -4412,6 +4475,8 @@ function MarathonBuildTab({
   marathonDate: string;
   availableWeeks?: number;
   weeklyHours: number;
+  timedWork: ReturnType<typeof getTimedMarathonWorkOptions>;
+  onWorkoutModeChange: (timed: boolean) => void;
   runDays?: RunDays;
   longRunDay: LongRunDay;
   dayOrder: readonly number[];
@@ -4426,6 +4491,8 @@ function MarathonBuildTab({
 }) {
   const t = useTranslations(locale);
   const copy = getMarathonBuildCopy(locale);
+  const timedCopy = timedMarathonCopy[locale];
+  const formatHintId = useId();
   const matchedPlan = getPlanByHours(weeklyHours);
   const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
   const originalTierLabel = formatWeeklyPlanLabel(
@@ -4439,6 +4506,8 @@ function MarathonBuildTab({
     runDays,
     longRunDay,
     dayOrder,
+    timedWork,
+    settings,
   });
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
@@ -4511,14 +4580,14 @@ function MarathonBuildTab({
     noticeLines.push(
       copy.shortenedBanner(
         totalWeeks,
-        originalTierLabel,
+        timedWork ? '' : originalTierLabel,
         notStarted ? fmt(startDate) : undefined,
       ),
     );
   } else if (notStarted) {
     noticeLines.push(copy.startsOn(fmt(startDate)));
   }
-  if (isLowerVolume) {
+  if (isLowerVolume && !timedWork) {
     noticeLines.push(copy.lowVolumeNote(originalTierLabel, tierLabel));
   }
   if (hasScaledLongRun) {
@@ -4529,33 +4598,77 @@ function MarathonBuildTab({
     <div className="mb-root">
       {/* Header */}
       <div className="mb-header">
-        <div>
-          <div className="mb-header-title">{copy.title}</div>
-          <div className="mb-header-date">
-            {marathonDateObj.toLocaleDateString(localeCode, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
+        <div className="mb-header-top">
+          <div>
+            <div className="mb-header-title">{copy.title}</div>
+            <div className="mb-header-date">
+              {marathonDateObj.toLocaleDateString(localeCode, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </div>
+            <div className="mb-header-subtitle">
+              {timedWork
+                ? new Intl.NumberFormat(locale, {
+                    style: 'unit',
+                    unit: 'week',
+                    unitDisplay: 'long',
+                  }).format(totalWeeks)
+                : copy.subtitle(originalTierLabel, totalWeeks)}
+            </div>
           </div>
-          <div className="mb-header-subtitle">
-            {copy.subtitle(originalTierLabel, totalWeeks)}
+          <div className="mb-header-badge">
+            {notStarted ? (
+              <>
+                <span className="mb-badge-num">{weeksLeft}</span>
+                <span className="mb-badge-label">{copy.weeks}</span>
+              </>
+            ) : isFinished ? (
+              <span className="mb-badge-done">✓</span>
+            ) : (
+              <>
+                <span className="mb-badge-num">{currentWeek}</span>
+                <span className="mb-badge-label">/ {totalWeeks}</span>
+              </>
+            )}
           </div>
         </div>
-        <div className="mb-header-badge">
-          {notStarted ? (
-            <>
-              <span className="mb-badge-num">{weeksLeft}</span>
-              <span className="mb-badge-label">{copy.weeks}</span>
-            </>
-          ) : isFinished ? (
-            <span className="mb-badge-done">✓</span>
-          ) : (
-            <>
-              <span className="mb-badge-num">{currentWeek}</span>
-              <span className="mb-badge-label">/ {totalWeeks}</span>
-            </>
+        <div className="mb-format">
+          <fieldset aria-describedby={timedWork ? formatHintId : undefined}>
+            <legend>{timedCopy.format}</legend>
+            <div className="mb-format-options">
+              <label>
+                <input
+                  type="radio"
+                  name={formatHintId}
+                  checked={!timedWork}
+                  onChange={() => onWorkoutModeChange(false)}
+                />
+                {timedCopy.original}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={formatHintId}
+                  checked={Boolean(timedWork)}
+                  onChange={() => onWorkoutModeChange(true)}
+                />
+                {timedCopy.timed}
+              </label>
+            </div>
+          </fieldset>
+          {timedWork && (
+            <p id={formatHintId}>
+              {timedCopy.description.replace(
+                '{budget}',
+                new Intl.NumberFormat(locale, {
+                  style: 'unit',
+                  unit: 'hour',
+                }).format(timedWork.budgetHours),
+              )}
+            </p>
           )}
         </div>
       </div>
@@ -4618,8 +4731,25 @@ function MarathonBuildTab({
           if (!weekStartDate) return null;
           const weekEnd = new Date(weekStartDate);
           weekEnd.setDate(weekEnd.getDate() + 6);
-          const weekHours =
-            getWeekDurationMin(week, paces.marathonPace, paces, settings) / 60;
+          const weekMinutes = getWeekDurationMin(
+            week,
+            paces.marathonPace,
+            paces,
+            settings,
+          );
+          const overBudget = timedWork
+            ? Math.ceil(
+                Math.round((weekMinutes - timedWork.budgetHours * 60) * 60) /
+                  60,
+              )
+            : 0;
+          const weekDistance = timedWork
+            ? week.days.reduce(
+                (km, day) =>
+                  km + estimateMarathonSessionDistanceKm(day, paces, settings),
+                0,
+              )
+            : 0;
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -4646,6 +4776,17 @@ function MarathonBuildTab({
                   <span className="mb-week-label">
                     {localizeMarathonBuildText(week.label, locale)}
                   </span>
+                  {overBudget > 0 && (
+                    <span className="mb-week-budget">
+                      {timedCopy.overBudget.replace(
+                        '{time}',
+                        new Intl.NumberFormat(locale, {
+                          style: 'unit',
+                          unit: 'minute',
+                        }).format(overBudget),
+                      )}
+                    </span>
+                  )}
                 </div>
                 <div className="mb-week-right">
                   {weekStats.completedCount > 0 && (
@@ -4653,8 +4794,15 @@ function MarathonBuildTab({
                       {weekStats.completedCount}/{weekStats.totalWorkouts}
                     </span>
                   )}
-                  <span className="mb-week-hours">
-                    {copy.weekHoursPill(weekHours)}
+                  <span className="mb-week-volume">
+                    <span className="mb-week-hours">
+                      {copy.weekHoursPill(weekMinutes / 60)}
+                    </span>
+                    {timedWork && (
+                      <span className="mb-week-distance">
+                        {formatEstimatedDistance(weekDistance, unit, locale)}
+                      </span>
+                    )}
                   </span>
                   <span className="mb-week-dates">
                     {fmt(weekStartDate)} - {fmt(weekEnd)}
@@ -4764,14 +4912,61 @@ function MarathonBuildTab({
       <style>{`
         .mb-root { }
         .mb-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          padding: var(--space-4) var(--space-5);
           background: var(--color-surface);
           border: 1px solid var(--color-border);
           border-radius: var(--radius-lg);
           margin-bottom: var(--space-4);
+        }
+        .mb-header-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: var(--space-3);
+          padding: var(--space-4) var(--space-5);
+        }
+        .mb-format {
+          border-top: 1px solid var(--color-border);
+          padding: var(--space-3) var(--space-5) var(--space-2);
+        }
+        .mb-format fieldset {
+          border: 0;
+          margin: 0;
+          padding: 0;
+          min-inline-size: 0;
+        }
+        .mb-format legend {
+          padding: 0;
+          font-size: var(--text-sm);
+          font-weight: var(--font-semibold);
+        }
+        .mb-format-options {
+          display: flex;
+          flex-wrap: wrap;
+          column-gap: var(--space-4);
+        }
+        .mb-format-options label {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          min-height: 44px;
+          font-size: var(--text-sm);
+          color: var(--color-text-secondary);
+          cursor: pointer;
+        }
+        .mb-format-options label:has(input:checked) {
+          color: var(--color-text-primary);
+          font-weight: var(--font-semibold);
+        }
+        .mb-format-options input {
+          margin: 0;
+          accent-color: var(--color-accent-primary);
+        }
+        .mb-format p {
+          margin: 0 0 var(--space-2);
+          max-width: 65ch;
+          color: var(--color-text-secondary);
+          font-size: var(--text-xs);
+          line-height: 1.5;
         }
         .mb-header-title {
           font-size: var(--text-xs);
@@ -4866,6 +5061,7 @@ function MarathonBuildTab({
           gap: var(--space-4);
         }
         .mb-week-header:hover { background: var(--color-bg-glass); }
+        .mb-week-header:focus-visible { outline-offset: -3px; }
         .mb-week-meta { display: flex; flex-direction: column; gap: 2px; }
         .mb-week-num {
           font-size: var(--text-xs);
@@ -4891,6 +5087,19 @@ function MarathonBuildTab({
           background: rgba(46, 107, 90, 0.1);
           padding: 2px 6px;
           border-radius: var(--radius-full);
+        }
+        .mb-week-volume {
+          display: grid;
+          justify-items: end;
+          gap: 2px;
+        }
+        .mb-week-distance, .mb-week-budget {
+          font-size: var(--text-xs);
+          color: var(--color-text-secondary);
+        }
+        .mb-week-budget {
+          color: var(--color-accent-primary);
+          font-weight: var(--font-semibold);
         }
         .mb-week-hours {
           display: inline-flex;
@@ -5023,6 +5232,10 @@ function MarathonBuildTab({
           font-size: 10px;
           font-weight: var(--font-bold);
           color: var(--color-text-primary);
+        }
+        .mb-progression {
+          margin: 0;
+          padding-inline-start: 1rem;
         }
         .mb-day-unit {
           font-weight: var(--font-normal);

@@ -452,6 +452,9 @@ export function mergeMatchingUrlPlan(
   const nextMarathonWeeks = fromUrl.marathonDate
     ? (fromUrl.marathonWeeks ?? existing.input.marathonWeeks)
     : undefined;
+  const nextMarathonWorkoutMode = fromUrl.marathonDate
+    ? fromUrl.marathonWorkoutMode
+    : undefined;
 
   const nextPlan: SavedPlan = {
     ...existing,
@@ -469,6 +472,7 @@ export function mergeMatchingUrlPlan(
       ...(nextMarathonWeeks !== undefined
         ? { marathonWeeks: nextMarathonWeeks }
         : { marathonWeeks: undefined }),
+      marathonWorkoutMode: nextMarathonWorkoutMode,
     },
   };
 
@@ -479,6 +483,7 @@ export function mergeMatchingUrlPlan(
     fromUrl.weekStart !== existing.input.weekStart ||
     fromUrl.subTMode !== existing.input.subTMode ||
     nextMarathonWeeks !== existing.input.marathonWeeks ||
+    nextMarathonWorkoutMode !== existing.input.marathonWorkoutMode ||
     JSON.stringify(fromUrl.dayOrder) !==
       JSON.stringify(existing.input.dayOrder) ||
     JSON.stringify(fromUrl.workoutSettings) !==
@@ -545,6 +550,9 @@ export function mergePlanEdit(
       subTMode,
       sessionOverrides: prunedOverrides,
       datedOverrides: prunedDatedOverrides,
+      marathonWorkoutMode: edited.input.marathonDate
+        ? existing.input.marathonWorkoutMode
+        : undefined,
     },
   };
 }
@@ -589,6 +597,9 @@ export function applyRetest(
     marathonDate: plan.input.marathonDate,
     ...(plan.input.marathonWeeks !== undefined
       ? { marathonWeeks: plan.input.marathonWeeks }
+      : {}),
+    ...(plan.input.marathonDate && plan.input.marathonWorkoutMode !== undefined
+      ? { marathonWorkoutMode: plan.input.marathonWorkoutMode }
       : {}),
     ...(plan.input.runDays !== undefined
       ? { runDays: plan.input.runDays }
@@ -1026,6 +1037,12 @@ export function parseAndValidateBackup(
     return { ok: false, errorCode: 'invalid_schema' };
   }
   if (
+    rawInput.marathonWorkoutMode !== undefined &&
+    (rawInput.marathonWorkoutMode !== 'time' || !rawInput.marathonDate)
+  ) {
+    return { ok: false, errorCode: 'invalid_schema' };
+  }
+  if (
     rawInput.runDays !== undefined &&
     !VALID_RUN_DAYS.some((days) => days === rawInput.runDays)
   ) {
@@ -1174,6 +1191,9 @@ export function parseAndValidateBackup(
     ...(rawInput.marathonDate ? { marathonDate: rawInput.marathonDate } : {}),
     ...(rawInput.marathonWeeks !== undefined
       ? { marathonWeeks: rawInput.marathonWeeks as number }
+      : {}),
+    ...(rawInput.marathonWorkoutMode === 'time'
+      ? { marathonWorkoutMode: 'time' as const }
       : {}),
     ...(rawInput.runDays !== undefined
       ? { runDays: rawInput.runDays as RunDays }
