@@ -518,12 +518,18 @@ describe('nginx newsletter proxy configuration', () => {
     'utf8',
   );
 
-  it('proxies POST /api/newsletter/subscribe to MailerLite with SNI, rate limiting, no-store, and no PII body logging', () => {
+  it('proxies POST /api/newsletter/subscribe to MailerLite with real-IP extraction, dynamic DNS, SNI, rate limiting, no-store, and no PII body logging', () => {
+    expect(nginxConf).toContain('set_real_ip_from 127.0.0.1;');
+    expect(nginxConf).toContain('set_real_ip_from ::1;');
+    expect(nginxConf).toContain('set_real_ip_from 10.0.0.0/8;');
+    expect(nginxConf).toContain('set_real_ip_from 172.16.0.0/12;');
+    expect(nginxConf).toContain('set_real_ip_from 192.168.0.0/16;');
+    expect(nginxConf).toContain('set_real_ip_from fc00::/7;');
+    expect(nginxConf).toContain('real_ip_header X-Forwarded-For;');
+    expect(nginxConf).toContain('real_ip_recursive on;');
     expect(nginxConf).toContain('location = /api/newsletter/subscribe');
-    expect(nginxConf).toContain(
-      'proxy_pass https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe;',
-    );
     expect(nginxConf).toContain('proxy_ssl_server_name on;');
+    expect(nginxConf).toContain('proxy_set_header Host assets.mailerlite.com;');
     expect(nginxConf).toContain('if ($request_method != POST)');
     expect(nginxConf).toContain('return 405;');
     expect(nginxConf).toContain('limit_req_zone');
@@ -533,6 +539,12 @@ describe('nginx newsletter proxy configuration', () => {
       /location = \/api\/newsletter\/subscribe \{[\s\S]*?\n    \}/,
     )?.[0];
     expect(proxyBlock).toBeDefined();
+    expect(proxyBlock).toMatch(/resolver\s+[^;]*valid=60s[^;]*ipv6=off;/);
+    expect(proxyBlock).toContain('resolver_timeout 5s;');
+    expect(proxyBlock).toContain(
+      'set $mailerlite_subscribe_url https://assets.mailerlite.com/jsonp/2772369/forms/203325435304478081/subscribe;',
+    );
+    expect(proxyBlock).toContain('proxy_pass $mailerlite_subscribe_url;');
     expect(proxyBlock).toContain('include /etc/nginx/security-headers.conf;');
     expect(proxyBlock).toContain('add_header Cache-Control "no-store" always;');
     expect(nginxConf).not.toContain('$request_body');
