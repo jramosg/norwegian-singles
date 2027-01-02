@@ -51,3 +51,17 @@ Four and five days shorten the morning workouts to keep quality below the
 corresponding singles plan. The scheduled total falls with fewer days.
 Taper weeks keep at most the morning threshold session. The separate dated
 marathon build still uses its original schedule and three-hour long run cap.
+
+## Optional X session
+
+On six or seven running days, runners using double threshold can opt into a
+short faster block inside the existing 55-minute easy slot. The calculator
+uses 22 minutes easy, six rounds of 20 seconds at current 5K pace and 100
+seconds easy, then 21 minutes easy. This fixed workout uses the Workout
+Builder format. Its easy segments are part of the workout. Moving the slot
+next to a threshold day restores the easy run while the days are adjacent.
+
+The quality share counts timed work, including those two faster minutes,
+divided by scheduled time. Recovery, warm-up and cool-down count as easy.
+The 30% warning is a calculator reference, not a Bakken rule or a target.
+It does not estimate physiological strain or automatically add reps.

@@ -49,6 +49,8 @@ export function isValidUserInput(value: unknown): value is UserInput {
       (settings.cooldown !== undefined && !validStep(settings.cooldown)))
   )
     return false;
+  if (value.xSession !== undefined && typeof value.xSession !== 'boolean')
+    return false;
   if (!isPositiveFiniteNumber(value.weeklyHours)) return false;
   if (
     value.doubleThreshold !== undefined &&

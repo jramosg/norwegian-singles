@@ -53,7 +53,7 @@ export interface LiveWeekSessionRow {
   /** Day index in WeeklyPlan.days (0 = Monday … 6 = Sunday) */
   dayIndex: number;
   part?: 'morning' | 'afternoon';
-  kind: 'subT' | 'easy';
+  kind: 'subT' | 'easy' | 'x';
   reps?: number;
   repDurationMin?: number;
   /** Distance per rep in meters when distance-based Sub-T mode is active */
@@ -232,6 +232,17 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
           pace,
           paceWithUnit: `${pace}${paceSuffix}`,
           treadmillSpeed: `${formatSpeedRange(range, unit)} ${speedUnit}`,
+        });
+      } else if (session.kind === 'easy' && session.xSession) {
+        const speed = paces.fiveKSeconds / 5;
+        const pace = formatPace(speed, unit);
+        weekSessions.push({
+          dayIndex,
+          kind: 'x',
+          totalDurationMin: session.durationMin,
+          pace,
+          paceWithUnit: pace + paceSuffix,
+          treadmillSpeed: '5K',
         });
       } else if (dayIndex === 6 && session.kind === 'easy') {
         const pace = formatPaceRange(ranges.easy, unit);

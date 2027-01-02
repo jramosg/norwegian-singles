@@ -40,6 +40,16 @@ export const appUiEn = {
   'plan.budgetNote':
     'Rest days reduce the total. Warm-ups, recoveries and cool-downs count toward it.',
   'plan.overBudget': 'Above target',
+  'plan.xSession': 'X session',
+  'plan.xHint':
+    '6 × 20 s at 5K pace with 100 s easy. Adds 2 fast minutes within the 55 min run. Requires 6 or 7 days.',
+  'plan.quality': 'Quality',
+  'plan.qualityWarning':
+    'Over 30% of weekly time is quality work. Review the easy days and recoveries.',
+  'plan.easyIncludes':
+    'Easy time includes warm-ups, recoveries and cool-downs.',
+  'plan.xBlocked':
+    'X stays easy next to a threshold day. Move the sessions apart to restore X.',
   'plan.weeklyTarget': 'Target',
   'plan.summaryWeeklyTime': 'Weekly time',
   'plan.summaryMinutes': '{minutes} min',
@@ -273,6 +283,16 @@ export const appUiEs = {
   'plan.budgetNote':
     'Los días de descanso reducen el total. El cálculo incluye calentamientos, recuperaciones y vueltas a la calma.',
   'plan.overBudget': 'Por encima del objetivo',
+  'plan.xSession': 'Sesión X',
+  'plan.xHint':
+    '6 × 20 s a ritmo de 5K con 100 s suaves. Añade 2 minutos rápidos dentro del rodaje de 55 min. Requiere 6 o 7 días.',
+  'plan.quality': 'Calidad',
+  'plan.qualityWarning':
+    'El trabajo de calidad supera el 30 % del tiempo semanal. Revisa los días suaves y las recuperaciones.',
+  'plan.easyIncludes':
+    'El tiempo suave incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.xBlocked':
+    'El rodaje sigue siendo suave si queda junto a un día de umbral. Separa las sesiones para recuperar la X.',
   'plan.weeklyTarget': 'Objetivo',
   'plan.summaryWeeklyTime': 'Tiempo semanal',
   'plan.summaryMinutes': '{minutes} min',
@@ -459,6 +479,16 @@ export const appUiDe = {
   'plan.budgetNote':
     'Ruhetage senken den Umfang. Einlaufen, Pausen und Auslaufen zählen mit.',
   'plan.overBudget': 'Über dem Ziel',
+  'plan.xSession': 'X-Einheit',
+  'plan.xHint':
+    '6 × 20 s im 5-km-Tempo mit 100 s locker. Zwei schnelle Minuten im 55-Minuten-Lauf. Für 6 oder 7 Lauftage.',
+  'plan.quality': 'Qualität',
+  'plan.qualityWarning':
+    'Über 30 % der Woche sind intensive Abschnitte. Prüfe lockere Tage und Pausen.',
+  'plan.easyIncludes':
+    'Einlaufen, Pausen und Auslaufen zählen zur lockeren Zeit.',
+  'plan.xBlocked':
+    'Neben einem Schwellentag bleibt der Lauf locker. Verschiebe die Einheiten, um X wiederherzustellen.',
   'plan.weeklyTarget': 'Ziel',
   'plan.summaryWeeklyTime': 'Wochenzeit',
   'plan.summaryMinutes': '{minutes} min',
@@ -695,6 +725,16 @@ export const appUiFr = {
   'plan.budgetNote':
     'Les jours de repos réduisent le total. Il inclut échauffements, récupérations et retours au calme.',
   'plan.overBudget': 'Au-dessus de la cible',
+  'plan.xSession': 'Séance X',
+  'plan.xHint':
+    '6 × 20 s à allure 5 km avec 100 s faciles. Deux minutes rapides dans la sortie de 55 min. Pour 6 ou 7 jours.',
+  'plan.quality': 'Qualité',
+  'plan.qualityWarning':
+    'Plus de 30 % du temps est intense. Vérifie les jours faciles et les récupérations.',
+  'plan.easyIncludes':
+    'Le temps facile inclut échauffements, récupérations et retours au calme.',
+  'plan.xBlocked':
+    'À côté du seuil, la séance X reste facile. Espace les séances pour rétablir X.',
   'plan.weeklyTarget': 'Objectif',
   'plan.summaryWeeklyTime': 'Temps hebdo',
   'plan.summaryMinutes': '{minutes} min',
@@ -926,6 +966,16 @@ export const appUiIt = {
   'plan.budgetNote':
     'Il riposo riduce il totale. Il calcolo include riscaldamento, recuperi e defaticamento.',
   'plan.overBudget': 'Oltre il volume previsto',
+  'plan.xSession': 'Seduta X',
+  'plan.xHint':
+    '6 × 20 s al ritmo dei 5 km con 100 s facili. Due minuti veloci nella corsa di 55 min. Per 6 o 7 giorni.',
+  'plan.quality': 'Qualità',
+  'plan.qualityWarning':
+    'Oltre il 30% del tempo è di qualità. Controlla i giorni facili e i recuperi.',
+  'plan.easyIncludes':
+    'Il tempo facile include riscaldamento, recuperi e defaticamento.',
+  'plan.xBlocked':
+    'Accanto a un giorno di soglia la corsa resta facile. Distanzia le sedute per ripristinare X.',
   'plan.weeklyTarget': 'Obiettivo',
   'plan.summaryWeeklyTime': 'Tempo settimanale',
   'plan.summaryMinutes': '{minutes} min',
@@ -1158,6 +1208,16 @@ export const appUiPtBr = {
   'plan.budgetNote':
     'Os dias de descanso reduzem o total. O cálculo inclui aquecimento, recuperações e desaquecimento.',
   'plan.overBudget': 'Acima da meta',
+  'plan.xSession': 'Sessão X',
+  'plan.xHint':
+    '6 × 20 s em ritmo de 5 km com 100 s leves. Dois minutos rápidos na corrida de 55 min. Para 6 ou 7 dias.',
+  'plan.quality': 'Qualidade',
+  'plan.qualityWarning':
+    'Mais de 30% do tempo é de qualidade. Revise os dias leves e as recuperações.',
+  'plan.easyIncludes':
+    'O tempo leve inclui aquecimento, recuperações e desaquecimento.',
+  'plan.xBlocked':
+    'Ao lado de um dia de limiar, a corrida continua leve. Separe as sessões para restaurar X.',
   'plan.weeklyTarget': 'Meta',
   'plan.summaryWeeklyTime': 'Tempo semanal',
   'plan.summaryMinutes': '{minutes} min',
@@ -1390,6 +1450,15 @@ export const appUiKo = {
   'plan.budgetNote':
     '휴식일은 총시간을 줄입니다. 준비운동, 회복, 정리운동도 포함합니다.',
   'plan.overBudget': '목표 초과',
+  'plan.xSession': 'X 세션',
+  'plan.xHint':
+    '5km 페이스로 20초씩 6회, 회복은 100초씩입니다. 55분 중 빠른 구간은 2분입니다. 주 6~7일 훈련에 적용됩니다.',
+  'plan.quality': '고강도',
+  'plan.qualityWarning':
+    '고강도 훈련이 주간 시간의 30%를 넘습니다. 이지런과 회복 시간을 확인하세요.',
+  'plan.easyIncludes': '이지런 시간에는 준비운동, 회복, 정리운동이 포함됩니다.',
+  'plan.xBlocked':
+    '역치 훈련일과 연이어 있으면 이지런으로 대체합니다. 하루 이상 간격을 두면 X 세션이 복원됩니다.',
   'plan.weeklyTarget': '목표',
   'plan.summaryWeeklyTime': '주간 시간',
   'plan.summaryMinutes': '{minutes}분',

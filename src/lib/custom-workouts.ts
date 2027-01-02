@@ -252,3 +252,34 @@ export function saveLibrary(library: Library) {
     return false;
   }
 }
+
+// Six short efforts replace two minutes of easy running in the 55-minute slot.
+export function makeXSession(paces: TrainingPaces): Workout {
+  const recovery: Segment = {
+    kind: 'recovery',
+    amount: 100,
+    measure: 's',
+    pace: paces.easy,
+  };
+  return {
+    name: 'X · 6 × 20 s · 5K',
+    warmup: 22,
+    cooldown: 21,
+    blocks: [
+      {
+        sets: 1,
+        reps: 6,
+        gap: recovery,
+        steps: [
+          {
+            kind: 'work',
+            amount: 20,
+            measure: 's',
+            pace: paces.fiveKSeconds / 5,
+          },
+          recovery,
+        ],
+      },
+    ],
+  };
+}

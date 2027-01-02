@@ -154,3 +154,38 @@ it.each([11, 12, 13.25, 14])(
     }
   },
 );
+
+it.each([9, 10, 11, 12, 14])(
+  'counts X separately without changing the %i-hour budget',
+  (weeklyHours) => {
+    const base = { ...input, weeklyHours, doubleThreshold: true };
+    const before = computeLivePreview(base);
+    const decoded = decodePlanInput(
+      new URLSearchParams(encodePlanInput({ ...base, xSession: true })),
+    )!;
+    const after = computeLivePreview(decoded);
+    expect(after.weekSessions.find((row) => row.kind === 'x')?.dayIndex).toBe(
+      5,
+    );
+    expect(after.volume.totalMinutes).toBe(weeklyHours * 60);
+    expect(after.volume.subTMinutes).toBe(106);
+    expect(after.volume.xMinutes).toBe(2);
+    expect(after.volume.easyMinutes).toBe(before.volume.easyMinutes - 2);
+    expect(after.volume.qualityPercent).toBeCloseTo(10800 / (weeklyHours * 60));
+    expect(after.volume.qualityPercent + after.volume.easyPercent).toBeCloseTo(
+      100,
+    );
+    expect(after.volume.distanceKm).toBeGreaterThan(before.volume.distanceKm);
+  },
+);
+it('keeps X off on short weeks, singles and adjacent quality days', () => {
+  const base = { ...input, doubleThreshold: true, xSession: true };
+  for (const options of [
+    { runDays: 5 as const },
+    { runDays: 4 as const },
+    { doubleThreshold: false },
+    { dayOrder: [0, 1, 2, 3, 5, 4, 6] },
+  ]) {
+    expect(computeLivePreview({ ...base, ...options }).volume.xMinutes).toBe(0);
+  }
+});

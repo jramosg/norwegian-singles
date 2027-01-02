@@ -1,6 +1,7 @@
 import { workoutTiming, stepLabel } from './workout-settings';
 import type { WorkoutSettings } from '../types';
 import {
+  makeXSession,
   workoutVolume,
   type Workout,
   type Replacements,
@@ -863,6 +864,24 @@ export function buildWeeklySchedule(
             title: t(locale, 'session.rest'),
             notes: '',
             durationMin: 0,
+          });
+        } else if (session.kind === 'easy' && session.xSession) {
+          const workout = buildCustomWorkout(
+            makeXSession(paces),
+            paces,
+            unit,
+            locale,
+          );
+          sessions.push({
+            date,
+            week: w + 1,
+            phase,
+            dayOfWeek,
+            kind: 'custom',
+            title: workout.title,
+            notes: workout.notes,
+            durationMin: workout.totalDurationMin,
+            workout,
           });
         } else if (session.kind === 'easy') {
           const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;

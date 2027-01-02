@@ -1707,3 +1707,40 @@ it('keeps advanced sessions eight hours apart and includes custom warm-ups in ex
   for (const s of sessions.filter((s) => s.kind === 'subT'))
     expect(generateFitWorkout(s.workout!).length).toBeGreaterThan(0);
 });
+
+it('exports the fast reps and easy recoveries in the original Saturday slot', () => {
+  const plan = buildAdaptedWeeklyPlan(12, {
+    doubleThreshold: true,
+    xSession: true,
+  });
+  const sessions = buildWeeklySchedule(plan, SAMPLE_PACES, {
+    startDate: '2026-12-21',
+    unit: 'km',
+    locale: 'en',
+    weeks: 1,
+  });
+  const sat = sessions.filter((s) => s.dayOfWeek === 'saturday');
+  expect(sat).toHaveLength(1);
+  expect(sat[0]).toMatchObject({
+    kind: 'custom',
+    durationMin: 55,
+    workout: {
+      groups: [
+        {
+          reps: 6,
+          steps: [
+            { kind: 'work', seconds: 20 },
+            { kind: 'recovery', seconds: 100 },
+          ],
+        },
+      ],
+    },
+  });
+  expect(generateFitWorkout(sat[0].workout!).length).toBeGreaterThan(0);
+  expect(buildIntervalsIcuEvents(sat, { unit: 'km' })[0].name).toContain(
+    '6 × 20',
+  );
+  expect(generateIcs(sat, { unit: 'km', locale: 'en', scope: '1w' })).toContain(
+    '6 × 20',
+  );
+});

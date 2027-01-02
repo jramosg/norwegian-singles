@@ -412,6 +412,17 @@ export default function LivePreview({
                 {formatWeeklyDuration(livePreview.volume.totalMinutes)} · Sub-T{' '}
                 {livePreview.volume.subTMinutes} min (
                 {formatVolumePercent(livePreview.volume.subTPercent, locale)}%)
+                {livePreview.volume.xMinutes > 0 && (
+                  <>
+                    <br />X {livePreview.volume.xMinutes} min ·{' '}
+                    {t('plan.quality')}{' '}
+                    {formatVolumePercent(
+                      livePreview.volume.qualityPercent,
+                      locale,
+                    )}
+                    %
+                  </>
+                )}
               </>
             )}
           </span>
@@ -597,7 +608,9 @@ export default function LivePreview({
                       )}
                     </>
                   ) : (
-                    <strong>{easyTitle}</strong>
+                    <strong>
+                      {row.kind === 'x' ? 'X · 6 × 20 s · 55 min' : easyTitle}
+                    </strong>
                   )}
                 </div>
                 <div className="tf-session-pace-wrap">

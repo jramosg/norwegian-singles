@@ -29,6 +29,7 @@ export type DayOfWeek =
 export type SessionKind = 'rest' | 'easy' | 'subT';
 
 export interface EasySession {
+  xSession?: boolean;
   kind: 'easy';
   durationMin: number;
 }
@@ -90,6 +91,7 @@ export const MAX_DOUBLE_HOURS = (6 * 80 + 215 + 145) / 60;
 
 export interface WeeklyPlan {
   advancedDoubles?: boolean;
+  xBlocked?: boolean;
   extraEasyMinutes?: number;
   /** Label shown to user */
   label: string;
@@ -460,6 +462,7 @@ export const VALID_RUN_DAYS: readonly RunDays[] = [4, 5, 6, 7];
 
 export interface ScheduleOptions {
   doubleThreshold?: boolean;
+  xSession?: boolean;
   runDays?: RunDays;
   longRunDay?: LongRunDay;
   dayOrder?: readonly number[];
@@ -815,13 +818,20 @@ export function getDisplayDayIndices(
  * Find all pairs of consecutive weekdays (including Sunday → Monday wraparound)
  * that both contain a Sub-T session.
  */
+function isQualityDay(day: DaySession) {
+  return (
+    day.kind === 'subT' ||
+    day.kind === 'doubleSubT' ||
+    (day.kind === 'easy' && day.xSession)
+  );
+}
 export function findAdjacentSubTDays(
   days: readonly DaySession[],
 ): Array<[number, number]> {
   const pairs: Array<[number, number]> = [];
   for (let i = 0; i < 7; i++) {
     const next = (i + 1) % 7;
-    if (getSubTWorkMinutes(days[i]) && getSubTWorkMinutes(days[next])) {
+    if (isQualityDay(days[i]) && isQualityDay(days[next])) {
       pairs.push([i, next]);
     }
   }
@@ -851,6 +861,8 @@ export function buildAdaptedWeeklyPlan(
 
   if (options.doubleThreshold && hours >= 9 && hours <= MAX_DOUBLE_HOURS) {
     adaptedDays = doubleThresholdDays(hours, runDays);
+    if (options.xSession && runDays >= 6 && adaptedDays[5].kind === 'easy')
+      adaptedDays[5].xSession = true;
   } else if (runDays === 4) {
     const easy = FOUR_DAY_EASY[tier];
     adaptedDays = [
@@ -943,6 +955,12 @@ export function buildAdaptedWeeklyPlan(
     ) as WeeklyPlan['days'];
   }
 
+  // A swap must not put an optional fast session next to a threshold day.
+  const xIndex = adaptedDays.findIndex((d) => d.kind === 'easy' && d.xSession);
+  const xBlocked =
+    xIndex >= 0 &&
+    findAdjacentSubTDays(adaptedDays).some((pair) => pair.includes(xIndex));
+  if (xBlocked) adaptedDays[xIndex] = { kind: 'easy', durationMin: 55 };
   const minutes = adaptedDays.reduce(
     (sum, day) => sum + getSessionMinutes(day),
     0,
@@ -950,6 +968,7 @@ export function buildAdaptedWeeklyPlan(
   const actualHours = minutes / 60;
   return {
     hours: actualHours,
+    ...(xBlocked ? { xBlocked: true } : {}),
     ...(hours > MAX_SINGLES_HOURS &&
     hours <= MAX_DOUBLE_HOURS &&
     options.doubleThreshold

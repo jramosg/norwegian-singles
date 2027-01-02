@@ -376,6 +376,10 @@ export default function TrainingForm({
   );
   const validHours = isValidWeeklyHours(weeklyHours, useDoubles);
   const doubleThreshold = validHours && weeklyHours >= 9 && useDoubles;
+  const [useX, setUseX] = useState(initialValues?.xSession ?? false);
+  const xSession =
+    doubleThreshold && useX && (initialValues?.runDays ?? 7) >= 6;
+  const xHintId = useId();
   const matchedPlan =
     validHours && (weeklyHours > 9 || doubleThreshold)
       ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold })
@@ -401,6 +405,7 @@ export default function TrainingForm({
             thresholdPaceUnit,
             weeklyHours: matchedPlan.hours,
             ...(doubleThreshold ? { doubleThreshold: true } : {}),
+            ...(xSession ? { xSession: true } : {}),
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
@@ -422,6 +427,7 @@ export default function TrainingForm({
                 : undefined,
             weeklyHours: matchedPlan.hours,
             ...(doubleThreshold ? { doubleThreshold: true } : {}),
+            ...(xSession ? { xSession: true } : {}),
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
@@ -435,6 +441,7 @@ export default function TrainingForm({
       marathonWeeks,
       matchedPlan.hours,
       doubleThreshold,
+      xSession,
       raceDistance,
       raceTime,
       subTMode,
@@ -1235,6 +1242,22 @@ export default function TrainingForm({
                     </span>
                   )}
               </p>
+              {doubleThreshold && (initialValues?.runDays ?? 7) >= 6 && (
+                <>
+                  <label className="tf-double">
+                    <input
+                      type="checkbox"
+                      checked={useX}
+                      onChange={(event) => setUseX(event.target.checked)}
+                      aria-describedby={xHintId}
+                    />
+                    {t('plan.xSession')}
+                  </label>
+                  <p className="form-hint tf-hours-hint" id={xHintId}>
+                    {t('plan.xHint')}
+                  </p>
+                </>
+              )}
               {hoursError ? (
                 <p className="form-error" id={hoursErrorId} role="alert">
                   {hoursError}

@@ -9,6 +9,7 @@ import {
   loadLibrary,
   saveLibrary,
   planKey,
+  makeXSession,
   workoutVolume,
   type Library,
   type Workout,
@@ -562,6 +563,7 @@ const RECOVERY_COPY: Record<
 
 export interface WeeklySummaryBarProps {
   locale: Locale;
+  includesX?: boolean;
   subTPct: number;
   easyPct: number;
 }
@@ -569,20 +571,20 @@ export interface WeeklySummaryBarProps {
 export function WeeklySummaryBar({
   locale,
   subTPct,
+  includesX,
   easyPct,
 }: WeeklySummaryBarProps) {
   const t = useTranslations(locale);
   const subTPctLabel = formatVolumePercent(subTPct, locale);
   const easyPctLabel = formatVolumePercent(easyPct, locale);
-  const subTShareText = t('plan.summarySubTShare').replace(
-    '{percent}',
-    subTPctLabel,
-  );
+  const subTShareText = includesX
+    ? `Sub-T + X ${subTPctLabel}%`
+    : t('plan.summarySubTShare').replace('{percent}', subTPctLabel);
   const easyShareText = t('plan.summaryEasyShare').replace(
     '{percent}',
     easyPctLabel,
   );
-  const summaryBarAriaLabel = `${t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
+  const summaryBarAriaLabel = `${includesX ? t('plan.quality') : t('plan.summaryBarAria')}: ${subTShareText}, ${easyShareText}`;
 
   return (
     <div className="pv-summary-bar-wrap">
@@ -919,6 +921,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const adapted = applySubTModeToWeeklyPlan(
         buildAdaptedWeeklyPlan(planInput.weeklyHours, {
           doubleThreshold: planInput.doubleThreshold,
+          xSession: planInput.xSession,
           runDays: planInput.runDays,
           longRunDay: planInput.longRunDay,
           dayOrder: planInput.dayOrder,
@@ -932,6 +935,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         const s = adapted.days[idx];
         let label = t('session.rest');
         if (s.kind === 'doubleSubT') label = '2× Sub-T';
+        else if (s.kind === 'easy' && s.xSession) label = 'X · 6×20s';
         else if (s.kind === 'easy') label = `${s.durationMin}m`;
         else if (s.kind === 'double')
           label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
@@ -944,7 +948,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           label: chosen[idx]
             ? duration(workoutVolume(chosen[idx], paces).totalMinutes)
             : label,
-          kind: s.kind === 'doubleSubT' ? 'subT' : s.kind,
+          kind:
+            s.kind === 'doubleSubT' || (s.kind === 'easy' && s.xSession)
+              ? 'subT'
+              : s.kind,
         };
       });
       const activeDays =
@@ -1127,6 +1134,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
   const scheduleOptions: ScheduleOptions = {
     doubleThreshold: input.doubleThreshold,
+    xSession: input.xSession,
     runDays: activeRunDays,
     longRunDay: activeLongRunDay,
     dayOrder: activeDayOrder,
@@ -1179,7 +1187,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     });
   const weeklySummary = computeWeeklyVolume(weekly, paces, settings, chosen);
   const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
-  const easyPct = Number((100 - subTPct).toFixed(1));
+  const easyPct = Number(weeklySummary.easyPercent.toFixed(1));
+  const qualityPct = weeklySummary.qualityPercent;
   const subTPctDisplay = new Intl.NumberFormat(locale, {
     style: 'percent',
     minimumFractionDigits: 1,
@@ -1741,30 +1750,46 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             </div>
             <div className="pv-summary-metric pv-summary-metric--quality">
               <span className="pv-summary-label">
-                {t('plan.summarySubTQuality')}
+                {weeklySummary.xMinutes
+                  ? t('plan.quality')
+                  : t('plan.summarySubTQuality')}
               </span>
               <span className="pv-summary-val pv-summary-val--subt">
-                {subTPctDisplay}
+                {weeklySummary.xMinutes
+                  ? formatVolumePercent(qualityPct, locale) + '%'
+                  : subTPctDisplay}
               </span>
               <span className="pv-summary-sub">
-                {input.doubleThreshold || input.weeklyHours > 9
-                  ? `${weeklySummary.subTMinutes} min`
-                  : t('plan.summarySubTSub').replace(
-                      '{minutes}',
-                      String(weeklySummary.subTMinutes),
-                    )}
+                {weeklySummary.xMinutes
+                  ? `Sub-T ${weeklySummary.subTMinutes} min · X ${weeklySummary.xMinutes} min`
+                  : input.doubleThreshold || input.weeklyHours > 9
+                    ? `${weeklySummary.subTMinutes} min`
+                    : t('plan.summarySubTSub').replace(
+                        '{minutes}',
+                        String(weeklySummary.subTMinutes),
+                      )}
               </span>
             </div>
           </div>
           {!hasChanges && (
             <WeeklySummaryBar
               locale={locale}
-              subTPct={subTPct}
+              subTPct={weeklySummary.xMinutes ? qualityPct : subTPct}
+              includesX={Boolean(weeklySummary.xMinutes)}
               easyPct={easyPct}
             />
           )}
         </section>
 
+        {input.doubleThreshold && (
+          <p className="form-hint" role="status">
+            {t('plan.easyIncludes')}{' '}
+            {qualityPct > 30 && <strong>{t('plan.qualityWarning')}</strong>}{' '}
+            {input.xSession &&
+              !weeklySummary.xMinutes &&
+              t(weekly.xBlocked ? 'plan.xBlocked' : 'plan.xHint')}
+          </p>
+        )}
         {weekly.advancedDoubles && (
           <p className="form-hint pv-advanced" role="status">
             {Math.round(weeklySummary.totalMinutes) >
@@ -1962,7 +1987,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               ? [scheduled.morning, scheduled.afternoon]
               : [scheduled];
           const session = sessions[0];
-          const custom = chosen[weekdayIdx];
+          const custom =
+            scheduled.kind === 'easy' && scheduled.xSession
+              ? makeXSession(paces)
+              : chosen[weekdayIdx];
           const volume = custom && workoutVolume(custom, paces);
           const isSelected = swapSourceDay === weekdayIdx;
           const isSwapTarget =
