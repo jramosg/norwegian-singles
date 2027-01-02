@@ -4,7 +4,7 @@ export interface PaceCardProps {
   unit: string;
   secondary?: string;
   color: string;
-  note: string;
+  note?: string;
 }
 
 export default function PaceCard({
@@ -19,7 +19,7 @@ export default function PaceCard({
     <div className="pv-pace-card">
       <div className="pv-pace-info">
         <span className="pv-pace-name">{label}</span>
-        <span className="pv-pace-note">{note}</span>
+        {note && <span className="pv-pace-note">{note}</span>}
       </div>
       <div className="pv-pace-right">
         <div className="pv-pace-val" style={{ color }}>
