@@ -22,8 +22,8 @@ const marathonBuildEn: Record<string, string> = {
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min WU + 10 km @ current MP + 25 min CD',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Goal MP with 2 min rests. 30 min WU + 30 min CD.',
 };
@@ -44,8 +44,8 @@ const marathonBuildDe: Record<string, string> = {
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min Einlaufen + 10 km im aktuellen Marathontempo + 25 min Auslaufen',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100 % des Marathontempos, progressiv ohne Pause. 25 min Einlaufen + 10 min Auslaufen.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100 % des Marathontempos, progressiv ohne Pause. 10 min Einlaufen + 10 min Auslaufen.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Marathon-Zieltempo mit 2 min Pause. 30 min Einlaufen + 30 min Auslaufen.',
 };
@@ -66,8 +66,8 @@ const marathonBuildIt: Record<string, string> = {
   Marathon: 'Maratona',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min di riscaldamento + 10 km al ritmo maratona attuale + 25 min di defaticamento',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100% del ritmo maratona, in progressione senza pause. 25 min di riscaldamento + 10 min di defaticamento.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100% del ritmo maratona, in progressione senza pause. 10 min di riscaldamento + 10 min di defaticamento.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Ritmo maratona obiettivo con 2 min di recupero. 30 min di riscaldamento + 30 min di defaticamento.',
 };
@@ -88,8 +88,8 @@ const marathonBuildPtBr: Record<string, string> = {
   Marathon: 'Maratona',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min de aquecimento + 10 km no ritmo atual de maratona + 25 min de desaquecimento',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100% do ritmo de maratona, em progressão sem pausa. 25 min de aquecimento + 10 min de desaquecimento.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100% do ritmo de maratona, em progressão sem pausa. 10 min de aquecimento + 10 min de desaquecimento.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Ritmo-alvo de maratona com 2 min de recuperação. 30 min de aquecimento + 30 min de desaquecimento.',
 };
@@ -110,8 +110,8 @@ const marathonBuildEs: Record<string, string> = {
   Marathon: 'Maratón',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min calentamiento + 10 km a ritmo maratón actual + 25 min enfriamiento',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100% ritmo maratón progresivo sin pausa. 25 min calentamiento + 10 min enfriamiento.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100% ritmo maratón progresivo sin pausa. 10 min calentamiento + 10 min enfriamiento.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Ritmo maratón objetivo con 2 min de pausa. 30 min calentamiento + 30 min enfriamiento.',
 };
@@ -132,8 +132,8 @@ const marathonBuildKo: Record<string, string> = {
   Marathon: '마라톤',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25분 워밍업 + 현재 MP로 10 km + 25분 쿨다운',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100% MP 점진적 빌드, 휴식 없음. 25분 워밍업 + 10분 쿨다운.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100% MP 점진적 빌드, 휴식 없음. 10분 워밍업 + 10분 쿨다운.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     '목표 MP, 2분 휴식. 30분 워밍업 + 30분 쿨다운.',
 };
@@ -154,8 +154,8 @@ const marathonBuildFr: Record<string, string> = {
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
     '25 min échauffement + 10 km à allure marathon actuelle + 25 min retour au calme',
-  '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.':
-    '92→93→100 % allure marathon progressif sans pause. 25 min échauffement + 10 min retour au calme.',
+  '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.':
+    '92→93→100 % allure marathon progressif sans pause. 10 min échauffement + 10 min retour au calme.',
   'Goal MP with 2 min rests. 30 min WU + 30 min CD.':
     'Allure marathon cible avec 2 min de récupération. 30 min échauffement + 30 min retour au calme.',
 };
@@ -230,6 +230,82 @@ export interface MarathonBuildUICopy {
   ) => string;
   weekHoursPill: (hours: number) => string;
 }
+
+export const timedMarathonCopy: Record<
+  Locale,
+  {
+    format: string;
+    original: string;
+    timed: string;
+    description: string;
+    overBudget: string;
+    goalPace: string;
+  }
+> = {
+  en: {
+    format: 'Workout format',
+    original: 'Original distances',
+    timed: 'Timed adaptation',
+    description:
+      'Unofficial adaptation based on the book. The {budget} weekly budget can shorten reps within the suggested ranges. Easy runs and races keep their planned time.',
+    goalPace: 'Goal marathon pace',
+    overBudget: '{time} over budget',
+  },
+  es: {
+    format: 'Formato de las sesiones',
+    original: 'Distancias originales',
+    timed: 'Adaptación por tiempo',
+    description:
+      'Adaptación no oficial basada en el libro. El límite de {budget} semanales puede acortar las series dentro de los rangos recomendados. Los rodajes suaves y las carreras conservan su duración.',
+    goalPace: 'Ritmo objetivo de maratón',
+    overBudget: '{time} por encima del tiempo previsto',
+  },
+  fr: {
+    format: 'Format des séances',
+    original: "Distances d'origine",
+    timed: 'Adaptation en durée',
+    description:
+      'Adaptation non officielle basée sur le livre. Le budget de {budget} par semaine peut raccourcir les répétitions dans les plages conseillées. Les sorties faciles et les courses gardent leur durée prévue.',
+    goalPace: 'Allure marathon cible',
+    overBudget: '{time} au-delà du temps prévu',
+  },
+  de: {
+    format: 'Trainingsformat',
+    original: 'Originaldistanzen',
+    timed: 'Anpassung nach Zeit',
+    description:
+      'Inoffizielle Anpassung nach dem Buch. Das Wochenbudget von {budget} kann Wiederholungen innerhalb der empfohlenen Spannen verkürzen. Lockere Läufe und Wettkämpfe behalten ihre geplante Dauer.',
+    goalPace: 'Marathon-Zieltempo',
+    overBudget: '{time} über dem Zeitbudget',
+  },
+  it: {
+    format: 'Formato delle sedute',
+    original: 'Distanze originali',
+    timed: 'Adattamento a tempo',
+    description:
+      'Adattamento non ufficiale basato sul libro. Il limite di {budget} settimanali può accorciare le ripetute entro gli intervalli suggeriti. Le corse lente e le gare mantengono la durata prevista.',
+    goalPace: 'Ritmo maratona obiettivo',
+    overBudget: '{time} oltre il tempo previsto',
+  },
+  'pt-BR': {
+    format: 'Formato dos treinos',
+    original: 'Distâncias originais',
+    timed: 'Adaptação por tempo',
+    description:
+      'Adaptação não oficial baseada no livro. O limite de {budget} semanais pode encurtar as repetições dentro das faixas sugeridas. Os treinos leves e as provas mantêm a duração prevista.',
+    goalPace: 'Ritmo-alvo de maratona',
+    overBudget: '{time} acima do tempo previsto',
+  },
+  ko: {
+    format: '훈련 방식',
+    original: '원래 거리',
+    timed: '시간 기준 조정',
+    description:
+      '책을 바탕으로 한 비공식 조정입니다. 주간 훈련 시간 {budget}에 맞춰 권장 범위 내에서 반복 시간이 줄어들 수 있습니다. 이지런과 대회 일정의 소요 시간은 그대로입니다.',
+    goalPace: '목표 마라톤 페이스',
+    overBudget: '계획보다 {time} 초과',
+  },
+};
 
 function formatDecimalHours(hours: number, locale: Locale): string {
   const raw = hours.toFixed(1);
@@ -356,7 +432,7 @@ export function getMarathonBuildCopy(locale: Locale): MarathonBuildUICopy {
 
 const MARATHON_BUILD_CLIENT_TEMPLATES: Record<
   Locale,
-  Omit<MarathonBuildClientCopy, 'labels'>
+  Omit<MarathonBuildClientCopy, 'labels' | 'timed'>
 > = {
   en: {
     mpSteadyTemplate: '{wuCd} min WU + {dist} @ current MP + {wuCd} min CD',
@@ -484,5 +560,9 @@ export function getMarathonBuildClientCopy(
   return {
     ...templates,
     labels,
+    timed: {
+      ...timedMarathonCopy.en,
+      ...timedMarathonCopy[locale],
+    },
   };
 }

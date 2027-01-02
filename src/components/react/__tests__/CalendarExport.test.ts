@@ -21,6 +21,7 @@ const calendarCopy = {
   ui: planCopy.ui,
   marathonLabels: planCopy.marathonBuild.labels,
   mpSteadyTemplate: planCopy.marathonBuild.mpSteadyTemplate,
+  marathonGoalPace: planCopy.marathonBuild.timed.goalPace,
   mpAbbr: planCopy.mpAbbr,
   workouts: planCopy.workouts,
 };

@@ -162,6 +162,15 @@ export interface TrainingFormCopy {
   livePreview?: LivePreviewCopy;
 }
 
+export interface TimedMarathonCopy {
+  format: string;
+  original: string;
+  timed: string;
+  description: string;
+  overBudget: string;
+  goalPace: string;
+}
+
 export interface MarathonBuildClientCopy {
   labels: Record<string, string>;
   mpSteadyTemplate: string;
@@ -175,6 +184,7 @@ export interface MarathonBuildClientCopy {
   longRunPeakMinTemplate: string;
   shortenedBuildLabel: string;
   weekHoursPillTemplate: string;
+  timed: TimedMarathonCopy;
 }
 
 export const TAPER_DESC_KEYS = [
@@ -224,6 +234,7 @@ export const WORKOUT_EXPORT_UI_KEYS = [
   'plan.hoursPerWeek',
   'plan.morning',
   'plan.stepCooldown',
+  'plan.stepRecoveryShort',
   'plan.stepWarmup',
   'plan.totalMinutes',
   'plan.week',
@@ -291,6 +302,7 @@ export interface WorkoutExportCopy {
   ui: Record<WorkoutExportUiKey, string>;
   marathonLabels: Record<string, string>;
   mpSteadyTemplate: string;
+  marathonGoalPace: string;
   mpAbbr: string;
   workouts: WorkoutTextCopy;
 }
@@ -361,6 +373,7 @@ export interface CalendarExportCopy {
   ui: Record<CalendarExportUiKey, string>;
   marathonLabels: Record<string, string>;
   mpSteadyTemplate: string;
+  marathonGoalPace: string;
   mpAbbr: string;
   workouts: WorkoutTextCopy;
 }

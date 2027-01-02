@@ -1277,6 +1277,7 @@ export function getWorkoutExportCopy(locale: Locale): WorkoutExportCopy {
     ui: pickUiKeys<WorkoutExportUiKey>(loc, WORKOUT_EXPORT_UI_KEYS),
     marathonLabels: marathonBuild.labels,
     mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
+    marathonGoalPace: marathonBuild.timed.goalPace,
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
     workouts: getWorkoutTextCopy(loc),
   };
@@ -1318,6 +1319,7 @@ export function getWorkoutBuilderCopy(locale: Locale): WorkoutBuilderCopy {
     ui: pickUiKeys<WorkoutBuilderUiKey>(loc, WORKOUT_BUILDER_UI_KEYS),
     marathonLabels: marathonBuild.labels,
     mpSteadyTemplate: marathonBuild.mpSteadyTemplate,
+    marathonGoalPace: marathonBuild.timed.goalPace,
     mpAbbr: loc === 'fr' ? 'AM' : 'MP',
     workouts: getWorkoutTextCopy(loc),
     builder: getBuilderCopy(loc),
