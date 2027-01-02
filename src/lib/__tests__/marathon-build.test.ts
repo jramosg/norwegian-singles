@@ -625,14 +625,27 @@ describe('stable build history', () => {
       getCurrentBuildWeek(race, weeks, parseIsoDate('2027-04-04')!),
     ).toBeNull();
   });
-  it('preserves the tail of the plan for each shorter lead time', () => {
+  it('preserves the tail of the plan for each shorter lead time and clears phantom post-HM recovery on 3-week builds', () => {
     for (const marathonPaceSecondsPerKm of [undefined, 235, 320]) {
       const options = { marathonPaceSecondsPerKm };
       const weeks = buildMarathonPlan(undefined, options);
       for (let n = 1; n < 15; n++) {
-        expect(buildMarathonPlan(n, options)).toEqual(
-          weeks.slice(-n).map((w, i) => ({ ...w, weekNumber: i + 1 })),
-        );
+        const shortened = buildMarathonPlan(n, options);
+        if (n === 3) {
+          // 3-week build starts in Week 13 without a Week 12 half marathon:
+          // Tuesday restores regular Sub-T instead of post-HM recovery, while
+          // key MP sessions and Weeks 14-15 match the tail verbatim.
+          expect(shortened[0].days[1].kind).toBe('subT');
+          expect(shortened[0].days[4]).toEqual(weeks[12].days[4]);
+          expect(shortened[0].days[6]).toEqual(weeks[12].days[6]);
+          expect(shortened.slice(1)).toEqual(
+            weeks.slice(-2).map((w, i) => ({ ...w, weekNumber: i + 2 })),
+          );
+        } else {
+          expect(shortened).toEqual(
+            weeks.slice(-n).map((w, i) => ({ ...w, weekNumber: i + 1 })),
+          );
+        }
       }
     }
   });

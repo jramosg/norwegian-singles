@@ -21,6 +21,10 @@ import {
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
 import {
+  decodeMarathonTuneUps,
+  encodeMarathonTuneUps,
+} from './marathon-tuneups';
+import {
   isDefaultDayOrder,
   isValidDayOrder,
   VALID_RUN_DAYS,
@@ -95,6 +99,8 @@ export function encodePlanInput(
     if (isBuildLength(input.marathonWeeks))
       params.set('mw', String(input.marathonWeeks));
     if (input.marathonWorkoutMode === 'time') params.set('mwork', 'time');
+    const encodedTuneUps = encodeMarathonTuneUps(input.marathonTuneUps);
+    if (encodedTuneUps) params.set('mt', encodedTuneUps);
   }
   if (input.runDays && validRunDays.has(input.runDays)) {
     params.set('rd', String(input.runDays));
@@ -221,11 +227,21 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         : undefined;
   const sessionOverrides = decodeSessionOverrides(params.get('ov'));
   const datedOverrides = decodeDatedSessionOverrides(params.get('dov'));
+  const marathonTuneUps = marathonDate
+    ? decodeMarathonTuneUps(
+        params.get('mt'),
+        marathonDate,
+        isBuildLength(weeks) ? weeks : 15,
+      )
+    : undefined;
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
     ...(marathonDate && params.get('mwork') === 'time'
       ? { marathonWorkoutMode: 'time' as const }
+      : {}),
+    ...(marathonDate && marathonTuneUps !== undefined
+      ? { marathonTuneUps }
       : {}),
     ...(thresholdPace
       ? {

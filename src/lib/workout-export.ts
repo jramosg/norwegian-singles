@@ -19,6 +19,7 @@ import type {
   DatedSessionOverrides,
   DisplayMode,
   Locale,
+  MarathonTuneUpRace,
   PaceRange,
   TrainingPaces,
   Unit,
@@ -1281,6 +1282,7 @@ export function buildMarathonSchedule(
   options: {
     marathonDate: string;
     marathonWeeks?: number;
+    tuneUps?: MarathonTuneUpRace[];
     scheduleOptions?: ScheduleOptions;
     timedWork?: MarathonPlanOptions['timedWork'];
     unit: Unit;
@@ -1291,6 +1293,8 @@ export function buildMarathonSchedule(
   const { unit, locale } = options;
   const weeks = buildMarathonPlan(options.marathonWeeks, {
     ...options.scheduleOptions,
+    marathonDate: options.marathonDate,
+    tuneUps: options.tuneUps,
     marathonPaceSecondsPerKm: paces.marathonPace,
     timedWork: options.timedWork,
     settings: options.settings,

@@ -44,11 +44,15 @@ import {
 
 import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
+import MarathonTuneUpEditor, {
+  MarathonTuneUpWarnings,
+} from './MarathonTuneUpEditor';
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
   SavedPlan,
   Locale,
+  MarathonTuneUpRace,
   TrainingPaces,
   RunDays,
   LongRunDay,
@@ -167,6 +171,12 @@ import {
   type SessionStepBreakdown,
 } from '../../lib/workout-export';
 import type { MarathonBuildDay } from '../../lib/marathon-build';
+import {
+  getDefaultTuneUps,
+  getTuneUpRaceWarnings,
+  normalizeMarathonTuneUps,
+  pruneTuneUpsForMarathonDate,
+} from '../../lib/marathon-tuneups';
 
 interface Props {
   locale: Locale;
@@ -493,6 +503,7 @@ const PLAN_QUERY_KEYS = [
   'm',
   'mw',
   'mwork',
+  'mt',
   'rd',
   'lr',
   'ws',
@@ -1012,6 +1023,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         datedOverrides: prunedDatedOverrides,
         marathonWorkoutMode: edited.input.marathonDate
           ? plan.input.marathonWorkoutMode
+          : undefined,
+        marathonTuneUps: edited.input.marathonDate
+          ? pruneTuneUpsForMarathonDate(
+              plan.input.marathonTuneUps,
+              edited.input.marathonDate,
+              edited.input.marathonWeeks,
+            )
           : undefined,
       },
     };
@@ -3266,6 +3284,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                   marathonWorkoutMode: timed ? 'time' : undefined,
                 })
               }
+              tuneUps={input.marathonTuneUps}
+              onTuneUpsChange={(nextTuneUps) =>
+                syncPlanInput({
+                  ...input,
+                  marathonTuneUps: nextTuneUps,
+                })
+              }
               availableWeeks={input.marathonWeeks}
               runDays={input.runDays}
               longRunDay={activeLongRunDay}
@@ -4322,6 +4347,8 @@ function MarathonBuildTab({
   weeklyHours,
   timedWork,
   onWorkoutModeChange,
+  tuneUps,
+  onTuneUpsChange,
   runDays,
   longRunDay,
   dayOrder,
@@ -4338,6 +4365,8 @@ function MarathonBuildTab({
   weeklyHours: number;
   timedWork: ReturnType<typeof getTimedMarathonWorkOptions>;
   onWorkoutModeChange: (timed: boolean) => void;
+  tuneUps?: MarathonTuneUpRace[];
+  onTuneUpsChange: (next: MarathonTuneUpRace[] | undefined) => void;
   runDays?: RunDays;
   longRunDay: LongRunDay;
   dayOrder: readonly number[];
@@ -4361,6 +4390,8 @@ function MarathonBuildTab({
   const isLowerVolume = matchedPlan.hours < 8;
   const targetPeakLongRunMin = getTargetPeakLongRunMin(paces.marathonPace);
   const weeks = buildMarathonPlan(availableWeeks, {
+    marathonDate,
+    tuneUps,
     marathonPaceSecondsPerKm: paces.marathonPace,
     runDays,
     longRunDay,
@@ -4369,6 +4400,15 @@ function MarathonBuildTab({
     settings,
   });
   const totalWeeks = weeks.length;
+  const activeTuneUps =
+    tuneUps === undefined
+      ? getDefaultTuneUps(marathonDate, totalWeeks)
+      : normalizeMarathonTuneUps(tuneUps, marathonDate, totalWeeks);
+  const tuneUpWarnings = getTuneUpRaceWarnings(
+    activeTuneUps,
+    marathonDate,
+    totalWeeks,
+  );
   const isShortened = totalWeeks < 15;
   const hasScaledLongRun =
     targetPeakLongRunMin > BOOK_PEAK_LONG_RUN_MIN &&
@@ -4530,7 +4570,16 @@ function MarathonBuildTab({
             </p>
           )}
         </div>
+        <MarathonTuneUpEditor
+          marathonDate={marathonDate}
+          totalWeeks={totalWeeks}
+          tuneUps={tuneUps}
+          onChange={onTuneUpsChange}
+          locale={locale}
+        />
       </div>
+
+      <MarathonTuneUpWarnings warnings={tuneUpWarnings} locale={locale} />
 
       {noticeLines.length > 0 && (
         <div className="mb-notice" role="note">
