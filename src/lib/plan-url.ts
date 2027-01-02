@@ -1,4 +1,10 @@
 import { validStep } from './workout-settings';
+import {
+  decodeDatedSessionOverrides,
+  decodeSessionOverrides,
+  encodeDatedSessionOverrides,
+  encodeSessionOverrides,
+} from './weekly-overrides';
 /**
  * Shareable plan URLs — encode/decode UserInput to and from query params.
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
@@ -193,6 +199,7 @@ export function encodePlanInput(
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
       params.set('mw', String(input.marathonWeeks));
+    if (input.marathonWorkoutMode === 'time') params.set('mwork', 'time');
   }
   if (input.runDays && validRunDays.has(input.runDays)) {
     params.set('rd', String(input.runDays));
@@ -213,9 +220,21 @@ export function encodePlanInput(
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
   }
-  const encodedOverrides = encodeWorkoutOverridesParam(input.workoutOverrides);
+  const encodedWorkoutOverrides = encodeWorkoutOverridesParam(
+    input.workoutOverrides,
+  );
+  if (encodedWorkoutOverrides) {
+    params.set('wo', encodedWorkoutOverrides);
+  }
+  const encodedOverrides = encodeSessionOverrides(input.sessionOverrides);
   if (encodedOverrides) {
-    params.set('wo', encodedOverrides);
+    params.set('ov', encodedOverrides);
+  }
+  const encodedDatedOverrides = encodeDatedSessionOverrides(
+    input.datedOverrides,
+  );
+  if (encodedDatedOverrides) {
+    params.set('dov', encodedDatedOverrides);
   }
   const hasValidMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
@@ -312,9 +331,14 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         ? 'time'
         : undefined;
   const workoutOverrides = parseWorkoutOverridesParam(params.get('wo'));
+  const sessionOverrides = decodeSessionOverrides(params.get('ov'));
+  const datedOverrides = decodeDatedSessionOverrides(params.get('dov'));
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
+    ...(marathonDate && params.get('mwork') === 'time'
+      ? { marathonWorkoutMode: 'time' as const }
+      : {}),
     ...(thresholdPace
       ? {
           inputMode: 'threshold' as const,
@@ -351,5 +375,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       : params.get('pm') === 'nsm'
         ? { paceModel: 'nsm' as const }
         : {}),
+    ...(sessionOverrides !== undefined ? { sessionOverrides } : {}),
+    ...(datedOverrides !== undefined ? { datedOverrides } : {}),
   };
 }

@@ -51,6 +51,7 @@ import { encodePlanInput } from '../../lib/plan-url';
 import { getAvailableBuildWeeks } from '../../lib/marathon-build';
 import {
   MAX_DOUBLE_HOURS,
+  PLAN_HOURS,
   buildAdaptedWeeklyPlan,
   getPlanByHours,
 } from '../../lib/training-plans';
@@ -394,8 +395,11 @@ export default function TrainingForm({
   const xSession =
     doubleThreshold && useX && (initialValues?.runDays ?? 7) >= 6;
   const xHintId = useId();
+  const isExactPreset = PLAN_HOURS.some(
+    (h) => Math.abs(h - weeklyHours) < 1e-6,
+  );
   const matchedPlan =
-    validHours && (weeklyHours > 9 || doubleThreshold)
+    validHours && (!isExactPreset || doubleThreshold)
       ? buildAdaptedWeeklyPlan(weeklyHours, { doubleThreshold })
       : getPlanByHours(weeklyHours);
   const customDistance = parseFloat(customDistanceRaw);
@@ -1311,7 +1315,9 @@ export default function TrainingForm({
                 </p>
               ) : (
                 <p className="form-hint tf-hours-hint">
-                  {weeklyHours < 9 && T.hoursHint}{' '}
+                  {weeklyHours < 9 &&
+                    !matchedPlan.extraEasyMinutes &&
+                    T.hoursHint}{' '}
                   <strong>
                     {formatWeeklyPlanLabel(
                       compact && initialValues?.runDays

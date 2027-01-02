@@ -82,6 +82,52 @@ export interface WorkoutSettings {
   cooldown?: EasyStep;
 }
 
+export type SessionPart = 'morning' | 'afternoon';
+export type SessionSlotKey =
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '0a'
+  | '0p'
+  | '1a'
+  | '1p'
+  | '2a'
+  | '2p'
+  | '3a'
+  | '3p'
+  | '4a'
+  | '4p'
+  | '5a'
+  | '5p'
+  | '6a'
+  | '6p';
+
+export interface EasySessionOverride {
+  kind: 'easy';
+  durationMin: number;
+}
+
+export interface SubTSessionOverride {
+  kind: 'subT';
+  reps: number;
+  repDurationMin?: number;
+  repDistanceM?: number;
+  paceColumn: SubTPaceColumn;
+  recoverySeconds: number;
+}
+
+export type SessionOverride = EasySessionOverride | SubTSessionOverride;
+export type SessionOverrides = Partial<Record<SessionSlotKey, SessionOverride>>;
+/** Dated slot key: ISO date `YYYY-MM-DD`, or `YYYY-MM-DDa` / `YYYY-MM-DDp` for AM/PM double slots. */
+export type DatedSlotKey = string;
+export type DatedSessionOverrides = Partial<
+  Record<DatedSlotKey, SessionOverride>
+>;
+
 /** User input from the form */
 export interface UserInput {
   /** Fitness input mode ('race' by default when omitted). */
@@ -113,6 +159,8 @@ export interface UserInput {
   marathonDate?: string;
   /** Fixed on creation so a shared build retains its history. Legacy plans have 15 weeks. */
   marathonWeeks?: number;
+  /** Opt in to the unofficial time-based marathon workouts. */
+  marathonWorkoutMode?: 'time';
   /** Weekly run frequency (4, 5, 6, or 7 days), optional */
   runDays?: RunDays;
   /** Preferred long-run day ('saturday' or 'sunday'), optional */
@@ -127,6 +175,10 @@ export interface UserInput {
   workoutOverrides?: WorkoutOverrides;
   paceModel?: PaceModel;
   workoutSettings?: WorkoutSettings;
+  /** Recurring per-session overrides for easy runs and Sub-T intervals */
+  sessionOverrides?: SessionOverrides;
+  /** One-off dated per-session overrides (`YYYY-MM-DD[ap]`) */
+  datedOverrides?: DatedSessionOverrides;
 }
 
 /** Target pace range in seconds per km (min = faster bound, max = slower bound). */

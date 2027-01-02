@@ -1,4 +1,8 @@
 import { validStep } from './workout-settings';
+import {
+  isValidDatedSessionOverrides,
+  isValidSessionOverrides,
+} from './weekly-overrides';
 /**
  * LocalStorage persistence for the user's saved plan.
  */
@@ -92,6 +96,16 @@ export function isValidUserInput(value: unknown): value is UserInput {
     !isValidWorkoutOverrides(value.workoutOverrides)
   )
     return false;
+  if (
+    value.sessionOverrides !== undefined &&
+    !isValidSessionOverrides(value.sessionOverrides)
+  )
+    return false;
+  if (
+    value.datedOverrides !== undefined &&
+    !isValidDatedSessionOverrides(value.datedOverrides)
+  )
+    return false;
 
   if (
     value.raceDistance !== undefined &&
@@ -170,6 +184,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
     (typeof value.time10K === 'string' && value.time10K.trim().length > 0) ||
     (typeof value.thresholdPace === 'string' &&
       value.thresholdPace.trim().length > 0);
+  if (
+    value.marathonWorkoutMode !== undefined &&
+    (value.marathonWorkoutMode !== 'time' || !value.marathonDate)
+  )
+    return false;
   if (
     value.marathonWeeks !== undefined &&
     (!value.marathonDate || !isBuildLength(value.marathonWeeks))
