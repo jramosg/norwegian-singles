@@ -141,14 +141,12 @@ function isValidLiveInput(input: UserInput): boolean {
   }
 
   if (!input.raceTime || !input.raceDistance) return false;
-  const parsed = parseTime(input.raceTime);
-  if (!parsed || parsed <= 0) return false;
-
-  const distMeters = getDistanceMeters(input);
   if (
-    distMeters === null ||
-    !Number.isFinite(distMeters) ||
-    distMeters < MIN_CUSTOM_DISTANCE_METERS
+    input.raceDistance === 'custom' &&
+    (typeof input.customDistance !== 'number' ||
+      !Number.isFinite(input.customDistance) ||
+      input.customDistance >
+        maxCustomDistanceForUnit(input.customDistanceUnit ?? 'km'))
   ) {
     return false;
   }

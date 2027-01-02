@@ -846,16 +846,6 @@ function diffCalendarDays(later: Date, earlier: Date): number {
 }
 
 /**
- * Format a Date as a local YYYY-MM-DD ISO string without UTC conversion.
- */
-export function formatLocalISODate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-/**
  * Calculate the first day of week 1 for a given marathon date.
  * Final day = marathon day → Week 1 start = marathon − (totalWeeks * 7 − 1) days.
  */

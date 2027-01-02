@@ -32,6 +32,7 @@ import {
   getEasyPaceRange,
   getSubTPaceRange,
   getTrainingPaceRanges,
+  paceUnitLabel,
   speedUnitLabel,
 } from './paces';
 import {
@@ -48,14 +49,17 @@ import {
   buildMarathonPlan,
   marathonTiming,
   getBuildStartDate,
+  parseIsoDate,
   type MBMarathonSpecificDay,
   type MBSubTDay,
   type MarathonBuildDay,
 } from './marathon-build';
+import { formatIsoDate } from './race-validation';
 
 import { generateFitWorkout } from './fit-workout';
 import { createZipArchive, type ZipEntry } from './zip-writer';
 
+export { formatIsoDate };
 export { generateFitWorkout } from './fit-workout';
 
 export type ExportFormat =
@@ -130,14 +134,6 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // Date helpers (timezone-safe local YYYY-MM-DD math)
 // ---------------------------------------------------------------------------
 
-/** Format a local Date object as YYYY-MM-DD. */
-export function formatIsoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 /** Return the upcoming Monday (or today if today is Monday) as YYYY-MM-DD. */
 export function getUpcomingMonday(from: Date = new Date()): string {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
@@ -164,16 +160,7 @@ export function normalizeIsoDate(
   isoDate: string | undefined,
   fallback: string,
 ): string {
-  if (!isoDate || !ISO_DATE_RE.test(isoDate)) return fallback;
-  const [, y, m, d] = ISO_DATE_RE.exec(isoDate)!;
-  const utc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-  if (
-    utc.getUTCFullYear() !== Number(y) ||
-    utc.getUTCMonth() + 1 !== Number(m) ||
-    utc.getUTCDate() !== Number(d)
-  ) {
-    return fallback;
-  }
+  if (!isoDate || !parseIsoDate(isoDate)) return fallback;
   return isoDate;
 }
 
@@ -183,10 +170,6 @@ export function normalizeIsoDate(
 
 function paceUnitSuffix(unit: Unit): string {
   return unit === 'km' ? '/km' : '/mi';
-}
-
-function paceUnitLabel(unit: Unit): string {
-  return unit === 'km' ? 'min/km' : 'min/mi';
 }
 
 function formatSecMinSec(seconds: number): string {
