@@ -1,4 +1,8 @@
 import { validStep } from './workout-settings';
+import {
+  isValidDatedSessionOverrides,
+  isValidSessionOverrides,
+} from './weekly-overrides';
 /**
  * LocalStorage persistence for the user's saved plan.
  */
@@ -87,6 +91,16 @@ export function isValidUserInput(value: unknown): value is UserInput {
     value.subTMode !== undefined &&
     value.subTMode !== 'time' &&
     value.subTMode !== 'distance'
+  )
+    return false;
+  if (
+    value.sessionOverrides !== undefined &&
+    !isValidSessionOverrides(value.sessionOverrides)
+  )
+    return false;
+  if (
+    value.datedOverrides !== undefined &&
+    !isValidDatedSessionOverrides(value.datedOverrides)
   )
     return false;
 

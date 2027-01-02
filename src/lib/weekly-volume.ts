@@ -152,7 +152,11 @@ export function computeWeeklyVolume(
     if ('workMinutes' in volume) {
       if (session.kind === 'easy' && session.xSession)
         xMinutes += Number(volume.workMinutes);
-      else customMinutes += Number(volume.workMinutes);
+      else
+        customMinutes += Math.max(
+          0,
+          Number(volume.workMinutes) - volume.subTMinutes,
+        );
     }
     totalMinutes += volume.totalMinutes;
     subTMinutes += volume.subTMinutes;
