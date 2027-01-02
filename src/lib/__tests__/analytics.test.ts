@@ -420,6 +420,35 @@ describe('analytics', () => {
     expect(dispatched).toHaveLength(3);
   });
 
+  it('sends /events/funnel beacons for guides_cta_click and strips non-allowlisted fields', () => {
+    const sendBeacon = vi.fn((_url: string) => true);
+    const { win, dispatched } = mockBrowser({
+      pathname: '/en/guides/',
+      locale: 'en',
+      sendBeacon,
+    });
+
+    trackEvent('guides_cta_click', {
+      target: 'planner',
+      placement: 'guides-cta',
+      email: 'runner@example.com',
+    });
+
+    const url = sendBeacon.mock.calls.at(-1)?.[0] as string;
+    expect(url).toMatch(/^\/events\/funnel\?/);
+    expect(url).not.toContain('runner@example.com');
+
+    const params = new URL(url, 'https://norwegian-singles.app').searchParams;
+    expect(params.get('event')).toBe('guides_cta_click');
+    expect(params.get('locale')).toBe('en');
+    expect(params.get('path')).toBe('/en/guides/');
+    expect(params.get('detail')).toBe('target=planner,placement=guides-cta');
+
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    expect(win.dataLayer).toHaveLength(1);
+    expect(dispatched).toHaveLength(1);
+  });
+
   it('does not double-beacon affiliate_click, support_click, or truelabs_click to /events/funnel', () => {
     const sendBeacon = vi.fn(() => true);
     const { win, dispatched, fetchMock } = mockBrowser({ sendBeacon });

@@ -14,7 +14,12 @@ import { productImage } from '../lib/product-images';
 interface Props {
   locale: Locale;
   placement?:
-    'landing' | 'plan' | 'vdot-results' | 'vdot-bottom-recs' | 'race-page';
+    | 'landing'
+    | 'plan'
+    | 'vdot-results'
+    | 'vdot-bottom-recs'
+    | 'race-page'
+    | 'guides-recs';
 }
 
 const { locale, placement = 'landing' } = Astro.props;
