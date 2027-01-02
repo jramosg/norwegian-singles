@@ -22,7 +22,22 @@ import {
   type RunDays,
   type ScheduleOptions,
 } from './training-plans';
-import type { TrainingPaces, UserInput } from '../types';
+import {
+  areSameTuneUpList,
+  diffIsoDays,
+  getBuildStartIso,
+  getDefaultTuneUps,
+  normalizeMarathonTuneUps,
+  TUNE_UP_METERS,
+  TUNE_UP_RACE_NAMES,
+  TUNE_UP_WEEK_LABELS,
+} from './marathon-tuneups';
+import type {
+  MarathonTuneUpRace,
+  TrainingPaces,
+  TuneUpRaceDistance,
+  UserInput,
+} from '../types';
 
 interface TimedMarathonWork {
   repSeconds?: number;
@@ -483,6 +498,92 @@ export const MARATHON_BUILD: MarathonBuildWeek[] = [
   },
 ];
 
+/**
+ * Clean 15-week marathon build without optional tune-up races or their
+ * lead-in taper and post-race recovery days. Used when tune-up races are
+ * skipped, customized, or outside an abridged build window.
+ */
+export const CLEAN_MARATHON_BUILD: MarathonBuildWeek[] = MARATHON_BUILD.map(
+  (week) => {
+    if (week.weekNumber === 5) {
+      return {
+        weekNumber: 5,
+        label: 'Base Build',
+        days: [
+          E60,
+          TUE_3x5000_italic,
+          E60,
+          THU_6x1600,
+          E60,
+          SAT_10x1000,
+          { kind: 'easy', durationMin: 130 },
+        ],
+      };
+    }
+    if (week.weekNumber === 6) {
+      return {
+        weekNumber: 6,
+        label: 'Base Build',
+        days: [
+          E60,
+          TUE_3x3200,
+          { kind: 'easy', durationMin: 75 },
+          THU_6x1600,
+          E60,
+          SAT_10x1000,
+          { kind: 'easy', durationMin: 130 },
+        ],
+      };
+    }
+    if (week.weekNumber === 10) {
+      return {
+        weekNumber: 10,
+        label: 'Peak Build',
+        days: [
+          E60,
+          TUE_4x3000,
+          E60,
+          THU_6x1600,
+          E60,
+          SAT_10x1000,
+          { kind: 'easy', durationMin: 140 },
+        ],
+      };
+    }
+    if (week.weekNumber === 12) {
+      return {
+        weekNumber: 12,
+        label: 'Peak Build',
+        days: [
+          E60,
+          TUE_3x3200,
+          E60,
+          THU_6x1600,
+          E60,
+          SAT_10x1000,
+          { kind: 'easy', durationMin: 135 },
+        ],
+      };
+    }
+    if (week.weekNumber === 13) {
+      return {
+        weekNumber: 13,
+        label: 'MP Introduction',
+        days: [
+          E60,
+          THU_6x1600,
+          E60,
+          E60,
+          week.days[4],
+          week.days[5],
+          week.days[6],
+        ],
+      };
+    }
+    return week;
+  },
+);
+
 // ---------------------------------------------------------------------------
 // Long-run scaling (Copeland time-on-feet rule, capped at 3 hours) & schedule
 // ---------------------------------------------------------------------------
@@ -671,6 +772,15 @@ export interface MarathonPlanOptions extends ScheduleOptions {
   marathonPaceSecondsPerKm?: number;
   timedWork?: { paces: TrainingPaces; budgetHours: number };
   settings?: WorkoutSettings;
+  /** Target marathon date (YYYY-MM-DD), required to anchor custom dated tune-up races. */
+  marathonDate?: string;
+  /**
+   * Optional override for tune-up races:
+   * - undefined: book defaults for races inside the active build window
+   * - []: skip all tune-up races
+   * - MarathonTuneUpRace[]: custom race dates and distances
+   */
+  tuneUps?: MarathonTuneUpRace[];
 }
 
 export function getTimedMarathonWorkOptions(
@@ -760,6 +870,234 @@ function trimMarathonWeekToBudget(
   }
 }
 
+function makeTuneUpRaceDay(distance: TuneUpRaceDistance): MBRaceDay {
+  if (distance === 'parkrun') return { ...SAT_PARKRUN };
+  return {
+    kind: 'race',
+    raceName: TUNE_UP_RACE_NAMES[distance],
+    distanceM: TUNE_UP_METERS[distance],
+  };
+}
+
+function findLongRunIndex(days: readonly MarathonBuildDay[]): number {
+  let bestIdx = -1;
+  let bestDuration = 89;
+  days.forEach((day, idx) => {
+    if (day.kind === 'easy' && day.durationMin > bestDuration) {
+      bestDuration = day.durationMin;
+      bestIdx = idx;
+    }
+  });
+  return bestIdx;
+}
+
+function applyTuneUpTimeline(
+  weeks: MarathonBuildWeek[],
+  startWeekIdx: number,
+  races: ReadonlyArray<{ dayIdx: number; distance: TuneUpRaceDistance }>,
+): void {
+  const totalWeeks = weeks.length;
+  const totalDays = totalWeeks * 7;
+  const marathonDayIdx = totalDays - 1;
+  const taperStartIdx = Math.max(0, totalDays - 7);
+
+  const timeline: MarathonBuildDay[] = weeks.flatMap((week) =>
+    week.days.map((day) => ({ ...day })),
+  );
+  // Capture taper easy caps so race adjustments never inflate Week 15 runs.
+  const taperEasyCap = new Map<number, number>();
+  for (let idx = taperStartIdx; idx < marathonDayIdx; idx++) {
+    const day = timeline[idx];
+    taperEasyCap.set(idx, day.kind === 'easy' ? day.durationMin : 40);
+  }
+
+  const pinnedRaceDays = new Set<number>([marathonDayIdx]);
+  const weekRaces = new Map<number, TuneUpRaceDistance[]>();
+
+  for (const race of races) {
+    if (race.dayIdx >= 0 && race.dayIdx < marathonDayIdx) {
+      timeline[race.dayIdx] = makeTuneUpRaceDay(race.distance);
+      pinnedRaceDays.add(race.dayIdx);
+      const weekIdx = Math.floor(race.dayIdx / 7);
+      const list = weekRaces.get(weekIdx) ?? [];
+      list.push(race.distance);
+      weekRaces.set(weekIdx, list);
+    }
+  }
+
+  const capFor = (idx: number, durationMin: number): number => {
+    const taperCap = taperEasyCap.get(idx);
+    return taperCap !== undefined
+      ? Math.min(durationMin, taperCap)
+      : durationMin;
+  };
+
+  const setEasy = (
+    idx: number,
+    maxDurationMin: number,
+    preferredDurationMin: number,
+    distanceLabel?: string,
+  ) => {
+    if (idx < 0 || idx >= marathonDayIdx || pinnedRaceDays.has(idx)) return;
+    const current = timeline[idx];
+    if (current.kind === 'rest') return;
+    if (current.kind === 'easy') {
+      const nextDuration = capFor(
+        idx,
+        Math.min(current.durationMin, maxDurationMin),
+      );
+      timeline[idx] = {
+        kind: 'easy',
+        durationMin: nextDuration,
+        ...(distanceLabel && nextDuration <= maxDurationMin
+          ? { distanceLabel }
+          : current.distanceLabel
+            ? { distanceLabel: current.distanceLabel }
+            : {}),
+      };
+      return;
+    }
+    const durationMin = capFor(idx, preferredDurationMin);
+    timeline[idx] = {
+      kind: 'easy',
+      durationMin,
+      ...(distanceLabel && idx < taperStartIdx ? { distanceLabel } : {}),
+    };
+  };
+
+  const lightenQuality = (
+    idx: number,
+    replacement: MBSubTDay,
+    minReplaceDistanceM = replacement.reps * replacement.distanceM,
+  ) => {
+    if (idx < 0 || idx >= marathonDayIdx || pinnedRaceDays.has(idx)) return;
+    if (idx >= taperStartIdx) return; // Week 15 Sub-T (1x5000m) is already minimal.
+    const current = timeline[idx];
+    if (current.kind === 'marathon_specific') {
+      timeline[idx] = { ...replacement };
+      return;
+    }
+    if (
+      current.kind === 'subT' &&
+      (current.reps * current.distanceM > minReplaceDistanceM ||
+        (replacement.distanceM < current.distanceM &&
+          current.distanceM >= 3000))
+    ) {
+      timeline[idx] = { ...replacement };
+    }
+  };
+
+  const trimLongRun = (idx: number, factor: number) => {
+    if (
+      idx < 0 ||
+      idx >= marathonDayIdx ||
+      pinnedRaceDays.has(idx) ||
+      idx >= taperStartIdx
+    ) {
+      return;
+    }
+    const current = timeline[idx];
+    if (current.kind === 'easy' && current.durationMin >= 110) {
+      timeline[idx] = {
+        kind: 'easy',
+        durationMin: Math.max(90, roundTo5(current.durationMin * factor)),
+      };
+    }
+  };
+
+  for (const race of races) {
+    const r = race.dayIdx;
+    const meters = TUNE_UP_METERS[race.distance];
+
+    if (meters >= 21000) {
+      // Half Marathon lead-in (mirrors Book Week 12 & Table 3.5)
+      lightenQuality(r - 5, TUE_5x2000, 9500);
+      setEasy(r - 4, 75, 60);
+      lightenQuality(r - 3, THU_8x1000);
+      setEasy(r - 2, 60, 60);
+      setEasy(r - 1, 50, 50, '8 km');
+      // Half Marathon recovery (mirrors Book Week 13 & Table 3.6)
+      setEasy(r + 1, 60, 60);
+      setEasy(r + 2, 75, 60);
+      setEasy(r + 3, 90, 60);
+      setEasy(r + 4, 60, 60);
+      trimLongRun(r + 7, 0.85);
+    } else if (meters >= 15000) {
+      // 15K lead-in & recovery
+      lightenQuality(r - 3, THU_8x1000);
+      setEasy(r - 2, 60, 45);
+      setEasy(r - 1, 50, 50, '8 km');
+      setEasy(r + 1, 60, 60);
+      setEasy(r + 2, 75, 60);
+      if (r + 3 >= taperStartIdx) {
+        setEasy(r + 3, 45, 40);
+      } else {
+        const d3 = timeline[r + 3];
+        if (d3?.kind === 'marathon_specific') {
+          timeline[r + 3] = { ...THU_8x1000 };
+        } else if (d3?.kind === 'easy' && d3.durationMin > 90) {
+          setEasy(r + 3, 90, 90);
+        }
+      }
+    } else if (meters >= 10000) {
+      // 10K lead-in (mirrors Book Week 10) & recovery
+      lightenQuality(r - 3, THU_8x1000);
+      setEasy(r - 2, 60, 45);
+      setEasy(r - 1, 60, 60, '10 km');
+      setEasy(r + 1, 60, 60);
+      if (r + 2 >= taperStartIdx) {
+        setEasy(r + 2, 45, 40);
+      } else {
+        const d2 = timeline[r + 2];
+        if (d2?.kind === 'marathon_specific') {
+          timeline[r + 2] = { ...THU_8x1000 };
+        } else if (d2?.kind === 'easy' && d2.durationMin > 90) {
+          setEasy(r + 2, 90, 90);
+        }
+      }
+    } else {
+      // 5K / Parkrun lead-in & recovery
+      if (r - 2 >= 0 && timeline[r - 2]?.kind === 'marathon_specific') {
+        lightenQuality(r - 2, THU_6x1600);
+      }
+      setEasy(r - 1, 60, 45);
+      // Never stack a quality session the day after a 5K race; preserve Sunday easy long run.
+      if (
+        r + 1 >= 0 &&
+        r + 1 < marathonDayIdx &&
+        !pinnedRaceDays.has(r + 1) &&
+        isMarathonQualityDay(timeline[r + 1])
+      ) {
+        setEasy(r + 1, 60, 60);
+      }
+    }
+
+    // Protect Week 15 taper if a tune-up race lands inside marathon race week.
+    if (marathonDayIdx - r <= 6) {
+      for (let idx = taperStartIdx; idx < marathonDayIdx; idx++) {
+        if (!pinnedRaceDays.has(idx) && isMarathonQualityDay(timeline[idx])) {
+          setEasy(idx, 40, 40);
+        }
+      }
+    }
+  }
+
+  for (let w = 0; w < totalWeeks; w++) {
+    weeks[w].days = timeline.slice(
+      w * 7,
+      w * 7 + 7,
+    ) as MarathonBuildWeek['days'];
+    const isFinalTaperWeek = startWeekIdx + w === MARATHON_BUILD.length - 1;
+    const distances = weekRaces.get(w);
+    if (!isFinalTaperWeek && distances && distances.length > 0) {
+      const primary = distances.reduce((best, curr) =>
+        TUNE_UP_METERS[curr] > TUNE_UP_METERS[best] ? curr : best,
+      );
+      weeks[w].label = TUNE_UP_WEEK_LABELS[primary];
+    }
+  }
+}
+
 /**
  * Build the 15-week NSM marathon plan from Copeland's original 8 h/week book
  * schedule.
@@ -772,7 +1110,10 @@ function trimMarathonWeekToBudget(
  * - Adapts to custom `ScheduleOptions` (`runDays`, `longRunDay`, `dayOrder`)
  *   by trimming weekday easy runs only and keeping race days pinned.
  * - When `weeksAvailable < 15`, slices the final `weeksAvailable` weeks
- *   (renumbered 1..N) to preserve key MP prep and Week 15 taper.
+ *   (renumbered 1..N) to preserve key MP prep and Week 15 taper, and drops
+ *   post-race recovery for default tune-ups outside the active window.
+ * - Supports skipping all tune-ups or scheduling custom dated tune-up races
+ *   with recalculated lead-in taper and cross-week recovery.
  */
 export function buildMarathonPlan(
   weeksAvailable?: number,
@@ -785,13 +1126,123 @@ export function buildMarathonPlan(
   const hasCustomRunDays = activeRunDays < 7;
   const hasSaturdayLongRun = options.longRunDay === 'saturday';
   const hasCustomDayOrder = !isDefaultDayOrder(options.dayOrder);
+  const totalWeeks =
+    weeksAvailable !== undefined
+      ? Math.max(1, Math.min(MARATHON_BUILD.length, Math.floor(weeksAvailable)))
+      : MARATHON_BUILD.length;
+  const startWeekIdx = MARATHON_BUILD.length - totalWeeks;
 
-  const fullBuild: MarathonBuildWeek[] = MARATHON_BUILD.map((week) => {
-    const baseLongRunIdx = week.days[6].kind === 'easy' ? 6 : -1;
-    const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
-      if (options.timedWork && isMarathonQualityDay(day)) {
-        return adaptMarathonWork(day, options.timedWork.paces);
+  const normalizedCustomTuneUps =
+    options.tuneUps !== undefined && options.marathonDate
+      ? normalizeMarathonTuneUps(
+          options.tuneUps,
+          options.marathonDate,
+          totalWeeks,
+        )
+      : options.tuneUps;
+
+  const matchesBookDefault =
+    options.tuneUps === undefined ||
+    (options.marathonDate !== undefined &&
+      normalizedCustomTuneUps !== undefined &&
+      areSameTuneUpList(
+        normalizedCustomTuneUps,
+        getDefaultTuneUps(options.marathonDate, totalWeeks),
+      ));
+
+  // Book default path: verbatim MARATHON_BUILD for every length except a 3-week
+  // abridged build (which starts in Week 13 after a nonexistent Week 12 HM).
+  if (matchesBookDefault && totalWeeks !== 3) {
+    const sourceSlice = MARATHON_BUILD.slice(startWeekIdx);
+    return sourceSlice.map((week, sliceIdx) => {
+      const baseLongRunIdx = week.days[6].kind === 'easy' ? 6 : -1;
+      const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
+        if (options.timedWork && isMarathonQualityDay(day)) {
+          return adaptMarathonWork(day, options.timedWork.paces);
+        }
+        if (dayIndex === 6 && day.kind === 'easy') {
+          return {
+            ...day,
+            durationMin: scaleLongRunByExpectedMarathonTime(
+              day.durationMin,
+              targetPeakLongRunMin,
+            ),
+          };
+        }
+        return { ...day };
+      }) as MarathonBuildWeek['days'];
+
+      const builtWeek: MarathonBuildWeek = {
+        weekNumber: sliceIdx + 1,
+        label: week.label,
+        days: workingDays,
+      };
+
+      if (hasCustomRunDays) {
+        adaptWeekRunDays(builtWeek, activeRunDays, baseLongRunIdx);
       }
+
+      // Apply Saturday long-run swap (Sat 5 <-> Sun 6) when neither slot is a race day
+      if (
+        hasSaturdayLongRun &&
+        builtWeek.days[5].kind !== 'race' &&
+        builtWeek.days[6].kind !== 'race'
+      ) {
+        const sat = builtWeek.days[5];
+        builtWeek.days[5] = builtWeek.days[6];
+        builtWeek.days[6] = sat;
+      }
+
+      // Apply custom dayOrder permutation while pinning all race days
+      if (hasCustomDayOrder) {
+        const pinnedIndices = new Set<number>();
+        builtWeek.days.forEach((d, idx) => {
+          if (d.kind === 'race') pinnedIndices.add(idx);
+        });
+        builtWeek.days = applyDayOrderWithPinned(
+          builtWeek.days,
+          options.dayOrder,
+          pinnedIndices,
+        ) as MarathonBuildWeek['days'];
+      }
+
+      if (options.timedWork)
+        trimMarathonWeekToBudget(
+          builtWeek,
+          options.timedWork,
+          options.settings,
+        );
+      return builtWeek;
+    });
+  }
+
+  // Clean baseline + optional dated tune-up race overlay path.
+  const buildStartIso = options.marathonDate
+    ? getBuildStartIso(options.marathonDate, totalWeeks)
+    : null;
+  const activeRaces =
+    buildStartIso && normalizedCustomTuneUps
+      ? normalizedCustomTuneUps.map((race) => ({
+          dayIdx: diffIsoDays(race.date, buildStartIso),
+          distance: race.distance,
+        }))
+      : [];
+  const totalDays = totalWeeks * 7;
+  const marathonDayIdx = totalDays - 1;
+  const raceSlotsByWeek = new Map<number, Set<number>>();
+  for (const race of activeRaces) {
+    if (race.dayIdx >= 0 && race.dayIdx < marathonDayIdx) {
+      const weekIdx = Math.floor(race.dayIdx / 7);
+      const set = raceSlotsByWeek.get(weekIdx) ?? new Set<number>();
+      set.add(race.dayIdx % 7);
+      raceSlotsByWeek.set(weekIdx, set);
+    }
+  }
+
+  const weeks: MarathonBuildWeek[] = CLEAN_MARATHON_BUILD.slice(
+    startWeekIdx,
+  ).map((week, sliceIdx) => {
+    const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
       if (dayIndex === 6 && day.kind === 'easy') {
         return {
           ...day,
@@ -805,56 +1256,60 @@ export function buildMarathonPlan(
     }) as MarathonBuildWeek['days'];
 
     const builtWeek: MarathonBuildWeek = {
-      weekNumber: week.weekNumber,
+      weekNumber: sliceIdx + 1,
       label: week.label,
       days: workingDays,
     };
 
-    if (hasCustomRunDays) {
-      adaptWeekRunDays(builtWeek, activeRunDays, baseLongRunIdx);
-    }
+    const pinnedRaceSlots = new Set<number>(raceSlotsByWeek.get(sliceIdx));
+    builtWeek.days.forEach((d, idx) => {
+      if (d.kind === 'race') pinnedRaceSlots.add(idx);
+    });
 
-    // Apply Saturday long-run swap (Sat 5 <-> Sun 6) when neither slot is a race day
     if (
       hasSaturdayLongRun &&
-      builtWeek.days[5].kind !== 'race' &&
-      builtWeek.days[6].kind !== 'race'
+      !pinnedRaceSlots.has(5) &&
+      !pinnedRaceSlots.has(6)
     ) {
       const sat = builtWeek.days[5];
       builtWeek.days[5] = builtWeek.days[6];
       builtWeek.days[6] = sat;
     }
 
-    // Apply custom dayOrder permutation while pinning all race days
     if (hasCustomDayOrder) {
-      const pinnedIndices = new Set<number>();
-      builtWeek.days.forEach((d, idx) => {
-        if (d.kind === 'race') pinnedIndices.add(idx);
-      });
       builtWeek.days = applyDayOrderWithPinned(
         builtWeek.days,
         options.dayOrder,
-        pinnedIndices,
+        pinnedRaceSlots,
       ) as MarathonBuildWeek['days'];
     }
 
-    if (options.timedWork)
-      trimMarathonWeekToBudget(builtWeek, options.timedWork, options.settings);
     return builtWeek;
   });
 
-  if (weeksAvailable !== undefined && weeksAvailable < fullBuild.length) {
-    const count = Math.max(
-      1,
-      Math.min(fullBuild.length, Math.floor(weeksAvailable)),
-    );
-    return fullBuild.slice(fullBuild.length - count).map((week, idx) => ({
-      ...week,
-      weekNumber: idx + 1,
-    }));
+  if (activeRaces.length > 0) {
+    applyTuneUpTimeline(weeks, startWeekIdx, activeRaces);
   }
 
-  return fullBuild;
+  for (const builtWeek of weeks) {
+    if (hasCustomRunDays) {
+      adaptWeekRunDays(
+        builtWeek,
+        activeRunDays,
+        findLongRunIndex(builtWeek.days),
+      );
+    }
+    if (options.timedWork) {
+      builtWeek.days = builtWeek.days.map((day) =>
+        isMarathonQualityDay(day)
+          ? adaptMarathonWork(day, options.timedWork!.paces)
+          : day,
+      ) as MarathonBuildWeek['days'];
+      trimMarathonWeekToBudget(builtWeek, options.timedWork, options.settings);
+    }
+  }
+
+  return weeks;
 }
 
 // ---------------------------------------------------------------------------

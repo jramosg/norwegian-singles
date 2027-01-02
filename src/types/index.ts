@@ -22,6 +22,13 @@ export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
 export type PaceModel = 'nsm' | 'bakken';
+export type TuneUpRaceDistance = 'parkrun' | '5K' | '10K' | '15K' | '21K';
+
+export interface MarathonTuneUpRace {
+  /** ISO calendar date YYYY-MM-DD */
+  date: string;
+  distance: TuneUpRaceDistance;
+}
 
 export const DISTANCE_METERS: Record<Distance, number> = {
   '42K': 42195,
@@ -126,6 +133,13 @@ export interface UserInput {
   marathonWeeks?: number;
   /** Opt in to the unofficial time-based marathon workouts. */
   marathonWorkoutMode?: 'time';
+  /**
+   * Optional override for marathon build tune-up races.
+   * - undefined: use book defaults for races inside the active build window
+   * - []: skip all tune-up races
+   * - non-empty array: custom race dates and distances (may include a prior race before Week 1)
+   */
+  marathonTuneUps?: MarathonTuneUpRace[];
   /** Weekly run frequency (4, 5, 6, or 7 days), optional */
   runDays?: RunDays;
   /** Preferred long-run day ('saturday' or 'sunday'), optional */

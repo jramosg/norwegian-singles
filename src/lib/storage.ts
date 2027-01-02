@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { isValidDayOrder, VALID_RUN_DAYS } from './training-plans';
 import { isBuildLength, parseIsoDate } from './marathon-build';
+import { isValidMarathonTuneUps } from './marathon-tuneups';
 
 const KEY = 'nsm-plan-v2';
 const VALID_RACE_DISTANCES = new Set<string>([
@@ -183,6 +184,11 @@ export function isValidUserInput(value: unknown): value is UserInput {
   if (
     value.marathonWeeks !== undefined &&
     (!value.marathonDate || !isBuildLength(value.marathonWeeks))
+  )
+    return false;
+  if (
+    value.marathonTuneUps !== undefined &&
+    (!value.marathonDate || !isValidMarathonTuneUps(value.marathonTuneUps))
   )
     return false;
   if (!hasTime) return false;

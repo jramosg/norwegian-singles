@@ -263,7 +263,13 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
+  }, [
+    unit,
+    replacements,
+    input.datedOverrides,
+    input.marathonWorkoutMode,
+    input.marathonTuneUps,
+  ]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -287,6 +293,7 @@ function Options({
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
+            tuneUps: input.marathonTuneUps,
             timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })

@@ -1,8 +1,9 @@
-import type { Locale } from '../types';
+import type { Locale, TuneUpRaceDistance } from '../types';
 import {
   formatBuildDistance,
   type MBMarathonSpecificDay,
 } from '../lib/marathon-build';
+import type { TuneUpValidationError } from '../lib/marathon-tuneups';
 
 /** Localized labels for the marathon build across all seven supported locales. */
 const marathonBuildEn: Record<string, string> = {
@@ -11,12 +12,17 @@ const marathonBuildEn: Record<string, string> = {
   'Key Session': 'Key Session',
   Deload: 'Deload',
   'Peak Build': 'Peak Build',
+  '5K Tune-up': '5K Tune-up',
   '10K Tune-up': '10K Tune-up',
+  '15K Tune-up': '15K Tune-up',
   'Half Marathon Tune-up': 'Half Marathon Tune-up',
   'MP Introduction': 'MP Introduction',
   'Race Prep': 'Race Prep',
   'Taper & Race': 'Taper & Race',
+  Parkrun: 'Parkrun',
+  '5K Race': '5K Race',
   '10K Race': '10K Race',
+  '15K Race': '15K Race',
   'Half Marathon': 'Half Marathon',
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -33,12 +39,17 @@ const marathonBuildDe: Record<string, string> = {
   'Key Session': 'Schlüsseleinheit',
   Deload: 'Entlastungswoche',
   'Peak Build': 'Spitzenbelastung',
+  '5K Tune-up': '5K-Vorbereitungsrennen',
   '10K Tune-up': '10K-Vorbereitungsrennen',
+  '15K Tune-up': '15K-Vorbereitungsrennen',
   'Half Marathon Tune-up': 'Halbmarathon-Vorbereitungsrennen',
   'MP Introduction': 'Einstieg ins Marathontempo',
   'Race Prep': 'Wettkampfvorbereitung',
   'Taper & Race': 'Taper und Wettkampf',
+  Parkrun: 'Parkrun',
+  '5K Race': '5K-Wettkampf',
   '10K Race': '10K-Wettkampf',
+  '15K Race': '15K-Wettkampf',
   'Half Marathon': 'Halbmarathon',
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -55,12 +66,17 @@ const marathonBuildIt: Record<string, string> = {
   'Key Session': 'Seduta chiave',
   Deload: 'Settimana di scarico',
   'Peak Build': 'Carico massimo',
+  '5K Tune-up': 'Gara di preparazione sui 5 km',
   '10K Tune-up': 'Gara di preparazione sui 10 km',
+  '15K Tune-up': 'Gara di preparazione sui 15 km',
   'Half Marathon Tune-up': 'Mezza maratona di preparazione',
   'MP Introduction': 'Introduzione al ritmo maratona',
   'Race Prep': 'Preparazione alla gara',
   'Taper & Race': 'Scarico e gara',
+  Parkrun: 'Parkrun',
+  '5K Race': 'Gara di 5 km',
   '10K Race': 'Gara di 10 km',
+  '15K Race': 'Gara di 15 km',
   'Half Marathon': 'Mezza maratona',
   Marathon: 'Maratona',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -77,12 +93,17 @@ const marathonBuildPtBr: Record<string, string> = {
   'Key Session': 'Treino-chave',
   Deload: 'Semana de recuperação',
   'Peak Build': 'Pico de carga',
+  '5K Tune-up': 'Prova preparatória de 5 km',
   '10K Tune-up': 'Prova preparatória de 10 km',
+  '15K Tune-up': 'Prova preparatória de 15 km',
   'Half Marathon Tune-up': 'Meia maratona preparatória',
   'MP Introduction': 'Introdução ao ritmo de maratona',
   'Race Prep': 'Preparação para a prova',
   'Taper & Race': 'Polimento e prova',
+  Parkrun: 'Parkrun',
+  '5K Race': 'Prova de 5 km',
   '10K Race': 'Prova de 10 km',
+  '15K Race': 'Prova de 15 km',
   'Half Marathon': 'Meia maratona',
   Marathon: 'Maratona',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -99,12 +120,17 @@ const marathonBuildEs: Record<string, string> = {
   'Key Session': 'Sesión clave',
   Deload: 'Semana de descarga',
   'Peak Build': 'Pico de carga',
+  '5K Tune-up': 'Carrera preparatoria 5K',
   '10K Tune-up': 'Carrera preparatoria 10K',
+  '15K Tune-up': 'Carrera preparatoria 15K',
   'Half Marathon Tune-up': 'Media maratón preparatoria',
   'MP Introduction': 'Introducción al ritmo maratón',
   'Race Prep': 'Preparación de carrera',
   'Taper & Race': 'Tapering y carrera',
+  Parkrun: 'Parkrun',
+  '5K Race': 'Carrera 5K',
   '10K Race': 'Carrera 10K',
+  '15K Race': 'Carrera 15K',
   'Half Marathon': 'Media maratón',
   Marathon: 'Maratón',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -121,12 +147,17 @@ const marathonBuildKo: Record<string, string> = {
   'Key Session': '핵심 세션',
   Deload: '디로드 주간',
   'Peak Build': '피크 빌드업',
+  '5K Tune-up': '5K 점검 레이스',
   '10K Tune-up': '10K 점검 레이스',
+  '15K Tune-up': '15K 점검 레이스',
   'Half Marathon Tune-up': '하프 마라톤 점검 레이스',
   'MP Introduction': '마라톤 페이스 도입',
   'Race Prep': '레이스 준비',
   'Taper & Race': '테이퍼 및 레이스',
+  Parkrun: '파크런',
+  '5K Race': '5K 레이스',
   '10K Race': '10K 레이스',
+  '15K Race': '15K 레이스',
   'Half Marathon': '하프 마라톤',
   Marathon: '마라톤',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -143,12 +174,17 @@ const marathonBuildFr: Record<string, string> = {
   'Key Session': 'Séance clé',
   Deload: 'Semaine de récupération',
   'Peak Build': 'Pic de charge',
+  '5K Tune-up': 'Course préparatoire 5 km',
   '10K Tune-up': 'Course préparatoire 10 km',
+  '15K Tune-up': 'Course préparatoire 15 km',
   'Half Marathon Tune-up': 'Semi-marathon préparatoire',
   'MP Introduction': 'Introduction allure marathon',
   'Race Prep': 'Préparation course',
   'Taper & Race': 'Affûtage et course',
+  Parkrun: 'Parkrun',
+  '5K Race': 'Course 5 km',
   '10K Race': 'Course 10 km',
+  '15K Race': 'Course 15 km',
   'Half Marathon': 'Semi-marathon',
   Marathon: 'Marathon',
   '25 min WU + 10 km @ current MP + 25 min CD':
@@ -214,6 +250,401 @@ export function formatMarathonPaceNote(
   const note = localizeMarathonBuildText(day.paceNote, locale);
   return custom ? note.split('. ')[0] : note;
 }
+
+export interface MarathonTuneUpUICopy {
+  heading: string;
+  summaryDefault: (count: number) => string;
+  summarySkipped: string;
+  summaryCustom: (count: number) => string;
+  editButton: string;
+  addRaceShort: string;
+  doneButton: string;
+  skipAllButton: string;
+  restoreDefaultsButton: string;
+  addRaceButton: string;
+  removeRaceAria: (raceName: string, date: string) => string;
+  distanceLabel: string;
+  dateLabel: string;
+  emptySkipped: string;
+  emptyShortened: string;
+  priorHint: string;
+  priorTag: string;
+  daysBeforeTag: (days: number) => string;
+  distances: Record<TuneUpRaceDistance, string>;
+  errors: Record<TuneUpValidationError, string>;
+  warningsTitle: string;
+  warningTaperConflict: (raceName: string, days: number) => string;
+  warningCloseToMarathon: (raceName: string, days: number) => string;
+  warningRacesTooClose: (first: string, second: string, days: number) => string;
+}
+
+export const marathonTuneUpCopy: Record<Locale, MarathonTuneUpUICopy> = {
+  en: {
+    heading: 'Optional tune-up races',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'No tune-up races in this build'
+        : `Book schedule · ${count} ${count === 1 ? 'race' : 'races'}`,
+    summarySkipped: 'Skipped · regular training',
+    summaryCustom: (count) =>
+      `${count} custom ${count === 1 ? 'race' : 'races'}`,
+    editButton: 'Edit races',
+    addRaceShort: 'Add race',
+    doneButton: 'Done',
+    skipAllButton: 'Skip all',
+    restoreDefaultsButton: 'Book defaults',
+    addRaceButton: 'Add race',
+    removeRaceAria: (raceName, date) => `Remove ${raceName} on ${date}`,
+    distanceLabel: 'Distance',
+    dateLabel: 'Race date',
+    emptySkipped:
+      'All tune-up races are skipped. Regular workouts and long runs replace race days and recovery.',
+    emptyShortened:
+      'No tune-up races fall in this shortened build. Add a race date, or add a race from the week before Week 1 to include recovery days.',
+    priorHint:
+      'You can enter a race up to 7 days before Week 1 to schedule its recovery days.',
+    priorTag: 'Prior race · Week 1 recovery',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} ${days === 7 ? 'wk' : 'wks'} out`
+        : `${days} ${days === 1 ? 'day' : 'days'} out`,
+    distances: {
+      parkrun: 'Parkrun (5K)',
+      '5K': '5K',
+      '10K': '10K',
+      '15K': '15K',
+      '21K': 'Half Marathon',
+    },
+    errors: {
+      invalid_date: 'Choose a valid race date.',
+      on_or_after_marathon: 'Tune-up races must be before marathon race day.',
+      too_early:
+        'Choose a date inside this build or up to 7 days before Week 1.',
+      duplicate_date: 'A tune-up race is already scheduled on that date.',
+      max_races: 'You can add up to 8 tune-up races.',
+    },
+    warningsTitle: 'Tune-up race spacing',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} is ${days} ${days === 1 ? 'day' : 'days'} before the marathon. Racing in marathon week disrupts your taper. Skip it or move it earlier.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} is ${days} days before the marathon. That leaves less recovery before race day. Run it as a controlled effort or move it earlier.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} and ${second} are ${days} ${days === 1 ? 'day' : 'days'} apart. Hard workouts between them are converted to easy running, but recovery will be tight.`,
+  },
+  es: {
+    heading: 'Carreras preparatorias opcionales',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'Sin carreras preparatorias en este plan'
+        : `Plan del libro · ${count} ${count === 1 ? 'carrera' : 'carreras'}`,
+    summarySkipped: 'Omitidas · entrenamiento normal',
+    summaryCustom: (count) =>
+      `${count} ${count === 1 ? 'carrera personalizada' : 'carreras personalizadas'}`,
+    editButton: 'Editar carreras',
+    addRaceShort: 'Añadir carrera',
+    doneButton: 'Listo',
+    skipAllButton: 'Omitir todas',
+    restoreDefaultsButton: 'Plan del libro',
+    addRaceButton: 'Añadir carrera',
+    removeRaceAria: (raceName, date) => `Quitar ${raceName} del ${date}`,
+    distanceLabel: 'Distancia',
+    dateLabel: 'Fecha de carrera',
+    emptySkipped:
+      'Se han omitido todas las carreras preparatorias. Los entrenamientos habituales y las tiradas largas sustituyen los días de carrera y recuperación.',
+    emptyShortened:
+      'Ninguna carrera preparatoria cae dentro de este plan abreviado. Añade una fecha o incluye una carrera de la semana anterior a la Semana 1 para programar su recuperación.',
+    priorHint:
+      'Puedes añadir una carrera hasta 7 días antes de la Semana 1 para incluir sus días de recuperación.',
+    priorTag: 'Carrera previa · recup. Semana 1',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} sem. antes`
+        : `${days} ${days === 1 ? 'día' : 'días'} antes`,
+    distances: {
+      parkrun: 'Parkrun (5K)',
+      '5K': '5K',
+      '10K': '10K',
+      '15K': '15K',
+      '21K': 'Media maratón',
+    },
+    errors: {
+      invalid_date: 'Elige una fecha válida.',
+      on_or_after_marathon:
+        'Las carreras preparatorias deben ser antes del día del maratón.',
+      too_early:
+        'Elige una fecha dentro de este plan o hasta 7 días antes de la Semana 1.',
+      duplicate_date: 'Ya hay una carrera preparatoria en esa fecha.',
+      max_races: 'Puedes añadir hasta 8 carreras preparatorias.',
+    },
+    warningsTitle: 'Separación entre carreras',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} cae ${days} ${days === 1 ? 'día' : 'días'} antes del maratón. Competir en la semana del maratón altera el tapering. Omítela o adelántala.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} cae ${days} días antes del maratón. Deja menos margen de recuperación antes de la carrera. Córrela controlada o adelántala.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} y ${second} están a ${days} ${days === 1 ? 'día' : 'días'} de distancia. Las sesiones exigentes intermedias pasan a rodaje suave, pero la recuperación será justa.`,
+  },
+  de: {
+    heading: 'Optionale Vorbereitungsrennen',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'Keine Vorbereitungsrennen in diesem Plan'
+        : `Buchplan · ${count} ${count === 1 ? 'Rennen' : 'Rennen'}`,
+    summarySkipped: 'Übersprungen · reguläres Training',
+    summaryCustom: (count) =>
+      `${count} eigene ${count === 1 ? 'Wettkampf' : 'Wettkämpfe'}`,
+    editButton: 'Rennen bearbeiten',
+    addRaceShort: 'Rennen hinzufügen',
+    doneButton: 'Fertig',
+    skipAllButton: 'Alle überspringen',
+    restoreDefaultsButton: 'Buch-Standard',
+    addRaceButton: 'Rennen hinzufügen',
+    removeRaceAria: (raceName, date) => `${raceName} am ${date} entfernen`,
+    distanceLabel: 'Distanz',
+    dateLabel: 'Renndatum',
+    emptySkipped:
+      'Alle Vorbereitungsrennen sind übersprungen. Reguläre Einheiten und lange Läufe ersetzen Renntage und Erholung.',
+    emptyShortened:
+      'In diesen verkürzten Plan fällt kein Vorbereitungsrennen. Füge ein Renndatum hinzu oder trag ein Rennen aus der Woche vor Woche 1 ein, um Erholungstage einzuplanen.',
+    priorHint:
+      'Du kannst ein Rennen bis zu 7 Tage vor Woche 1 eintragen, um die Erholungstage zu berücksichtigen.',
+    priorTag: 'Vorheriges Rennen · Erholung Wo. 1',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} Wo. vorher`
+        : `${days} ${days === 1 ? 'Tag' : 'Tage'} vorher`,
+    distances: {
+      parkrun: 'Parkrun (5 km)',
+      '5K': '5 km',
+      '10K': '10 km',
+      '15K': '15 km',
+      '21K': 'Halbmarathon',
+    },
+    errors: {
+      invalid_date: 'Wähle ein gültiges Datum.',
+      on_or_after_marathon:
+        'Vorbereitungsrennen müssen vor dem Marathon-Tag liegen.',
+      too_early:
+        'Wähle ein Datum innerhalb des Plans oder bis zu 7 Tage vor Woche 1.',
+      duplicate_date: 'An diesem Datum ist bereits ein Rennen eingetragen.',
+      max_races: 'Du kannst bis zu 8 Vorbereitungsrennen eintragen.',
+    },
+    warningsTitle: 'Abstand der Vorbereitungsrennen',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} liegt ${days} ${days === 1 ? 'Tag' : 'Tage'} vor dem Marathon. Ein Wettkampf in der Marathonwoche stört das Taper. Überspring ihn oder verleg ihn nach vorn.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} liegt ${days} Tage vor dem Marathon. Das lässt weniger Erholung bis zum Renntag. Lauf ihn kontrolliert oder verleg ihn nach vorn.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} und ${second} liegen ${days} ${days === 1 ? 'Tag' : 'Tage'} auseinander. Harte Einheiten dazwischen werden zu lockeren Läufen, die Erholung bleibt knapp.`,
+  },
+  fr: {
+    heading: 'Courses préparatoires optionnelles',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'Aucune course préparatoire dans ce plan'
+        : `Plan du livre · ${count} ${count === 1 ? 'course' : 'courses'}`,
+    summarySkipped: 'Ignorées · entraînement habituel',
+    summaryCustom: (count) =>
+      `${count} ${count === 1 ? 'course personnalisée' : 'courses personnalisées'}`,
+    editButton: 'Modifier les courses',
+    addRaceShort: 'Ajouter une course',
+    doneButton: 'Terminé',
+    skipAllButton: 'Tout ignorer',
+    restoreDefaultsButton: 'Plan du livre',
+    addRaceButton: 'Ajouter une course',
+    removeRaceAria: (raceName, date) => `Supprimer ${raceName} le ${date}`,
+    distanceLabel: 'Distance',
+    dateLabel: 'Date de course',
+    emptySkipped:
+      'Toutes les courses préparatoires sont ignorées. Les séances habituelles et sorties longues remplacent les jours de course et de récupération.',
+    emptyShortened:
+      'Aucune course préparatoire ne tombe dans ce plan raccourci. Ajoute une date, ou indique une course de la semaine précédant la Semaine 1 pour conserver sa récupération.',
+    priorHint:
+      "Tu peux indiquer une course jusqu'à 7 jours avant la Semaine 1 pour planifier sa récupération.",
+    priorTag: 'Course récente · récup. Sem. 1',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} sem. avant`
+        : `${days} ${days === 1 ? 'jour' : 'jours'} avant`,
+    distances: {
+      parkrun: 'Parkrun (5 km)',
+      '5K': '5 km',
+      '10K': '10 km',
+      '15K': '15 km',
+      '21K': 'Semi-marathon',
+    },
+    errors: {
+      invalid_date: 'Choisis une date de course valide.',
+      on_or_after_marathon:
+        'Les courses préparatoires doivent avoir lieu avant le marathon.',
+      too_early:
+        "Choisis une date dans ce plan ou jusqu'à 7 jours avant la Semaine 1.",
+      duplicate_date: 'Une course préparatoire est déjà prévue à cette date.',
+      max_races: "Tu peux ajouter jusqu'à 8 courses préparatoires.",
+    },
+    warningsTitle: 'Espacement des courses',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} a lieu ${days} ${days === 1 ? 'jour' : 'jours'} avant le marathon. Courir pendant la semaine du marathon perturbe l'affûtage. Ignore-la ou avance-la.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} a lieu ${days} jours avant le marathon. Cela laisse moins de récupération avant le jour J. Cours-la en contrôle ou avance-la.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} et ${second} sont espacées de ${days} ${days === 1 ? 'jour' : 'jours'}. Les séances intenses entre elles deviennent faciles, mais la récupération reste courte.`,
+  },
+  it: {
+    heading: 'Gare di preparazione facoltative',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'Nessuna gara di preparazione in questo piano'
+        : `Piano del libro · ${count} ${count === 1 ? 'gara' : 'gare'}`,
+    summarySkipped: 'Saltate · allenamento regolare',
+    summaryCustom: (count) =>
+      `${count} ${count === 1 ? 'gara personalizzata' : 'gare personalizzate'}`,
+    editButton: 'Modifica gare',
+    addRaceShort: 'Aggiungi gara',
+    doneButton: 'Fatto',
+    skipAllButton: 'Salta tutte',
+    restoreDefaultsButton: 'Piano del libro',
+    addRaceButton: 'Aggiungi gara',
+    removeRaceAria: (raceName, date) => `Rimuovi ${raceName} del ${date}`,
+    distanceLabel: 'Distanza',
+    dateLabel: 'Data gara',
+    emptySkipped:
+      'Tutte le gare di preparazione sono saltate. Gli allenamenti regolari e i lunghi sostituiscono gare e recupero.',
+    emptyShortened:
+      'Nessuna gara di preparazione rientra in questa preparazione ridotta. Aggiungi una data o inserisci una gara della settimana prima della Settimana 1 per includere il recupero.',
+    priorHint:
+      'Puoi inserire una gara fino a 7 giorni prima della Settimana 1 per programmare il recupero.',
+    priorTag: 'Gara recente · rec. Sett. 1',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} sett. prima`
+        : `${days} ${days === 1 ? 'giorno' : 'giorni'} prima`,
+    distances: {
+      parkrun: 'Parkrun (5 km)',
+      '5K': '5 km',
+      '10K': '10 km',
+      '15K': '15 km',
+      '21K': 'Mezza maratona',
+    },
+    errors: {
+      invalid_date: 'Scegli una data valida.',
+      on_or_after_marathon:
+        'Le gare di preparazione devono essere prima del giorno della maratona.',
+      too_early:
+        'Scegli una data in questo piano o fino a 7 giorni prima della Settimana 1.',
+      duplicate_date: 'Esiste già una gara di preparazione in questa data.',
+      max_races: 'Puoi aggiungere fino a 8 gare di preparazione.',
+    },
+    warningsTitle: 'Distanza tra le gare',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} è a ${days} ${days === 1 ? 'giorno' : 'giorni'} dalla maratona. Gareggiare nella settimana della maratona disturba lo scarico. Saltala o anticipala.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} è a ${days} giorni dalla maratona. Lascia meno recupero prima della gara. Corri in controllo o anticipala.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} e ${second} sono a ${days} ${days === 1 ? 'giorno' : 'giorni'} di distanza. Le sedute impegnative intermedie diventano corse lente, ma il recupero sarà stretto.`,
+  },
+  'pt-BR': {
+    heading: 'Provas preparatórias opcionais',
+    summaryDefault: (count) =>
+      count === 0
+        ? 'Sem provas preparatórias neste plano'
+        : `Plano do livro · ${count} ${count === 1 ? 'prova' : 'provas'}`,
+    summarySkipped: 'Puladas · treino regular',
+    summaryCustom: (count) =>
+      `${count} ${count === 1 ? 'prova personalizada' : 'provas personalizadas'}`,
+    editButton: 'Editar provas',
+    addRaceShort: 'Adicionar prova',
+    doneButton: 'Concluir',
+    skipAllButton: 'Pular todas',
+    restoreDefaultsButton: 'Padrão do livro',
+    addRaceButton: 'Adicionar prova',
+    removeRaceAria: (raceName, date) => `Remover ${raceName} em ${date}`,
+    distanceLabel: 'Distância',
+    dateLabel: 'Data da prova',
+    emptySkipped:
+      'Todas as provas preparatórias foram puladas. Treinos regulares e longões substituem os dias de prova e recuperação.',
+    emptyShortened:
+      'Nenhuma prova preparatória cai nesta preparação reduzida. Adicione uma data ou inclua uma prova da semana anterior à Semana 1 para manter os dias de recuperação.',
+    priorHint:
+      'Você pode informar uma prova até 7 dias antes da Semana 1 para incluir a recuperação.',
+    priorTag: 'Prova anterior · recup. Sem. 1',
+    daysBeforeTag: (days) =>
+      days % 7 === 0
+        ? `${days / 7} sem. antes`
+        : `${days} ${days === 1 ? 'dia' : 'dias'} antes`,
+    distances: {
+      parkrun: 'Parkrun (5 km)',
+      '5K': '5 km',
+      '10K': '10 km',
+      '15K': '15 km',
+      '21K': 'Meia maratona',
+    },
+    errors: {
+      invalid_date: 'Escolha uma data válida.',
+      on_or_after_marathon:
+        'As provas preparatórias devem acontecer antes do dia da maratona.',
+      too_early:
+        'Escolha uma data dentro deste plano ou até 7 dias antes da Semana 1.',
+      duplicate_date: 'Já existe uma prova preparatória nessa data.',
+      max_races: 'Você pode adicionar até 8 provas preparatórias.',
+    },
+    warningsTitle: 'Espaçamento das provas',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName} está a ${days} ${days === 1 ? 'dia' : 'dias'} da maratona. Competir na semana da maratona atrapalha o polimento. Pule ou antecipe a prova.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName} está a ${days} dias da maratona. Isso reduz o tempo de recuperação antes da prova. Corra sob controle ou antecipe.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first} e ${second} têm ${days} ${days === 1 ? 'dia' : 'dias'} de intervalo. Os treinos fortes entre elas viram corridas leves, mas a recuperação fica curta.`,
+  },
+  ko: {
+    heading: '선택 점검 레이스',
+    summaryDefault: (count) =>
+      count === 0
+        ? '이 일정에 포함된 점검 레이스 없음'
+        : `책 기본 일정 · ${count}개 레이스`,
+    summarySkipped: '건너뜀 · 일반 훈련',
+    summaryCustom: (count) => `사용자 설정 레이스 ${count}개`,
+    editButton: '레이스 편집',
+    addRaceShort: '레이스 추가',
+    doneButton: '완료',
+    skipAllButton: '모두 건너뛰기',
+    restoreDefaultsButton: '책 기본값',
+    addRaceButton: '레이스 추가',
+    removeRaceAria: (raceName, date) => `${date} ${raceName} 삭제`,
+    distanceLabel: '거리',
+    dateLabel: '레이스 날짜',
+    emptySkipped:
+      '모든 점검 레이스를 건너뛰었습니다. 레이스와 회복일 대신 일반 훈련과 장거리주가 배치됩니다.',
+    emptyShortened:
+      '이 단축 일정에는 기본 점검 레이스가 없습니다. 레이스 날짜를 추가하거나, 1주차 직전 주에 뛴 레이스를 입력해 회복일을 반영하세요.',
+    priorHint:
+      '1주차 시작 최대 7일 전 레이스를 입력하면 1주차에 회복일이 반영됩니다.',
+    priorTag: '직전 레이스 · 1주차 회복',
+    daysBeforeTag: (days) =>
+      days % 7 === 0 ? `${days / 7}주 전` : `${days}일 전`,
+    distances: {
+      parkrun: '파크런 (5K)',
+      '5K': '5K',
+      '10K': '10K',
+      '15K': '15K',
+      '21K': '하프 마라톤',
+    },
+    errors: {
+      invalid_date: '올바른 날짜를 선택하세요.',
+      on_or_after_marathon: '점검 레이스는 마라톤 당일보다 앞서야 합니다.',
+      too_early: '훈련 기간 안이나 1주차 시작 7일 전 이후 날짜를 선택하세요.',
+      duplicate_date: '같은 날짜에 이미 점검 레이스가 있습니다.',
+      max_races: '점검 레이스는 최대 8개까지 추가할 수 있습니다.',
+    },
+    warningsTitle: '점검 레이스 간격',
+    warningTaperConflict: (raceName, days) =>
+      `${raceName}이 마라톤 ${days}일 전입니다. 마라톤 주간 레이스는 테이퍼를 방해합니다. 건너뛰거나 일정을 앞당기세요.`,
+    warningCloseToMarathon: (raceName, days) =>
+      `${raceName}이 마라톤 ${days}일 전입니다. 대회 전 회복 시간이 부족할 수 있습니다. 무리하지 않고 달리거나 앞당기세요.`,
+    warningRacesTooClose: (first, second, days) =>
+      `${first}과 ${second}의 간격이 ${days}일입니다. 사이의 강훈련은 이지런으로 바뀌지만 회복 여유가 적습니다.`,
+  },
+};
 
 export interface MarathonBuildUICopy {
   title: string;
