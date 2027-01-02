@@ -297,6 +297,24 @@ describe('plan-url view state (tab & marathon original)', () => {
     marathonDate: '2027-04-18',
   };
 
+  it('shares timed workouts only when the marathon build exists and the runner opts in', () => {
+    const original = new URLSearchParams(encodePlanInput(marathonInput));
+    expect(original.has('mwork')).toBe(false);
+    expect(decodePlanInput(original)?.marathonWorkoutMode).toBeUndefined();
+    const timed = new URLSearchParams(
+      encodePlanInput({
+        ...marathonInput,
+        marathonWorkoutMode: 'time',
+      }),
+    );
+    expect(decodePlanInput(timed)?.marathonWorkoutMode).toBe('time');
+    timed.set('mwork', 'unknown');
+    expect(decodePlanInput(timed)?.marathonWorkoutMode).toBeUndefined();
+    timed.set('mwork', 'time');
+    timed.delete('m');
+    expect(decodePlanInput(timed)?.marathonWorkoutMode).toBeUndefined();
+  });
+
   it('encodes non-default tabs and omits the default week tab', () => {
     expect(encodePlanInput(marathonInput, { tab: 'week' })).not.toContain(
       'tab=',

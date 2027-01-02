@@ -11,6 +11,7 @@ import {
   TAPER_HALF,
   parseLocalISODate,
 } from '../../lib/tapering';
+import { getTimedMarathonWorkOptions } from '../../lib/marathon-build';
 import { trackEvent } from '../../lib/analytics';
 import {
   triggerSupportPrompt,
@@ -299,7 +300,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements]);
+  }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
   const scheduleOptions = {
     runDays: input.runDays,
     longRunDay: input.longRunDay,
@@ -322,6 +323,7 @@ function Options({
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
+            timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })
         : isTaperScope
@@ -342,6 +344,7 @@ function Options({
           : buildWeeklySchedule(weekly, paces, {
               ...options,
               replacements,
+              datedOverrides: input.datedOverrides,
               weeks: scope === '1w' ? 1 : 6,
             });
   const workouts = sessions.filter((s) => s.workout);
