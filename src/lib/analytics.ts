@@ -9,6 +9,7 @@ export type AnalyticsEvent =
   | 'plan_share'
   | 'plan_share_image'
   | 'plan_export'
+  | 'export_drawer_open'
   | 'plan_print'
   | 'monetization_impression'
   | 'vdot_calculate'
@@ -41,6 +42,7 @@ const funnelFields = new Map<AnalyticsEvent, string[]>([
   ['plan_share', ['method']],
   ['plan_share_image', ['weeklyHours']],
   ['plan_export', ['format', 'scope', 'unit']],
+  ['export_drawer_open', ['tab']],
   ['plan_print', ['tab', 'weeklyHours']],
   ['monetization_impression', ['block', 'placement']],
   ['vdot_calculate', ['raceDistance', 'unit', 'vdot']],

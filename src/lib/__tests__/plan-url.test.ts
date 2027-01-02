@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decodePlanInput, decodePlanTab, encodePlanInput } from '../plan-url';
+import {
+  buildPlanUrl,
+  decodePlanInput,
+  decodePlanTab,
+  encodePlanInput,
+  formatDisplayPlanUrl,
+} from '../plan-url';
 import type { UserInput } from '../../types';
 
 describe('plan-url', () => {
@@ -231,6 +237,20 @@ it('preserves the original build length across shared links, ignoring invalid le
   params.delete('m');
   params.set('mw', '3');
   expect(decodePlanInput(params)?.marathonWeeks).toBeUndefined();
+});
+
+it('builds canonical and display plan URLs without tracking parameters', () => {
+  const input: UserInput = {
+    time5K: '20:00',
+    weeklyHours: 6,
+    unit: 'km',
+  };
+  expect(buildPlanUrl('en', input)).toBe(
+    'https://norwegian-singles.app/en/plan?t5=20%3A00&h=6&u=km',
+  );
+  expect(formatDisplayPlanUrl('en', input)).toBe(
+    'norwegian-singles.app/en/plan?t5=20:00&h=6&u=km',
+  );
 });
 
 describe('plan-url view state (tab & marathon original)', () => {

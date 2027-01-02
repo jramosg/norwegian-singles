@@ -89,6 +89,7 @@ import {
   encodePlanInput,
   decodePlanInput,
   decodePlanTab,
+  formatDisplayPlanUrl,
   type PlanTab,
   type PlanViewState,
 } from '../../lib/plan-url';
@@ -3281,6 +3282,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           )}
         </div>
       )}
+
+      <footer className="pv-print-footer">
+        <span className="pv-print-footer-url">
+          {formatDisplayPlanUrl(locale, { ...input, unit })}
+        </span>
+        <span className="pv-print-footer-support">
+          {t('export.supportLabel')}: <strong>buymeacoffee.com/jramosg</strong>
+        </span>
+      </footer>
 
       <style>{`
         .pv { max-width: 780px; margin: 0 auto; }

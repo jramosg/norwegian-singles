@@ -921,5 +921,103 @@ describe('analytics', () => {
       expect(sendBeacon).not.toHaveBeenCalled();
       cleanup();
     });
+
+    it('keeps listening when zero blocks exist on load and observes blocks added on nsm:monetization-refresh', async () => {
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+      const { win, winListeners } = mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+      });
+      const { instances } = setupMockIntersectionObserver();
+
+      const dynamicBlocks: MockElement[] = [];
+      const root = {
+        querySelectorAll: vi.fn(() =>
+          dynamicBlocks.filter((el) => !el.dataset.impressionSeen),
+        ),
+      } as unknown as ParentNode;
+
+      const cleanup = observeMonetizationImpressions(root);
+      expect(instances).toHaveLength(0);
+      expect(winListeners.get('nsm:monetization-refresh')?.size).toBe(1);
+
+      // Dynamically mount export-gear block and dispatch refresh
+      const gearEl = createMockElement({
+        block: 'export-gear',
+        placement: 'export-drawer',
+      });
+      dynamicBlocks.push(gearEl);
+      win.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+      await Promise.resolve();
+
+      expect(instances).toHaveLength(1);
+      expect(instances[0].observe).toHaveBeenCalledWith(gearEl);
+
+      instances[0].trigger([
+        {
+          target: gearEl as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.75,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const gearParams = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(gearParams.get('event')).toBe('monetization_impression');
+      expect(gearParams.get('detail')).toBe(
+        'block=export-gear,placement=export-drawer',
+      );
+
+      // Dynamically mount export-support block and dispatch refresh
+      const supportEl = createMockElement({
+        block: 'export-support',
+        placement: 'export-post-save',
+      });
+      dynamicBlocks.push(supportEl);
+      win.dispatchEvent(new CustomEvent('nsm:monetization-refresh'));
+      await Promise.resolve();
+
+      expect(instances[0].observe).toHaveBeenCalledWith(supportEl);
+      instances[0].trigger([
+        {
+          target: supportEl as unknown as Element,
+          isIntersecting: true,
+          intersectionRatio: 0.9,
+        },
+      ]);
+      expect(sendBeacon).toHaveBeenCalledTimes(2);
+      const supportParams = new URL(
+        sendBeacon.mock.calls[1][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(supportParams.get('detail')).toBe(
+        'block=export-support,placement=export-post-save',
+      );
+
+      cleanup();
+      expect(winListeners.get('nsm:monetization-refresh')?.size ?? 0).toBe(0);
+    });
+
+    it('emits export_drawer_open funnel beacon with tab detail', () => {
+      const sendBeacon = vi.fn<(url: string) => boolean>(() => true);
+      mockBrowser({
+        pathname: '/en/plan/',
+        locale: 'en',
+        sendBeacon,
+      });
+
+      trackEvent('export_drawer_open', { tab: 'week', locale: 'en' });
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const params = new URL(
+        sendBeacon.mock.calls[0][0],
+        'https://norwegian-singles.app',
+      ).searchParams;
+      expect(params.get('event')).toBe('export_drawer_open');
+      expect(params.get('locale')).toBe('en');
+      expect(params.get('detail')).toBe('tab=week');
+    });
   });
 });
