@@ -4,6 +4,7 @@ import Recommendations from './Recommendations.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import TrainingForm from './react/TrainingForm';
+import { useTranslations } from '../i18n/ui';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
 import { getPlanByHours, type DaySession } from '../lib/training-plans';
@@ -16,28 +17,36 @@ interface Props {
 }
 
 const { locale, page, structuredData } = Astro.props;
+const t = useTranslations(locale);
 const samplePlan = getPlanByHours(6);
 const nearbyPages = getNearbyRacePages(locale, page);
 const paces: Record<
   keyof Pick<TrainingPaces, 'rep3min' | 'rep6min' | 'rep10min' | 'easy'>,
-  string
+  { km: string; mi: string }
 > = {
-  rep3min: page.paceCard.rep3min,
-  rep6min: page.paceCard.rep6min,
-  rep10min: page.paceCard.rep10min,
-  easy: page.paceCard.easy,
+  rep3min: { km: page.paceCard.rep3min, mi: page.paceCard.rep3minMi },
+  rep6min: { km: page.paceCard.rep6min, mi: page.paceCard.rep6minMi },
+  rep10min: { km: page.paceCard.rep10min, mi: page.paceCard.rep10minMi },
+  easy: { km: page.paceCard.easy, mi: page.paceCard.easyMi },
 };
 
-const planUrl = `/${locale}/plan?${encodePlanInput({
+const planUrlKm = `/${locale}/plan?${encodePlanInput({
   raceDistance: page.raceDistance,
   raceTime: page.raceTime,
   weeklyHours: samplePlan.hours,
   unit: 'km',
 })}`;
 
+const planUrlMi = `/${locale}/plan?${encodePlanInput({
+  raceDistance: page.raceDistance,
+  raceTime: page.raceTime,
+  weeklyHours: samplePlan.hours,
+  unit: 'mile',
+})}`;
+
 const labels = {
   en: {
-    kicker: 'Pre-built race input',
+    breadcrumb: 'Breadcrumb',
     paceTitle: 'Training paces',
     short: '3-min reps',
     medium: '6-min reps',
@@ -63,7 +72,7 @@ const labels = {
     active: 'Current page',
   },
   it: {
-    kicker: 'Esempio da un tempo di gara',
+    breadcrumb: 'Percorso di navigazione',
     paceTitle: 'Ritmi di allenamento',
     short: 'Ripetute di 3 min',
     medium: 'Ripetute di 6 min',
@@ -89,7 +98,7 @@ const labels = {
     active: 'Pagina attuale',
   },
   'pt-BR': {
-    kicker: 'Exemplo com tempo de prova',
+    breadcrumb: 'Navegação estrutural',
     paceTitle: 'Ritmos de treino',
     short: 'Repetições de 3 min',
     medium: 'Repetições de 6 min',
@@ -115,7 +124,7 @@ const labels = {
     active: 'Página atual',
   },
   es: {
-    kicker: 'Marca ya calculada',
+    breadcrumb: 'Ruta de navegación',
     paceTitle: 'Ritmos de entrenamiento',
     short: 'Rep. 3 min',
     medium: 'Rep. 6 min',
@@ -141,7 +150,7 @@ const labels = {
     active: 'Página actual',
   },
   ko: {
-    kicker: '미리 계산된 레이스 기록',
+    breadcrumb: '탐색 경로',
     paceTitle: '훈련 페이스',
     short: '3분 반복',
     medium: '6분 반복',
@@ -167,7 +176,7 @@ const labels = {
     active: '현재 페이지',
   },
   de: {
-    kicker: 'Vorberechnete Renn-Eingabe',
+    breadcrumb: 'Brotkrumennavigation',
     paceTitle: 'Trainingspaces',
     short: '3-min-Intervalle',
     medium: '6-min-Intervalle',
@@ -193,7 +202,7 @@ const labels = {
     active: 'Aktuelle Seite',
   },
   fr: {
-    kicker: 'Temps de course pré-calculé',
+    breadcrumb: "Fil d'Ariane",
     paceTitle: "Allures d'entraînement",
     short: 'Répét. 3 min',
     medium: 'Répét. 6 min',
@@ -233,31 +242,37 @@ const dayLabels = {
 const paceCards = [
   {
     label: labels.long,
-    value: page.paceCard.rep10min,
+    km: page.paceCard.rep10min,
+    mi: page.paceCard.rep10minMi,
     note: '3 x 10 min',
     tone: 'long',
   },
   {
     label: labels.medium,
-    value: page.paceCard.rep6min,
+    km: page.paceCard.rep6min,
+    mi: page.paceCard.rep6minMi,
     note: '5 x 6 min',
     tone: 'medium',
   },
   {
     label: labels.short,
-    value: page.paceCard.rep3min,
+    km: page.paceCard.rep3min,
+    mi: page.paceCard.rep3minMi,
     note: '9 x 3 min',
     tone: 'short',
   },
   {
     label: labels.easy,
-    value: page.paceCard.easy,
+    km: page.paceCard.easy,
+    mi: page.paceCard.easyMi,
     note: labels.easyRun,
     tone: 'easy',
   },
 ];
 
-const sessionPace = (session: DaySession): string | null => {
+const sessionPace = (
+  session: DaySession,
+): { km: string; mi: string } | null => {
   if (session.kind !== 'subT') return null;
   return paces[session.paceColumn];
 };
@@ -293,11 +308,23 @@ const sessionDetail = (session: DaySession): string => {
     <section class="race-hero">
       <div class="container race-hero-grid">
         <div class="race-hero-copy">
-          <p class="race-kicker">{labels.kicker}</p>
+          <nav class="race-breadcrumb" aria-label={labels.breadcrumb}>
+            <a href={`/${locale}/guides/`}>{t('nav.guides')}</a>
+            <span class="race-breadcrumb-sep" aria-hidden="true">/</span>
+            <span aria-current="page">{page.paceCard.raceLabel}</span>
+          </nav>
           <h1>{page.h1}</h1>
           <p set:html={page.intro} />
           <div class="race-actions">
-            <a class="btn btn-primary" href={planUrl}>{labels.planCta}</a>
+            <a
+              class="btn btn-primary"
+              href={planUrlKm}
+              data-race-plan-link
+              data-plan-url-km={planUrlKm}
+              data-plan-url-mile={planUrlMi}
+            >
+              {labels.planCta}
+            </a>
             <a class="btn btn-secondary" href="#calculator"
               >{labels.formTitle}</a
             >
@@ -306,15 +333,41 @@ const sessionDetail = (session: DaySession): string => {
 
         <div class="race-pace-panel" aria-label={labels.paceTitle}>
           <div class="race-panel-head">
-            <span>{labels.paceTitle}</span>
-            <strong>{page.paceCard.raceLabel}</strong>
+            <div class="race-panel-title">
+              <span>{labels.paceTitle}</span>
+              <strong>{page.paceCard.raceLabel}</strong>
+            </div>
+            <div
+              class="race-unit-switch"
+              role="radiogroup"
+              aria-label={t('form.unit')}
+            >
+              <input
+                type="radio"
+                name="race-unit"
+                id="race-unit-km"
+                value="km"
+                checked
+              />
+              <label for="race-unit-km">km</label>
+              <input
+                type="radio"
+                name="race-unit"
+                id="race-unit-mi"
+                value="mile"
+              />
+              <label for="race-unit-mi">mi</label>
+            </div>
           </div>
           <div class="race-pace-grid">
             {paceCards.map((pace) => <article
               class={`race-pace-card is-${pace.tone}`}
             >
               <span>{pace.label}</span>
-              <strong>{pace.value}</strong>
+              <strong>
+                <span class="u-km">{pace.km}</span>
+                <span class="u-mi">{pace.mi}</span>
+              </strong>
               <em>{pace.note}</em>
             </article>)}
           </div>
@@ -323,7 +376,12 @@ const sessionDetail = (session: DaySession): string => {
     </section>
 
     <div class="container race-retest">
-      <RetestSignup locale={locale} placement="race-seo" planUrl={planUrl} />
+      <RetestSignup
+        locale={locale}
+        placement="race-seo"
+        planUrl={planUrlKm}
+        planUrlSelector="[data-race-plan-link]"
+      />
     </div>
 
     <section class="race-section">
@@ -333,14 +391,18 @@ const sessionDetail = (session: DaySession): string => {
           <p>{labels.sampleIntro}</p>
         </div>
         <div class="sample-week">
-          {samplePlan.days.map((session, index) => <article
-            class={`sample-day sample-day-${session.kind}`}
-          >
-            <span>{dayLabels[index]}</span>
-            <strong>{sessionTitle(session)}</strong>
-            <p>{sessionDetail(session)}</p>
-            {sessionPace(session) && <em>{sessionPace(session)}</em>}
-          </article>)}
+          {samplePlan.days.map((session, index) => {
+            const pace = sessionPace(session);
+            return <article class={`sample-day sample-day-${session.kind}`}>
+              <span>{dayLabels[index]}</span>
+              <strong>{sessionTitle(session)}</strong>
+              <p>{sessionDetail(session)}</p>
+              {pace && <em>
+                <span class="u-km">{pace.km}</span>
+                <span class="u-mi">{pace.mi}</span>
+              </em>}
+            </article>;
+          })}
         </div>
       </div>
     </section>
@@ -380,7 +442,10 @@ const sessionDetail = (session: DaySession): string => {
               aria-current={nearby.slug === page.slug ? 'page' : undefined}
             >
               <span>{nearby.displayTime}</span>
-              <strong>{nearby.paceCard.rep3min}</strong>
+              <strong>
+                <span class="u-km">{nearby.paceCard.rep3min}</span>
+                <span class="u-mi">{nearby.paceCard.rep3minMi}</span>
+              </strong>
               {nearby.slug === page.slug && <em>{labels.active}</em>}
             </a>)}
           </nav>
@@ -416,6 +481,45 @@ const sessionDetail = (session: DaySession): string => {
   </div>
 </AppLayout>
 
+<script>
+  const unitInputs = document.querySelectorAll<HTMLInputElement>(
+    'input[name="race-unit"]',
+  );
+  const unitMiInput = document.querySelector<HTMLInputElement>('#race-unit-mi');
+  const planLink = document.querySelector<HTMLAnchorElement>(
+    '[data-race-plan-link]',
+  );
+
+  const syncRaceUnit = (broadcast: boolean) => {
+    const unit: 'km' | 'mile' = unitMiInput?.checked ? 'mile' : 'km';
+    if (planLink) {
+      const nextHref =
+        unit === 'mile'
+          ? planLink.dataset.planUrlMile
+          : planLink.dataset.planUrlKm;
+      if (nextHref) {
+        planLink.setAttribute('href', nextHref);
+      }
+    }
+    if (broadcast) {
+      document.documentElement.dataset.raceUnit = unit;
+      window.dispatchEvent(
+        new CustomEvent('ns:unit-change', { detail: { unit } }),
+      );
+    }
+  };
+
+  if (unitInputs.length > 0) {
+    unitInputs.forEach((input) => {
+      input.addEventListener('change', () => syncRaceUnit(true));
+    });
+    syncRaceUnit(Boolean(unitMiInput?.checked));
+    window.addEventListener('pageshow', () => {
+      syncRaceUnit(Boolean(unitMiInput?.checked));
+    });
+  }
+</script>
+
 <style>
   .race-hero {
     display: flex;
@@ -443,12 +547,34 @@ const sessionDetail = (session: DaySession): string => {
     }
   }
 
-  .race-kicker {
+  .race-breadcrumb {
     display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
     margin-bottom: var(--space-4);
     color: var(--slate);
     font-size: var(--text-sm);
     font-weight: 500;
+  }
+
+  .race-breadcrumb a {
+    color: var(--slate);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color var(--transition-fast);
+  }
+
+  .race-breadcrumb a:hover {
+    color: var(--ink);
+  }
+
+  .race-breadcrumb-sep {
+    color: var(--color-text-muted);
+  }
+
+  .race-breadcrumb [aria-current='page'] {
+    color: var(--color-text-secondary);
   }
 
   .race-hero-copy h1 {
@@ -491,20 +617,83 @@ const sessionDetail = (session: DaySession): string => {
   }
 
   .race-panel-head {
-    display: grid;
-    gap: var(--space-1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
     margin-bottom: var(--space-4);
   }
 
-  .race-panel-head span {
+  .race-panel-title {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .race-panel-title span {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-weight: var(--font-bold);
   }
 
-  .race-panel-head strong {
+  .race-panel-title strong {
     color: var(--color-text-primary);
     font-size: var(--text-2xl);
+  }
+
+  .race-unit-switch {
+    position: relative;
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--mist);
+    border-radius: var(--radius-full);
+  }
+
+  .race-unit-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .race-unit-switch label {
+    min-width: 2.75rem;
+    padding: 0.375rem 0.75rem;
+    color: var(--color-text-secondary);
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      color var(--transition-fast),
+      background var(--transition-fast),
+      box-shadow var(--transition-fast);
+  }
+
+  .race-unit-switch input:checked + label {
+    color: var(--ink);
+    background: var(--paper);
+    box-shadow:
+      var(--shadow-sm),
+      0 0 0 1px var(--color-border);
+  }
+
+  .race-unit-switch input:focus-visible + label {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .race-page :global(.u-mi) {
+    display: none;
+  }
+
+  .race-page:has(#race-unit-mi:checked) :global(.u-km) {
+    display: none;
+  }
+
+  .race-page:has(#race-unit-mi:checked) :global(.u-mi) {
+    display: inline;
   }
 
   .race-pace-grid {
@@ -528,14 +717,14 @@ const sessionDetail = (session: DaySession): string => {
     border-radius: var(--radius-lg);
   }
 
-  .race-pace-card span,
+  .race-pace-card > span,
   .race-pace-card em {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-style: normal;
   }
 
-  .race-pace-card span {
+  .race-pace-card > span {
     font-weight: var(--font-bold);
   }
 
@@ -544,6 +733,7 @@ const sessionDetail = (session: DaySession): string => {
     font-family: var(--font-display);
     font-size: var(--text-4xl);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
   }
 
@@ -616,7 +806,7 @@ const sessionDetail = (session: DaySession): string => {
     background: var(--paper);
   }
 
-  .sample-day span {
+  .sample-day > span {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-weight: var(--font-bold);
@@ -720,7 +910,7 @@ const sessionDetail = (session: DaySession): string => {
     transform: translateY(-2px);
   }
 
-  .nearby-link span {
+  .nearby-link > span {
     font-weight: var(--font-bold);
   }
 
