@@ -208,6 +208,32 @@ interface FitWorkoutStepRecord {
 }
 
 function buildFitSteps(workout: StructuredWorkout): FitWorkoutStepRecord[] {
+  if (workout.expandedSteps) {
+    const intensities = {
+      warmup: FIT_INTENSITY_WARMUP,
+      active: FIT_INTENSITY_ACTIVE,
+      rest: FIT_INTENSITY_REST,
+      cooldown: FIT_INTENSITY_COOLDOWN,
+    };
+    return workout.steps.map((step, messageIndex) => ({
+      messageIndex,
+      durationType:
+        step.distanceM === undefined
+          ? FIT_DURATION_TIME
+          : FIT_DURATION_DISTANCE,
+      durationValue: Math.round(
+        step.distanceM === undefined
+          ? step.durationSec * 1000
+          : step.distanceM * 100,
+      ),
+      targetType: step.paceRange ? FIT_TARGET_SPEED : FIT_TARGET_OPEN,
+      targetValue: 0,
+      customTargetLow: step.paceRange ? speedBounds(step.paceRange).low : 0,
+      customTargetHigh: step.paceRange ? speedBounds(step.paceRange).high : 0,
+      intensity: intensities[step.intensity],
+    }));
+  }
+
   const steps: FitWorkoutStepRecord[] = [];
   const pushStep = (step: Omit<FitWorkoutStepRecord, 'messageIndex'>) => {
     const index = steps.length;

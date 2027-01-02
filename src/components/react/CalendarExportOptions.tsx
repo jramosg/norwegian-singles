@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { builderText } from '../../i18n/builder';
 import { useTranslations } from '../../i18n/ui';
-import { parseIsoDate } from '../../lib/marathon-build';
+import {
+  getTimedMarathonWorkOptions,
+  parseIsoDate,
+} from '../../lib/marathon-build';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { trackEvent } from '../../lib/analytics';
 import {
@@ -128,7 +131,7 @@ export default function CalendarExportOptions({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements, input.datedOverrides]);
+  }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
 
   function setAthleteId(value: string) {
     setAthleteIdState(value);
@@ -199,6 +202,7 @@ export default function CalendarExportOptions({
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
+            timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })
         : scope === 'taper_10k' || scope === 'taper_half'
