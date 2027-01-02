@@ -883,7 +883,17 @@ export function buildAdaptedWeeklyPlan(
   hours: number,
   options: ScheduleOptions = {},
 ): WeeklyPlan {
-  const base = getPlanByHours(hours);
+  const isExactPreset = PLAN_HOURS.some((h) => Math.abs(h - hours) < 1e-6);
+  const useExactSinglesMinutes =
+    !options.doubleThreshold &&
+    hours >= PLAN_HOURS[0] &&
+    hours <= MAX_SINGLES_HOURS &&
+    !isExactPreset;
+  const floorTier = useExactSinglesMinutes
+    ? ([...PLAN_HOURS].reverse().find((h) => h <= hours) ?? PLAN_HOURS[0])
+    : undefined;
+  const base =
+    floorTier !== undefined ? WEEKLY_PLANS[floorTier] : getPlanByHours(hours);
   const tier = base.hours as PlanHours;
   const defaultDays = getDefaultRunDays(base);
   const runDays: RunDays = options.runDays ?? defaultDays;
@@ -948,18 +958,24 @@ export function buildAdaptedWeeklyPlan(
   }
 
   let extraEasyMinutes = 0;
-  if (hours > 9 && hours <= MAX_SINGLES_HOURS && !options.doubleThreshold) {
+  if (useExactSinglesMinutes) {
     // Leave rest days and the long run intact, even on shorter schedules.
     const extra =
       Math.round(hours * 60) -
-      WEEKLY_PLANS[9].days.reduce((sum, d) => sum + getSessionMinutes(d), 0);
-    for (const [index, offset] of [
-      [0, 0],
-      [2, 1],
-      [4, 2],
-    ]) {
+      base.days.reduce((sum, d) => sum + getSessionMinutes(d), 0);
+    const weekdayIndices = [0, 2, 4] as const;
+    const activeEasyIndices = weekdayIndices.filter(
+      (i) => adaptedDays[i].kind === 'easy' || adaptedDays[i].kind === 'double',
+    );
+    const distributeIndices =
+      runDays === defaultDays && activeEasyIndices.length > 0
+        ? activeEasyIndices
+        : weekdayIndices;
+    const divisor = distributeIndices.length;
+    distributeIndices.forEach((index, offset) => {
       const day = adaptedDays[index];
-      const add = Math.floor((extra + offset) / 3);
+      const add = Math.floor((extra + offset) / divisor);
+      if (add <= 0) return;
       if (day.kind === 'easy')
         adaptedDays[index] = { ...day, durationMin: day.durationMin + add };
       else if (day.kind === 'double')
@@ -970,9 +986,9 @@ export function buildAdaptedWeeklyPlan(
             durationMin: day.afternoon.durationMin + add,
           },
         };
-      else continue;
+      else return;
       extraEasyMinutes += add;
-    }
+    });
   }
   // Apply Saturday long-run swap (Sat index 5 <-> Sun index 6)
   if (options.longRunDay === 'saturday') {

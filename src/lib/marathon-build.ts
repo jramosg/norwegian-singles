@@ -17,10 +17,18 @@ import type { WorkoutSettings } from '../types';
 
 import {
   applyDayOrderWithPinned,
+  getPlanByHours,
   isDefaultDayOrder,
   type RunDays,
   type ScheduleOptions,
 } from './training-plans';
+import type { TrainingPaces, UserInput } from '../types';
+
+interface TimedMarathonWork {
+  repSeconds?: number;
+  minRepSeconds?: number;
+  fasterThanMarathon?: true;
+}
 
 export interface MBEasyDay {
   kind: 'easy';
@@ -44,6 +52,7 @@ export interface MBSubTDay {
   totalDurationMin: number;
   /** True for sessions italicised in the book (atypical structure but same pace) */
   atypical?: boolean;
+  timed?: TimedMarathonWork;
 }
 
 /** Marathon-pace quality bouts embedded in a run (book asterisk notation) */
@@ -57,6 +66,13 @@ export interface MBMarathonSpecificDay {
   warmupCooldownMin?: number;
   /** e.g. "92→93→100% MP progressive, no rest" */
   paceNote?: string;
+  sourceSteps?: {
+    warmupMin: number;
+    cooldownMin: number;
+    speedFactors?: readonly number[];
+    goalPace?: true;
+  };
+  timed?: TimedMarathonWork;
 }
 
 export interface MBRaceDay {
@@ -414,7 +430,12 @@ export const MARATHON_BUILD: MarathonBuildWeek[] = [
         distanceM: 8000,
         recoverySeconds: 0,
         totalDurationMin: 120,
-        paceNote: '92→93→100% MP progressive, no rest. 25 min WU + 10 min CD.',
+        paceNote: '92→93→100% MP progressive, no rest. 10 min WU + 10 min CD.',
+        sourceSteps: {
+          warmupMin: 10,
+          cooldownMin: 10,
+          speedFactors: [0.92, 0.93, 1],
+        },
       } as MBMarathonSpecificDay,
       E45,
       THU_8x1000,
@@ -427,6 +448,7 @@ export const MARATHON_BUILD: MarathonBuildWeek[] = [
         recoverySeconds: 120,
         totalDurationMin: 90,
         paceNote: 'Goal MP with 2 min rests. 30 min WU + 30 min CD.',
+        sourceSteps: { warmupMin: 30, cooldownMin: 30, goalPace: true },
       } as MBMarathonSpecificDay,
     ],
   },
@@ -517,7 +539,7 @@ export function getRaceWarmupCooldownMin(day: MBRaceDay): number {
   return day.distanceM <= 10000 ? 15 : day.distanceM <= 22000 ? 10 : 0;
 }
 
-function estimateRaceDurationMin(
+export function estimateRaceDurationMin(
   day: MBRaceDay,
   marathonPaceSecondsPerKm?: number,
 ): number {
@@ -553,18 +575,23 @@ export function getWeekDurationMin(
   return week.days.reduce((total, day) => {
     if (day.kind === 'rest') return total;
     if (day.kind === 'easy') return total + day.durationMin;
-    if (
-      settings &&
-      paces?.easy &&
-      (day.kind === 'subT' || day.kind === 'marathon_specific')
-    ) {
+    if (isMarathonQualityDay(day)) {
       const pace =
-        day.kind === 'subT' ? paces[day.paceColumn] : marathonPaceSecondsPerKm;
-      if (pace)
+        day.kind === 'subT'
+          ? paces?.[day.paceColumn]
+          : marathonPaceSecondsPerKm;
+      if (
+        pace &&
+        (day.timed ||
+          settings ||
+          (day.kind === 'marathon_specific' && day.sourceSteps))
+      ) {
         return (
           total +
-          marathonTiming(day, pace, paces.easy, settings).totalDurationMin
+          marathonTiming(day, pace, paces?.easy ?? pace, settings)
+            .totalDurationMin
         );
+      }
     }
     if (day.kind === 'subT')
       return (
@@ -611,7 +638,9 @@ function adaptWeekRunDays(
   }
 }
 
-function isMarathonQualityDay(day: MarathonBuildDay | undefined): boolean {
+function isMarathonQualityDay(
+  day: MarathonBuildDay | undefined,
+): day is MBSubTDay | MBMarathonSpecificDay {
   return day?.kind === 'subT' || day?.kind === 'marathon_specific';
 }
 
@@ -640,14 +669,103 @@ export interface MarathonPlanOptions extends ScheduleOptions {
    * marathon time on feet, floored at 140 min and capped at 180 min (3 hours).
    */
   marathonPaceSecondsPerKm?: number;
+  timedWork?: { paces: TrainingPaces; budgetHours: number };
+  settings?: WorkoutSettings;
+}
+
+export function getTimedMarathonWorkOptions(
+  input: Pick<UserInput, 'marathonWorkoutMode' | 'weeklyHours'>,
+  paces: TrainingPaces,
+): MarathonPlanOptions['timedWork'] {
+  if (input.marathonWorkoutMode === 'time') {
+    return { paces, budgetHours: getPlanByHours(input.weeklyHours).hours };
+  }
+}
+
+const STANDARD_REP_SECONDS: Record<number, number> = {
+  1000: 180,
+  1600: 360,
+  3000: 600,
+  3200: 720,
+};
+
+export const LONG_MARATHON_REP_SPEED = 1.015;
+
+function adaptMarathonWork(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  paces: TrainingPaces,
+): typeof day {
+  const { marathonPace } = paces;
+  if (day.distanceM === 5000 && day.reps > 1) {
+    return {
+      ...day,
+      timed: {
+        fasterThanMarathon: true,
+        minRepSeconds: 900,
+        repSeconds: Math.min(
+          1080,
+          Math.max(
+            900,
+            Math.round((5 * marathonPace) / LONG_MARATHON_REP_SPEED / 60) * 60,
+          ),
+        ),
+      },
+    };
+  }
+  if (day.kind === 'subT' && day.distanceM === 5000 && day.reps === 1) {
+    const distanceMinutes = Math.floor((5 * paces[day.paceColumn]) / 60);
+    return {
+      ...day,
+      timed: { repSeconds: Math.min(15, distanceMinutes) * 60 },
+    };
+  }
+  if (day.kind === 'marathon_specific' && day.sourceSteps?.speedFactors) {
+    return {
+      ...day,
+      timed: {
+        minRepSeconds: 1500,
+        repSeconds: Math.min(
+          1800,
+          Math.max(1500, Math.round((8 * marathonPace) / 60) * 60),
+        ),
+      },
+    };
+  }
+  return { ...day, timed: { repSeconds: STANDARD_REP_SECONDS[day.distanceM] } };
+}
+
+function trimMarathonWeekToBudget(
+  week: MarathonBuildWeek,
+  { paces, budgetHours }: NonNullable<MarathonPlanOptions['timedWork']>,
+  settings?: WorkoutSettings,
+) {
+  const availableSeconds = budgetHours * 3600;
+  const totalSeconds =
+    getWeekDurationMin(week, paces.marathonPace, paces, settings) * 60;
+  if (totalSeconds <= availableSeconds) return;
+  const flexibleSeconds = week.days.reduce((total, day) => {
+    if (!isMarathonQualityDay(day) || !day.timed?.minRepSeconds) return total;
+    return total + day.reps * (day.timed.repSeconds! - day.timed.minRepSeconds);
+  }, 0);
+  if (flexibleSeconds <= 0) return;
+  const fraction = Math.max(
+    0,
+    1 - (totalSeconds - availableSeconds) / flexibleSeconds,
+  );
+  for (const day of week.days) {
+    if (!isMarathonQualityDay(day) || !day.timed?.minRepSeconds) continue;
+    const min = day.timed.minRepSeconds;
+    const extraMinutes = ((day.timed.repSeconds! - min) * fraction) / 60;
+    day.timed.repSeconds = min + Math.floor(extraMinutes) * 60;
+  }
 }
 
 /**
  * Build the 15-week NSM marathon plan from Copeland's original 8 h/week book
  * schedule.
  *
- * - Keeps the book's Sub-T, marathon-specific, and easy-run structure intact
- *   (no automatic down-scaling for lower weekly hour tiers).
+ * - Uses the book's distances by default. The timed option uses the book's
+ *   durations and shortens flexible reps within the stated ranges.
  * - Scales Sunday long runs smoothly toward expected marathon finish time
  *   (capped at 180 min / 3 hours) when `marathonPaceSecondsPerKm` is provided,
  *   while keeping the Week 8 deload (90 min) untouched.
@@ -671,6 +789,9 @@ export function buildMarathonPlan(
   const fullBuild: MarathonBuildWeek[] = MARATHON_BUILD.map((week) => {
     const baseLongRunIdx = week.days[6].kind === 'easy' ? 6 : -1;
     const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
+      if (options.timedWork && isMarathonQualityDay(day)) {
+        return adaptMarathonWork(day, options.timedWork.paces);
+      }
       if (dayIndex === 6 && day.kind === 'easy') {
         return {
           ...day,
@@ -717,6 +838,8 @@ export function buildMarathonPlan(
       ) as MarathonBuildWeek['days'];
     }
 
+    if (options.timedWork)
+      trimMarathonWeekToBudget(builtWeek, options.timedWork, options.settings);
     return builtWeek;
   });
 
@@ -945,14 +1068,75 @@ export function marathonTiming(
   easy: number,
   settings?: WorkoutSettings,
 ) {
+  const source = day.kind === 'marathon_specific' ? day.sourceSteps : undefined;
+  const symmetricEasyMin =
+    day.kind === 'marathon_specific' && day.warmupCooldownMin !== undefined
+      ? day.warmupCooldownMin / 2
+      : undefined;
+  const defaults =
+    source || day.timed
+      ? {
+          warmupSec: (source?.warmupMin ?? symmetricEasyMin ?? 10) * 60,
+          cooldownSec: (source?.cooldownMin ?? symmetricEasyMin ?? 6) * 60,
+        }
+      : undefined;
+  const recoverySec = (day.reps - 1) * day.recoverySeconds;
+  const workSec = marathonWorkSeconds(day, pace);
   return workoutTiming(
-    day.kind === 'subT'
-      ? getSubTDurationMin(day, pace)
-      : getMarathonSpecificDurationMin(day, pace),
-    ((day.reps * day.distanceM) / 1000) * pace,
-    (day.reps - 1) * day.recoverySeconds,
+    defaults
+      ? (workSec + recoverySec + defaults.warmupSec + defaults.cooldownSec) / 60
+      : day.kind === 'subT'
+        ? getSubTDurationMin(day, pace)
+        : getMarathonSpecificDurationMin(day, pace),
+    workSec,
+    recoverySec,
     easy,
     settings,
     day.kind === 'marathon_specific' ? day.warmupCooldownMin : undefined,
+    defaults,
+  );
+}
+
+function marathonWorkSeconds(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  pace: number,
+) {
+  if (day.timed?.repSeconds !== undefined)
+    return day.reps * day.timed.repSeconds;
+  const factors =
+    day.kind === 'marathon_specific'
+      ? day.sourceSteps?.speedFactors
+      : undefined;
+  const repSeconds = (day.distanceM * pace) / 1000;
+  return (
+    factors?.reduce(
+      (seconds, speed) => seconds + Math.round(repSeconds / speed),
+      0,
+    ) ?? day.reps * repSeconds
+  );
+}
+
+export function marathonRepPace(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  paces: TrainingPaces,
+) {
+  if (day.timed?.fasterThanMarathon)
+    return paces.marathonPace / LONG_MARATHON_REP_SPEED;
+  return day.kind === 'subT' ? paces[day.paceColumn] : paces.marathonPace;
+}
+
+export function marathonWorkDistanceKm(
+  day: MBSubTDay | MBMarathonSpecificDay,
+  pace: number,
+) {
+  const seconds = day.timed?.repSeconds;
+  if (seconds === undefined) return (day.reps * day.distanceM) / 1000;
+  const factors =
+    day.kind === 'marathon_specific'
+      ? day.sourceSteps?.speedFactors
+      : undefined;
+  return (
+    (seconds * (factors?.reduce((sum, speed) => sum + speed, 0) ?? day.reps)) /
+    pace
   );
 }

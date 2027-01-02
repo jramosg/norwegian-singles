@@ -1,0 +1,423 @@
+/* Inline session editing controls, Sub-T template picker, and 4:1 balance banner */
+
+.sie-easy-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.sie-slot-prefix {
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+  min-width: 2.75rem;
+}
+
+.sie-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.sie-easy-row.is-edited .sie-stepper {
+  border-color: var(--color-threshold);
+  background: rgba(156, 83, 8, 0.06);
+}
+
+.sie-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: none;
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.sie-step-btn:hover:not(:disabled) {
+  background: rgba(13, 34, 54, 0.08);
+}
+
+.sie-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sie-num-input {
+  width: 3.25rem;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+
+.sie-num-input::-webkit-outer-spin-button,
+.sie-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.sie-num-input--sm {
+  width: 2.75rem;
+}
+
+.sie-num-input--md {
+  width: 4.25rem;
+}
+
+.sie-unit {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  padding-right: var(--space-2);
+}
+
+.sie-edited-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.sie-was {
+  color: var(--color-threshold);
+  font-weight: var(--font-semibold);
+}
+
+.sie-inline-reset {
+  background: transparent;
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-2);
+  min-height: 28px;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.sie-inline-reset:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+}
+
+.sie-easy-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  max-width: 100%;
+}
+
+.sie-join-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sie-join-btn:hover {
+  background: var(--color-surface-hover);
+}
+
+.sie-join-btn:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+/* Sub-T inline editor panel (flat hairline divider, no nested card box) */
+.sie-subt-panel {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sie-subt-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.sie-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+}
+
+.sie-field--pace {
+  flex: 1 1 190px;
+}
+
+.sie-select {
+  min-height: 38px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+}
+
+.sie-subt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sie-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.sie-chip-btn:hover {
+  background: var(--color-surface-hover);
+}
+
+.sie-chip-btn.is-active {
+  background: var(--color-text-primary);
+  color: var(--color-surface);
+  border-color: var(--color-text-primary);
+}
+
+.sie-chip-btn--reset {
+  color: var(--color-threshold);
+  border-color: rgba(156, 83, 8, 0.35);
+}
+
+.sie-chip-btn--done {
+  margin-left: auto;
+  background: var(--color-bg-secondary);
+}
+
+/* Sub-T inline template picker */
+.sie-template-picker {
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--color-border-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sie-template-group-label {
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.sie-template-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sie-template-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.sie-template-pill span {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}
+
+.sie-template-pill:hover {
+  border-color: var(--color-threshold);
+}
+
+.sie-template-pill.is-active {
+  border-color: var(--color-threshold);
+  background: rgba(156, 83, 8, 0.1);
+  color: var(--color-threshold);
+}
+
+.sie-template-pill.is-active span {
+  color: var(--color-threshold);
+}
+
+/* Bidirectional 4:1 easy allocation banner */
+.sie-balance-banner {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgba(46, 107, 90, 0.08);
+  border: 1px solid rgba(46, 107, 90, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sie-balance-text {
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.sie-balance-capped {
+  color: var(--color-text-secondary);
+}
+
+.sie-balance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sie-balance-btn {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.sie-balance-btn--primary {
+  background: var(--color-easy);
+  border-color: var(--color-easy);
+  color: #ffffff;
+}
+
+.sie-balance-btn--primary:hover {
+  filter: brightness(0.92);
+}
+
+.sie-balance-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.sie-balance-btn--ghost:hover {
+  color: var(--color-text-primary);
+}
+
+.sie-balance-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-top: var(--space-1);
+}
+
+/* Scope & override status bar in PlanViewer */
+.sie-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+}
+
+.sie-scope-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sie-scope-label {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+}
+
+.sie-edited-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: rgba(156, 83, 8, 0.12);
+  color: var(--color-threshold);
+  font-size: 0.75rem;
+  font-weight: var(--font-bold);
+}
+
+@media screen and (max-width: 520px) {
+  .sie-step-btn,
+  .sie-num-input,
+  .sie-chip-btn,
+  .sie-join-btn,
+  .sie-balance-btn,
+  .sie-select {
+    min-height: 44px;
+  }
+  .sie-chip-btn--done {
+    margin-left: 0;
+  }
+}
+
+.sie-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

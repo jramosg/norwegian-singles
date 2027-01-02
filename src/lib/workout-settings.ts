@@ -65,13 +65,16 @@ export function workoutTiming(
   easyPace: number,
   settings?: WorkoutSettings,
   explicitMinutes?: number,
+  fixedEasySteps?: { warmupSec: number; cooldownSec: number },
 ) {
-  const defaults = splitWarmupCooldownSec(
-    originalMinutes,
-    workSec,
-    recoverySec,
-    explicitMinutes,
-  );
+  const defaults =
+    fixedEasySteps ??
+    splitWarmupCooldownSec(
+      originalMinutes,
+      workSec,
+      recoverySec,
+      explicitMinutes,
+    );
   const resolve = (step: EasyStep | undefined, fallback: number) => {
     if (!step) return fallback;
     return 'minutes' in step
@@ -82,7 +85,9 @@ export function workoutTiming(
   const cooldownSec = resolve(settings?.cooldown, defaults.cooldownSec);
   const totalDurationMin =
     settings?.warmup || settings?.cooldown
-      ? Math.round((workSec + recoverySec + warmupSec + cooldownSec) / 60)
+      ? fixedEasySteps
+        ? (workSec + recoverySec + warmupSec + cooldownSec) / 60
+        : Math.round((workSec + recoverySec + warmupSec + cooldownSec) / 60)
       : originalMinutes;
   return {
     warmupSec,

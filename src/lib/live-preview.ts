@@ -29,11 +29,13 @@ import {
 import { parseThresholdPace } from './race-validation';
 import {
   applySubTModeToWeeklyPlan,
+  PLAN_HOURS,
   getPlanByHours,
   buildAdaptedWeeklyPlan,
   type WeeklyPlan,
   splitThresholdDay,
 } from './training-plans';
+import { applySessionOverrides } from './weekly-overrides';
 import { formatDistanceForUnit } from './workout-export';
 import {
   calculateVDOT,
@@ -176,8 +178,12 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   const subTMode: SubTMode =
     input.subTMode === 'distance' ? 'distance' : 'time';
   const paceSuffix: '/km' | '/mi' = unit === 'km' ? '/km' : '/mi';
+  const isExactPreset = PLAN_HOURS.some(
+    (h) => Math.abs(h - input.weeklyHours) < 1e-6,
+  );
   const baseWeeklyPlan =
-    input.weeklyHours > 9 || (input.doubleThreshold && input.weeklyHours === 9)
+    input.weeklyHours >= PLAN_HOURS[0] &&
+    (!isExactPreset || input.doubleThreshold)
       ? buildAdaptedWeeklyPlan(input.weeklyHours, input)
       : getPlanByHours(input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS);
 
@@ -198,11 +204,10 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
-  const weeklyPlan = applySubTModeToWeeklyPlan(
-    baseWeeklyPlan,
+  const weeklyPlan = applySessionOverrides(
+    applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode, unit),
+    input.sessionOverrides,
     paces,
-    subTMode,
-    unit,
   );
   const ranges = getTrainingPaceRanges(paces);
   const speedUnit = speedUnitLabel(unit);

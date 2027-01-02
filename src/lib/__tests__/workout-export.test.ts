@@ -26,9 +26,12 @@ import {
   buildMarathonPlan,
   getBuildStartDate,
   getSubTDurationMin,
+  getTimedMarathonWorkOptions,
+  getWeekDurationMin,
   type MBMarathonSpecificDay,
   type MBSubTDay,
 } from '../marathon-build';
+import { estimateMarathonSessionDistanceKm } from '../weekly-volume';
 import {
   addDays,
   buildIntervalsIcuEvents,
@@ -965,6 +968,361 @@ describe('native FIT binary workout export', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0].fields.get(1)).toBe(FIT_DURATION_TIME);
     expect(steps[0].fields.get(7)).toBe(FIT_INTENSITY_ACTIVE);
+  });
+});
+
+describe('timed marathon workouts', () => {
+  const marathonDate = '2027-05-02';
+  const athlete = (time5K: string, weeklyHours = 8) =>
+    createPlan({ time5K, weeklyHours, unit: 'km', marathonDate });
+  const slow = athlete('32:00');
+  const fast = athlete('14:50');
+  const schedule = (
+    plan: typeof slow,
+    timed = true,
+    unit: 'km' | 'mile' = 'km',
+  ) =>
+    buildMarathonSchedule(plan.paces, {
+      locale: 'en',
+      unit,
+      marathonDate,
+      settings: plan.input.workoutSettings,
+      scheduleOptions: { runDays: plan.input.runDays },
+      timedWork: getTimedMarathonWorkOptions(
+        {
+          ...plan.input,
+          marathonWorkoutMode: timed ? 'time' : undefined,
+        },
+        plan.paces,
+      ),
+    });
+  const longReps = (sessions: ReturnType<typeof schedule>) =>
+    sessions[12 * 7 + 4];
+
+  it('retains the original overloaded 5 x 5 km as a selectable reference', () => {
+    const original = longReps(schedule(slow, false));
+    const fastOriginal = longReps(schedule(fast, false));
+    expect(original.workout).toMatchObject({
+      reps: 5,
+      repDistanceM: 5000,
+      warmupSec: 300,
+      cooldownSec: 300,
+      recoverySec: 120,
+    });
+    expect(original.durationMin).toBe(191);
+    expect(original.durationMin - fastOriginal.durationMin).toBeGreaterThan(70);
+  });
+
+  it('uses the book’s time mappings and scales 5 km bouts by fitness within the stated range', () => {
+    const adapted = longReps(schedule(slow));
+    expect(adapted.workout).toMatchObject({
+      reps: 5,
+      repDurationSec: 900,
+      warmupSec: 600,
+      cooldownSec: 360,
+      recoverySec: 120,
+      repPaceSecPerKm: slow.paces.marathonPace / 1.015,
+      repPaceRange: {
+        minSecPerKm: slow.paces.marathonPace / 1.02,
+        maxSecPerKm: slow.paces.marathonPace / 1.01,
+      },
+    });
+    expect(adapted.durationMin).toBe(99);
+    const fewerDays = (plan: typeof slow) => ({
+      ...plan,
+      input: { ...plan.input, runDays: 4 as const },
+    });
+    expect(longReps(schedule(fewerDays(slow))).workout?.repDurationSec).toBe(
+      1080,
+    );
+    expect(longReps(schedule(fewerDays(fast))).workout?.repDurationSec).toBe(
+      1020,
+    );
+    expect(schedule(slow)[8].workout?.repDurationSec).toBe(600);
+    const firstWeek = schedule(slow).slice(0, 7);
+    expect(
+      firstWeek
+        .filter((day) => day.kind === 'subT')
+        .map((day) => day.workout?.repDurationSec),
+    ).toEqual([720, 360, 180]);
+  });
+
+  it('uses whole minutes when a 9-hour week leaves room for 15:04 per rep', () => {
+    const sessions = schedule(athlete('20:00', 9));
+    const friday = longReps(sessions);
+    expect(friday.title).toBe('5 × 15 min');
+    expect(friday.workout?.repDurationSec).toBe(900);
+    expect(generateIntervalsIcuWorkout(friday.workout!, 'km')).toMatch(
+      /- 15m .*intensity=active/,
+    );
+    const week = sessions.slice(84, 91);
+    const minutes = week.reduce((total, day) => total + day.durationMin, 0);
+    expect(minutes).toBeLessThan(540);
+    expect(minutes + 5).toBeGreaterThan(540);
+  });
+
+  it('uses timed Sub-T efforts in race week and keeps 5 km in the original plan', () => {
+    const plan = createPlan({
+      ...athlete('20:00', 9).input,
+      paceModel: 'bakken',
+    });
+    const timed = schedule(plan).slice(-7);
+    const original = schedule(plan, false).slice(-7);
+    for (const dayIndex of [1, 3]) {
+      const session = timed[dayIndex];
+      expect(session.title).toBe('15 min');
+      expect(session.workout).toMatchObject({
+        reps: 1,
+        repDurationSec: 900,
+        repPaceRange: plan.paces.ranges!.rep10min,
+        recoverySec: 0,
+      });
+      expect(session.workout?.repDistanceM).toBeUndefined();
+      expect(generateIntervalsIcuWorkout(session.workout!, 'km')).toMatch(
+        /- 15m .*intensity=active/,
+      );
+      expect(original[dayIndex].workout?.repDistanceM).toBe(5000);
+    }
+    expect(timed[6]).toMatchObject({ kind: 'race', date: original[6].date });
+  });
+
+  it.each([4.5, 6, 8])(
+    'preserves the schedule and work progression at %s h/week',
+    (hours) => {
+      const runner = athlete('32:00', hours);
+      const sessions = schedule(runner);
+      const original = schedule(runner, false);
+      const selectedWeeks = [6, 7, 12].map(
+        (w) =>
+          sessions
+            .slice(w * 7, w * 7 + 7)
+            .find((session) => session.kind === 'marathon_specific')!.workout!,
+      );
+      expect(selectedWeeks.map((workout) => workout.reps)).toEqual([3, 4, 5]);
+      const workSeconds = selectedWeeks.map((w) => w.reps * w.repDurationSec!);
+      expect(workSeconds[0]).toBeLessThan(workSeconds[1]);
+      expect(workSeconds[1]).toBeLessThan(workSeconds[2]);
+      expect(longReps(sessions).workout).toMatchObject({
+        repDurationSec: 900,
+        recoverySec: 120,
+        warmupSec: 600,
+        cooldownSec: 360,
+      });
+      expect(
+        sessions.map(({ kind, date, phase }) => [kind, date, phase]),
+      ).toEqual(original.map(({ kind, date, phase }) => [kind, date, phase]));
+
+      const timedWork = { paces: runner.paces, budgetHours: hours };
+      const weeks = buildMarathonPlan(15, {
+        marathonPaceSecondsPerKm: runner.paces.marathonPace,
+        timedWork,
+      });
+      const week = weeks[12];
+      expect(
+        getWeekDurationMin(week, runner.paces.marathonPace, runner.paces),
+      ).toBeCloseTo(
+        sessions.slice(84, 91).reduce((min, day) => min + day.durationMin, 0),
+      );
+      expect(
+        getWeekDurationMin(week, runner.paces.marathonPace, runner.paces),
+      ).toBeGreaterThan(hours * 60);
+      expect(
+        estimateMarathonSessionDistanceKm(week.days[4], runner.paces),
+      ).toBeCloseTo(
+        workSeconds[2] / (runner.paces.marathonPace / 1.015) +
+          (600 + 360 + 480) / runner.paces.easy,
+      );
+      expect(weeks[14].days[1]).toMatchObject({ reps: 1 });
+      expect(weeks[14].days[3]).toMatchObject({ reps: 1 });
+      expect(weeks[14].days[6]).toMatchObject({
+        kind: 'race',
+        distanceM: 42195,
+      });
+    },
+  );
+
+  it('exports the timed steps with the same targets, durations and between-rep recovery', () => {
+    const targeted = longReps(schedule(slow));
+    const mileTargeted = longReps(schedule(slow, true, 'mile'));
+    const workout = targeted.workout!;
+    expect(mileTargeted.workout?.steps).toEqual(workout.steps);
+    const decoded = decodeFitFile(generateFitWorkout(workout));
+    const fitSteps = decoded.messages.filter((m) => m.globalMesgNum === 27);
+    expect(
+      fitSteps.map((step) => [
+        step.fields.get(1),
+        Number(step.fields.get(2)) / 1000,
+        step.fields.get(7),
+      ]),
+    ).toEqual([
+      [FIT_DURATION_TIME, 600, FIT_INTENSITY_WARMUP],
+      ...Array.from({ length: 4 }, () => [
+        [FIT_DURATION_TIME, 900, FIT_INTENSITY_ACTIVE],
+        [FIT_DURATION_TIME, 120, FIT_INTENSITY_REST],
+      ]).flat(),
+      [FIT_DURATION_TIME, 900, FIT_INTENSITY_ACTIVE],
+      [FIT_DURATION_TIME, 360, FIT_INTENSITY_COOLDOWN],
+    ]);
+    const zwo = generateZwo(workout, 'km');
+    expect(
+      [...zwo.matchAll(/ Duration="(\d+)"/g)].map((m) => Number(m[1])),
+    ).toEqual(workout.steps.map((step) => step.durationSec));
+    const sync = buildIntervalsIcuEvents([mileTargeted], { unit: 'mile' })[0];
+    expect(
+      sync.description.match(/15m .*\/mi Pace intensity=active/g),
+    ).toHaveLength(5);
+    expect(sync.description.match(/2m .*intensity=rest/g)).toHaveLength(4);
+    for (const summary of [
+      generateIcs([targeted], {
+        unit: 'km',
+        locale: 'en',
+        scope: 'marathon_15w',
+      }).replace(/\r\n /g, ''),
+      generateCsv([targeted], 'en'),
+    ]) {
+      for (const label of [
+        '5 × 15 min',
+        'Warm-up 10 min',
+        'Cool-down 6 min',
+        'rec 2:00',
+        '99 min total',
+      ]) {
+        expect(summary).toContain(label);
+      }
+    }
+  });
+
+  it('exports three increasingly fast marathon targets with no rest in the progressive session', () => {
+    const progressive = schedule(slow)[13 * 7 + 1].workout!;
+    expect(
+      progressive.steps.map(({ kind, durationSec }) => [kind, durationSec]),
+    ).toEqual([
+      ['warmup', 600],
+      ['work', 1800],
+      ['work', 1800],
+      ['work', 1800],
+      ['cooldown', 600],
+    ]);
+    expect(
+      progressive.steps.slice(1, 4).map(({ paceSecPerKm }) => paceSecPerKm),
+    ).toEqual([
+      slow.paces.marathonPace / 0.92,
+      slow.paces.marathonPace / 0.93,
+      slow.paces.marathonPace,
+    ]);
+    const fitSteps = decodeFitFile(generateFitWorkout(progressive))
+      .messages.filter((m) => m.globalMesgNum === 27)
+      .slice(1, 4);
+    const lowSpeeds = fitSteps.map((step) => Number(step.fields.get(5)));
+    expect(lowSpeeds[0]).toBeLessThan(lowSpeeds[1]);
+    expect(lowSpeeds[1]).toBeLessThan(lowSpeeds[2]);
+    expect(
+      new Set(
+        generateZwo(progressive, 'km').match(/Duration="1800" Power="[^"]+"/g),
+      ).size,
+    ).toBe(3);
+    expect(
+      new Set(
+        generateIntervalsIcuWorkout(progressive, 'km').match(
+          /.*intensity=active/g,
+        ),
+      ).size,
+    ).toBe(3);
+  });
+  it('keeps the annotated distance day and the goal workout open in the exports', () => {
+    const sessions = schedule(slow);
+    const steady = sessions[12 * 7 + 6].workout!;
+    expect(steady).toMatchObject({
+      warmupSec: 1500,
+      cooldownSec: 1500,
+      repDistanceM: 10000,
+    });
+    const goal = sessions[13 * 7 + 6].workout!;
+    expect(goal).toMatchObject({
+      warmupSec: 1800,
+      cooldownSec: 1800,
+      reps: 3,
+      repDurationSec: 600,
+      recoverySec: 120,
+      totalDurationMin: 94,
+    });
+    expect(goal.title).toContain('Goal marathon pace');
+    const active = decodeFitFile(generateFitWorkout(goal)).messages.filter(
+      (m) => m.globalMesgNum === 27 && m.fields.get(7) === FIT_INTENSITY_ACTIVE,
+    );
+    expect(active).toHaveLength(3);
+    expect(active.every((step) => step.fields.get(3) === FIT_TARGET_OPEN)).toBe(
+      true,
+    );
+    expect(
+      generateIntervalsIcuWorkout(goal, 'km').match(/- 10m intensity=active/g),
+    ).toHaveLength(3);
+    expect(
+      generateZwo(goal, 'km').match(/<FreeRide Duration="600"/g),
+    ).toHaveLength(3);
+    const original = schedule(slow, false);
+    const originalProgression = original[13 * 7 + 1].workout!;
+    expect(originalProgression.steps.map((step) => step.distanceM)).toEqual([
+      undefined,
+      8000,
+      8000,
+      8000,
+      undefined,
+    ]);
+    expect(originalProgression.warmupSec).toBe(600);
+    expect(original[13 * 7 + 6].workout?.repDistanceM).toBe(3000);
+  });
+
+  it('applies Bakken targets and custom easy steps before budgeting and exporting', () => {
+    const workoutSettings = {
+      warmup: { meters: 1609.344 },
+      cooldown: { minutes: 4 },
+    };
+    const plan = createPlan({
+      ...slow.input,
+      paceModel: 'bakken',
+      runDays: 6,
+      workoutSettings,
+    });
+    const sessions = schedule(plan, true, 'mile');
+    const subT = sessions[1].workout!;
+    expect(subT).toMatchObject({
+      repDurationSec: 720,
+      repPaceRange: plan.paces.ranges!.rep10min,
+      warmupDistanceM: 1609.344,
+      warmupSec: 1.609344 * plan.paces.easy,
+      cooldownSec: 240,
+    });
+    const steps = decodeFitFile(generateFitWorkout(subT)).messages.filter(
+      (m) => m.globalMesgNum === 27,
+    );
+    expect(steps[0].fields.get(1)).toBe(FIT_DURATION_DISTANCE);
+    expect(steps[0].fields.get(2)).toBe(160934);
+    expect(steps[1].fields.get(5)).toBe(
+      paceSecPerKmToMmPerSec(plan.paces.ranges!.rep10min.maxSecPerKm),
+    );
+    expect(generateIntervalsIcuWorkout(subT, 'mile')).toMatch(
+      /- 1mi .*intensity=warmup/,
+    );
+    const week = buildMarathonPlan(15, {
+      runDays: 6,
+      marathonPaceSecondsPerKm: plan.paces.marathonPace,
+      timedWork: { paces: plan.paces, budgetHours: 8 },
+      settings: workoutSettings,
+    })[12];
+    const duration = getWeekDurationMin(
+      week,
+      plan.paces.marathonPace,
+      plan.paces,
+      workoutSettings,
+    );
+    expect(duration).toBeCloseTo(
+      sessions.slice(84, 91).reduce((min, day) => min + day.durationMin, 0),
+      8,
+    );
+    expect(duration).toBeLessThanOrEqual(480);
+    expect(duration + longReps(sessions).workout!.reps).toBeGreaterThan(480);
+    expect(longReps(sessions).workout!.repDurationSec).toBe(900);
   });
 });
 
