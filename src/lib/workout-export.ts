@@ -1,6 +1,7 @@
 import { workoutTiming, stepLabel } from './workout-settings';
 import type { WorkoutSettings } from '../types';
 import {
+  makeXSession,
   workoutVolume,
   type Workout,
   type Replacements,
@@ -15,12 +16,14 @@ import { formatPace } from './paces';
  */
 
 import type {
+  DatedSessionOverrides,
   DisplayMode,
   Locale,
   PaceRange,
   TrainingPaces,
   Unit,
 } from '../types';
+import { applyDatedOverrideToDay } from './weekly-overrides';
 import { formatWeeklyPlanLabel, t, type TranslationKey } from '../i18n/ui';
 import {
   formatMarathonPaceNote,
@@ -41,6 +44,7 @@ import {
   type ScheduleOptions,
   type SubTSession,
   type WeeklyPlan,
+  splitThresholdDay,
 } from './training-plans';
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
 import { getSubTPaces } from './nsa-pace-table';
@@ -117,6 +121,7 @@ export interface ScheduledSession {
   kind: 'custom' | 'easy' | 'subT' | 'marathon_specific' | 'race' | 'rest';
   /** Optional AM/PM tag for double easy days */
   slot?: 'AM' | 'PM';
+  startHour?: number;
   title: string;
   notes: string;
   durationMin: number;
@@ -844,6 +849,7 @@ export function buildWeeklySchedule(
     startDate: string;
     weeks: number;
     replacements?: Replacements;
+    datedOverrides?: DatedSessionOverrides;
     unit: Unit;
     locale: Locale;
     settings?: WorkoutSettings;
@@ -861,108 +867,134 @@ export function buildWeeklySchedule(
       const date = addDays(start, w * 7 + d);
       const dayIndex = (firstDay + d) % 7;
       const dayOfWeek = DAYS_OF_WEEK[dayIndex];
-      const session = weekly.days[dayIndex];
-
-      if (session.kind === 'rest') {
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: 'rest',
-          title: t(locale, 'session.rest'),
-          notes: '',
-          durationMin: 0,
-        });
-      } else if (session.kind === 'easy') {
-        const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
-        const workout = buildEasyStructuredWorkout(
-          title,
-          session.durationMin,
-          paces,
-          unit,
-        );
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: 'easy',
-          title,
-          notes: workout.notes,
-          durationMin: session.durationMin,
-          workout,
-        });
-      } else if (session.kind === 'double') {
-        const dbl = session as DoubleDaySession;
-        const amLabel = t(locale, 'plan.morning');
-        const pmLabel = t(locale, 'plan.afternoon');
-        const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
-        const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
-        const amWorkout = buildEasyStructuredWorkout(
-          amTitle,
-          dbl.morning.durationMin,
-          paces,
-          unit,
-        );
-        const pmWorkout = buildEasyStructuredWorkout(
-          pmTitle,
-          dbl.afternoon.durationMin,
-          paces,
-          unit,
-        );
-        sessions.push(
-          {
+      const baseDay = weekly.days[dayIndex];
+      const day = options.datedOverrides
+        ? applyDatedOverrideToDay(baseDay, date, options.datedOverrides, paces)
+        : baseDay;
+      for (const { session, part } of splitThresholdDay(day)) {
+        if (session.kind === 'rest') {
+          sessions.push({
+            date,
+            week: w + 1,
+            phase,
+            dayOfWeek,
+            kind: 'rest',
+            title: t(locale, 'session.rest'),
+            notes: '',
+            durationMin: 0,
+          });
+        } else if (session.kind === 'easy' && session.xSession) {
+          const workout = buildCustomWorkout(
+            makeXSession(paces, session.xSessionReps),
+            paces,
+            unit,
+            locale,
+          );
+          sessions.push({
+            date,
+            week: w + 1,
+            phase,
+            dayOfWeek,
+            kind: 'custom',
+            title: workout.title,
+            notes: workout.notes,
+            durationMin: workout.totalDurationMin,
+            workout,
+          });
+        } else if (session.kind === 'easy') {
+          const title = `${t(locale, 'plan.easyRun')} · ${session.durationMin} min`;
+          const workout = buildEasyStructuredWorkout(
+            title,
+            session.durationMin,
+            paces,
+            unit,
+          );
+          sessions.push({
             date,
             week: w + 1,
             phase,
             dayOfWeek,
             kind: 'easy',
-            slot: 'AM',
-            title: amTitle,
-            notes: amWorkout.notes,
-            durationMin: dbl.morning.durationMin,
-            workout: amWorkout,
-          },
-          {
+            title,
+            notes: workout.notes,
+            durationMin: session.durationMin,
+            workout,
+          });
+        } else if (session.kind === 'double') {
+          const dbl = session as DoubleDaySession;
+          const amLabel = t(locale, 'plan.morning');
+          const pmLabel = t(locale, 'plan.afternoon');
+          const amTitle = `${amLabel} ${t(locale, 'plan.easyRun')} · ${dbl.morning.durationMin} min`;
+          const pmTitle = `${pmLabel} ${t(locale, 'plan.easyRun')} · ${dbl.afternoon.durationMin} min`;
+          const amWorkout = buildEasyStructuredWorkout(
+            amTitle,
+            dbl.morning.durationMin,
+            paces,
+            unit,
+          );
+          const pmWorkout = buildEasyStructuredWorkout(
+            pmTitle,
+            dbl.afternoon.durationMin,
+            paces,
+            unit,
+          );
+          sessions.push(
+            {
+              date,
+              week: w + 1,
+              phase,
+              dayOfWeek,
+              kind: 'easy',
+              slot: 'AM',
+              title: amTitle,
+              notes: amWorkout.notes,
+              durationMin: dbl.morning.durationMin,
+              workout: amWorkout,
+            },
+            {
+              date,
+              week: w + 1,
+              phase,
+              dayOfWeek,
+              kind: 'easy',
+              slot: 'PM',
+              title: pmTitle,
+              notes: pmWorkout.notes,
+              durationMin: dbl.afternoon.durationMin,
+              workout: pmWorkout,
+            },
+          );
+        } else {
+          const replacement = part ? undefined : options.replacements?.[date];
+          const workout = replacement
+            ? buildCustomWorkout(replacement, paces, unit, locale)
+            : buildSubTStructuredWorkout(
+                session,
+                paces,
+                unit,
+                locale,
+                options.settings,
+              );
+          sessions.push({
             date,
             week: w + 1,
             phase,
             dayOfWeek,
-            kind: 'easy',
-            slot: 'PM',
-            title: pmTitle,
-            notes: pmWorkout.notes,
-            durationMin: dbl.afternoon.durationMin,
-            workout: pmWorkout,
-          },
-        );
-      } else {
-        const replacement = options.replacements?.[date];
-        const workout = replacement
-          ? buildCustomWorkout(replacement, paces, unit, locale)
-          : buildSubTStructuredWorkout(
-              session,
-              paces,
-              unit,
-              locale,
-              options.settings,
-            );
-        sessions.push({
-          date,
-          week: w + 1,
-          phase,
-          dayOfWeek,
-          kind: replacement ? 'custom' : 'subT',
-          title: workout.title,
-          notes: workout.notes,
-          durationMin: workout.totalDurationMin,
-          workout,
-        });
+            kind: replacement ? 'custom' : 'subT',
+            title: part
+              ? `${t(locale, `plan.${part}`)} ${workout.title}`
+              : workout.title,
+            ...(part
+              ? { slot: part === 'morning' ? ('AM' as const) : ('PM' as const) }
+              : {}),
+            notes: workout.notes,
+            durationMin: workout.totalDurationMin,
+            workout,
+          });
+        }
       }
     }
   }
-
   return sessions;
 }
 
@@ -1373,7 +1405,7 @@ export function buildIntervalsIcuEvents(
 
     events.push({
       category: 'WORKOUT',
-      start_date_local: `${session.date}T00:00:00`,
+      start_date_local: `${session.date}T${String(session.startHour ?? 0).padStart(2, '0')}:00:00`,
       type: 'Run',
       name: session.title,
       description: generateIntervalsIcuWorkout(session.workout, unit),
@@ -1502,8 +1534,12 @@ export function generateIcs(
       'TRANSP:TRANSPARENT',
       `UID:${uid}`,
       `DTSTAMP:${dtstamp}`,
-      `DTSTART;VALUE=DATE:${dtStart}`,
-      `DTEND;VALUE=DATE:${dtEnd}`,
+      ...(session.startHour !== undefined
+        ? [
+            `DTSTART:${dtStart}T${String(session.startHour).padStart(2, '0')}0000`,
+            `DURATION:PT${Math.round(session.durationMin * 60)}S`,
+          ]
+        : [`DTSTART;VALUE=DATE:${dtStart}`, `DTEND;VALUE=DATE:${dtEnd}`]),
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
       'END:VEVENT',

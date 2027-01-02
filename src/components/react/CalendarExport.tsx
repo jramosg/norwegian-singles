@@ -343,7 +343,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements]);
+  }, [unit, replacements, input.datedOverrides]);
   const marathon = scope === 'marathon_15w' && input.marathonDate;
   const scheduleOptions = {
     runDays: input.runDays,
@@ -382,6 +382,7 @@ function Options({
           : buildWeeklySchedule(weekly, paces, {
               ...options,
               replacements,
+              datedOverrides: input.datedOverrides,
               weeks: scope === '1w' ? 1 : 6,
             });
   const workouts = sessions.filter((s) => s.workout);
