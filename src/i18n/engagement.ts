@@ -1,14 +1,17 @@
+import type { BookKey } from '../lib/affiliate';
 import type { Locale } from '../types';
 
-/** Copy for the book card, the retest reminder signup and the privacy page. */
+export interface BookCopy {
+  title: string;
+  text: string;
+  paperback: string;
+  kindle: string;
+  paid: string;
+}
+
+/** Copy for the book cards, the retest reminder signup and the privacy page. */
 export interface EngagementCopy {
-  book: {
-    title: string;
-    text: string;
-    paperback: string;
-    kindle: string;
-    paid: string;
-  };
+  books: Record<BookKey, BookCopy>;
   reminder: {
     title: string;
     text: string;
@@ -33,12 +36,21 @@ export interface EngagementCopy {
 }
 
 const en: EngagementCopy = {
-  book: {
-    title: 'Read the method in full',
-    text: "James Copeland's book explains the reasoning behind every session. This calculator does the arithmetic.",
-    paperback: 'Paperback on Amazon',
-    kindle: 'Kindle edition',
-    paid: 'Paid link',
+  books: {
+    nsm: {
+      title: 'Read the method in full',
+      text: "James Copeland's book explains the reasoning behind every session. This calculator does the arithmetic.",
+      paperback: 'Paperback on Amazon',
+      kindle: 'Kindle edition',
+      paid: 'Paid link',
+    },
+    bakken: {
+      title: "Read Marius Bakken's threshold guide",
+      text: "Marius Bakken's book explains the Norwegian threshold principles behind these paces. This calculator turns them into single-session targets.",
+      paperback: 'Paperback on Amazon',
+      kindle: 'Kindle edition',
+      paid: 'Paid link',
+    },
   },
   reminder: {
     title: 'Get a reminder to retest in 6 weeks',
@@ -94,12 +106,21 @@ const en: EngagementCopy = {
 };
 
 const es: EngagementCopy = {
-  book: {
-    title: 'Lee el método completo',
-    text: 'El libro de James Copeland explica el razonamiento detrás de cada sesión. Esta calculadora hace la aritmética.',
-    paperback: 'Tapa blanda en Amazon',
-    kindle: 'Edición Kindle',
-    paid: 'Enlace remunerado',
+  books: {
+    nsm: {
+      title: 'Lee el método completo',
+      text: 'El libro de James Copeland explica el razonamiento detrás de cada sesión. Esta calculadora hace la aritmética.',
+      paperback: 'Tapa blanda en Amazon',
+      kindle: 'Edición Kindle',
+      paid: 'Enlace remunerado',
+    },
+    bakken: {
+      title: 'Lee la guía de umbral de Marius Bakken',
+      text: 'El libro de Marius Bakken explica los principios del umbral noruego detrás de estos ritmos. Esta calculadora los convierte en objetivos de una sola sesión.',
+      paperback: 'Tapa blanda en Amazon',
+      kindle: 'Edición Kindle',
+      paid: 'Enlace remunerado',
+    },
   },
   reminder: {
     title: 'Recibe un recordatorio para repetir el test en 6 semanas',
@@ -156,12 +177,21 @@ const es: EngagementCopy = {
 };
 
 const ko: EngagementCopy = {
-  book: {
-    title: '메서드 전체를 읽어 보세요',
-    text: 'James Copeland의 책은 모든 세션의 근거를 설명합니다. 이 계산기는 계산을 대신해 줍니다.',
-    paperback: 'Amazon 종이책',
-    kindle: 'Kindle 전자책',
-    paid: '유료 링크',
+  books: {
+    nsm: {
+      title: '메서드 전체를 읽어 보세요',
+      text: 'James Copeland의 책은 모든 세션의 근거를 설명합니다. 이 계산기는 계산을 대신해 줍니다.',
+      paperback: 'Amazon 종이책',
+      kindle: 'Kindle 전자책',
+      paid: '유료 링크',
+    },
+    bakken: {
+      title: 'Marius Bakken의 역치 가이드를 읽어 보세요',
+      text: 'Marius Bakken의 책은 이 페이스의 바탕이 되는 노르웨이식 역치 원리를 설명합니다. 이 계산기는 이를 단일 세션 목표로 바꿔 줍니다.',
+      paperback: 'Amazon 종이책',
+      kindle: 'Kindle 전자책',
+      paid: '유료 링크',
+    },
   },
   reminder: {
     title: '6주 후 재측정 알림 받기',
@@ -217,12 +247,21 @@ const ko: EngagementCopy = {
 };
 
 const de: EngagementCopy = {
-  book: {
-    title: 'Lies die ganze Methode',
-    text: 'James Copelands Buch erklärt die Überlegungen hinter jeder Einheit. Dieser Rechner übernimmt das Rechnen.',
-    paperback: 'Taschenbuch bei Amazon',
-    kindle: 'Kindle-Ausgabe',
-    paid: 'Bezahlter Link',
+  books: {
+    nsm: {
+      title: 'Lies die ganze Methode',
+      text: 'James Copelands Buch erklärt die Überlegungen hinter jeder Einheit. Dieser Rechner übernimmt das Rechnen.',
+      paperback: 'Taschenbuch bei Amazon',
+      kindle: 'Kindle-Ausgabe',
+      paid: 'Bezahlter Link',
+    },
+    bakken: {
+      title: 'Lies Marius Bakkens Schwellen-Leitfaden',
+      text: 'Marius Bakkens Buch erklärt die norwegischen Schwellenprinzipien hinter diesen Paces. Dieser Rechner übersetzt sie in Ziele für einzelne Einheiten.',
+      paperback: 'Taschenbuch bei Amazon',
+      kindle: 'Kindle-Ausgabe',
+      paid: 'Bezahlter Link',
+    },
   },
   reminder: {
     title: 'Erinnerung zum erneuten Test in 6 Wochen erhalten',
@@ -280,12 +319,21 @@ const de: EngagementCopy = {
 };
 
 const fr: EngagementCopy = {
-  book: {
-    title: 'Lis la méthode en entier',
-    text: "Le livre de James Copeland explique le raisonnement derrière chaque séance. Ce calculateur s'occupe de l'arithmétique.",
-    paperback: 'Livre broché sur Amazon',
-    kindle: 'Édition Kindle',
-    paid: 'Lien rémunéré',
+  books: {
+    nsm: {
+      title: 'Lis la méthode en entier',
+      text: "Le livre de James Copeland explique le raisonnement derrière chaque séance. Ce calculateur s'occupe de l'arithmétique.",
+      paperback: 'Livre broché sur Amazon',
+      kindle: 'Édition Kindle',
+      paid: 'Lien rémunéré',
+    },
+    bakken: {
+      title: 'Lis le guide du seuil de Marius Bakken',
+      text: 'Le livre de Marius Bakken explique les principes du seuil norvégien derrière ces allures. Ce calculateur les traduit en objectifs pour une seule séance.',
+      paperback: 'Livre broché sur Amazon',
+      kindle: 'Édition Kindle',
+      paid: 'Lien rémunéré',
+    },
   },
   reminder: {
     title: 'Reçois un rappel pour refaire un test dans 6 semaines',
@@ -342,12 +390,21 @@ const fr: EngagementCopy = {
 };
 
 const it: EngagementCopy = {
-  book: {
-    title: 'Leggi il metodo per intero',
-    text: 'Il libro di James Copeland spiega il ragionamento dietro ogni sessione. Questo calcolatore fa i conti.',
-    paperback: 'Copertina flessibile su Amazon',
-    kindle: 'Edizione Kindle',
-    paid: 'Link pubblicitario',
+  books: {
+    nsm: {
+      title: 'Leggi il metodo per intero',
+      text: 'Il libro di James Copeland spiega il ragionamento dietro ogni sessione. Questo calcolatore fa i conti.',
+      paperback: 'Copertina flessibile su Amazon',
+      kindle: 'Edizione Kindle',
+      paid: 'Link pubblicitario',
+    },
+    bakken: {
+      title: 'Leggi la guida alla soglia di Marius Bakken',
+      text: 'Il libro di Marius Bakken spiega i principi della soglia norvegese alla base di questi ritmi. Questo calcolatore li trasforma in obiettivi per una singola sessione.',
+      paperback: 'Copertina flessibile su Amazon',
+      kindle: 'Edizione Kindle',
+      paid: 'Link pubblicitario',
+    },
   },
   reminder: {
     title: 'Ricevi un promemoria per rifare il test tra 6 settimane',
@@ -404,12 +461,21 @@ const it: EngagementCopy = {
 };
 
 const ptBR: EngagementCopy = {
-  book: {
-    title: 'Leia o método completo',
-    text: 'O livro de James Copeland explica o raciocínio por trás de cada sessão. Esta calculadora faz a aritmética.',
-    paperback: 'Brochura na Amazon',
-    kindle: 'Edição Kindle',
-    paid: 'Link de afiliado',
+  books: {
+    nsm: {
+      title: 'Leia o método completo',
+      text: 'O livro de James Copeland explica o raciocínio por trás de cada sessão. Esta calculadora faz a aritmética.',
+      paperback: 'Brochura na Amazon',
+      kindle: 'Edição Kindle',
+      paid: 'Link de afiliado',
+    },
+    bakken: {
+      title: 'Leia o guia de limiar de Marius Bakken',
+      text: 'O livro de Marius Bakken explica os princípios do limiar norueguês por trás desses ritmos. Esta calculadora transforma isso em alvos para uma única sessão.',
+      paperback: 'Brochura na Amazon',
+      kindle: 'Edição Kindle',
+      paid: 'Link de afiliado',
+    },
   },
   reminder: {
     title: 'Receba um lembrete para refazer o teste em 6 semanas',

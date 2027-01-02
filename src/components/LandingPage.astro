@@ -8,10 +8,12 @@ import ThresholdChart from './ThresholdChart.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
 import BookCard from './BookCard.astro';
+import GearStrip from './GearStrip.astro';
 import { useTranslations } from '../i18n/ui';
 import { getEnglishSlug, getSeoPages, getVisibleFaqs } from '../lib/seo-pages';
 import { seoArticles } from '../i18n/seo-articles';
 import { getRacePagesByDistance } from '../lib/race-seo-pages';
+import type { BookKey, RecommendationTopic } from '../lib/affiliate';
 import type { Locale } from '../types';
 
 interface PaceCardData {
@@ -44,16 +46,28 @@ const {
 const t = useTranslations(locale);
 const relatedPages = getSeoPages(locale);
 const pageSlug = Astro.url.pathname.split('/').filter(Boolean)[1];
-const article = pageSlug
-  ? seoArticles[locale][getEnglishSlug(locale, pageSlug) ?? '']
-  : undefined;
+const englishSlug = pageSlug ? getEnglishSlug(locale, pageSlug) : undefined;
+const article = englishSlug ? seoArticles[locale][englishSlug] : undefined;
 // A page's own questions come first; shared ones fill in after.
 const faqs = [...(article?.faqs ?? []), ...getVisibleFaqs(locale)];
-// Pages where visitors are looking for Copeland's book get an inline offer.
-const showBookCard = [
-  'norwegian-singles-method-book',
-  'james-copeland-norwegian-singles',
-].includes(getEnglishSlug(locale, pageSlug ?? '') ?? '');
+const bookCardBySlug: Record<string, BookKey> = {
+  'norwegian-singles-method-book': 'nsm',
+  'james-copeland-norwegian-singles': 'nsm',
+  'nsm-running': 'nsm',
+  'nsm-training-method': 'nsm',
+  'norwegian-method-recreational-runners': 'nsm',
+  'marius-bakken-pace-calculator': 'bakken',
+};
+const bookCardKey = englishSlug ? bookCardBySlug[englishSlug] : undefined;
+const showInlineGearStrip = Boolean(englishSlug && !bookCardKey);
+const recommendationTopic: RecommendationTopic =
+  bookCardKey === 'bakken'
+    ? 'books-bakken'
+    : bookCardKey === 'nsm'
+      ? 'books-nsm'
+      : englishSlug
+        ? 'watches'
+        : 'default';
 const racePagesByDistance = getRacePagesByDistance(locale);
 const isSeoLanding = Boolean(seoHeading);
 const currentPath = Astro.url.pathname.replace(/\/$/, '');
@@ -1234,7 +1248,7 @@ const sessionShapes = [
       <SupportCard locale={locale} placement="landing" />
     </div>
 
-    <Recommendations locale={locale} />
+    <Recommendations locale={locale} topic={recommendationTopic} />
 
     {paceCard && <section class="pace-card-section">
       <div class="container pace-card-container">
@@ -1280,14 +1294,31 @@ const sessionShapes = [
           article.sections.map((section, i) => <Fragment>
             <h3>{section.title}</h3>
             <p set:html={section.html} />
-            {showBookCard && i === 0 && (
-              <BookCard locale={locale} placement="article" />
+            {i === 0 && bookCardKey && (
+              <BookCard
+                locale={locale}
+                placement="article"
+                bookKey={bookCardKey}
+              />
             )}
+            {i === 0 && showInlineGearStrip && <div class="seo-inline-module">
+              <GearStrip locale={locale} placement="seo-article" />
+            </div>}
           </Fragment>)
         ) : (
           <Fragment>
             <h3>{t('seo.content.doubleThreshold.title')}</h3>
             <p set:html={t('seo.content.doubleThreshold.text')} />
+            {bookCardKey && (
+              <BookCard
+                locale={locale}
+                placement="article"
+                bookKey={bookCardKey}
+              />
+            )}
+            {showInlineGearStrip && <div class="seo-inline-module">
+              <GearStrip locale={locale} placement="seo-article" />
+            </div>}
 
             <h3>{t('seo.content.howItWorks.title')}</h3>
             <p set:html={t('seo.content.howItWorks.text')} />
@@ -1628,29 +1659,43 @@ const sessionShapes = [
     font-size: var(--text-2xl);
   }
 
-  .seo-container p,
-  .seo-container li {
+  .seo-container > p,
+  .seo-container > ul li {
     font-size: 1.0625rem;
     line-height: 1.7;
   }
 
-  .seo-container ul {
+  .seo-container > ul {
     display: grid;
     gap: var(--space-2);
     margin: 0 0 var(--space-4) var(--space-5);
     color: var(--color-text-secondary);
   }
 
-  .seo-container :global(strong) {
+  .seo-container > p :global(strong),
+  .seo-container > ul :global(strong) {
     color: var(--ink);
     font-weight: 600;
   }
 
-  .seo-container :global(a) {
+  .seo-container > p :global(a),
+  .seo-container > ul :global(a) {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-color: var(--flag);
     text-underline-offset: 3px;
+  }
+
+  .seo-inline-module {
+    margin: var(--space-10) 0;
+  }
+
+  .seo-inline-module :global(.gear-strip) {
+    grid-template-columns: 1fr;
+  }
+
+  .seo-inline-module :global(.gear-strip-paid) {
+    grid-column: auto;
   }
 
   /* ---------- FAQ ---------- */

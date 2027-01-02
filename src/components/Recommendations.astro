@@ -6,7 +6,10 @@
 
 import { Image } from 'astro:assets';
 import type { Locale } from '../types';
-import { gear, books } from '../lib/affiliate';
+import {
+  getOrderedRecommendations,
+  type RecommendationTopic,
+} from '../lib/affiliate';
 import Icon from './Icon.astro';
 
 import { productImage } from '../lib/product-images';
@@ -15,11 +18,14 @@ interface Props {
   locale: Locale;
   placement?:
     'landing' | 'plan' | 'vdot-results' | 'vdot-bottom-recs' | 'race-page';
+  topic?: RecommendationTopic;
 }
 
-const { locale, placement = 'landing' } = Astro.props;
-const gearItems = gear.map((g) => ({ ...g, photo: productImage(g.cover) }));
-const bookItems = books.map((b) => ({ ...b, photo: productImage(b.cover) }));
+const { locale, placement = 'landing', topic = 'default' } = Astro.props;
+const orderedItems = getOrderedRecommendations(topic).map((entry) => ({
+  ...entry,
+  photo: productImage(entry.item.cover),
+}));
 
 const copy = {
   en: {
@@ -472,85 +478,96 @@ const copy = {
     </div>
 
     <div class="recs-grid">
-      {gearItems.map((item) => <a
-        class="rec-card"
-        href={item.link}
-        target="_blank"
-        rel="sponsored nofollow noopener noreferrer"
-        data-monetization="affiliate"
-        data-placement={placement}
-        data-item={item.key}
-      >
-        <div class="rec-cover-wrap">
-          {item.photo ? (
-            <Image
-              src={item.photo}
-              alt=""
-              class="rec-cover"
-              width={96}
-              densities={[1.5, 2]}
-              loading="lazy"
-            />
-          ) : (
-            <Icon name={item.icon} size={32} />
-          )}
-        </div>
-        <div class="rec-body">
-          <span class="rec-badge">{copy.gear[item.key]?.badge}</span>
-          <h3>{item.title}</h3>
-          <p class="rec-description">{copy.gear[item.key]?.description}</p>
-          <span class="rec-cta">{copy.cta}</span>
-          <small class="rec-paid">{copy.paid}</small>
-        </div>
-      </a>)}
-      {bookItems.map((book) => <article class="rec-card rec-card--book">
-        <div class="rec-cover-wrap">
-          {book.photo ? (
-            <Image
-              src={book.photo}
-              alt=""
-              class="rec-cover rec-cover--book"
-              width={96}
-              densities={[1.5, 2]}
-              loading="lazy"
-            />
-          ) : (
-            <Icon name="book-open" size={32} />
-          )}
-        </div>
-        <div class="rec-body">
-          <span class="rec-badge">{copy.books[book.key]?.badge}</span>
-          <h3>{book.title}</h3>
-          {book.author && <p class="rec-author">{book.author}</p>}
-          <p class="rec-description">{copy.books[book.key]?.description}</p>
-          <div class="rec-ctas">
-            {/* The first link covers the whole card (see .rec-stretch). */}
-            <a
-              class="rec-cta rec-stretch"
-              href={book.link}
-              target="_blank"
-              rel="sponsored nofollow noopener noreferrer"
-              data-monetization="affiliate"
-              data-placement={placement}
-              data-item={book.key}
-            >
-              {copy.cta}
-            </a>
-            {book.kindleLink && <a
-              class="rec-cta rec-cta--secondary"
-              href={book.kindleLink}
-              target="_blank"
-              rel="sponsored nofollow noopener noreferrer"
-              data-monetization="affiliate"
-              data-placement={placement}
-              data-item={`${book.key}-kindle`}
-            >
-              {copy.kindle}
-            </a>}
-          </div>
-          <small class="rec-paid">{copy.paid}</small>
-        </div>
-      </article>)}
+      {orderedItems.map((entry) =>
+        entry.kind === 'gear' ? (
+          <a
+            class="rec-card"
+            href={entry.item.link}
+            target="_blank"
+            rel="sponsored nofollow noopener noreferrer"
+            data-monetization="affiliate"
+            data-placement={placement}
+            data-item={entry.item.key}
+          >
+            <div class="rec-cover-wrap">
+              {entry.photo ? (
+                <Image
+                  src={entry.photo}
+                  alt=""
+                  class="rec-cover"
+                  width={96}
+                  densities={[1.5, 2]}
+                  loading="lazy"
+                />
+              ) : (
+                <Icon name={entry.item.icon} size={32} />
+              )}
+            </div>
+            <div class="rec-body">
+              <span class="rec-badge">{copy.gear[entry.item.key]?.badge}</span>
+              <h3>{entry.item.title}</h3>
+              <p class="rec-description">
+                {copy.gear[entry.item.key]?.description}
+              </p>
+              <span class="rec-cta">{copy.cta}</span>
+              <small class="rec-paid">{copy.paid}</small>
+            </div>
+          </a>
+        ) : (
+          <article class="rec-card rec-card--book">
+            <div class="rec-cover-wrap">
+              {entry.photo ? (
+                <Image
+                  src={entry.photo}
+                  alt=""
+                  class="rec-cover rec-cover--book"
+                  width={96}
+                  densities={[1.5, 2]}
+                  loading="lazy"
+                />
+              ) : (
+                <Icon name="book-open" size={32} />
+              )}
+            </div>
+            <div class="rec-body">
+              <span class="rec-badge">{copy.books[entry.item.key]?.badge}</span>
+              <h3>{entry.item.title}</h3>
+              {entry.item.author && <p class="rec-author">
+                {entry.item.author}
+              </p>}
+              <p class="rec-description">
+                {copy.books[entry.item.key]?.description}
+              </p>
+              <div class="rec-ctas">
+                {/* The first link covers the whole card (see .rec-stretch). */}
+                <a
+                  class="rec-cta rec-stretch"
+                  href={entry.item.link}
+                  target="_blank"
+                  rel="sponsored nofollow noopener noreferrer"
+                  data-monetization="affiliate"
+                  data-placement={placement}
+                  data-item={entry.item.key}
+                >
+                  {copy.cta}
+                </a>
+                {entry.item.kindleLink && <a
+                  class="rec-cta rec-cta--secondary"
+                  href={entry.item.kindleLink}
+                  target="_blank"
+                  rel="sponsored nofollow noopener noreferrer"
+                  data-monetization="affiliate"
+                  data-placement={placement}
+                  data-item={`${entry.item.key}-kindle`}
+                >
+                  {copy.kindle}
+                </a>}
+              </div>
+              <small class="rec-paid">{copy.paid}</small>
+            </div>
+          </article>
+        ),
+      )}
     </div>
 
     <p class="recs-affiliate">

@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.astro';
 import Recommendations from './Recommendations.astro';
 import RetestSignup from './RetestSignup.astro';
 import SupportCard from './SupportCard.astro';
+import GearStrip from './GearStrip.astro';
 import TrainingForm from './react/TrainingForm';
 import { encodePlanInput } from '../lib/plan-url';
 import { getNearbyRacePages, type RaceSeoPage } from '../lib/race-seo-pages';
@@ -348,6 +349,7 @@ const sessionDetail = (session: DaySession): string => {
     <section class="race-section">
       <div class="container race-conversion">
         <SupportCard locale={locale} placement="race-page" />
+        <GearStrip locale={locale} placement="race-page" />
       </div>
     </section>
 
@@ -412,7 +414,7 @@ const sessionDetail = (session: DaySession): string => {
       </div>
     </section>
 
-    <Recommendations locale={locale} placement="race-page" />
+    <Recommendations locale={locale} placement="race-page" topic="watches" />
   </div>
 </AppLayout>
 
