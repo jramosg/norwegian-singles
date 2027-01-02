@@ -5,6 +5,7 @@ import { createPlan } from '../../../lib/plan-generator';
 import { decodePlanTab, encodePlanInput } from '../../../lib/plan-url';
 import { buildAdaptedWeeklyPlan } from '../../../lib/training-plans';
 import CalendarExport from '../CalendarExport';
+import CalendarExportOptions from '../CalendarExportOptions';
 
 const samplePlan = createPlan({
   raceDistance: '5K',
@@ -17,7 +18,7 @@ const weekly = buildAdaptedWeeklyPlan(samplePlan.input.weeklyHours, {});
 
 describe('CalendarExport with inline Intervals.icu sync', () => {
   it('renders the inline Intervals.icu sync form with masked key, default Athlete ID 0, unchecked remember box, and preserved export formats', () => {
-    const html = renderToStaticMarkup(
+    const shellHtml = renderToStaticMarkup(
       createElement(CalendarExport, {
         locale: 'en',
         weekly,
@@ -26,6 +27,19 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
         input: samplePlan.input,
         tab: 'week',
         defaultOpen: true,
+      }),
+    );
+
+    expect(shellHtml).toContain('<details class="calendar-export" open="">');
+
+    const html = renderToStaticMarkup(
+      createElement(CalendarExportOptions, {
+        locale: 'en',
+        weekly,
+        paces: samplePlan.paces,
+        unit: 'km',
+        input: samplePlan.input,
+        tab: 'week',
       }),
     );
 
@@ -73,18 +87,17 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
     const tab = decodePlanTab(params, true);
 
     const originalHtml = renderToStaticMarkup(
-      createElement(CalendarExport, {
+      createElement(CalendarExportOptions, {
         locale: 'en',
         weekly: buildAdaptedWeeklyPlan(defaultPlan.input.weeklyHours, {}),
         paces: defaultPlan.paces,
         unit: 'km',
         input: defaultPlan.input,
         tab,
-        defaultOpen: true,
       }),
     );
     const customDaysHtml = renderToStaticMarkup(
-      createElement(CalendarExport, {
+      createElement(CalendarExportOptions, {
         locale: 'en',
         weekly: buildAdaptedWeeklyPlan(customDaysPlan.input.weeklyHours, {
           runDays: customDaysPlan.input.runDays,
@@ -93,7 +106,6 @@ describe('CalendarExport with inline Intervals.icu sync', () => {
         unit: 'km',
         input: customDaysPlan.input,
         tab,
-        defaultOpen: true,
       }),
     );
 
