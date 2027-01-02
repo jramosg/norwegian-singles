@@ -2,7 +2,9 @@
 import '../styles/global.css';
 import '../styles/components.css';
 import '@fontsource-variable/schibsted-grotesk';
+import schibstedGroteskLatinUrl from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
 import '@fontsource-variable/source-serif-4/opsz.css';
+import sourceSerif4LatinUrl from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url';
 import type { Locale } from '../types';
 import { languageLabels, locales, useTranslations } from '../i18n/ui';
 import { getAlternateSeoPath } from '../lib/seo-pages';
@@ -101,6 +103,20 @@ const allStructuredData = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="preload"
+      href={schibstedGroteskLatinUrl}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href={sourceSerif4LatinUrl}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <meta
