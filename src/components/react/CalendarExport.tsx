@@ -7,6 +7,7 @@ import type { Locale, TrainingPaces, Unit, UserInput } from '../../types';
 import type { WeeklyPlan } from '../../lib/training-plans';
 import { TAPER_10K, TAPER_HALF } from '../../lib/tapering';
 import { gear } from '../../lib/affiliate';
+import { getTimedMarathonWorkOptions } from '../../lib/marathon-build';
 import { trackEvent } from '../../lib/analytics';
 import { buildPlanUrl } from '../../lib/plan-url';
 import {
@@ -283,7 +284,7 @@ function Options({
     return () => {
       syncRequestRef.current += 1;
     };
-  }, [unit, replacements]);
+  }, [unit, replacements, input.datedOverrides, input.marathonWorkoutMode]);
 
   const watchItem = gear.find((g) => g.key === 'coros-pace4');
   const strapItem = gear.find((g) => g.key === 'polar-h10');
@@ -316,6 +317,7 @@ function Options({
             settings: input.workoutSettings,
             marathonWeeks: input.marathonWeeks,
             marathonDate: marathon,
+            timedWork: getTimedMarathonWorkOptions(input, paces),
             scheduleOptions,
           })
         : scope === 'taper_10k' || scope === 'taper_half'
@@ -331,6 +333,7 @@ function Options({
           : buildWeeklySchedule(weekly, paces, {
               ...options,
               replacements,
+              datedOverrides: input.datedOverrides,
               weeks: scope === '1w' ? 1 : 6,
             });
   const workouts = sessions.filter((s) => s.workout);
