@@ -59,10 +59,18 @@ MCP server, or agent skill.
 
 ## Commands
 
+Use the Node.js version in `.nvmrc` and pnpm version in `package.json`.
+Formatting and tests also require the Bun version in `.bun-version`.
+
 | Command | Action |
 | :--- | :--- |
 | `pnpm install` | Installs dependencies |
 | `pnpm dev` | Starts local dev server at `localhost:4321` |
+| `pnpm format` | Formats source files with Bun and the Prettier Astro plugin |
+| `pnpm format:check` | Checks formatting |
+| `pnpm check` | Runs Astro diagnostics |
+| `pnpm test` | Runs the test suite with Bun |
+| `pnpm test:watch` | Reruns tests when files change |
 | `pnpm build` | Build your production site to `./dist/` |
 | `pnpm preview` | Preview your build locally |
 | `docker build .` | Build the production Docker image and validate nginx configuration (`nginx -t`) |
