@@ -15,6 +15,7 @@ import './TrainingForm.css';
 import LivePreview from './LivePreview';
 import {
   type FitnessInputMode,
+  type PaceModel,
   type SavedPlan,
   type SubTMode,
   type UserInput,
@@ -57,6 +58,7 @@ import { trackEvent } from '../../lib/analytics';
 import { formatWeeklyPlanLabel, useTranslations } from '../../i18n/ui';
 import { resolveInitialFormValues } from '../../lib/form-defaults';
 import { getTrainingFormErrorMessage } from '../../i18n/training-form-errors';
+import PaceModelField from './PaceModelField';
 
 interface Props {
   title?: string;
@@ -317,6 +319,9 @@ export default function TrainingForm({
   const [subTMode, setSubTMode] = useState<SubTMode>(
     initialValues?.subTMode === 'distance' ? 'distance' : 'time',
   );
+  const [paceModel, setPaceModel] = useState<PaceModel>(
+    initialValues?.paceModel === 'bakken' ? 'bakken' : 'nsm',
+  );
   const [fieldErrors, setFieldErrors] = useState<TrainingFormFieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -381,6 +386,7 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(paceModel === 'bakken' ? { paceModel } : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           }
         : {
@@ -401,6 +407,7 @@ export default function TrainingForm({
             unit,
             marathonDate: marathonDate || undefined,
             marathonWeeks,
+            ...(paceModel === 'bakken' ? { paceModel } : {}),
             ...(subTMode === 'distance' ? { subTMode } : {}),
           },
     [
@@ -410,6 +417,7 @@ export default function TrainingForm({
       marathonDate,
       marathonWeeks,
       matchedPlan.hours,
+      paceModel,
       raceDistance,
       raceTime,
       subTMode,
@@ -517,7 +525,25 @@ export default function TrainingForm({
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const input: UserInput = baseInput;
+      // Older 10K-only plans use a different 5K estimate. Keep the original
+      // input (and its scheduled replacements) when the race result is unchanged.
+      const legacyRaceUnchanged =
+        initialValues &&
+        !initialValues.raceDistance &&
+        !initialValues.raceTime &&
+        (initialValues.time5K || initialValues.time10K) &&
+        inputMode === 'race' &&
+        raceDistance === initial.raceDistance &&
+        raceTime === initial.raceTime;
+      const input: UserInput = legacyRaceUnchanged
+        ? {
+            ...baseInput,
+            raceDistance: undefined,
+            raceTime: undefined,
+            time5K: initialValues.time5K,
+            time10K: initialValues.time10K,
+          }
+        : baseInput;
       const plan = createPlan(input);
       if (!onSubmitPlan) savePlan(plan);
       trackEvent('training_plan_generate', {
@@ -1167,6 +1193,13 @@ export default function TrainingForm({
               </p>
             )}{' '}
           </div>
+        </div>
+        <div className="tf-pace-model">
+          <PaceModelField
+            locale={locale}
+            value={paceModel}
+            onChange={setPaceModel}
+          />
         </div>
         <div className="tf-actions">
           {onCancel && (
