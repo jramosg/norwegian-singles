@@ -69,7 +69,8 @@ function sessionToOverride(
       afternoonMin: session.afternoon.durationMin,
     };
   }
-  const s = session as SubTSession;
+  const s: SubTSession =
+    session.kind === 'doubleSubT' ? session.morning : session;
   const isDistance = s.repDistanceM !== undefined && s.repDistanceM > 0;
   let warmupMin = s.warmupMin;
   let cooldownMin = s.cooldownMin;
