@@ -9,12 +9,12 @@ import {
   MIN_CUSTOM_DISTANCE_METERS,
   type Distance,
   type FitnessInputMode,
+  type Locale,
   type SubTMode,
   type Unit,
   type UserInput,
 } from '../types';
 import { maxCustomDistanceForUnit } from './training-form-validation';
-import { computeWeeklyVolume, type WeeklyVolumeSummary } from './weekly-volume';
 import { createPlan, resolve5KSeconds } from './plan-generator';
 import {
   formatPace,
@@ -44,6 +44,11 @@ import {
   getTrainingPacesFromVDOT,
 } from './vdot';
 import { VDOT_TABLE_MAX, VDOT_TABLE_MIN } from './vdot-report';
+import {
+  computeWeeklyVolume,
+  formatEstimatedDistance,
+  type WeeklyVolumeSummary,
+} from './weekly-volume';
 
 export const DEFAULT_SAMPLE_RACE_TIME = '20:00';
 export const DEFAULT_SAMPLE_RACE_DISTANCE = '5K' as const;
@@ -98,7 +103,9 @@ export interface LiveCalculatorPreview {
   effectiveThresholdPace?: string;
   effectiveThresholdPaceUnit?: Unit;
   weeklyPlan: WeeklyPlan;
+  weeklyVolume: WeeklyVolumeSummary;
   volume: WeeklyVolumeSummary;
+  estimatedDistanceLabel: string;
   subTMode: SubTMode;
   unit: Unit;
   paceSuffix: '/km' | '/mi';
@@ -173,7 +180,10 @@ function isValidLiveInput(input: UserInput): boolean {
  * Falls back to the default 20:00 5K sample (using the user's selected weekly hours
  * and km/mi unit) until the user enters a valid race time or threshold pace.
  */
-export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
+export function computeLivePreview(
+  input: UserInput,
+  locale: Locale = 'en',
+): LiveCalculatorPreview {
   const unit: Unit = input.unit === 'mile' ? 'mile' : 'km';
   const subTMode: SubTMode =
     input.subTMode === 'distance' ? 'distance' : 'time';
@@ -183,7 +193,7 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
   );
   const baseWeeklyPlan =
     input.weeklyHours >= PLAN_HOURS[0] &&
-    (!isExactPreset || input.doubleThreshold)
+    (!isExactPreset || input.weeklyHours > 9 || input.doubleThreshold)
       ? buildAdaptedWeeklyPlan(input.weeklyHours, input)
       : getPlanByHours(input.weeklyHours || DEFAULT_SAMPLE_WEEKLY_HOURS);
 
@@ -208,6 +218,16 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode),
     input.sessionOverrides,
     paces,
+  );
+  const weeklyVolume = computeWeeklyVolume(
+    weeklyPlan,
+    paces,
+    input.workoutSettings,
+  );
+  const estimatedDistanceLabel = formatEstimatedDistance(
+    weeklyVolume.distanceKm,
+    unit,
+    locale,
   );
   const ranges = getTrainingPaceRanges(paces);
   const speedUnit = speedUnitLabel(unit);
@@ -357,7 +377,9 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
     effectiveRaceDistance:
       effectiveInput.raceDistance ?? DEFAULT_SAMPLE_RACE_DISTANCE,
     weeklyPlan,
-    volume: computeWeeklyVolume(weeklyPlan, paces, input.workoutSettings),
+    weeklyVolume,
+    volume: weeklyVolume,
+    estimatedDistanceLabel,
     subTMode,
     unit,
     paceSuffix,

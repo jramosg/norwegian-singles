@@ -9,6 +9,7 @@ import type {
   SavedPlan,
   Unit,
   UserInput,
+  VolumeMode,
 } from '../types';
 
 export interface ResolvedFormValues {
@@ -20,6 +21,8 @@ export interface ResolvedFormValues {
   thresholdPace?: string;
   thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
+  volumeMode?: VolumeMode;
+  weeklyDistanceRaw?: string;
   unit: Unit;
   marathonDate: string;
 }
@@ -77,12 +80,27 @@ export function resolveInitialFormValues(
       !initialValues?.time5K &&
       !initialValues?.time10K);
 
+  const isDistanceVolumeMode = initialValues?.volumeMode === 'distance';
+  const weeklyDistanceRaw =
+    isDistanceVolumeMode &&
+    typeof initialValues?.weeklyDistance === 'number' &&
+    Number.isFinite(initialValues.weeklyDistance) &&
+    initialValues.weeklyDistance > 0
+      ? String(initialValues.weeklyDistance)
+      : undefined;
+
   return {
     ...(isThresholdMode
       ? {
           inputMode: 'threshold' as const,
           thresholdPace: initialValues?.thresholdPace ?? '',
           thresholdPaceUnit: initialValues?.thresholdPaceUnit ?? unit,
+        }
+      : {}),
+    ...(isDistanceVolumeMode
+      ? {
+          volumeMode: 'distance' as const,
+          ...(weeklyDistanceRaw !== undefined ? { weeklyDistanceRaw } : {}),
         }
       : {}),
     raceDistance,

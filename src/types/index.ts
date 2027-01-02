@@ -21,6 +21,7 @@ export type RunDays = 4 | 5 | 6 | 7;
 export type LongRunDay = 'saturday' | 'sunday';
 export type WeekStart = 'monday' | 'sunday';
 export type SubTMode = 'time' | 'distance';
+export type VolumeMode = 'hours' | 'distance';
 export type PaceModel = 'nsm' | 'bakken';
 
 export const DISTANCE_METERS: Record<Distance, number> = {
@@ -115,8 +116,12 @@ export interface UserInput {
   time5K?: string;
   /** 10K race time as "mm:ss" or "h:mm:ss" (will estimate 5K) */
   time10K?: string;
-  /** Weekly training hours (4.5 to 8) */
+  /** Weekly training hours (3.5 to 10 singles, up to 14 with double threshold) */
   weeklyHours: number;
+  /** Weekly volume input mode ('hours' by default when omitted). */
+  volumeMode?: VolumeMode;
+  /** Weekly target distance in the active unit when volumeMode is 'distance'. */
+  weeklyDistance?: number;
   doubleThreshold?: boolean;
   xSession?: boolean;
   unit: Unit;

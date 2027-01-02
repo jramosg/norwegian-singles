@@ -4,12 +4,14 @@ import {
   type FitnessInputMode,
   type RaceDistance,
   type Unit,
+  type VolumeMode,
 } from '../types';
 import {
   PLAN_HOURS,
   MAX_SINGLES_HOURS,
   MAX_DOUBLE_HOURS,
 } from './training-plans';
+import type { WeeklyDistanceBounds } from './weekly-volume';
 import { KM_PER_MILE, parseTime } from './paces';
 import {
   isPastLocalDate,
@@ -47,6 +49,9 @@ export interface TrainingFormValidationInput {
   thresholdPace?: string;
   thresholdPaceUnit?: Unit;
   weeklyHoursRaw: string;
+  volumeMode?: VolumeMode;
+  weeklyDistanceRaw?: string;
+  weeklyDistanceBounds?: WeeklyDistanceBounds;
   doubleThreshold?: boolean;
   marathonDate: string;
   now?: Date;
@@ -74,7 +79,9 @@ export function mapErrorCodeToField(
   ) {
     return 'thresholdPace';
   }
-  if (code === 'INVALID_WEEKLY_HOURS') return 'weeklyHours';
+  if (code === 'INVALID_WEEKLY_HOURS' || code === 'INVALID_WEEKLY_DISTANCE') {
+    return 'weeklyHours';
+  }
   if (code === 'PAST_MARATHON_DATE') return 'marathonDate';
   return 'raceTime';
 }
@@ -87,9 +94,19 @@ export function isValidWeeklyHours(
   doubleThreshold = false,
 ): boolean {
   return (
+    Number.isFinite(hours) &&
     hours >= MIN_PLAN_HOURS &&
     hours <= (doubleThreshold ? MAX_DOUBLE_HOURS : MAX_PLAN_HOURS)
   );
+}
+
+export function isValidWeeklyDistance(
+  distance: number,
+  bounds?: WeeklyDistanceBounds,
+): boolean {
+  if (!Number.isFinite(distance) || distance <= 0) return false;
+  if (!bounds) return true;
+  return distance >= bounds.min && distance <= bounds.max;
 }
 
 export function validateTrainingFormInput(
@@ -153,7 +170,13 @@ export function validateTrainingFormInput(
     }
   }
 
-  if (
+  if (input.volumeMode === 'distance') {
+    const rawDist = (input.weeklyDistanceRaw ?? '').trim();
+    const parsedDist = rawDist ? Number(rawDist) : Number.NaN;
+    if (!isValidWeeklyDistance(parsedDist, input.weeklyDistanceBounds)) {
+      errors.weeklyHours = 'INVALID_WEEKLY_DISTANCE';
+    }
+  } else if (
     !isValidWeeklyHours(Number(input.weeklyHoursRaw), input.doubleThreshold)
   ) {
     errors.weeklyHours = 'INVALID_WEEKLY_HOURS';

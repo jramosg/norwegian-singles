@@ -17,6 +17,7 @@ import {
   type SubTMode,
   type Unit,
   type UserInput,
+  type VolumeMode,
   type WeekStart,
 } from '../types';
 import { isBuildLength, parseIsoDate } from './marathon-build';
@@ -84,6 +85,16 @@ export function encodePlanInput(
       );
   }
   params.set('h', String(input.weeklyHours));
+  if (input.volumeMode === 'distance') {
+    params.set('vm', 'dist');
+    if (
+      typeof input.weeklyDistance === 'number' &&
+      Number.isFinite(input.weeklyDistance) &&
+      input.weeklyDistance > 0
+    ) {
+      params.set('wd', String(input.weeklyDistance));
+    }
+  }
   params.set('u', input.unit);
   if (input.doubleThreshold) {
     if (input.paceModel === 'nsm') params.set('pm', 'nsm');
@@ -185,6 +196,20 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   if (!raceTime && !time5K && !time10K && !thresholdPace) return null;
 
   const hours = parseFloat(params.get('h') ?? '');
+  const rawVolumeMode = params.get('vm');
+  const volumeMode: VolumeMode | undefined =
+    rawVolumeMode === 'dist' || rawVolumeMode === 'distance'
+      ? 'distance'
+      : rawVolumeMode === 'hours'
+        ? 'hours'
+        : undefined;
+  const rawWeeklyDistance = parseFloat(params.get('wd') ?? '');
+  const weeklyDistance =
+    volumeMode === 'distance' &&
+    Number.isFinite(rawWeeklyDistance) &&
+    rawWeeklyDistance > 0
+      ? rawWeeklyDistance
+      : undefined;
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
   const rawMarathonDate = params.get('m');
   const marathonDate =
@@ -249,6 +274,8 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
         }
       : {}),
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
+    ...(volumeMode !== undefined ? { volumeMode } : {}),
+    ...(weeklyDistance !== undefined ? { weeklyDistance } : {}),
     unit,
     marathonDate,
     ...(runDays !== undefined ? { runDays } : {}),

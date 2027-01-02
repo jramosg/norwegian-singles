@@ -18,6 +18,7 @@ export type PlanValidationErrorCode =
   | 'INVALID_THRESHOLD_PACE'
   | 'THRESHOLD_PACE_OUT_OF_RANGE'
   | 'INVALID_WEEKLY_HOURS'
+  | 'INVALID_WEEKLY_DISTANCE'
   | 'PAST_MARATHON_DATE';
 
 export class PlanValidationError extends Error {

@@ -116,8 +116,9 @@ export default function LivePreview({
               subTMode: activeSubTMode,
               thresholdPace: undefined,
             },
+        locale,
       ),
-    [activeSubTMode, input, validHours],
+    [activeSubTMode, input, locale, validHours],
   );
   const effectiveDistanceLabel = livePreview.isSample ? '5K' : distanceLabel;
   const prefix = useId();
@@ -385,9 +386,14 @@ export default function LivePreview({
       ? `${livePreview.effectiveThresholdPace}${thresholdPaceUnitSuffix} LT2`
       : `${livePreview.effectiveRaceTime} ${effectiveDistanceLabel}`;
 
+  const planSummary =
+    validHours && input.weeklyHours >= 9
+      ? `${t('plan.weeklyTarget')} ${formatWeeklyDuration(input.weeklyHours * 60)}`
+      : formattedPlanLabel;
+
   const badgeText = `${
     livePreview.isSample ? T.sampleBadge : T.liveBadge
-  } · ${inputSummary} · ${validHours && input.weeklyHours >= 9 ? t('plan.weeklyTarget') + ' ' + formatWeeklyDuration(input.weeklyHours * 60) : formattedPlanLabel}`;
+  } · ${inputSummary} · ${planSummary} · ${livePreview.estimatedDistanceLabel}`;
 
   const shortDays = SHORT_DAY_NAMES[locale];
 
