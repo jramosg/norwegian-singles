@@ -35,6 +35,7 @@ const PLAN_QUERY_KEYS = [
   'u',
   'm',
   'mw',
+  'mwork',
   'rd',
   'lr',
   'ws',
@@ -131,6 +132,8 @@ export function arePlansEquivalent(a: SavedPlan, b: SavedPlan): boolean {
     a.input.unit === b.input.unit &&
     (a.input.marathonDate ?? null) === (b.input.marathonDate ?? null) &&
     (a.input.marathonWeeks ?? null) === (b.input.marathonWeeks ?? null) &&
+    (a.input.marathonWorkoutMode ?? null) ===
+      (b.input.marathonWorkoutMode ?? null) &&
     (a.input.runDays ?? null) === (b.input.runDays ?? null) &&
     (a.input.longRunDay ?? 'sunday') === (b.input.longRunDay ?? 'sunday') &&
     (a.input.weekStart ?? 'monday') === (b.input.weekStart ?? 'monday') &&
