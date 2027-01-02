@@ -987,6 +987,31 @@ describe('timed marathon workouts', () => {
     expect(minutes + 5).toBeGreaterThan(540);
   });
 
+  it('uses timed Sub-T efforts in race week and keeps 5 km in the original plan', () => {
+    const plan = createPlan({
+      ...athlete('20:00', 9).input,
+      paceModel: 'bakken',
+    });
+    const timed = schedule(plan).slice(-7);
+    const original = schedule(plan, false).slice(-7);
+    for (const dayIndex of [1, 3]) {
+      const session = timed[dayIndex];
+      expect(session.title).toBe('15 min');
+      expect(session.workout).toMatchObject({
+        reps: 1,
+        repDurationSec: 900,
+        repPaceRange: plan.paces.ranges!.rep10min,
+        recoverySec: 0,
+      });
+      expect(session.workout?.repDistanceM).toBeUndefined();
+      expect(generateIntervalsIcuWorkout(session.workout!, 'km')).toMatch(
+        /- 15m .*intensity=active/,
+      );
+      expect(original[dayIndex].workout?.repDistanceM).toBe(5000);
+    }
+    expect(timed[6]).toMatchObject({ kind: 'race', date: original[6].date });
+  });
+
   it.each([4.5, 6, 8])(
     'preserves the schedule and work progression at %s h/week',
     (hours) => {

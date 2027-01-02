@@ -693,8 +693,9 @@ export const LONG_MARATHON_REP_SPEED = 1.015;
 
 function adaptMarathonWork(
   day: MBSubTDay | MBMarathonSpecificDay,
-  marathonPace: number,
+  paces: TrainingPaces,
 ): typeof day {
+  const { marathonPace } = paces;
   if (day.distanceM === 5000 && day.reps > 1) {
     return {
       ...day,
@@ -709,6 +710,13 @@ function adaptMarathonWork(
           ),
         ),
       },
+    };
+  }
+  if (day.kind === 'subT' && day.distanceM === 5000 && day.reps === 1) {
+    const distanceMinutes = Math.floor((5 * paces[day.paceColumn]) / 60);
+    return {
+      ...day,
+      timed: { repSeconds: Math.min(15, distanceMinutes) * 60 },
     };
   }
   if (day.kind === 'marathon_specific' && day.sourceSteps?.speedFactors) {
@@ -782,7 +790,7 @@ export function buildMarathonPlan(
     const baseLongRunIdx = week.days[6].kind === 'easy' ? 6 : -1;
     const workingDays = week.days.map((day, dayIndex): MarathonBuildDay => {
       if (options.timedWork && isMarathonQualityDay(day)) {
-        return adaptMarathonWork(day, options.timedWork.paces.marathonPace);
+        return adaptMarathonWork(day, options.timedWork.paces);
       }
       if (dayIndex === 6 && day.kind === 'easy') {
         return {

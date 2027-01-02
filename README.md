@@ -128,8 +128,11 @@ Running Kept Simple*, pp. 150–151.
   goal marathon pace with two-minute recoveries and 30 minutes easy on each
   side. The app has no goal-pace input, so it leaves those export targets
   open and uses current fitness for any required estimate.
-- Keep distance for the 2 km workout and the single 5 km taper efforts.
-  Global warm-up and cool-down settings can override the easy segments.
+- Keep distance for the 2 km workout. The planner uses the low end of the
+  5 km time range for each single taper effort, keeping its Sub-T pace. If
+  5 km at that pace takes less than 15 minutes, it rounds that time down
+  to the nearest minute.
+- Global warm-up and cool-down settings can override the easy segments.
   The weekly estimate includes those segments and race time. If the week
   exceeds the budget, the planner shortens only the 5 km and progressive
   work in whole minutes within their time ranges and shows any remaining
