@@ -7,16 +7,20 @@ import {
   DISTANCE_METERS,
   MIN_CUSTOM_DISTANCE_METERS,
   type Distance,
+  type PaceModel,
   type RaceDistance,
+  type TrainingPaceRanges,
   type Unit,
 } from '../types';
 import {
-  calculateVDOT,
+  calculateVDOTRaw,
   calculateTimeFromVDOT,
   getTrainingPacesFromVDOT,
   type VDOTTrainingPaces,
 } from './vdot';
 import { isValidRaceSpeed } from './race-validation';
+import { getSubTPaces } from './nsa-pace-table';
+import { getBakkenPlanRanges } from './bakken-paces';
 
 const METERS_PER_MILE = 1609.344;
 const MAX_CUSTOM_DISTANCE_METERS = 250_000;
@@ -52,9 +56,20 @@ export const TRACK_SPLIT_DISTANCES = [
 
 export type TrackSplitDistance = (typeof TRACK_SPLIT_DISTANCES)[number];
 
+export const NSM_REP_KEYS = ['rep3min', 'rep6min', 'rep10min'] as const;
+type NsmRepRanges = Pick<TrainingPaceRanges, (typeof NSM_REP_KEYS)[number]>;
+
+function getNsmRepRanges(fiveKSeconds: number): NsmRepRanges {
+  const { rep3min, rep6min, rep10min } = getSubTPaces(fiveKSeconds).ranges;
+  return { rep3min, rep6min, rep10min };
+}
+
 export interface VdotReport {
   vdot: number;
   paces: VDOTTrainingPaces;
+  nsmRanges: NsmRepRanges;
+  nsmEasy: TrainingPaceRanges['easy'];
+  bakkenRanges: ReturnType<typeof getBakkenPlanRanges>;
   equivalents: { distance: VdotDistance; seconds: number }[];
   inTableRange: boolean;
 }
@@ -79,16 +94,22 @@ export interface VdotQueryState {
   pace: string;
   vdot: string;
   unit: Unit;
+  paceModel?: PaceModel;
 }
 
 const presetDistanceSet = new Set<string>(VDOT_DISTANCES);
 const raceDistanceSet = new Set<string>([...VDOT_DISTANCES, 'custom']);
 
-function buildReportFromVdot(vdot: number): VdotReport {
+function buildReportFromVdot(vdot: number, fiveKTime?: number): VdotReport {
   const rounded = Math.round(vdot * 10) / 10;
+  const fiveK =
+    fiveKTime ?? calculateTimeFromVDOT(rounded, DISTANCE_METERS['5K']);
   return {
     vdot: rounded,
     paces: getTrainingPacesFromVDOT(rounded),
+    nsmRanges: getNsmRepRanges(fiveK),
+    nsmEasy: getSubTPaces(fiveK).ranges.easy,
+    bakkenRanges: getBakkenPlanRanges(vdot),
     equivalents: VDOT_DISTANCES.map((d) => ({
       distance: d,
       seconds: calculateTimeFromVDOT(rounded, DISTANCE_METERS[d]),
@@ -200,7 +221,10 @@ export function computeVdotReportFromTime(
   // Reject results faster than world-record speed or slower than walking.
   if (!isValidRaceSpeed(meters, seconds)) return null;
 
-  return buildReportFromVdot(calculateVDOT(meters, seconds));
+  return buildReportFromVdot(
+    calculateVDOTRaw(meters, seconds),
+    distance === '5K' ? seconds : undefined,
+  );
 }
 
 export function computeVdotReport(
@@ -227,7 +251,10 @@ export function computeVdotReportFromPace(
   const totalSeconds = (meters / unitMeters) * secondsPerUnit;
   if (!isValidRaceSpeed(meters, totalSeconds)) return null;
 
-  return buildReportFromVdot(calculateVDOT(meters, totalSeconds));
+  return buildReportFromVdot(
+    calculateVDOTRaw(meters, totalSeconds),
+    distance === '5K' ? Math.round(totalSeconds) : undefined,
+  );
 }
 
 export function computeVdotReportFromVdot(vdot: number): VdotReport | null {
@@ -339,6 +366,7 @@ export function encodeVdotQuery(state: VdotQueryState): string {
     }
   }
   params.set('u', state.unit === 'mile' ? 'mile' : 'km');
+  if (state.paceModel === 'bakken') params.set('pm', 'bakken');
   return params.toString();
 }
 
@@ -360,6 +388,8 @@ export function decodeVdotQuery(
           : 'time';
 
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
+  const model =
+    params.get('pm') === 'bakken' ? { paceModel: 'bakken' as const } : {};
   const rawDistance = params.get('d');
   const distance: RaceDistance =
     rawDistance && raceDistanceSet.has(rawDistance)
@@ -383,6 +413,7 @@ export function decodeVdotQuery(
       pace: '4:00',
       vdot: String(parsed),
       unit,
+      ...model,
     };
   }
 
@@ -409,6 +440,7 @@ export function decodeVdotQuery(
       pace: rawPace,
       vdot: report.vdot.toFixed(1),
       unit,
+      ...model,
     };
   }
 
@@ -433,6 +465,7 @@ export function decodeVdotQuery(
     pace: '4:00',
     vdot: report.vdot.toFixed(1),
     unit,
+    ...model,
   };
 }
 
@@ -443,6 +476,7 @@ export interface VdotChartRow {
   half: number;
   marathon: number;
   paces: VDOTTrainingPaces;
+  nsmRanges: NsmRepRanges;
 }
 
 export function buildVdotChart(
@@ -451,13 +485,15 @@ export function buildVdotChart(
 ): VdotChartRow[] {
   const rows: VdotChartRow[] = [];
   for (let vdot = min; vdot <= max; vdot++) {
+    const fiveK = calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
     rows.push({
       vdot,
-      fiveK: calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']),
+      fiveK,
       tenK: calculateTimeFromVDOT(vdot, DISTANCE_METERS['10K']),
       half: calculateTimeFromVDOT(vdot, DISTANCE_METERS['21K']),
       marathon: calculateTimeFromVDOT(vdot, DISTANCE_METERS['42K']),
       paces: getTrainingPacesFromVDOT(vdot),
+      nsmRanges: getNsmRepRanges(fiveK),
     });
   }
   return rows;

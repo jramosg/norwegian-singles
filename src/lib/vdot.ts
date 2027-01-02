@@ -131,7 +131,10 @@ export function calculateVDOT(
   return Math.round(calculateVDOTRaw(distanceMeters, timeSeconds) * 10) / 10;
 }
 
-function calculateVDOTRaw(distanceMeters: number, timeSeconds: number): number {
+export function calculateVDOTRaw(
+  distanceMeters: number,
+  timeSeconds: number,
+): number {
   const t = timeSeconds / 60; // minutes
   const v = distanceMeters / t; // m/min
   const vo2 = 0.182258 * v + 0.000104 * v * v - 4.6;

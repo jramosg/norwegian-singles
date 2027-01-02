@@ -9,6 +9,15 @@ export const appUiEn = {
   'plan.reps10': '10-min reps',
   'plan.marathonPace': 'Marathon pace',
   'plan.easyPace': 'Easy pace',
+  'paceModel.label': 'Training pace model',
+  'paceModel.nsm': 'NSM book (default)',
+  'paceModel.bakken': 'Bakken-inspired (conservative)',
+  'paceModel.bakkenDoubles': 'Bakken-inspired (recommended)',
+  'paceModel.nsmDoubles': 'NSM book (faster singles paces)',
+  'paceModel.hint':
+    'Bakken starts from estimated threshold pace and backs off more for longer reps. Both models estimate training paces from the same fitness input.',
+  'paceModel.doublesHint':
+    'Strongly recommended for double threshold. Bakken paces stay more conservative across four weekly threshold sessions so fatigue stays controlled.',
   'plan.easyRun': 'Easy run',
   'plan.doubleEasy': 'Double easy',
   'plan.nextLevel': 'Next level',
@@ -31,6 +40,26 @@ export const appUiEn = {
   'plan.recoveryNote':
     'Recovery between reps: 60 s (except 10-min reps: 2 min). Keeps lactate elevated.',
   'plan.summaryRegion': 'Weekly volume summary',
+  'plan.chooseDoubles':
+    'Singles go up to 10 h. Choose double threshold for up to 14 h.',
+  'plan.advancedLimit':
+    'The advanced plan stops at 14 h. Each weekday easy run reaches 80 min.',
+  'plan.advancedWarning':
+    'For experienced runners. Keep intensity controlled and leave 6-8 hours between AM and PM sessions. Only easy runs get longer.',
+  'plan.budgetNote':
+    'Rest days reduce the total. Warm-ups, recoveries and cool-downs count toward it.',
+  'plan.overBudget': 'Above target',
+  'plan.xSession': 'X session',
+  'plan.xHint':
+    '18-30 × 45/15 progressive from 10K to 5K pace, scaled by weekly volume inside the 55 min run (under 30 min high intensity). Requires 6 or 7 days.',
+  'plan.quality': 'Quality',
+  'plan.qualityWarning':
+    'Over 30% of weekly time is quality work. Review the easy days and recoveries.',
+  'plan.easyIncludes':
+    'Easy time includes warm-ups, recoveries and cool-downs.',
+  'plan.xBlocked':
+    'X stays easy next to a threshold day. Move the sessions apart to restore X.',
+  'plan.weeklyTarget': 'Target',
   'plan.summaryWeeklyTime': 'Weekly time',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Estimated distance',
@@ -40,6 +69,8 @@ export const appUiEn = {
   'plan.summaryBarAria': 'Sub-T vs Easy distribution',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Easy {percent}%',
+  'plan.stepDefault': 'Plan default',
+  'plan.stepScope': 'Applies to all structured workouts.',
   'plan.stepWarmup': 'Warm-up',
   'plan.stepMain': 'Main',
   'plan.stepCooldown': 'Cool-down',
@@ -168,6 +199,53 @@ export const appUiEn = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Includes pace ranges',
+  'export.intervalsSyncTitle': 'Sync directly to Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Push dated workouts straight to your Intervals.icu calendar for automatic Garmin and COROS watch sync. Re-syncing updates existing workouts without duplicates.',
+  'export.intervalsAthleteId': 'Athlete ID',
+  'export.intervalsAthleteIdHint':
+    'Leave as 0 to sync to the account that owns the API key.',
+  'export.intervalsApiKey': 'Personal API key',
+  'export.intervalsApiKeyPlaceholder': 'Enter your Intervals.icu API key',
+  'export.intervalsShowKey': 'Show',
+  'export.intervalsHideKey': 'Hide',
+  'export.intervalsRememberKey': 'Remember key in this browser',
+  'export.intervalsForgetKey': 'Forget key',
+  'export.intervalsKeyForgotten':
+    'Saved Intervals.icu key removed from this browser.',
+  'export.intervalsFindKey': 'Where to find my API key',
+  'export.intervalsPreview': 'Ready to push {count} workouts · {range}',
+  'export.intervalsSyncButton': 'Sync {count} workouts',
+  'export.intervalsSyncing': 'Syncing…',
+  'export.intervalsSyncSuccess':
+    'Synced {count} workouts ({range}) to Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Enter your Intervals.icu personal API key to sync.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu rejected your credentials. Check your Athlete ID (use 0 for your own account) and API key in Intervals.icu Settings.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu rate limit reached. Wait a moment and try again.',
+  'export.intervalsErrorNetwork':
+    'Could not reach Intervals.icu from this browser (network or CORS issue). Check your connection or use a fallback export below.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu sync failed (HTTP {status}). Check your settings or use a fallback export below.',
+  'export.intervalsFallbackHint': 'Immediate fallback:',
+  'supportPrompt.aria': 'Support Norwegian Singles',
+  'supportPrompt.dismiss': 'Dismiss',
+  'supportPrompt.body':
+    'Norwegian Singles is free and ad-free. A coffee helps keep it running.',
+  'supportPrompt.title.intervals_sync':
+    'Synced to Intervals.icu. Finding this useful?',
+  'supportPrompt.title.calendar_download':
+    'Calendar downloaded. Finding this useful?',
+  'supportPrompt.title.workout_export':
+    'Workout file ready. Finding this useful?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu plan ready. Finding this useful?',
+  'supportPrompt.title.plan_share': 'Plan link ready. Finding this useful?',
+  'supportPrompt.title.plan_image': 'Pace card ready. Finding this useful?',
+  'supportPrompt.title.plan_print': 'Plan ready to print. Finding this useful?',
+  'supportPrompt.title.vdot_copy': 'VDOT link copied. Finding this useful?',
 };
 
 type AppUi = Record<keyof typeof appUiEn, string>;
@@ -183,6 +261,15 @@ export const appUiEs = {
   'plan.reps10': 'Interv. 10 min',
   'plan.marathonPace': 'Ritmo maratón',
   'plan.easyPace': 'Ritmo fácil',
+  'paceModel.label': 'Modelo de ritmos de entrenamiento',
+  'paceModel.nsm': 'Libro de NSM (predeterminado)',
+  'paceModel.bakken': 'Inspirado en Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado en Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Libro de NSM (ritmos de sesiones únicas)',
+  'paceModel.hint':
+    'El modelo de Bakken parte del ritmo de umbral estimado y reduce más la intensidad en las repeticiones largas. Ambos modelos estiman los ritmos a partir del mismo dato de forma física.',
+  'paceModel.doublesHint':
+    'Muy recomendado para doble umbral. Los ritmos de Bakken son más conservadores al acumular cuatro sesiones de umbral por semana y mantienen la fatiga bajo control.',
   'plan.easyRun': 'Rodaje fácil',
   'plan.doubleEasy': 'Doble rodaje',
   'plan.nextLevel': 'Siguiente nivel',
@@ -205,6 +292,26 @@ export const appUiEs = {
   'plan.recoveryNote':
     'Recuperación entre intervalos: 60 s (excepto 10 min con 2 min). Mantiene el estado de lactato.',
   'plan.summaryRegion': 'Resumen de volumen semanal',
+  'plan.chooseDoubles':
+    'Con umbral simple puedes llegar a 10 h. Activa el doble umbral para llegar a 14 h.',
+  'plan.advancedLimit':
+    'El máximo avanzado es de 14 h. Cada rodaje suave entre semana alcanza los 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experimentados. Controla la intensidad y deja 6-8 horas entre las sesiones de mañana y tarde. Solo se alargan los rodajes suaves.',
+  'plan.budgetNote':
+    'Los días de descanso reducen el total. El cálculo incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.overBudget': 'Por encima del objetivo',
+  'plan.xSession': 'Sesión X',
+  'plan.xHint':
+    '18-30 × 45/15 progresivas de ritmo 10K a 5K, adaptadas al volumen semanal dentro de los 55 min (menos de 30 min de alta intensidad). Requiere 6 o 7 días.',
+  'plan.quality': 'Calidad',
+  'plan.qualityWarning':
+    'El trabajo de calidad supera el 30 % del tiempo semanal. Revisa los días suaves y las recuperaciones.',
+  'plan.easyIncludes':
+    'El tiempo suave incluye calentamientos, recuperaciones y vueltas a la calma.',
+  'plan.xBlocked':
+    'El rodaje sigue siendo suave si queda junto a un día de umbral. Separa las sesiones para recuperar la X.',
+  'plan.weeklyTarget': 'Objetivo',
   'plan.summaryWeeklyTime': 'Tiempo semanal',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distancia estimada',
@@ -214,6 +321,8 @@ export const appUiEs = {
   'plan.summaryBarAria': 'Distribución Sub-T frente a Fácil',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Fácil {percent}%',
+  'plan.stepDefault': 'Según el plan',
+  'plan.stepScope': 'Se aplica a todos los entrenamientos estructurados.',
   'plan.stepWarmup': 'Calentamiento',
   'plan.stepMain': 'Bloque',
   'plan.stepCooldown': 'Enfriamiento',
@@ -295,6 +404,55 @@ export const appUiEs = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Incluye rangos de ritmo',
+  'export.intervalsSyncTitle': 'Sincronizar directamente con Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envía los entrenamientos con fecha a tu calendario de Intervals.icu para sincronizarlos automáticamente con Garmin o COROS. Volver a sincronizar actualiza los existentes sin duplicados.',
+  'export.intervalsAthleteId': 'ID de atleta',
+  'export.intervalsAthleteIdHint':
+    'Déjalo en 0 para sincronizar con la cuenta propietaria de la clave API.',
+  'export.intervalsApiKey': 'Clave API personal',
+  'export.intervalsApiKeyPlaceholder':
+    'Introduce tu clave API de Intervals.icu',
+  'export.intervalsShowKey': 'Mostrar',
+  'export.intervalsHideKey': 'Ocultar',
+  'export.intervalsRememberKey': 'Recordar clave en este navegador',
+  'export.intervalsForgetKey': 'Olvidar clave',
+  'export.intervalsKeyForgotten':
+    'Clave de Intervals.icu eliminada de este navegador.',
+  'export.intervalsFindKey': 'Dónde encontrar mi clave API',
+  'export.intervalsPreview': 'Listo para enviar {count} sesiones · {range}',
+  'export.intervalsSyncButton': 'Sincronizar {count} sesiones',
+  'export.intervalsSyncing': 'Sincronizando…',
+  'export.intervalsSyncSuccess':
+    'Sincronizadas {count} sesiones ({range}) en Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Introduce tu clave API personal de Intervals.icu para sincronizar.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu rechazó tus credenciales. Comprueba tu ID de atleta (usa 0 para tu propia cuenta) y tu clave API en los ajustes de Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Se alcanzó el límite de peticiones de Intervals.icu. Espera un momento e inténtalo de nuevo.',
+  'export.intervalsErrorNetwork':
+    'No se pudo conectar con Intervals.icu desde este navegador (red o CORS). Comprueba tu conexión o usa una alternativa abajo.',
+  'export.intervalsErrorGeneric':
+    'Error al sincronizar con Intervals.icu (HTTP {status}). Revisa tus datos o usa una alternativa abajo.',
+  'export.intervalsFallbackHint': 'Alternativa inmediata:',
+  'supportPrompt.aria': 'Apoyar a Norwegian Singles',
+  'supportPrompt.dismiss': 'Cerrar',
+  'supportPrompt.body':
+    'Norwegian Singles es gratis y sin anuncios. Un café ayuda a mantenerlo en marcha.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizado con Intervals.icu. ¿Te resulta útil?',
+  'supportPrompt.title.calendar_download':
+    'Calendario descargado. ¿Te resulta útil?',
+  'supportPrompt.title.workout_export': 'Archivo listo. ¿Te resulta útil?',
+  'supportPrompt.title.intervals_copy':
+    'Plan para Intervals.icu listo. ¿Te resulta útil?',
+  'supportPrompt.title.plan_share': 'Enlace del plan listo. ¿Te resulta útil?',
+  'supportPrompt.title.plan_image':
+    'Tarjeta de ritmos lista. ¿Te resulta útil?',
+  'supportPrompt.title.plan_print':
+    'Plan listo para imprimir. ¿Te resulta útil?',
+  'supportPrompt.title.vdot_copy': 'Enlace VDOT copiado. ¿Te resulta útil?',
 } satisfies AppUi;
 
 export const appUiDe = {
@@ -307,6 +465,15 @@ export const appUiDe = {
   'plan.reps10': '10-Minuten-Intervalle',
   'plan.marathonPace': 'Marathontempo',
   'plan.easyPace': 'Lockeres Tempo',
+  'paceModel.label': 'Modell für Trainingspaces',
+  'paceModel.nsm': 'NSM-Buch (Standard)',
+  'paceModel.bakken': 'Nach Bakken (konservativ)',
+  'paceModel.bakkenDoubles': 'Nach Bakken (empfohlen)',
+  'paceModel.nsmDoubles': 'NSM-Buch (schnellere Einzel-Paces)',
+  'paceModel.hint':
+    'Das Bakken-Modell geht vom geschätzten Schwellentempo aus und setzt für längere Wiederholungen ein langsameres Tempo an. Beide Modelle nutzen dieselbe Formangabe für ihre Schätzungen.',
+  'paceModel.doublesHint':
+    'Für Doppelschwelle ausdrücklich empfohlen. Bakken-Paces bleiben über vier Schwelleneinheiten pro Woche konservativer und halten die Ermüdung kontrollierbar.',
   'plan.easyRun': 'Lockerer Lauf',
   'plan.doubleEasy': 'Zwei lockere Läufe',
   'plan.nextLevel': 'Nächste Stufe',
@@ -330,6 +497,26 @@ export const appUiDe = {
   'plan.recoveryNote':
     'Pause zwischen den Wiederholungen: 60 s, bei 10-Minuten-Intervallen 2 min. Hält den Laktatwert erhöht.',
   'plan.summaryRegion': 'Wochenumfang-Übersicht',
+  'plan.chooseDoubles':
+    'Bis 10 Std. mit einer Schwelleneinheit pro Tag, bis 14 Std. mit zwei.',
+  'plan.advancedLimit':
+    'Bei 14 Std. dauert jeder lockere Lauf unter der Woche 80 Min. Das ist die Obergrenze.',
+  'plan.advancedWarning':
+    'Für erfahrene Läufer. Kontrolliere die Intensität und plane 6-8 Stunden zwischen Morgen- und Abendeinheit ein. Nur lockere Läufe werden länger.',
+  'plan.budgetNote':
+    'Ruhetage senken den Umfang. Einlaufen, Pausen und Auslaufen zählen mit.',
+  'plan.overBudget': 'Über dem Ziel',
+  'plan.xSession': 'X-Einheit',
+  'plan.xHint':
+    '18-30 × 45/15 steigernd von 10-km- zu 5-km-Tempo, angepasst an das Wochenvolumen im 55-Minuten-Lauf (unter 30 Min intensiv). Für 6 oder 7 Lauftage.',
+  'plan.quality': 'Qualität',
+  'plan.qualityWarning':
+    'Über 30 % der Woche sind intensive Abschnitte. Prüfe lockere Tage und Pausen.',
+  'plan.easyIncludes':
+    'Einlaufen, Pausen und Auslaufen zählen zur lockeren Zeit.',
+  'plan.xBlocked':
+    'Neben einem Schwellentag bleibt der Lauf locker. Verschiebe die Einheiten, um X wiederherzustellen.',
+  'plan.weeklyTarget': 'Ziel',
   'plan.summaryWeeklyTime': 'Wochenzeit',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Geschätzte Distanz',
@@ -339,6 +526,8 @@ export const appUiDe = {
   'plan.summaryBarAria': 'Verteilung Sub-T zu Locker',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Locker {percent}%',
+  'plan.stepDefault': 'Laut Plan',
+  'plan.stepScope': 'Gilt für alle strukturierten Einheiten.',
   'plan.stepWarmup': 'Einlaufen',
   'plan.stepMain': 'Hauptteil',
   'plan.stepCooldown': 'Auslaufen',
@@ -470,6 +659,54 @@ export const appUiDe = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inkl. Pace-Bereiche',
+  'export.intervalsSyncTitle': 'Direkt mit Intervals.icu synchronisieren',
+  'export.intervalsSyncDesc':
+    'Übertrage datierte Einheiten direkt in deinen Intervals.icu-Kalender für automatische Garmin- und COROS-Synchronisierung. Erneutes Synchronisieren aktualisiert bestehende Einheiten ohne Duplikate.',
+  'export.intervalsAthleteId': 'Athleten-ID',
+  'export.intervalsAthleteIdHint':
+    'Lasse 0 stehen, um mit dem Konto des API-Schlüssels zu synchronisieren.',
+  'export.intervalsApiKey': 'Persönlicher API-Schlüssel',
+  'export.intervalsApiKeyPlaceholder':
+    'Gib deinen Intervals.icu API-Schlüssel ein',
+  'export.intervalsShowKey': 'Anzeigen',
+  'export.intervalsHideKey': 'Verbergen',
+  'export.intervalsRememberKey': 'Schlüssel in diesem Browser merken',
+  'export.intervalsForgetKey': 'Schlüssel vergessen',
+  'export.intervalsKeyForgotten':
+    'Gespeicherter Intervals.icu-Schlüssel wurde aus diesem Browser entfernt.',
+  'export.intervalsFindKey': 'Wo finde ich meinen API-Schlüssel?',
+  'export.intervalsPreview': 'Bereit für {count} Einheiten · {range}',
+  'export.intervalsSyncButton': '{count} Einheiten synchronisieren',
+  'export.intervalsSyncing': 'Synchronisiere…',
+  'export.intervalsSyncSuccess':
+    '{count} Einheiten ({range}) mit Intervals.icu synchronisiert.',
+  'export.intervalsErrorMissingKey':
+    'Gib deinen persönlichen Intervals.icu API-Schlüssel zum Synchronisieren ein.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu hat deine Zugangsdaten abgelehnt. Prüfe deine Athleten-ID (0 für dein eigenes Konto) und deinen API-Schlüssel in den Intervals.icu-Einstellungen.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu-Ratenlimit erreicht. Warte kurz und versuche es erneut.',
+  'export.intervalsErrorNetwork':
+    'Intervals.icu konnte von diesem Browser nicht erreicht werden (Netzwerk- oder CORS-Fehler). Prüfe deine Verbindung oder nutze unten einen direkten Export.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu-Synchronisierung fehlgeschlagen (HTTP {status}). Prüfe deine Einstellungen oder nutze unten einen direkten Export.',
+  'export.intervalsFallbackHint': 'Sofortige Alternative:',
+  'supportPrompt.aria': 'Norwegian Singles unterstützen',
+  'supportPrompt.dismiss': 'Schließen',
+  'supportPrompt.body':
+    'Norwegian Singles ist kostenlos und werbefrei. Ein Kaffee hilft, es am Laufen zu halten.',
+  'supportPrompt.title.intervals_sync':
+    'Mit Intervals.icu synchronisiert. Hilfreich für dich?',
+  'supportPrompt.title.calendar_download':
+    'Kalender heruntergeladen. Hilfreich für dich?',
+  'supportPrompt.title.workout_export':
+    'Trainingsdatei bereit. Hilfreich für dich?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu-Plan bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_share': 'Planlink bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_image': 'Pace-Karte bereit. Hilfreich für dich?',
+  'supportPrompt.title.plan_print': 'Druckansicht bereit. Hilfreich für dich?',
+  'supportPrompt.title.vdot_copy': 'VDOT-Link kopiert. Hilfreich für dich?',
 } satisfies AppUi;
 
 export const appUiFr = {
@@ -482,6 +719,15 @@ export const appUiFr = {
   'plan.reps10': 'Répétitions de 10 min',
   'plan.marathonPace': 'Allure marathon',
   'plan.easyPace': 'Allure facile',
+  'paceModel.label': "Modèle d'allures d'entraînement",
+  'paceModel.nsm': 'Livre NSM (par défaut)',
+  'paceModel.bakken': 'Inspiré de Bakken (prudent)',
+  'paceModel.bakkenDoubles': 'Inspiré de Bakken (recommandé)',
+  'paceModel.nsmDoubles': 'Livre NSM (allures de séances uniques)',
+  'paceModel.hint':
+    "Le modèle Bakken part de l'allure au seuil estimée et ralentit davantage pour les répétitions longues. Les deux modèles estiment les allures à partir de la même donnée de forme.",
+  'paceModel.doublesHint':
+    'Vivement recommandé pour le double seuil. Les allures Bakken restent plus prudentes sur quatre séances au seuil par semaine pour garder la fatigue sous contrôle.',
   'plan.easyRun': 'Footing facile',
   'plan.doubleEasy': 'Deux footings faciles',
   'plan.nextLevel': 'Palier suivant',
@@ -506,6 +752,26 @@ export const appUiFr = {
   'plan.recoveryNote':
     'Récupération entre les répétitions : 60 s, sauf pour celles de 10 min : 2 min. Le lactate reste élevé.',
   'plan.summaryRegion': 'Résumé du volume hebdomadaire',
+  'plan.chooseDoubles':
+    "Jusqu'à 10 h en seuil simple. Active le double seuil pour aller jusqu'à 14 h.",
+  'plan.advancedLimit':
+    'La limite est de 14 h. Chaque footing en semaine atteint alors 80 min.',
+  'plan.advancedWarning':
+    "Pour les coureurs expérimentés. Contrôle ton intensité et laisse 6-8 heures entre les séances du matin et du soir. Seuls les footings s'allongent.",
+  'plan.budgetNote':
+    'Les jours de repos réduisent le total. Il inclut échauffements, récupérations et retours au calme.',
+  'plan.overBudget': 'Au-dessus de la cible',
+  'plan.xSession': 'Séance X',
+  'plan.xHint':
+    '18-30 × 45/15 progressives de 10 km à 5 km, adaptées au volume hebdomadaire dans la sortie de 55 min (moins de 30 min intenses). Pour 6 ou 7 jours.',
+  'plan.quality': 'Qualité',
+  'plan.qualityWarning':
+    'Plus de 30 % du temps est intense. Vérifie les jours faciles et les récupérations.',
+  'plan.easyIncludes':
+    'Le temps facile inclut échauffements, récupérations et retours au calme.',
+  'plan.xBlocked':
+    'À côté du seuil, la séance X reste facile. Espace les séances pour rétablir X.',
+  'plan.weeklyTarget': 'Objectif',
   'plan.summaryWeeklyTime': 'Temps hebdo',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distance estimée',
@@ -515,6 +781,8 @@ export const appUiFr = {
   'plan.summaryBarAria': 'Répartition Sub-T et Facile',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Facile {percent}%',
+  'plan.stepDefault': 'Selon le plan',
+  'plan.stepScope': 'Pour toutes les séances structurées.',
   'plan.stepWarmup': 'Échauffement',
   'plan.stepMain': 'Corps',
   'plan.stepCooldown': 'Retour au calme',
@@ -644,6 +912,52 @@ export const appUiFr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': "Inclut les plages d'allure",
+  'export.intervalsSyncTitle': 'Synchroniser directement avec Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envoyez vos séances datées directement dans votre calendrier Intervals.icu pour une synchronisation automatique Garmin et COROS. Resynchroniser met à jour les séances sans doublons.',
+  'export.intervalsAthleteId': 'ID athlète',
+  'export.intervalsAthleteIdHint':
+    'Laissez 0 pour synchroniser avec le compte propriétaire de la clé API.',
+  'export.intervalsApiKey': 'Clé API personnelle',
+  'export.intervalsApiKeyPlaceholder': 'Saisissez votre clé API Intervals.icu',
+  'export.intervalsShowKey': 'Afficher',
+  'export.intervalsHideKey': 'Masquer',
+  'export.intervalsRememberKey': 'Mémoriser la clé dans ce navigateur',
+  'export.intervalsForgetKey': 'Oublier la clé',
+  'export.intervalsKeyForgotten':
+    'Clé Intervals.icu enregistrée supprimée de ce navigateur.',
+  'export.intervalsFindKey': 'Où trouver ma clé API',
+  'export.intervalsPreview': 'Prêt à envoyer {count} séances · {range}',
+  'export.intervalsSyncButton': 'Synchroniser {count} séances',
+  'export.intervalsSyncing': 'Synchronisation…',
+  'export.intervalsSyncSuccess':
+    '{count} séances ({range}) synchronisées sur Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Saisissez votre clé API personnelle Intervals.icu pour synchroniser.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu a refusé vos identifiants. Vérifiez votre ID athlète (utilisez 0 pour votre propre compte) et votre clé API dans les paramètres Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite de requêtes Intervals.icu atteinte. Patientez un instant puis réessayez.',
+  'export.intervalsErrorNetwork':
+    'Impossible de joindre Intervals.icu depuis ce navigateur (réseau ou CORS). Vérifiez votre connexion ou utilisez une alternative ci-dessous.',
+  'export.intervalsErrorGeneric':
+    'Échec de la synchronisation Intervals.icu (HTTP {status}). Vérifiez vos paramètres ou utilisez une alternative ci-dessous.',
+  'export.intervalsFallbackHint': 'Alternative immédiate :',
+  'supportPrompt.aria': 'Soutenir Norwegian Singles',
+  'supportPrompt.dismiss': 'Fermer',
+  'supportPrompt.body':
+    'Norwegian Singles est gratuit et sans pub. Un café aide à le faire tourner.',
+  'supportPrompt.title.intervals_sync':
+    'Synchronisé avec Intervals.icu. Utile pour toi ?',
+  'supportPrompt.title.calendar_download':
+    'Calendrier téléchargé. Utile pour toi ?',
+  'supportPrompt.title.workout_export': 'Fichier prêt. Utile pour toi ?',
+  'supportPrompt.title.intervals_copy':
+    'Plan Intervals.icu prêt. Utile pour toi ?',
+  'supportPrompt.title.plan_share': 'Lien du plan prêt. Utile pour toi ?',
+  'supportPrompt.title.plan_image': "Carte d'allures prête. Utile pour toi ?",
+  'supportPrompt.title.plan_print': 'Plan prêt à imprimer. Utile pour toi ?',
+  'supportPrompt.title.vdot_copy': 'Lien VDOT copié. Utile pour toi ?',
 } satisfies AppUi;
 
 export const appUiIt = {
@@ -656,6 +970,15 @@ export const appUiIt = {
   'plan.reps10': 'Ripetute di 10 min',
   'plan.marathonPace': 'Ritmo maratona',
   'plan.easyPace': 'Ritmo lento',
+  'paceModel.label': 'Modello dei ritmi di allenamento',
+  'paceModel.nsm': 'Libro NSM (predefinito)',
+  'paceModel.bakken': 'Ispirato a Bakken (prudente)',
+  'paceModel.bakkenDoubles': 'Ispirato a Bakken (consigliato)',
+  'paceModel.nsmDoubles': 'Libro NSM (ritmi per sedute singole)',
+  'paceModel.hint':
+    'Il modello Bakken parte dal ritmo di soglia stimato e rallenta di più nelle ripetute lunghe. Entrambi i modelli stimano i ritmi a partire dallo stesso dato di forma.',
+  'paceModel.doublesHint':
+    'Fortemente consigliato per la doppia soglia. I ritmi Bakken restano più prudenti su quattro sedute di soglia a settimana per tenere sotto controllo la fatica.',
   'plan.easyRun': 'Corsa lenta',
   'plan.doubleEasy': 'Due corse lente',
   'plan.nextLevel': 'Livello successivo',
@@ -679,6 +1002,26 @@ export const appUiIt = {
   'plan.recoveryNote':
     'Recupero tra le ripetute: 60 s, oppure 2 min per quelle di 10 min. Mantiene elevato il lattato.',
   'plan.summaryRegion': 'Riepilogo volume settimanale',
+  'plan.chooseDoubles':
+    'Fino a 10 ore con soglia singola. Attiva la doppia soglia per arrivare a 14 ore.',
+  'plan.advancedLimit':
+    'Il limite è di 14 ore. Ogni corsa facile nei giorni feriali raggiunge 80 minuti.',
+  'plan.advancedWarning':
+    "Per chi ha esperienza. Controlla l'intensità e lascia 6-8 ore tra le sedute del mattino e del pomeriggio. Si allungano solo le corse facili.",
+  'plan.budgetNote':
+    'Il riposo riduce il totale. Il calcolo include riscaldamento, recuperi e defaticamento.',
+  'plan.overBudget': 'Oltre il volume previsto',
+  'plan.xSession': 'Seduta X',
+  'plan.xHint':
+    '18-30 × 45/15 progressive da ritmo 10 km a 5 km, scalate sul volume settimanale nella corsa di 55 min (sotto i 30 min intensi). Per 6 o 7 giorni.',
+  'plan.quality': 'Qualità',
+  'plan.qualityWarning':
+    'Oltre il 30% del tempo è di qualità. Controlla i giorni facili e i recuperi.',
+  'plan.easyIncludes':
+    'Il tempo facile include riscaldamento, recuperi e defaticamento.',
+  'plan.xBlocked':
+    'Accanto a un giorno di soglia la corsa resta facile. Distanzia le sedute per ripristinare X.',
+  'plan.weeklyTarget': 'Obiettivo',
   'plan.summaryWeeklyTime': 'Tempo settimanale',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distanza stimata',
@@ -688,6 +1031,8 @@ export const appUiIt = {
   'plan.summaryBarAria': 'Distribuzione Sub-T rispetto a Lento',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Lento {percent}%',
+  'plan.stepDefault': 'Da piano',
+  'plan.stepScope': 'Vale per tutti gli allenamenti strutturati.',
   'plan.stepWarmup': 'Riscaldamento',
   'plan.stepMain': 'Principale',
   'plan.stepCooldown': 'Defaticamento',
@@ -818,6 +1163,52 @@ export const appUiIt = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Include intervalli di ritmo',
+  'export.intervalsSyncTitle': 'Sincronizza direttamente con Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Invia gli allenamenti datati al tuo calendario Intervals.icu per la sincronizzazione automatica con Garmin e COROS. Risincronizzando aggiorni le sedute senza duplicati.',
+  'export.intervalsAthleteId': 'ID atleta',
+  'export.intervalsAthleteIdHint':
+    "Lascia 0 per sincronizzare con l'account associato alla chiave API.",
+  'export.intervalsApiKey': 'Chiave API personale',
+  'export.intervalsApiKeyPlaceholder':
+    'Inserisci la tua chiave API di Intervals.icu',
+  'export.intervalsShowKey': 'Mostra',
+  'export.intervalsHideKey': 'Nascondi',
+  'export.intervalsRememberKey': 'Ricorda chiave in questo browser',
+  'export.intervalsForgetKey': 'Dimentica chiave',
+  'export.intervalsKeyForgotten':
+    'Chiave Intervals.icu salvata rimossa da questo browser.',
+  'export.intervalsFindKey': 'Dove trovare la mia chiave API',
+  'export.intervalsPreview': 'Pronto a inviare {count} sedute · {range}',
+  'export.intervalsSyncButton': 'Sincronizza {count} sedute',
+  'export.intervalsSyncing': 'Sincronizzazione…',
+  'export.intervalsSyncSuccess':
+    'Sincronizzate {count} sedute ({range}) su Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Inserisci la tua chiave API personale di Intervals.icu per sincronizzare.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu ha rifiutato le credenziali. Controlla il tuo ID atleta (usa 0 per il tuo account) e la chiave API nelle impostazioni di Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite di richieste Intervals.icu raggiunto. Attendi un momento e riprova.',
+  'export.intervalsErrorNetwork':
+    "Impossibile raggiungere Intervals.icu da questo browser (rete o CORS). Controlla la connessione o usa un'alternativa qui sotto.",
+  'export.intervalsErrorGeneric':
+    "Sincronizzazione Intervals.icu non riuscita (HTTP {status}). Controlla i dati o usa un'alternativa qui sotto.",
+  'export.intervalsFallbackHint': 'Alternativa immediata:',
+  'supportPrompt.aria': 'Sostieni Norwegian Singles',
+  'supportPrompt.dismiss': 'Chiudi',
+  'supportPrompt.body':
+    'Norwegian Singles è gratuito e senza pubblicità. Un caffè aiuta a tenerlo attivo.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizzato con Intervals.icu. Ti è utile?',
+  'supportPrompt.title.calendar_download': 'Calendario scaricato. Ti è utile?',
+  'supportPrompt.title.workout_export': 'File pronto. Ti è utile?',
+  'supportPrompt.title.intervals_copy':
+    'Piano per Intervals.icu pronto. Ti è utile?',
+  'supportPrompt.title.plan_share': 'Link del piano pronto. Ti è utile?',
+  'supportPrompt.title.plan_image': 'Scheda ritmi pronta. Ti è utile?',
+  'supportPrompt.title.plan_print': 'Piano pronto per la stampa. Ti è utile?',
+  'supportPrompt.title.vdot_copy': 'Link VDOT copiato. Ti è utile?',
 } satisfies AppUi;
 
 export const appUiPtBr = {
@@ -830,6 +1221,15 @@ export const appUiPtBr = {
   'plan.reps10': 'Repetições de 10 min',
   'plan.marathonPace': 'Ritmo de maratona',
   'plan.easyPace': 'Ritmo leve',
+  'paceModel.label': 'Modelo de ritmos de treino',
+  'paceModel.nsm': 'Livro do NSM (padrão)',
+  'paceModel.bakken': 'Inspirado em Bakken (conservador)',
+  'paceModel.bakkenDoubles': 'Inspirado em Bakken (recomendado)',
+  'paceModel.nsmDoubles': 'Livro do NSM (ritmos de sessões únicas)',
+  'paceModel.hint':
+    'O modelo Bakken parte do ritmo de limiar estimado e reduz mais a intensidade nas repetições longas. Os dois modelos estimam os ritmos a partir do mesmo dado de condicionamento.',
+  'paceModel.doublesHint':
+    'Altamente recomendado para limiar duplo. Os ritmos de Bakken são mais conservadores em quatro sessões de limiar por semana e mantêm a fadiga sob controle.',
   'plan.easyRun': 'Rodagem leve',
   'plan.doubleEasy': 'Duas rodagens leves',
   'plan.nextLevel': 'Próximo nível',
@@ -853,6 +1253,26 @@ export const appUiPtBr = {
   'plan.recoveryNote':
     'Recuperação entre repetições: 60 s, ou 2 min nas repetições de 10 min. Mantém o lactato elevado.',
   'plan.summaryRegion': 'Resumo do volume semanal',
+  'plan.chooseDoubles':
+    'Até 10 h com limiar simples. Ative o limiar duplo para chegar a 14 h.',
+  'plan.advancedLimit':
+    'O limite é de 14 h. Cada corrida leve nos dias úteis chega a 80 min.',
+  'plan.advancedWarning':
+    'Para corredores experientes. Controle a intensidade e deixe 6-8 horas entre as sessões da manhã e da tarde. Só as corridas leves ficam mais longas.',
+  'plan.budgetNote':
+    'Os dias de descanso reduzem o total. O cálculo inclui aquecimento, recuperações e desaquecimento.',
+  'plan.overBudget': 'Acima da meta',
+  'plan.xSession': 'Sessão X',
+  'plan.xHint':
+    '18-30 × 45/15 progressivas de ritmo 10 km a 5 km, ajustadas ao volume semanal na corrida de 55 min (menos de 30 min intensos). Para 6 ou 7 dias.',
+  'plan.quality': 'Qualidade',
+  'plan.qualityWarning':
+    'Mais de 30% do tempo é de qualidade. Revise os dias leves e as recuperações.',
+  'plan.easyIncludes':
+    'O tempo leve inclui aquecimento, recuperações e desaquecimento.',
+  'plan.xBlocked':
+    'Ao lado de um dia de limiar, a corrida continua leve. Separe as sessões para restaurar X.',
+  'plan.weeklyTarget': 'Meta',
   'plan.summaryWeeklyTime': 'Tempo semanal',
   'plan.summaryMinutes': '{minutes} min',
   'plan.summaryEstDistance': 'Distância estimada',
@@ -862,6 +1282,8 @@ export const appUiPtBr = {
   'plan.summaryBarAria': 'Distribuição Sub-T versus Leve',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': 'Leve {percent}%',
+  'plan.stepDefault': 'Padrão do plano',
+  'plan.stepScope': 'Vale para todos os treinos estruturados.',
   'plan.stepWarmup': 'Aquecimento',
   'plan.stepMain': 'Principal',
   'plan.stepCooldown': 'Desaquecimento',
@@ -993,6 +1415,52 @@ export const appUiPtBr = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': 'Inclui faixas de ritmo',
+  'export.intervalsSyncTitle': 'Sincronizar diretamente com Intervals.icu',
+  'export.intervalsSyncDesc':
+    'Envie os treinos com data direto para o seu calendário do Intervals.icu para sincronização automática com Garmin e COROS. Ressincronizar atualiza os treinos existentes sem duplicatas.',
+  'export.intervalsAthleteId': 'ID do atleta',
+  'export.intervalsAthleteIdHint':
+    'Deixe 0 para sincronizar com a conta dona da chave de API.',
+  'export.intervalsApiKey': 'Chave de API pessoal',
+  'export.intervalsApiKeyPlaceholder':
+    'Digite sua chave de API do Intervals.icu',
+  'export.intervalsShowKey': 'Mostrar',
+  'export.intervalsHideKey': 'Ocultar',
+  'export.intervalsRememberKey': 'Lembrar chave neste navegador',
+  'export.intervalsForgetKey': 'Esquecer chave',
+  'export.intervalsKeyForgotten':
+    'Chave salva do Intervals.icu removida deste navegador.',
+  'export.intervalsFindKey': 'Onde encontrar minha chave de API',
+  'export.intervalsPreview': 'Pronto para enviar {count} treinos · {range}',
+  'export.intervalsSyncButton': 'Sincronizar {count} treinos',
+  'export.intervalsSyncing': 'Sincronizando…',
+  'export.intervalsSyncSuccess':
+    '{count} treinos ({range}) sincronizados no Intervals.icu.',
+  'export.intervalsErrorMissingKey':
+    'Digite sua chave de API pessoal do Intervals.icu para sincronizar.',
+  'export.intervalsErrorUnauthorized':
+    'O Intervals.icu rejeitou suas credenciais. Verifique seu ID do atleta (use 0 para sua própria conta) e sua chave de API nas configurações do Intervals.icu.',
+  'export.intervalsErrorRateLimited':
+    'Limite de requisições do Intervals.icu atingido. Aguarde um momento e tente novamente.',
+  'export.intervalsErrorNetwork':
+    'Não foi possível acessar o Intervals.icu neste navegador (rede ou CORS). Verifique sua conexão ou use uma alternativa abaixo.',
+  'export.intervalsErrorGeneric':
+    'Falha ao sincronizar com Intervals.icu (HTTP {status}). Verifique suas configurações ou use uma alternativa abaixo.',
+  'export.intervalsFallbackHint': 'Alternativa imediata:',
+  'supportPrompt.aria': 'Apoiar o Norwegian Singles',
+  'supportPrompt.dismiss': 'Fechar',
+  'supportPrompt.body':
+    'O Norwegian Singles é gratuito e sem anúncios. Um café ajuda a mantê-lo no ar.',
+  'supportPrompt.title.intervals_sync':
+    'Sincronizado com o Intervals.icu. Achou útil?',
+  'supportPrompt.title.calendar_download': 'Calendário baixado. Achou útil?',
+  'supportPrompt.title.workout_export': 'Arquivo pronto. Achou útil?',
+  'supportPrompt.title.intervals_copy':
+    'Plano para Intervals.icu pronto. Achou útil?',
+  'supportPrompt.title.plan_share': 'Link do plano pronto. Achou útil?',
+  'supportPrompt.title.plan_image': 'Imagem dos ritmos pronta. Achou útil?',
+  'supportPrompt.title.plan_print': 'Plano pronto para imprimir. Achou útil?',
+  'supportPrompt.title.vdot_copy': 'Link VDOT copiado. Achou útil?',
 } satisfies AppUi;
 
 export const appUiKo = {
@@ -1005,6 +1473,15 @@ export const appUiKo = {
   'plan.reps10': '10분 반복',
   'plan.marathonPace': '마라톤 페이스',
   'plan.easyPace': '이지 페이스',
+  'paceModel.label': '훈련 페이스 모델',
+  'paceModel.nsm': 'NSM 책 기준 (기본값)',
+  'paceModel.bakken': '바켄 방식 (보수적)',
+  'paceModel.bakkenDoubles': '바켄 방식 (권장)',
+  'paceModel.nsmDoubles': 'NSM 책 기준 (싱글 세션 페이스)',
+  'paceModel.hint':
+    '바켄 모델은 추정 역치 페이스를 기준으로 반복 구간이 길수록 페이스를 낮춥니다. 두 모델 모두 같은 체력 정보를 바탕으로 훈련 페이스를 추정합니다.',
+  'paceModel.doublesHint':
+    '더블 역치에는 바켄 방식을 강력히 권장합니다. 주 4회 역치 세션에서도 피로를 안정적으로 관리할 수 있도록 페이스가 더 보수적으로 설정됩니다.',
   'plan.easyRun': '이지런',
   'plan.doubleEasy': '더블 이지런',
   'plan.nextLevel': '다음 단계',
@@ -1027,6 +1504,25 @@ export const appUiKo = {
   'plan.recoveryNote':
     '반복 간 회복: 60초 (10분 반복은 2분). 젖산 수치를 적절히 유지합니다.',
   'plan.summaryRegion': '주간 훈련량 요약',
+  'plan.chooseDoubles':
+    '싱글 역치는 최대 10시간입니다. 더블 역치를 선택하면 최대 14시간까지 가능합니다.',
+  'plan.advancedLimit':
+    '최대 14시간입니다. 이때 평일 이지런은 한 번에 80분입니다.',
+  'plan.advancedWarning':
+    '숙련된 러너용입니다. 강도를 조절하고 오전과 오후 세션 사이에 6-8시간 간격을 두세요. 이지런만 길어집니다.',
+  'plan.budgetNote':
+    '휴식일은 총시간을 줄입니다. 준비운동, 회복, 정리운동도 포함합니다.',
+  'plan.overBudget': '목표 초과',
+  'plan.xSession': 'X 세션',
+  'plan.xHint':
+    '주간 훈련량에 맞춘 18-30 × 45/15 점진 가속(10km에서 5km 페이스, 55분 내 고강도 30분 미만). 주 6~7일 훈련에 적용됩니다.',
+  'plan.quality': '고강도',
+  'plan.qualityWarning':
+    '고강도 훈련이 주간 시간의 30%를 넘습니다. 이지런과 회복 시간을 확인하세요.',
+  'plan.easyIncludes': '이지런 시간에는 준비운동, 회복, 정리운동이 포함됩니다.',
+  'plan.xBlocked':
+    '역치 훈련일과 연이어 있으면 이지런으로 대체합니다. 하루 이상 간격을 두면 X 세션이 복원됩니다.',
+  'plan.weeklyTarget': '목표',
   'plan.summaryWeeklyTime': '주간 시간',
   'plan.summaryMinutes': '{minutes}분',
   'plan.summaryEstDistance': '예상 거리',
@@ -1036,6 +1532,8 @@ export const appUiKo = {
   'plan.summaryBarAria': 'Sub-T 대 이지런 비율',
   'plan.summarySubTShare': 'Sub-T {percent}%',
   'plan.summaryEasyShare': '이지 {percent}%',
+  'plan.stepDefault': '계획 기본값',
+  'plan.stepScope': '모든 구조화된 훈련에 적용됩니다.',
   'plan.stepWarmup': '워밍업',
   'plan.stepMain': '메인',
   'plan.stepCooldown': '쿨다운',
@@ -1164,4 +1662,54 @@ export const appUiKo = {
   'plan.unitKmh': 'km/h',
   'plan.unitMph': 'mph',
   'export.includesPaceRanges': '페이스 범위 포함',
+  'export.intervalsSyncTitle': 'Intervals.icu로 바로 동기화',
+  'export.intervalsSyncDesc':
+    '날짜가 지정된 훈련을 Intervals.icu 캘린더로 바로 보내 Garmin 및 COROS 워치와 자동 동기화하세요. 다시 동기화해도 중복 없이 기존 훈련이 업데이트됩니다.',
+  'export.intervalsAthleteId': '선수 ID',
+  'export.intervalsAthleteIdHint':
+    'API 키 소유 계정에 동기화하려면 0으로 두세요.',
+  'export.intervalsApiKey': '개인 API 키',
+  'export.intervalsApiKeyPlaceholder': 'Intervals.icu API 키를 입력하세요',
+  'export.intervalsShowKey': '표시',
+  'export.intervalsHideKey': '숨기기',
+  'export.intervalsRememberKey': '이 브라우저에 키 저장',
+  'export.intervalsForgetKey': '키 삭제',
+  'export.intervalsKeyForgotten':
+    '이 브라우저에 저장된 Intervals.icu 키를 삭제했습니다.',
+  'export.intervalsFindKey': 'API 키 찾는 방법',
+  'export.intervalsPreview': '{count}개 훈련 전송 준비 완료 · {range}',
+  'export.intervalsSyncButton': '{count}개 훈련 동기화',
+  'export.intervalsSyncing': '동기화 중…',
+  'export.intervalsSyncSuccess':
+    'Intervals.icu에 {count}개 훈련({range})을 동기화했습니다.',
+  'export.intervalsErrorMissingKey':
+    '동기화하려면 Intervals.icu 개인 API 키를 입력하세요.',
+  'export.intervalsErrorUnauthorized':
+    'Intervals.icu에서 인증이 거부되었습니다. Intervals.icu 설정에서 선수 ID(본인 계정은 0)와 API 키를 확인하세요.',
+  'export.intervalsErrorRateLimited':
+    'Intervals.icu 요청 한도에 도달했습니다. 잠시 후 다시 시도하세요.',
+  'export.intervalsErrorNetwork':
+    '이 브라우저에서 Intervals.icu에 연결할 수 없습니다(네트워크 또는 CORS 오류). 연결을 확인하거나 아래 대체 내보내기를 사용하세요.',
+  'export.intervalsErrorGeneric':
+    'Intervals.icu 동기화에 실패했습니다(HTTP {status}). 설정을 확인하거나 아래 대체 내보내기를 사용하세요.',
+  'export.intervalsFallbackHint': '바로 사용할 대체 방법:',
+  'supportPrompt.aria': 'Norwegian Singles 후원하기',
+  'supportPrompt.dismiss': '닫기',
+  'supportPrompt.body':
+    'Norwegian Singles는 광고 없는 무료 도구입니다. 커피 한 잔이 계속 운영하는 데 큰 힘이 됩니다.',
+  'supportPrompt.title.intervals_sync':
+    'Intervals.icu에 동기화했습니다. 도움이 되셨나요?',
+  'supportPrompt.title.calendar_download':
+    '캘린더를 다운로드했습니다. 도움이 되셨나요?',
+  'supportPrompt.title.workout_export':
+    '훈련 파일이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.intervals_copy':
+    'Intervals.icu 플랜이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_share':
+    '플랜 링크가 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_image':
+    '페이스 카드가 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.plan_print':
+    '인쇄용 플랜이 준비되었습니다. 도움이 되셨나요?',
+  'supportPrompt.title.vdot_copy': 'VDOT 링크를 복사했습니다. 도움이 되셨나요?',
 } satisfies AppUi;

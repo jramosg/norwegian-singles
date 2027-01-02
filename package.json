@@ -9,19 +9,20 @@
     "preview": "astro preview",
     "astro": "astro",
     "check": "astro check",
-    "format": "pnpm exec prettier . --write",
-    "format:check": "pnpm exec prettier . --check",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "test": "bun test --parallel=4",
+    "test:e2e": "playwright test",
+    "test:watch": "bun test --watch"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/react": "^7.1.11",
     "@astrojs/sitemap": "^3.7.8",
     "@astrojs/ts-plugin": "^1.11.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.2",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -29,6 +30,7 @@
     "typescript": "^6.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
