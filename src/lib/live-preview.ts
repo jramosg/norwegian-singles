@@ -34,6 +34,7 @@ import {
   type WeeklyPlan,
   splitThresholdDay,
 } from './training-plans';
+import { applySessionOverrides } from './weekly-overrides';
 import { formatDistanceForUnit } from './workout-export';
 import {
   calculateVDOT,
@@ -198,7 +199,11 @@ export function computeLivePreview(input: UserInput): LiveCalculatorPreview {
 
   const plan = createPlan(effectiveInput);
   const paces = plan.paces;
-  const weeklyPlan = applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode);
+  const weeklyPlan = applySessionOverrides(
+    applySubTModeToWeeklyPlan(baseWeeklyPlan, paces, subTMode),
+    input.sessionOverrides,
+    paces,
+  );
   const ranges = getTrainingPaceRanges(paces);
   const speedUnit = speedUnitLabel(unit);
 

@@ -1,4 +1,8 @@
 import { validStep } from './workout-settings';
+import {
+  decodeSessionOverrides,
+  encodeSessionOverrides,
+} from './weekly-overrides';
 /**
  * Shareable plan URLs — encode/decode UserInput to and from query params.
  * Lets a generated plan be bookmarked, shared, and reopened on any device.
@@ -108,6 +112,10 @@ export function encodePlanInput(
   if (input.subTMode === 'distance') {
     params.set('st', 'dist');
   }
+  const encodedOverrides = encodeSessionOverrides(input.sessionOverrides);
+  if (encodedOverrides) {
+    params.set('ov', encodedOverrides);
+  }
   const hasValidMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
@@ -202,6 +210,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       : rawSubTMode === 'time'
         ? 'time'
         : undefined;
+  const sessionOverrides = decodeSessionOverrides(params.get('ov'));
 
   return {
     ...(marathonDate && isBuildLength(weeks) ? { marathonWeeks: weeks } : {}),
@@ -240,5 +249,6 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       : params.get('pm') === 'nsm'
         ? { paceModel: 'nsm' as const }
         : {}),
+    ...(sessionOverrides !== undefined ? { sessionOverrides } : {}),
   };
 }

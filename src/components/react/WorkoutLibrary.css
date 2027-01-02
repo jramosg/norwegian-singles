@@ -502,7 +502,8 @@
   }
 }
 .builder-body .wl footer {
-  bottom: 0;
+  position: static;
+  bottom: auto;
   padding-block: 12px;
   margin-bottom: 0;
 }
@@ -541,4 +542,52 @@
 }
 .builder-distance input {
   padding-inline: 6px;
+}
+
+.wl-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 8px;
+}
+
+.wl-tabs button {
+  flex: 1;
+  min-height: 40px;
+}
+
+.wl-tabs button.is-active {
+  background: var(--color-text-primary);
+  color: var(--color-surface);
+  border-color: var(--color-text-primary);
+}
+
+.wl-template-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.wl-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wl-cat-pills button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.wl-cat-pills button.is-active {
+  background: var(--color-text-primary);
+  color: var(--color-surface);
+  border-color: var(--color-text-primary);
+}
+
+.builder-body .wl .wl-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
