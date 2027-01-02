@@ -216,7 +216,9 @@ export function savePlan(plan: SavedPlan): void {
   }
 }
 
-export function loadPlanWithStatus(): LoadPlanResult {
+export function loadPlanWithStatus({
+  clearCorrupt = true,
+} = {}): LoadPlanResult {
   let raw: string | null;
   try {
     raw = localStorage.getItem(KEY);
@@ -232,10 +234,10 @@ export function loadPlanWithStatus(): LoadPlanResult {
       return { plan: parsed, reason: null };
     }
   } catch {
-    // Invalid JSON in storage; fall through to clear broken entry.
+    // Invalid JSON is handled like an invalid plan below.
   }
 
-  clearPlan();
+  if (clearCorrupt) clearPlan();
   return { plan: null, reason: 'corrupt-storage' };
 }
 

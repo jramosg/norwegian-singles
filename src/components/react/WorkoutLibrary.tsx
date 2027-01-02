@@ -33,6 +33,7 @@ export function duration(minutes: number) {
 
 interface Props {
   input: UserInput;
+  vdot?: number;
   locale: Locale;
   unit: Unit;
   paces: TrainingPaces;
@@ -50,6 +51,7 @@ export default function WorkoutLibrary({
   locale,
   unit,
   paces,
+  vdot,
   workouts: templates,
   input,
   date,
@@ -63,7 +65,7 @@ export default function WorkoutLibrary({
   const original =
     session &&
     computeSessionVolume(session, paces, input.workoutSettings).totalMinutes;
-  const values = referencePaces(paces, input);
+  const values = referencePaces(paces, input, vdot);
   const workouts = templates.map((w) => adaptWorkout(w, values));
   const t = useTranslations(locale),
     c = workoutText[locale];
@@ -613,7 +615,7 @@ export default function WorkoutLibrary({
                     <fieldset
                       key={
                         unit +
-                        (storedDraft ? '' : input.raceTime) +
+                        (storedDraft ? '' : paces.fiveKSeconds.toString()) +
                         revision +
                         '-' +
                         i

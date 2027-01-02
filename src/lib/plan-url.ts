@@ -86,6 +86,7 @@ export function encodePlanInput(
   params.set('u', input.unit);
   if (input.targetRace) params.set('tr', input.targetRace);
   if (input.targetRaceDate) params.set('td', input.targetRaceDate);
+  if (input.paceModel === 'bakken') params.set('pm', 'bakken');
   if (input.marathonDate) {
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
@@ -253,5 +254,6 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(dayOrder !== undefined ? { dayOrder } : {}),
     ...(warmup || cooldown ? { workoutSettings: { warmup, cooldown } } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
+    ...(params.get('pm') === 'bakken' ? { paceModel: 'bakken' } : {}),
   };
 }
