@@ -4,17 +4,19 @@ import PaceModelField from './PaceModelField';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { VdotCopy } from '../../i18n/vdot-page';
 import { trackEvent } from '../../lib/analytics';
-import { triggerSupportPrompt } from '../../lib/support-prompt';
 import {
   convertPaceString,
+  formatPace,
   formatPaceRange,
   formatSpeedRange,
+  formatTime,
   formatTimeInput,
   paceUnitLabel,
   speedUnitLabel,
 } from '../../lib/paces';
 import { encodePlanInput } from '../../lib/plan-url';
-import { calculateTimeFromVDOT, formatPace, formatTime } from '../../lib/vdot';
+import { triggerSupportPrompt } from '../../lib/support-prompt';
+import { calculateTimeFromVDOT } from '../../lib/vdot';
 import {
   computeRaceSplits,
   computeTrackSplits,

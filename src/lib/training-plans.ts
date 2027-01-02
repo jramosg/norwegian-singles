@@ -26,8 +26,6 @@ export type DayOfWeek =
   | 'saturday'
   | 'sunday';
 
-export type SessionKind = 'rest' | 'easy' | 'subT';
-
 export interface EasySession {
   kind: 'easy';
   durationMin: number;
