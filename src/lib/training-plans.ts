@@ -30,6 +30,8 @@ export type DayOfWeek =
 export type SessionKind = 'rest' | 'easy' | 'subT';
 
 export interface EasySession {
+  xSession?: boolean;
+  xSessionReps?: number;
   kind: 'easy';
   durationMin: number;
 }
@@ -64,10 +66,45 @@ export interface SubTSession {
   intensityNote?: string;
 }
 
+interface DoubleThreshold {
+  kind: 'doubleSubT';
+  morning: SubTSession;
+  afternoon: SubTSession;
+}
+
 export type DaySession =
-  EasySession | RestSession | SubTSession | DoubleDaySession;
+  DoubleThreshold | EasySession | RestSession | SubTSession | DoubleDaySession;
+
+export function splitThresholdDay(day: DaySession): Array<{
+  session: Exclude<DaySession, DoubleThreshold>;
+  part?: 'morning' | 'afternoon';
+}> {
+  return day.kind === 'doubleSubT'
+    ? [
+        { session: day.morning, part: 'morning' },
+        { session: day.afternoon, part: 'afternoon' },
+      ]
+    : [{ session: day }];
+}
+
+export const MAX_SINGLES_HOURS = 10;
+// Six weekday easy runs of up to 80 min plus 215 min of workouts and 145 min at weekends.
+export const MAX_DOUBLE_HOURS = (6 * 80 + 215 + 145) / 60;
+
+/**
+ * Scale Bakken's progressive 45/15 X-session reps to weekly volume (9-14 h):
+ * 18 reps at 9 h (middle model 15-18) up to 30 reps at 14 h (full double
+ * threshold 25-30), keeping weekly high-intensity work strictly under 30 min.
+ */
+export function xSessionRepsForHours(weeklyHours: number): number {
+  const clamped = Math.min(MAX_DOUBLE_HOURS, Math.max(9, weeklyHours));
+  return Math.min(30, Math.max(15, Math.round(18 + ((clamped - 9) / 5) * 12)));
+}
 
 export interface WeeklyPlan {
+  advancedDoubles?: boolean;
+  xBlocked?: boolean;
+  extraEasyMinutes?: number;
   /** Label shown to user */
   label: string;
   /** Total weekly hours (approximate) */
@@ -436,6 +473,8 @@ export const DEFAULT_DAY_ORDER: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 export const VALID_RUN_DAYS: readonly RunDays[] = [4, 5, 6, 7];
 
 export interface ScheduleOptions {
+  doubleThreshold?: boolean;
+  xSession?: boolean;
   runDays?: RunDays;
   longRunDay?: LongRunDay;
   dayOrder?: readonly number[];
@@ -533,6 +572,10 @@ export function applyDayOrderWithPinned<T>(
 
 /** Total running minutes for a day session. */
 export function getSessionMinutes(session: DaySession): number {
+  if (session.kind === 'doubleSubT')
+    return (
+      session.morning.totalDurationMin + session.afternoon.totalDurationMin
+    );
   if (session.kind === 'rest') return 0;
   if (session.kind === 'easy') return session.durationMin;
   if (session.kind === 'double') {
@@ -564,6 +607,11 @@ export function getSubTWorkMinutes(
   session: DaySession,
   paces?: TrainingPaces,
 ): number {
+  if (session.kind === 'doubleSubT')
+    return (
+      getSubTWorkMinutes(session.morning, paces) +
+      getSubTWorkMinutes(session.afternoon, paces)
+    );
   if (session.kind !== 'subT') return 0;
   if (
     session.repDistanceM !== undefined &&
@@ -625,6 +673,26 @@ export function applySubTModeToWeeklyPlan(
 ): WeeklyPlan {
   if (subTMode !== 'distance') return plan;
 
+  if (plan.days.some((day) => day.kind === 'doubleSubT')) {
+    // Round down to 50 m so changing display mode never adds quality time.
+    const convert = (run: SubTSession) => ({
+      ...run,
+      repDistanceM:
+        50 * Math.floor((run.repDurationMin * 1200) / paces[run.paceColumn]),
+    });
+    return {
+      ...plan,
+      days: plan.days.map((day) =>
+        day.kind === 'doubleSubT'
+          ? {
+              ...day,
+              morning: convert(day.morning),
+              afternoon: convert(day.afternoon),
+            }
+          : day,
+      ) as WeeklyPlan['days'],
+    };
+  }
   const subTIndices: number[] = [];
   let nonSubTMinutes = 0;
   plan.days.forEach((day, idx) => {
@@ -647,7 +715,16 @@ export function applySubTModeToWeeklyPlan(
     return plan;
   }
 
-  const baseRatio = getSubTVolumeRatio(plan.days, paces);
+  // Select distance repeats against the original template, before extra easy time.
+  nonSubTMinutes -= plan.extraEasyMinutes ?? 0;
+  const templateTotalMin =
+    nonSubTMinutes +
+    subTIndices.reduce((sum, i) => sum + getSessionMinutes(plan.days[i]), 0);
+  const baseRatio =
+    templateTotalMin > 0
+      ? plan.days.reduce((sum, d) => sum + getSubTWorkMinutes(d, paces), 0) /
+        templateTotalMin
+      : 0;
   const candidatesPerSession: DistanceSessionCandidate[][] = subTIndices.map(
     (idx) => {
       const session = plan.days[idx] as SubTSession;
@@ -772,13 +849,20 @@ export function getDisplayDayIndices(
  * Find all pairs of consecutive weekdays (including Sunday → Monday wraparound)
  * that both contain a Sub-T session.
  */
+function isQualityDay(day: DaySession) {
+  return (
+    day.kind === 'subT' ||
+    day.kind === 'doubleSubT' ||
+    (day.kind === 'easy' && day.xSession)
+  );
+}
 export function findAdjacentSubTDays(
   days: readonly DaySession[],
 ): Array<[number, number]> {
   const pairs: Array<[number, number]> = [];
   for (let i = 0; i < 7; i++) {
     const next = (i + 1) % 7;
-    if (days[i]?.kind === 'subT' && days[next]?.kind === 'subT') {
+    if (isQualityDay(days[i]) && isQualityDay(days[next])) {
       pairs.push([i, next]);
     }
   }
@@ -806,7 +890,13 @@ export function buildAdaptedWeeklyPlan(
 
   let adaptedDays: WeeklyPlan['days'];
 
-  if (runDays === 4) {
+  if (options.doubleThreshold && hours >= 9 && hours <= MAX_DOUBLE_HOURS) {
+    adaptedDays = doubleThresholdDays(hours, runDays);
+    if (options.xSession && runDays >= 6 && adaptedDays[5].kind === 'easy') {
+      adaptedDays[5].xSession = true;
+      adaptedDays[5].xSessionReps = xSessionRepsForHours(hours);
+    }
+  } else if (runDays === 4) {
     const easy = FOUR_DAY_EASY[tier];
     adaptedDays = [
       { kind: 'rest' }, // Monday
@@ -857,6 +947,33 @@ export function buildAdaptedWeeklyPlan(
           ];
   }
 
+  let extraEasyMinutes = 0;
+  if (hours > 9 && hours <= MAX_SINGLES_HOURS && !options.doubleThreshold) {
+    // Leave rest days and the long run intact, even on shorter schedules.
+    const extra =
+      Math.round(hours * 60) -
+      WEEKLY_PLANS[9].days.reduce((sum, d) => sum + getSessionMinutes(d), 0);
+    for (const [index, offset] of [
+      [0, 0],
+      [2, 1],
+      [4, 2],
+    ]) {
+      const day = adaptedDays[index];
+      const add = Math.floor((extra + offset) / 3);
+      if (day.kind === 'easy')
+        adaptedDays[index] = { ...day, durationMin: day.durationMin + add };
+      else if (day.kind === 'double')
+        adaptedDays[index] = {
+          ...day,
+          afternoon: {
+            ...day.afternoon,
+            durationMin: day.afternoon.durationMin + add,
+          },
+        };
+      else continue;
+      extraEasyMinutes += add;
+    }
+  }
   // Apply Saturday long-run swap (Sat index 5 <-> Sun index 6)
   if (options.longRunDay === 'saturday') {
     const sat = adaptedDays[5];
@@ -871,6 +988,12 @@ export function buildAdaptedWeeklyPlan(
     ) as WeeklyPlan['days'];
   }
 
+  // A swap must not put an optional fast session next to a threshold day.
+  const xIndex = adaptedDays.findIndex((d) => d.kind === 'easy' && d.xSession);
+  const xBlocked =
+    xIndex >= 0 &&
+    findAdjacentSubTDays(adaptedDays).some((pair) => pair.includes(xIndex));
+  if (xBlocked) adaptedDays[xIndex] = { kind: 'easy', durationMin: 55 };
   const minutes = adaptedDays.reduce(
     (sum, day) => sum + getSessionMinutes(day),
     0,
@@ -878,10 +1001,75 @@ export function buildAdaptedWeeklyPlan(
   const actualHours = minutes / 60;
   return {
     hours: actualHours,
+    ...(xBlocked ? { xBlocked: true } : {}),
+    ...(hours > MAX_SINGLES_HOURS &&
+    hours <= MAX_DOUBLE_HOURS &&
+    options.doubleThreshold
+      ? { advancedDoubles: true }
+      : {}),
+    ...(extraEasyMinutes ? { extraEasyMinutes } : {}),
     label:
-      runDays === defaultDays
-        ? base.label
-        : `${Number(actualHours.toFixed(2))} h/week`,
+      extraEasyMinutes || adaptedDays.some((day) => day.kind === 'doubleSubT')
+        ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+        : runDays === defaultDays
+          ? base.label
+          : `${Number(actualHours.toFixed(2))} h/week`,
     days: adaptedDays,
   };
+}
+
+// Bakken Full Double Threshold structure (book p. 112):
+// Tue: 5x6 min AM (30 min) + 8x3 min PM (24 min) = 54 min Sub-T (105 min total)
+// Thu: 3x10 min AM (30 min) + 8x3 min PM (24 min) = 54 min Sub-T (110 min total)
+// Total: 108 min Sub-T (56% AM / 44% PM) inside the 215 min quality budget.
+// Extra time above 9 h goes only to weekday easy doubles; short weeks lose easy days first.
+function doubleThresholdDays(hours: number, days: RunDays): WeeklyPlan['days'] {
+  const easy = (durationMin: number): EasySession => ({
+    kind: 'easy',
+    durationMin,
+  });
+  const rest: RestSession = { kind: 'rest' };
+  const extra = Math.round((hours - 9) * 60);
+  function doubles(index: number): DoubleDaySession {
+    const minutes = 60 + Math.floor((extra + index) / 3);
+    return {
+      kind: 'double',
+      morning: easy(Math.ceil(minutes / 2)),
+      afternoon: easy(Math.floor(minutes / 2)),
+    };
+  }
+  const rep6Base = WEEKLY_PLANS[9].days[3] as SubTSession;
+  const rep10Base = WEEKLY_PLANS[9].days[1] as SubTSession;
+  const rep3Base = WEEKLY_PLANS[9].days[5] as SubTSession;
+  const tuesday: DoubleThreshold = {
+    kind: 'doubleSubT',
+    morning:
+      days >= 6
+        ? { ...rep6Base, reps: 5, repDurationMin: 6, totalDurationMin: 55 }
+        : { ...rep6Base, reps: 3, repDurationMin: 6, totalDurationMin: 40 },
+    afternoon:
+      days >= 6
+        ? { ...rep3Base, reps: 8, repDurationMin: 3, totalDurationMin: 50 }
+        : { ...rep3Base, reps: 5, repDurationMin: 3, totalDurationMin: 40 },
+  };
+  const thursday: DoubleThreshold = {
+    kind: 'doubleSubT',
+    morning:
+      days >= 6
+        ? { ...rep10Base, reps: 3, repDurationMin: 10, totalDurationMin: 60 }
+        : { ...rep10Base, reps: 2, repDurationMin: 10, totalDurationMin: 45 },
+    afternoon:
+      days >= 6
+        ? { ...rep3Base, reps: 8, repDurationMin: 3, totalDurationMin: 50 }
+        : { ...rep3Base, reps: 5, repDurationMin: 3, totalDurationMin: 40 },
+  };
+  return [
+    days === 7 ? doubles(0) : rest,
+    tuesday,
+    doubles(1),
+    thursday,
+    days >= 6 ? doubles(2) : rest,
+    days >= 5 ? easy(55) : rest,
+    easy(90),
+  ];
 }

@@ -67,6 +67,8 @@ export function encodePlanInput(
     if (input.time5K) params.set('t5', input.time5K);
     if (input.time10K) params.set('t10', input.time10K);
   }
+  if (input.doubleThreshold && input.xSession) params.set('x', '1');
+  if (input.doubleThreshold) params.set('dt', '1');
   for (const key of ['warmup', 'cooldown'] as const) {
     const step = input.workoutSettings?.[key];
     if (step)
@@ -77,6 +79,11 @@ export function encodePlanInput(
   }
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
+  if (input.doubleThreshold) {
+    if (input.paceModel === 'nsm') params.set('pm', 'nsm');
+  } else if (input.paceModel === 'bakken') {
+    params.set('pm', 'bakken');
+  }
   if (input.marathonDate) {
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
@@ -213,6 +220,12 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     customDistanceUnit: customDistance ? customDistanceUnit : undefined,
     customDistanceKm:
       customDistance && !params.has('cu') ? customDistance : undefined,
+    ...(params.get('dt') === '1'
+      ? {
+          doubleThreshold: true,
+          ...(params.get('x') === '1' ? { xSession: true } : {}),
+        }
+      : {}),
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
     marathonDate,
@@ -222,5 +235,10 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
     ...(dayOrder !== undefined ? { dayOrder } : {}),
     ...(warmup || cooldown ? { workoutSettings: { warmup, cooldown } } : {}),
     ...(subTMode !== undefined ? { subTMode } : {}),
+    ...(params.get('pm') === 'bakken'
+      ? { paceModel: 'bakken' as const }
+      : params.get('pm') === 'nsm'
+        ? { paceModel: 'nsm' as const }
+        : {}),
   };
 }

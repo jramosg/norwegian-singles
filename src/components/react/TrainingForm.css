@@ -1,3 +1,6 @@
+.tf-pace-model {
+  margin-top: var(--space-4);
+}
 .tf-actions {
   display: flex;
   gap: var(--space-3);
@@ -233,4 +236,37 @@
   .tf-workbench .tf-row .form-group > p {
     align-self: start;
   }
+}
+
+.tf-double {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+.tf-double input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--ink);
+}
+
+.tf-budget {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.tf-budget .tf-hours-input {
+  min-width: 0;
+  padding-right: 2.5rem;
+}
+.tf-budget .tf-hours-unit {
+  right: var(--space-2);
+}
+
+.tf-advanced-range {
+  display: block;
+  margin-top: var(--space-1);
 }
