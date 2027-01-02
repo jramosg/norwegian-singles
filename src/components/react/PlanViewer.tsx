@@ -1,5 +1,28 @@
 import WorkoutLibrary, { duration } from './WorkoutLibrary';
+import {
+  EasyBalance4to1Banner,
+  EasyInlineStepper,
+  SubTInlineEditor,
+} from './SessionInlineEditor';
+import { sessionOverrideText } from '../../i18n/session-overrides';
 import { workoutText } from '../../i18n/workouts';
+import {
+  applyDatedOverridesForWeek,
+  applySessionOverrides,
+  combineDoubleEasyMinutes,
+  computeEasyBalance4to1,
+  countDatedOverridesForWeek,
+  countSessionOverrides,
+  getEarliestDatedOverrideDate,
+  makeDatedSlotKey,
+  makeSlotKey,
+  pruneDatedSessionOverrides,
+  pruneSessionOverrides,
+  sessionToBuilderWorkout,
+  swapSessionOverrides,
+  type EasyBalance4to1Plan,
+  type EasySlotAllocation,
+} from '../../lib/weekly-overrides';
 import {
   addDays,
   formatIsoDate,
@@ -41,6 +64,11 @@ import type {
   WeekStart,
   DisplayMode,
   PaceRange,
+  DatedSessionOverrides,
+  SessionOverrides,
+  SessionPart,
+  SessionSlotKey,
+  SubTSessionOverride,
   Unit,
 } from '../../types';
 import {
@@ -104,6 +132,7 @@ import {
   getDefaultRunDays,
   getDisplayDayIndices,
   getPlanByHours,
+  getSubTWorkMinutes,
   isDefaultDayOrder,
   isValidDayOrder,
   PLAN_HOURS,
@@ -250,6 +279,8 @@ interface ScheduleSnapshot {
   weekStart?: WeekStart;
   dayOrder?: number[];
   subTMode?: SubTMode;
+  sessionOverrides?: SessionOverrides;
+  datedOverrides?: DatedSessionOverrides;
 }
 
 const SHORT_DAY_KEYS: TranslationKey[] = [
@@ -469,6 +500,8 @@ const PLAN_QUERY_KEYS = [
   'o',
   'st',
   'pm',
+  'ov',
+  'dov',
 ];
 
 const RECOVERY_COPY: Record<
@@ -669,8 +702,19 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   }, [easyPace]);
   const [anchor, setAnchor] = useState('');
   const [picker, setPicker] = useState<number | null>(null);
+  const [pickerDraft, setPickerDraft] = useState<Workout | undefined>(
+    undefined,
+  );
+  const [editScope, setEditScope] = useState<'weekly' | 'dated'>('weekly');
+  const [editingSlot, setEditingSlot] = useState<SessionSlotKey | null>(null);
+  const [balanceSuggestion, setBalanceSuggestion] = useState<{
+    dayIdx: number;
+    scope: 'weekly' | 'dated';
+    balance: EasyBalance4to1Plan;
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const copy = workoutText[locale];
+  const sc = sessionOverrideText[locale];
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('road');
@@ -732,6 +776,30 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       setPlan(saved);
       setUnit(saved.input.unit);
       setTab(initialTabFromUrl);
+      if (saved.input.datedOverrides) {
+        const earliest = getEarliestDatedOverrideDate(
+          saved.input.datedOverrides,
+        );
+        if (earliest) {
+          const todayIso = formatIsoDate(new Date());
+          const wsZero = saved.input.weekStart === 'sunday' ? 6 : 0;
+          const todayStart = addDays(
+            todayIso,
+            -((new Date(todayIso + 'T12:00:00').getDay() + 6 - wsZero) % 7),
+          );
+          const todayWeekDates = Array.from({ length: 7 }, (_, i) =>
+            addDays(todayStart, (i + 7 - wsZero) % 7),
+          );
+          if (
+            countDatedOverridesForWeek(
+              saved.input.datedOverrides,
+              todayWeekDates,
+            ) === 0
+          ) {
+            setAnchor(earliest);
+          }
+        }
+      }
       document.documentElement.dataset.planReady = 'true';
       window.dispatchEvent(new CustomEvent('nsm:plan-ready'));
       // Make sure the URL carries the valid plan and active view (cleaning broken or dropped params).
@@ -810,16 +878,33 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         : null,
     [weeklyHours, scheduleOptions],
   );
-  const weekly = useMemo(
+  const baseWeeklyPlan = useMemo(
     () =>
       adaptedWeekly && paces
         ? applySubTModeToWeeklyPlan(adaptedWeekly, paces, activeSubTMode)
         : null,
     [adaptedWeekly, paces, activeSubTMode],
   );
-  const planTitle = useMemo(
-    () => (weekly ? formatWeeklyPlanLabel(weekly.label, locale) : ''),
-    [weekly, locale],
+  const activeOverrides = useMemo(
+    () =>
+      baseWeeklyPlan
+        ? pruneSessionOverrides(baseWeeklyPlan, input?.sessionOverrides)
+        : undefined,
+    [baseWeeklyPlan, input?.sessionOverrides],
+  );
+  const recurringWeekly = useMemo(
+    () =>
+      baseWeeklyPlan && paces
+        ? applySessionOverrides(baseWeeklyPlan, activeOverrides, paces)
+        : null,
+    [baseWeeklyPlan, activeOverrides, paces],
+  );
+  const activeDatedOverrides = useMemo(
+    () =>
+      recurringWeekly
+        ? pruneDatedSessionOverrides(recurringWeekly, input?.datedOverrides)
+        : undefined,
+    [recurringWeekly, input?.datedOverrides],
   );
   const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
   const focus = anchor || formatIsoDate(new Date());
@@ -830,6 +915,41 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         -((new Date(focus + 'T12:00:00').getDay() + 6 - dayZero) % 7),
       ),
     [focus, dayZero],
+  );
+  const dateFor = useCallback(
+    (i: number) => addDays(start, (i + 7 - dayZero) % 7),
+    [start, dayZero],
+  );
+  const weekDates = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        addDays(start, (i + 7 - dayZero) % 7),
+      ),
+    [start, dayZero],
+  );
+  const weekly = useMemo(
+    () =>
+      recurringWeekly && paces
+        ? applyDatedOverridesForWeek(
+            recurringWeekly,
+            activeDatedOverrides,
+            weekDates,
+            paces,
+          )
+        : null,
+    [recurringWeekly, activeDatedOverrides, weekDates, paces],
+  );
+  const shortStartLabel = useMemo(
+    () =>
+      new Date(start + 'T12:00:00').toLocaleDateString(locale, {
+        month: 'short',
+        day: 'numeric',
+      }),
+    [start, locale],
+  );
+  const planTitle = useMemo(
+    () => (weekly ? formatWeeklyPlanLabel(weekly.label, locale) : ''),
+    [weekly, locale],
   );
   const id = useMemo(() => (input ? planKey(input) : ''), [input]);
   const replacements = id ? library.plans[id] : undefined;
@@ -845,7 +965,24 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     [weekly, replacements, start, dayZero],
   );
   const hasChanges = useMemo(() => chosen.some(Boolean), [chosen]);
-  const selectedWeek = anchor || hasChanges ? start : undefined;
+  const overrideCount = useMemo(
+    () => countSessionOverrides(activeOverrides),
+    [activeOverrides],
+  );
+  const weekDatedOverrideCount = useMemo(
+    () => countDatedOverridesForWeek(activeDatedOverrides, weekDates),
+    [activeDatedOverrides, weekDates],
+  );
+  const totalDatedOverrideCount = activeDatedOverrides
+    ? Object.keys(activeDatedOverrides).length
+    : 0;
+  const datedCount = useMemo(
+    () => chosen.filter(Boolean).length + weekDatedOverrideCount,
+    [chosen, weekDatedOverrideCount],
+  );
+  const totalCustomized = overrideCount + datedCount;
+  const selectedWeek =
+    anchor || hasChanges || weekDatedOverrideCount > 0 ? start : undefined;
   const persist = useCallback((next: Library) => {
     const ok = saveLibrary(next);
     setFailed(!ok);
@@ -865,6 +1002,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       if (ok) {
         setAnchor(start);
         setPicker(null);
+        setPickerDraft(undefined);
       }
       return ok;
     },
@@ -881,6 +1019,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         year: 'numeric',
       }),
     [start, dayZero, locale],
+  );
+  const baseSummary = useMemo(
+    () =>
+      baseWeeklyPlan && paces
+        ? computeWeeklyVolume(baseWeeklyPlan, paces, settings)
+        : null,
+    [baseWeeklyPlan, paces, settings],
   );
   const weeklySummary = useMemo(
     () =>
@@ -1039,6 +1184,12 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               ? [...plan.input.dayOrder]
               : undefined,
             subTMode: plan.input.subTMode,
+            sessionOverrides: plan.input.sessionOverrides
+              ? { ...plan.input.sessionOverrides }
+              : undefined,
+            datedOverrides: plan.input.datedOverrides
+              ? { ...plan.input.datedOverrides }
+              : undefined,
           },
         ]);
       }
@@ -1059,6 +1210,36 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           : undefined;
       const normalizedSubTMode: SubTMode | undefined =
         next.subTMode === 'distance' ? 'distance' : undefined;
+      const nextOverrides =
+        'sessionOverrides' in next
+          ? next.sessionOverrides
+          : plan.input.sessionOverrides;
+      const nextDatedOverrides =
+        'datedOverrides' in next
+          ? next.datedOverrides
+          : plan.input.datedOverrides;
+
+      const previewBase = applySubTModeToWeeklyPlan(
+        buildAdaptedWeeklyPlan(plan.input.weeklyHours, {
+          doubleThreshold: plan.input.doubleThreshold,
+          xSession: plan.input.xSession,
+          runDays: normalizedRunDays ?? defaultDays,
+          longRunDay: normalizedLongRun ?? 'sunday',
+          dayOrder: normalizedDayOrder ?? [...DEFAULT_DAY_ORDER],
+        }),
+        plan.paces,
+        normalizedSubTMode ?? 'time',
+      );
+      const prunedOverrides = pruneSessionOverrides(previewBase, nextOverrides);
+      const previewRecurring = applySessionOverrides(
+        previewBase,
+        prunedOverrides,
+        plan.paces,
+      );
+      const prunedDatedOverrides = pruneDatedSessionOverrides(
+        previewRecurring,
+        nextDatedOverrides,
+      );
 
       syncPlanInput({
         ...plan.input,
@@ -1067,6 +1248,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         weekStart: normalizedWeekStart,
         dayOrder: normalizedDayOrder,
         subTMode: normalizedSubTMode,
+        sessionOverrides: prunedOverrides,
+        datedOverrides: prunedDatedOverrides,
       });
     },
     [plan, syncPlanInput],
@@ -1098,12 +1281,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       const tmp = nextOrder[dayA];
       nextOrder[dayA] = nextOrder[dayB];
       nextOrder[dayB] = tmp;
+      setBalanceSuggestion(null);
+      setEditingSlot(null);
       applyScheduleChange({
         runDays: input?.runDays,
         longRunDay: activeLongRunDay,
         weekStart: activeWeekStart,
         dayOrder: nextOrder,
         subTMode: activeSubTMode,
+        sessionOverrides: swapSessionOverrides(activeOverrides, dayA, dayB),
       });
     },
     [
@@ -1112,13 +1298,43 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       activeLongRunDay,
       activeWeekStart,
       activeSubTMode,
+      activeOverrides,
       applyScheduleChange,
     ],
   );
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
-    const { runDays, longRunDay, weekStart, dayOrder, subTMode } = plan.input;
+    const {
+      runDays,
+      longRunDay,
+      weekStart,
+      dayOrder,
+      subTMode,
+      sessionOverrides,
+      datedOverrides,
+    } = plan.input;
+    const nextBase = applySubTModeToWeeklyPlan(
+      buildAdaptedWeeklyPlan(edited.input.weeklyHours, {
+        doubleThreshold: edited.input.doubleThreshold,
+        xSession: edited.input.xSession,
+        runDays,
+        longRunDay,
+        dayOrder,
+      }),
+      edited.paces,
+      subTMode,
+    );
+    const prunedOverrides = pruneSessionOverrides(nextBase, sessionOverrides);
+    const nextRecurring = applySessionOverrides(
+      nextBase,
+      prunedOverrides,
+      edited.paces,
+    );
+    const prunedDatedOverrides = pruneDatedSessionOverrides(
+      nextRecurring,
+      datedOverrides,
+    );
     const updatedPlan = {
       ...edited,
       input: {
@@ -1129,6 +1345,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         weekStart,
         dayOrder,
         subTMode,
+        sessionOverrides: prunedOverrides,
+        datedOverrides: prunedDatedOverrides,
       },
     };
     const hadMarathon = Boolean(
@@ -1163,7 +1381,10 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     !input ||
     !ranges ||
     !baseWeekly ||
+    !baseWeeklyPlan ||
+    !recurringWeekly ||
     !weekly ||
+    !baseSummary ||
     !weeklySummary
   ) {
     const noticeTitle =
@@ -1235,7 +1456,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     activeLongRunDay === 'sunday' &&
     activeWeekStart === 'monday' &&
     activeSubTMode === 'time' &&
-    isDefaultDayOrder(activeDayOrder);
+    isDefaultDayOrder(activeDayOrder) &&
+    overrideCount === 0 &&
+    totalDatedOverrideCount === 0;
 
   const handleRunDaysChange = (days: RunDays) => {
     const nextRunDays = normalizeRunDaysPreference(days, defaultRunDays);
@@ -1292,21 +1515,283 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     });
   };
 
+  const commitOverrides = (
+    next: SessionOverrides | undefined,
+    ...datedArg: [DatedSessionOverrides | undefined] | []
+  ) => {
+    applyScheduleChange({
+      runDays: input.runDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: activeDayOrder,
+      subTMode: activeSubTMode,
+      sessionOverrides: next,
+      ...(datedArg.length > 0 ? { datedOverrides: datedArg[0] } : {}),
+    });
+  };
+
+  const commitDatedOverrides = (
+    nextDated: DatedSessionOverrides | undefined,
+  ) => {
+    applyScheduleChange({
+      runDays: input.runDays,
+      longRunDay: activeLongRunDay,
+      weekStart: activeWeekStart,
+      dayOrder: activeDayOrder,
+      subTMode: activeSubTMode,
+      datedOverrides: nextDated,
+    });
+  };
+
+  const withoutDatedSlot = (
+    dayIdx: number,
+    part?: SessionPart,
+  ): DatedSessionOverrides | undefined => {
+    const datedKey = makeDatedSlotKey(dateFor(dayIdx), part);
+    if (!activeDatedOverrides || !(datedKey in activeDatedOverrides)) {
+      return activeDatedOverrides;
+    }
+    const next = { ...activeDatedOverrides };
+    delete next[datedKey];
+    return Object.keys(next).length > 0 ? next : undefined;
+  };
+
+  const handleEasyDurationChange = (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    durationMin: number,
+  ) => {
+    setBalanceSuggestion(null);
+    if (editScope === 'dated') {
+      const datedKey = makeDatedSlotKey(dateFor(dayIdx), part);
+      setAnchor(start);
+      commitDatedOverrides({
+        ...activeDatedOverrides,
+        [datedKey]: { kind: 'easy', durationMin },
+      });
+      return;
+    }
+    const slot = makeSlotKey(dayIdx, part);
+    const nextDated = withoutDatedSlot(dayIdx, part);
+    commitOverrides(
+      {
+        ...activeOverrides,
+        [slot]: { kind: 'easy', durationMin },
+      },
+      nextDated,
+    );
+  };
+
+  const handleSubTOverrideChange = (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    override: SubTSessionOverride,
+  ) => {
+    const currentDay = weekly.days[dayIdx];
+    const currentSession =
+      currentDay.kind === 'doubleSubT' && part
+        ? currentDay[part]
+        : currentDay.kind === 'subT'
+          ? currentDay
+          : null;
+    if (!currentSession) return;
+
+    const prevSubTMin = getSubTWorkMinutes(currentSession, paces);
+
+    if (editScope === 'dated') {
+      const datedKey = makeDatedSlotKey(dateFor(dayIdx), part);
+      const nextDated = pruneDatedSessionOverrides(recurringWeekly, {
+        ...activeDatedOverrides,
+        [datedKey]: override,
+      });
+      const nextWeekly = applyDatedOverridesForWeek(
+        recurringWeekly,
+        nextDated,
+        weekDates,
+        paces,
+      );
+      const nextDay = nextWeekly.days[dayIdx];
+      const nextSession =
+        nextDay.kind === 'doubleSubT' && part
+          ? nextDay[part]
+          : nextDay.kind === 'subT'
+            ? nextDay
+            : null;
+      setAnchor(start);
+      commitDatedOverrides(nextDated);
+      if (nextSession) {
+        const deltaSubT = getSubTWorkMinutes(nextSession, paces) - prevSubTMin;
+        const balance = computeEasyBalance4to1(
+          nextWeekly,
+          deltaSubT,
+          longRunIndex,
+        );
+        setBalanceSuggestion(
+          balance ? { dayIdx, scope: 'dated', balance } : null,
+        );
+      }
+      return;
+    }
+
+    const slot = makeSlotKey(dayIdx, part);
+    const nextOverrides: SessionOverrides = {
+      ...activeOverrides,
+      [slot]: override,
+    };
+    const nextPruned = pruneSessionOverrides(baseWeeklyPlan, nextOverrides);
+    const nextDated = withoutDatedSlot(dayIdx, part);
+    const nextRecurring = applySessionOverrides(
+      baseWeeklyPlan,
+      nextPruned,
+      paces,
+    );
+    const nextWeekly = applyDatedOverridesForWeek(
+      nextRecurring,
+      nextDated,
+      weekDates,
+      paces,
+    );
+    const nextDay = nextWeekly.days[dayIdx];
+    const nextSession =
+      nextDay.kind === 'doubleSubT' && part
+        ? nextDay[part]
+        : nextDay.kind === 'subT'
+          ? nextDay
+          : null;
+    commitOverrides(nextPruned, nextDated);
+    if (nextSession) {
+      const deltaSubT = getSubTWorkMinutes(nextSession, paces) - prevSubTMin;
+      const balance = computeEasyBalance4to1(
+        nextWeekly,
+        deltaSubT,
+        longRunIndex,
+      );
+      setBalanceSuggestion(
+        balance ? { dayIdx, scope: 'weekly', balance } : null,
+      );
+    }
+  };
+
+  const handleResetSlot = (dayIdx: number, part?: SessionPart) => {
+    setBalanceSuggestion(null);
+    const datedKey = makeDatedSlotKey(dateFor(dayIdx), part);
+    if (activeDatedOverrides && datedKey in activeDatedOverrides) {
+      const nextDated = { ...activeDatedOverrides };
+      delete nextDated[datedKey];
+      commitDatedOverrides(
+        Object.keys(nextDated).length > 0 ? nextDated : undefined,
+      );
+      return;
+    }
+    const slot = makeSlotKey(dayIdx, part);
+    if (!activeOverrides || !(slot in activeOverrides)) return;
+    const next = { ...activeOverrides };
+    delete next[slot];
+    commitOverrides(Object.keys(next).length > 0 ? next : undefined);
+  };
+
+  const handleJoinEasyDouble = (dayIdx: number) => {
+    const day = weekly.days[dayIdx];
+    if (day.kind !== 'double') return;
+    setBalanceSuggestion(null);
+    const combined = combineDoubleEasyMinutes(day);
+    const date = dateFor(dayIdx);
+    if (editScope === 'dated') {
+      const next: DatedSessionOverrides = {
+        ...activeDatedOverrides,
+        [makeDatedSlotKey(date)]: { kind: 'easy', durationMin: combined },
+      };
+      delete next[makeDatedSlotKey(date, 'morning')];
+      delete next[makeDatedSlotKey(date, 'afternoon')];
+      setAnchor(start);
+      commitDatedOverrides(next);
+      return;
+    }
+    const nextOverrides: SessionOverrides = {
+      ...activeOverrides,
+      [makeSlotKey(dayIdx)]: { kind: 'easy', durationMin: combined },
+    };
+    delete nextOverrides[makeSlotKey(dayIdx, 'morning')];
+    delete nextOverrides[makeSlotKey(dayIdx, 'afternoon')];
+    const nextDated = activeDatedOverrides
+      ? { ...activeDatedOverrides }
+      : undefined;
+    if (nextDated) {
+      delete nextDated[makeDatedSlotKey(date)];
+      delete nextDated[makeDatedSlotKey(date, 'morning')];
+      delete nextDated[makeDatedSlotKey(date, 'afternoon')];
+    }
+    commitOverrides(
+      nextOverrides,
+      nextDated && Object.keys(nextDated).length > 0 ? nextDated : undefined,
+    );
+  };
+
+  const handleApplyEasyBalance = (allocations: EasySlotAllocation[]) => {
+    const scope = balanceSuggestion?.scope ?? editScope;
+    setBalanceSuggestion(null);
+    if (scope === 'dated') {
+      const nextDated: DatedSessionOverrides = { ...activeDatedOverrides };
+      for (const alloc of allocations) {
+        nextDated[makeDatedSlotKey(dateFor(alloc.dayIdx), alloc.part)] = {
+          kind: 'easy',
+          durationMin: alloc.toMin,
+        };
+      }
+      setAnchor(start);
+      commitDatedOverrides(nextDated);
+      return;
+    }
+    const next: SessionOverrides = { ...activeOverrides };
+    let nextDated = activeDatedOverrides
+      ? { ...activeDatedOverrides }
+      : undefined;
+    for (const alloc of allocations) {
+      next[alloc.slot] = { kind: 'easy', durationMin: alloc.toMin };
+      if (nextDated) {
+        delete nextDated[makeDatedSlotKey(dateFor(alloc.dayIdx), alloc.part)];
+      }
+    }
+    commitOverrides(
+      next,
+      nextDated && Object.keys(nextDated).length > 0 ? nextDated : undefined,
+    );
+  };
+
+  const handleResetAllOverrides = () => {
+    setBalanceSuggestion(null);
+    setEditingSlot(null);
+    if (overrideCount > 0 || totalDatedOverrideCount > 0) {
+      commitOverrides(undefined, undefined);
+    }
+    if (chosen.some(Boolean)) {
+      const dates = { ...replacements };
+      for (let i = 0; i < 7; i++) {
+        delete dates[dateFor(i)];
+      }
+      persist({ ...library, plans: { ...library.plans, [id]: dates } });
+    }
+  };
   const handleUndo = () => {
     if (history.length === 0) return;
     const previous = history[history.length - 1];
     setHistory((prev) => prev.slice(0, -1));
+    setBalanceSuggestion(null);
     applyScheduleChange(previous, false);
   };
 
   const handleReset = () => {
     if (isDefaultSchedule) return;
+    setBalanceSuggestion(null);
+    setEditingSlot(null);
     applyScheduleChange({
       runDays: undefined,
       longRunDay: undefined,
       weekStart: undefined,
       dayOrder: undefined,
       subTMode: undefined,
+      sessionOverrides: undefined,
+      datedOverrides: undefined,
     });
   };
 
@@ -1444,7 +1929,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         selectedWeek={tab === 'week' ? selectedWeek : undefined}
         replacements={replacements}
         locale={locale}
-        weekly={weekly}
+        weekly={recurringWeekly}
         paces={paces}
         unit={unit}
         input={input}
@@ -1503,11 +1988,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
             unit={unit}
             paces={paces}
             workouts={library.workouts}
+            initialDraft={pickerDraft}
             date={picker < 0 ? undefined : dateLabel(picker)}
             session={picker < 0 ? undefined : weekly.days[picker]}
             save={(workouts) => persist({ ...library, workouts })}
             apply={(w) => replace(picker, w)}
-            close={() => setPicker(null)}
+            close={() => {
+              setPicker(null);
+              setPickerDraft(undefined);
+            }}
           />
         )}
         <section className="pv-summary" aria-label={t('plan.summaryRegion')}>
@@ -1520,7 +2009,26 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
                 {formatWeeklyDuration(weeklySummary.totalMinutes)}
               </span>
               <span className="pv-summary-sub">
-                {input.weeklyHours >= 9 ? (
+                {totalCustomized > 0 &&
+                Math.round(weeklySummary.totalMinutes) !==
+                  Math.round(baseSummary.totalMinutes) ? (
+                  <>
+                    {sc.baseSummary.replace(
+                      '{value}',
+                      formatWeeklyDuration(baseSummary.totalMinutes),
+                    )}{' '}
+                    (
+                    {weeklySummary.totalMinutes >= baseSummary.totalMinutes
+                      ? '+'
+                      : '−'}
+                    {Math.abs(
+                      Math.round(
+                        weeklySummary.totalMinutes - baseSummary.totalMinutes,
+                      ),
+                    )}{' '}
+                    min) ·{' '}
+                  </>
+                ) : input.weeklyHours >= 9 ? (
                   <>
                     {t('plan.weeklyTarget')}{' '}
                     {formatWeeklyDuration(input.weeklyHours * 60)} ·{' '}
@@ -1538,7 +2046,18 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               </span>
               <span className="pv-summary-val">{estimatedDistanceDisplay}</span>
               <span className="pv-summary-sub">
-                {t('plan.summaryAtTargetPaces')}
+                {totalCustomized > 0 &&
+                Math.abs(weeklySummary.distanceKm - baseSummary.distanceKm) >=
+                  0.1
+                  ? sc.baseSummary.replace(
+                      '{value}',
+                      formatEstimatedDistance(
+                        baseSummary.distanceKm,
+                        unit,
+                        locale,
+                      ),
+                    )
+                  : t('plan.summaryAtTargetPaces')}
               </span>
             </div>
             <div className="pv-summary-metric pv-summary-metric--quality">
@@ -1555,12 +2074,15 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               <span className="pv-summary-sub">
                 {weeklySummary.xMinutes
                   ? `Sub-T ${weeklySummary.subTMinutes} min · X ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(weeklySummary.xMinutes)} min`
-                  : input.doubleThreshold || input.weeklyHours > 9
-                    ? `${weeklySummary.subTMinutes} min`
-                    : t('plan.summarySubTSub').replace(
-                        '{minutes}',
-                        String(weeklySummary.subTMinutes),
-                      )}
+                  : totalCustomized > 0 &&
+                      weeklySummary.subTMinutes !== baseSummary.subTMinutes
+                    ? `${weeklySummary.subTMinutes} min · ${sc.baseSummary.replace('{value}', `${baseSummary.subTMinutes} min`)} (${weeklySummary.subTMinutes >= baseSummary.subTMinutes ? '+' : '−'}${Math.abs(weeklySummary.subTMinutes - baseSummary.subTMinutes)} min)`
+                    : input.doubleThreshold || input.weeklyHours > 9
+                      ? `${weeklySummary.subTMinutes} min`
+                      : t('plan.summarySubTSub').replace(
+                          '{minutes}',
+                          String(weeklySummary.subTMinutes),
+                        )}
               </span>
             </div>
           </div>
@@ -1572,6 +2094,13 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               easyPct={easyPct}
             />
           )}
+          {totalCustomized > 0 &&
+            !input.doubleThreshold &&
+            (subTPct > 25 || subTPct < 20) && (
+              <p className="form-hint" role="status" style={{ marginTop: 8 }}>
+                {subTPct > 25 ? sc.qualityHighHint : sc.qualityLowHint}
+              </p>
+            )}
         </section>
 
         {input.doubleThreshold && (
@@ -1772,25 +2301,86 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           </div>
         )}
 
+        <div className="sie-scope-bar">
+          <div className="sie-scope-group">
+            <span className="sie-scope-label">{sc.scopeLabel}</span>
+            <div className="pv-seg" role="group" aria-label={sc.scopeLabel}>
+              <button
+                type="button"
+                aria-pressed={editScope === 'weekly'}
+                className={`pv-seg-btn ${editScope === 'weekly' ? 'is-active' : ''}`}
+                onClick={() => setEditScope('weekly')}
+              >
+                {sc.scopeWeekly}
+              </button>
+              <button
+                type="button"
+                aria-pressed={editScope === 'dated'}
+                className={`pv-seg-btn ${editScope === 'dated' ? 'is-active' : ''}`}
+                onClick={() => setEditScope('dated')}
+              >
+                {sc.scopeDated.replace('{date}', shortStartLabel)}
+              </button>
+            </div>
+          </div>
+          {totalCustomized > 0 && (
+            <div className="sie-scope-group">
+              <span className="sie-edited-pill">
+                {totalCustomized === 1
+                  ? sc.modifiedOne
+                  : sc.modifiedMany.replace('{count}', String(totalCustomized))}
+              </span>
+              <button
+                type="button"
+                className="sie-inline-reset"
+                onClick={handleResetAllOverrides}
+              >
+                {sc.resetAll}
+              </button>
+            </div>
+          )}
+        </div>
+
         <WeeklyScheduleList
           locale={locale}
           t={t}
           text={text}
           copy={copy}
+          sc={sc}
           weekly={weekly}
+          recurringWeekly={recurringWeekly}
+          baseWeeklyPlan={baseWeeklyPlan}
+          activeOverrides={activeOverrides}
+          activeDatedOverrides={activeDatedOverrides}
           paces={paces}
+          settings={settings}
           chosen={chosen}
           ranges={ranges}
           displayDayIndices={displayDayIndices}
           weeklyStepBreakdowns={weeklyStepBreakdowns}
           weeklySessionDistances={weeklySessionDistances}
+          weeklySummary={weeklySummary}
+          subTPct={subTPct}
           unit={unit}
           unitLabel={unitLabel}
           displayMode={displayMode}
+          dateFor={dateFor}
           dateLabel={dateLabel}
+          editingSlot={editingSlot}
+          balanceSuggestion={balanceSuggestion}
           onSwapDays={handleSwapDays}
-          onOpenPicker={setPicker}
+          onSetEditingSlot={setEditingSlot}
+          onOpenPicker={(dayIdx, draft) => {
+            setPickerDraft(draft);
+            setPicker(dayIdx);
+          }}
           onRestoreWorkout={replace}
+          onEasyDurationChange={handleEasyDurationChange}
+          onSubTOverrideChange={handleSubTOverrideChange}
+          onResetSlot={handleResetSlot}
+          onJoinEasyDouble={handleJoinEasyDouble}
+          onApplyEasyBalance={handleApplyEasyBalance}
+          onDismissBalance={() => setBalanceSuggestion(null)}
         />
         {nextPlan && nextPlanUrl && nextPlan.hours > weekly.hours && (
           <a href={nextPlanUrl} className="pv-next">
@@ -2794,17 +3384,17 @@ const PlanHeaderActions = React.memo(function PlanHeaderActions({
           {
             label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
             value: formatShareRange(ranges.rep3min),
-            color: '#b5650d',
+            color: '#9c5308',
           },
           {
             label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
             value: formatShareRange(ranges.rep6min),
-            color: '#b5650d',
+            color: '#9c5308',
           },
           {
             label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
             value: formatShareRange(ranges.rep10min),
-            color: '#b5650d',
+            color: '#9c5308',
           },
           {
             label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
@@ -3041,27 +3631,51 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
   t,
   text,
   copy,
+  sc,
   weekly,
+  recurringWeekly,
+  baseWeeklyPlan,
+  activeOverrides,
+  activeDatedOverrides,
   paces,
+  settings,
   chosen,
   ranges,
   displayDayIndices,
   weeklyStepBreakdowns,
   weeklySessionDistances,
+  weeklySummary,
+  subTPct,
   unit,
   unitLabel,
   displayMode,
+  dateFor,
   dateLabel,
+  editingSlot,
+  balanceSuggestion,
   onSwapDays,
+  onSetEditingSlot,
   onOpenPicker,
   onRestoreWorkout,
+  onEasyDurationChange,
+  onSubTOverrideChange,
+  onResetSlot,
+  onJoinEasyDouble,
+  onApplyEasyBalance,
+  onDismissBalance,
 }: {
   locale: Locale;
   t: (key: TranslationKey) => string;
   text: PlanViewerCopy;
   copy: (typeof workoutText)[Locale];
+  sc: (typeof sessionOverrideText)[Locale];
   weekly: import('../../lib/training-plans').WeeklyPlan;
+  recurringWeekly: import('../../lib/training-plans').WeeklyPlan;
+  baseWeeklyPlan: import('../../lib/training-plans').WeeklyPlan;
+  activeOverrides: SessionOverrides | undefined;
+  activeDatedOverrides: DatedSessionOverrides | undefined;
   paces: TrainingPaces;
+  settings: WorkoutSettings | undefined;
   chosen: Array<Workout | undefined>;
   ranges: ReturnType<typeof getTrainingPaceRanges>;
   displayDayIndices: number[];
@@ -3073,13 +3687,37 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
       afternoonKm?: number;
     } | null>
   >;
+  weeklySummary: ReturnType<typeof computeWeeklyVolume>;
+  subTPct: number;
   unit: 'km' | 'mile';
   unitLabel: string;
   displayMode: DisplayMode;
+  dateFor: (i: number) => string;
   dateLabel: (i: number) => string;
+  editingSlot: SessionSlotKey | null;
+  balanceSuggestion: {
+    dayIdx: number;
+    scope: 'weekly' | 'dated';
+    balance: EasyBalance4to1Plan;
+  } | null;
   onSwapDays: (dayA: number, dayB: number) => void;
-  onOpenPicker: (dayIdx: number) => void;
+  onSetEditingSlot: (slot: SessionSlotKey | null) => void;
+  onOpenPicker: (dayIdx: number, draft?: Workout) => void;
   onRestoreWorkout: (dayIdx: number) => void;
+  onEasyDurationChange: (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    durationMin: number,
+  ) => void;
+  onSubTOverrideChange: (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    override: SubTSessionOverride,
+  ) => void;
+  onResetSlot: (dayIdx: number, part?: SessionPart) => void;
+  onJoinEasyDouble: (dayIdx: number) => void;
+  onApplyEasyBalance: (allocations: EasySlotAllocation[]) => void;
+  onDismissBalance: () => void;
 }) {
   const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
   const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
@@ -3171,10 +3809,20 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
       {displayDayIndices.map((weekdayIdx) => {
         const day = DAYS_OF_WEEK[weekdayIdx];
         const scheduled = weekly.days[weekdayIdx];
+        const recurringScheduled = recurringWeekly.days[weekdayIdx];
+        const baseScheduled = baseWeeklyPlan.days[weekdayIdx];
         const sessions =
           scheduled.kind === 'doubleSubT'
             ? [scheduled.morning, scheduled.afternoon]
             : [scheduled];
+        const recurringSessions =
+          recurringScheduled.kind === 'doubleSubT'
+            ? [recurringScheduled.morning, recurringScheduled.afternoon]
+            : [recurringScheduled];
+        const baseSessions =
+          baseScheduled.kind === 'doubleSubT'
+            ? [baseScheduled.morning, baseScheduled.afternoon]
+            : [baseScheduled];
         const session = sessions[0];
         const custom =
           scheduled.kind === 'easy' && scheduled.xSession
@@ -3191,6 +3839,10 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
           dragOverDay === weekdayIdx &&
           dragSourceDay !== null &&
           dragSourceDay !== weekdayIdx;
+        const dayBalance =
+          balanceSuggestion?.dayIdx === weekdayIdx
+            ? balanceSuggestion.balance
+            : null;
 
         return (
           <div
@@ -3271,20 +3923,99 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                   <span className="pv-day-desc">
                     {buildCustomWorkout(custom, paces, unit, locale).notes}
                   </span>
+                  {scheduled.kind === 'subT' && (
+                    <div className="wl-actions">
+                      <button
+                        type="button"
+                        onClick={() => onOpenPicker(weekdayIdx, undefined)}
+                      >
+                        {copy.replace}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRestoreWorkout(weekdayIdx)}
+                      >
+                        {copy.restore}
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
                   {sessions.map((runSession, index) => {
+                    const part: SessionPart | undefined =
+                      scheduled.kind === 'doubleSubT'
+                        ? index === 0
+                          ? 'morning'
+                          : 'afternoon'
+                        : undefined;
+                    const slot = makeSlotKey(weekdayIdx, part);
+                    const datedSlot = makeDatedSlotKey(
+                      dateFor(weekdayIdx),
+                      part,
+                    );
+                    const recurringRunSession = recurringSessions[index];
+                    const baseRunSession = baseSessions[index];
+                    const isSlotDated = Boolean(
+                      activeDatedOverrides?.[datedSlot],
+                    );
+                    const isSlotEdited =
+                      isSlotDated || Boolean(activeOverrides?.[slot]);
+                    const isSlotOpen = editingSlot === slot;
+                    let easyStepper: {
+                      durationMin: number;
+                      baseDurationMin: number;
+                      forceEdited: boolean;
+                      resetLabel?: string;
+                    } | null = null;
+                    if (runSession.kind === 'easy' && !runSession.xSession) {
+                      const doubleRef =
+                        isSlotDated && recurringRunSession.kind === 'double'
+                          ? recurringRunSession
+                          : !isSlotDated && baseRunSession.kind === 'double'
+                            ? baseRunSession
+                            : null;
+                      if (doubleRef) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin:
+                            doubleRef.morning.durationMin +
+                            doubleRef.afternoon.durationMin,
+                          forceEdited: true,
+                          resetLabel: sc.splitEasySessions,
+                        };
+                      } else if (
+                        isSlotDated &&
+                        recurringRunSession.kind === 'easy'
+                      ) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin: recurringRunSession.durationMin,
+                          forceEdited: false,
+                        };
+                      } else if (
+                        baseRunSession.kind === 'easy' &&
+                        recurringRunSession.kind === 'easy'
+                      ) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin: baseRunSession.durationMin,
+                          forceEdited: false,
+                        };
+                      }
+                    }
                     const pace = paceForSession(runSession);
                     const stepBreakdown = dayStepBreakdowns[index] ?? null;
                     const sessionDistance = daySessionDistances[index] ?? null;
                     const desc =
                       runSession.kind === 'rest'
                         ? t('schedule.restSubtitle')
-                        : sessionDesc(
-                            runSession,
-                            stepBreakdown?.totalDurationMin,
-                          );
+                        : runSession.kind === 'easy'
+                          ? ''
+                          : sessionDesc(
+                              runSession,
+                              stepBreakdown?.totalDurationMin,
+                            );
 
                     return (
                       <div className="pv-run" key={index}>
@@ -3295,41 +4026,110 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                               : t('plan.afternoon')}{' '}
                           </strong>
                         )}
-                        <span
-                          className="pv-day-title"
-                          style={{ color: sessionColor(runSession) }}
-                        >
-                          {sessionTitle(runSession)}
-                        </span>
+                        <div className="sie-title-row">
+                          <span
+                            className="pv-day-title"
+                            style={{ color: sessionColor(runSession) }}
+                          >
+                            {sessionTitle(runSession)}
+                          </span>
+                          {isSlotEdited && runSession.kind === 'subT' && (
+                            <span className="sie-edited-pill">
+                              {sc.editedBadge}
+                            </span>
+                          )}
+                        </div>
                         {desc && <span className="pv-day-desc">{desc}</span>}
-                        {runSession.kind === 'double'
-                          ? (['morning', 'afternoon'] as const).map((part) => {
-                              const run = runSession[part];
-                              const partDistanceKm =
-                                part === 'morning'
-                                  ? (sessionDistance?.morningKm ?? 0)
-                                  : (sessionDistance?.afternoonKm ?? 0);
-                              return (
-                                <div className="pv-double-session" key={part}>
-                                  <span className="pv-day-desc">
-                                    {t(`plan.${part}`)} {run.durationMin} min
-                                  </span>{' '}
-                                  <SessionDistance
-                                    distanceKm={partDistanceKm}
-                                    unit={unit}
-                                    locale={locale}
-                                  />
-                                </div>
-                              );
-                            })
-                          : runSession.kind !== 'rest' &&
-                            sessionDistance && (
-                              <SessionDistance
-                                distanceKm={sessionDistance.distanceKm}
-                                unit={unit}
-                                locale={locale}
-                              />
+                        {easyStepper && (
+                          <EasyInlineStepper
+                            locale={locale}
+                            durationMin={easyStepper.durationMin}
+                            baseDurationMin={easyStepper.baseDurationMin}
+                            forceEdited={easyStepper.forceEdited}
+                            resetLabel={easyStepper.resetLabel}
+                            onChange={(mins) =>
+                              onEasyDurationChange(weekdayIdx, undefined, mins)
+                            }
+                            onReset={() => onResetSlot(weekdayIdx)}
+                          />
+                        )}
+                        {runSession.kind === 'double' &&
+                        baseRunSession.kind === 'double' &&
+                        recurringRunSession.kind === 'double' ? (
+                          <>
+                            {(['morning', 'afternoon'] as const).map(
+                              (dblPart) => {
+                                const run = runSession[dblPart];
+                                const baseRun = baseRunSession[dblPart];
+                                const recurringRun =
+                                  recurringRunSession[dblPart];
+                                const isDblDated = Boolean(
+                                  activeDatedOverrides?.[
+                                    makeDatedSlotKey(
+                                      dateFor(weekdayIdx),
+                                      dblPart,
+                                    )
+                                  ],
+                                );
+                                const prefix = t(`plan.${dblPart}`);
+                                const partDistanceKm =
+                                  dblPart === 'morning'
+                                    ? (sessionDistance?.morningKm ?? 0)
+                                    : (sessionDistance?.afternoonKm ?? 0);
+                                return (
+                                  <div
+                                    className="pv-double-session"
+                                    key={dblPart}
+                                  >
+                                    <EasyInlineStepper
+                                      locale={locale}
+                                      labelPrefix={prefix}
+                                      durationMin={run.durationMin}
+                                      baseDurationMin={
+                                        isDblDated
+                                          ? recurringRun.durationMin
+                                          : baseRun.durationMin
+                                      }
+                                      onChange={(mins) =>
+                                        onEasyDurationChange(
+                                          weekdayIdx,
+                                          dblPart,
+                                          mins,
+                                        )
+                                      }
+                                      onReset={() =>
+                                        onResetSlot(weekdayIdx, dblPart)
+                                      }
+                                    />{' '}
+                                    <SessionDistance
+                                      distanceKm={partDistanceKm}
+                                      unit={unit}
+                                      locale={locale}
+                                    />
+                                  </div>
+                                );
+                              },
                             )}
+                            <div className="sie-easy-join-row">
+                              <button
+                                type="button"
+                                className="sie-join-btn"
+                                onClick={() => onJoinEasyDouble(weekdayIdx)}
+                              >
+                                {sc.joinEasySessions}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          runSession.kind !== 'rest' &&
+                          sessionDistance && (
+                            <SessionDistance
+                              distanceKm={sessionDistance.distanceKm}
+                              unit={unit}
+                              locale={locale}
+                            />
+                          )
+                        )}
                         {pace && (
                           <span className="pv-day-pace">
                             {pace}{' '}
@@ -3378,29 +4178,114 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                             </span>
                           </div>
                         )}
+                        {runSession.kind === 'subT' &&
+                          baseRunSession.kind === 'subT' && (
+                            <>
+                              <div className="wl-actions">
+                                <button
+                                  type="button"
+                                  aria-expanded={isSlotOpen}
+                                  onClick={() =>
+                                    onSetEditingSlot(isSlotOpen ? null : slot)
+                                  }
+                                >
+                                  {isSlotOpen ? sc.doneEditing : sc.editSession}
+                                </button>
+                                {scheduled.kind === 'subT' && (
+                                  <button
+                                    type="button"
+                                    aria-label={
+                                      copy.replace +
+                                      ', ' +
+                                      dateLabel(weekdayIdx)
+                                    }
+                                    onClick={() =>
+                                      onOpenPicker(
+                                        weekdayIdx,
+                                        sessionToBuilderWorkout(
+                                          runSession,
+                                          paces,
+                                          unit,
+                                          locale,
+                                          settings,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    {sc.fullBuilderBtn}
+                                  </button>
+                                )}
+                                {isSlotEdited && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onResetSlot(weekdayIdx, part)
+                                    }
+                                  >
+                                    {sc.resetSession}
+                                  </button>
+                                )}
+                              </div>
+                              {isSlotOpen && (
+                                <SubTInlineEditor
+                                  locale={locale}
+                                  session={runSession}
+                                  baseSession={baseRunSession}
+                                  paces={paces}
+                                  unit={unit}
+                                  displayMode={displayMode}
+                                  isEdited={isSlotEdited}
+                                  onApply={(ov) =>
+                                    onSubTOverrideChange(weekdayIdx, part, ov)
+                                  }
+                                  onReset={() => onResetSlot(weekdayIdx, part)}
+                                  onOpenBuilder={
+                                    scheduled.kind === 'subT'
+                                      ? () =>
+                                          onOpenPicker(
+                                            weekdayIdx,
+                                            sessionToBuilderWorkout(
+                                              runSession,
+                                              paces,
+                                              unit,
+                                              locale,
+                                              settings,
+                                            ),
+                                          )
+                                      : undefined
+                                  }
+                                  onClose={() => onSetEditingSlot(null)}
+                                />
+                              )}
+                            </>
+                          )}
                       </div>
                     );
                   })}
-                </>
-              )}
-              {scheduled.kind === 'subT' && (
-                <div className="wl-actions">
-                  <button
-                    type="button"
-                    aria-label={copy.replace + ', ' + dateLabel(weekdayIdx)}
-                    onClick={() => onOpenPicker(weekdayIdx)}
-                  >
-                    {copy.replace}
-                  </button>
-                  {custom && (
-                    <button
-                      type="button"
-                      onClick={() => onRestoreWorkout(weekdayIdx)}
-                    >
-                      {copy.restore}
-                    </button>
+                  {dayBalance && (
+                    <EasyBalance4to1Banner
+                      locale={locale}
+                      balance={dayBalance}
+                      projectedSubTPct={
+                        weeklySummary.totalMinutes +
+                          dayBalance.actualEasyDelta >
+                        0
+                          ? (weeklySummary.subTMinutes /
+                              (weeklySummary.totalMinutes +
+                                dayBalance.actualEasyDelta)) *
+                            100
+                          : subTPct
+                      }
+                      formatSlotLabel={(alloc) => {
+                        const shortDay = t(SHORT_DAY_KEYS[alloc.dayIdx]);
+                        if (!alloc.part) return shortDay;
+                        return `${shortDay} ${t(`plan.${alloc.part}`)}`;
+                      }}
+                      onApplyAllocations={onApplyEasyBalance}
+                      onDismiss={onDismissBalance}
+                    />
                   )}
-                </div>
+                </>
               )}
             </div>
             <div className="pv-day-action">
@@ -3437,7 +4322,7 @@ const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
                   ? t('schedule.cancelSwap')
                   : isSwapTarget
                     ? t('schedule.swapHere')
-                    : t('schedule.swap')}
+                    : sc.moveDay}
               </button>
             </div>
           </div>
