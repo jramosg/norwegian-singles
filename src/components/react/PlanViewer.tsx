@@ -44,7 +44,14 @@ import {
 
 import WorkoutControls from './WorkoutControls';
 import CalendarExport from './CalendarExport';
-import React, { useState, useEffect, useId, useRef } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useId,
+  useRef,
+  useMemo,
+  useCallback,
+} from 'react';
 import { panelProps, tabProps, tabIndexForKey } from './tabs';
 import type {
   SavedPlan,
@@ -173,7 +180,7 @@ interface Props {
   initialPlan?: SavedPlan;
 }
 
-function SessionDistance({
+const SessionDistance = React.memo(function SessionDistance({
   distanceKm,
   unit,
   locale,
@@ -189,7 +196,7 @@ function SessionDistance({
       <strong>{formatEstimatedDistance(distanceKm, unit, locale)}</strong>
     </span>
   );
-}
+});
 
 const DAY_LABELS: Record<string, Record<Locale, string>> = {
   monday: {
@@ -601,6 +608,21 @@ const RECOVERY_COPY: Record<
   },
 };
 
+const percentFormatters = new Map<Locale, Intl.NumberFormat>();
+
+function getPercentFormatter(locale: Locale): Intl.NumberFormat {
+  let formatter = percentFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: 'percent',
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+    percentFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
+
 export interface WeeklySummaryBarProps {
   locale: Locale;
   includesX?: boolean;
@@ -614,9 +636,15 @@ export function WeeklySummaryBar({
   includesX,
   easyPct,
 }: WeeklySummaryBarProps) {
-  const t = useTranslations(locale);
-  const subTPctLabel = formatVolumePercent(subTPct, locale);
-  const easyPctLabel = formatVolumePercent(easyPct, locale);
+  const t = useMemo(() => useTranslations(locale), [locale]);
+  const subTPctLabel = useMemo(
+    () => formatVolumePercent(subTPct, locale),
+    [subTPct, locale],
+  );
+  const easyPctLabel = useMemo(
+    () => formatVolumePercent(easyPct, locale),
+    [easyPct, locale],
+  );
   const subTShareText = includesX
     ? `Sub-T + X ${subTPctLabel}%`
     : t('plan.summarySubTShare').replace('{percent}', subTPctLabel);
@@ -665,17 +693,14 @@ export default function PlanViewer({ locale, initialPlan }: Props) {
 }
 
 function PlanViewerContent({ locale, initialPlan }: Props) {
-  const t = useTranslations(locale);
+  const t = useMemo(() => useTranslations(locale), [locale]);
   const text = PLAN_VIEWER_TEXT[locale];
-  const planLabel = (label: string) => formatWeeklyPlanLabel(label, locale);
   const [plan, setPlan] = useState<SavedPlan | null>(initialPlan ?? null);
   const [unit, setUnit] = useState<'km' | 'mile'>(
     initialPlan?.input.unit ?? 'km',
   );
   const [tab, setTab] = useState<PlanTab>('week');
   const [loading, setLoading] = useState(!initialPlan);
-  const [copied, setCopied] = useState(false);
-  const [imgBusy, setImgBusy] = useState(false);
   const [library, setLibrary] = useState<Library>({ workouts: [], plans: {} });
   const easyPace = plan?.paces.easy;
   useEffect(() => {
@@ -697,9 +722,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const copy = workoutText[locale];
   const sc = sessionOverrideText[locale];
   const [history, setHistory] = useState<ScheduleSnapshot[]>([]);
-  const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
-  const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
-  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [draftUnit, setDraftUnit] = useState<'km' | 'mile' | null>(null);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('road');
   const editing = draftUnit !== null;
@@ -709,51 +731,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   const tabRefs = useRef<Partial<Record<PlanTab, HTMLButtonElement | null>>>(
     {},
   );
-  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
   const [recoveryReason, setRecoveryReason] = useState<RecoveryReason | null>(
     null,
   );
-  const copiedTimerRef = useRef<number | null>(null);
-  const statusTimerRef = useRef<number | null>(null);
-  const afterPrintRef = useRef<(() => void) | null>(null);
-
-  const showShareStatus = (
-    message: string,
-    tone: ShareStatus['tone'],
-  ): void => {
-    if (statusTimerRef.current !== null) {
-      window.clearTimeout(statusTimerRef.current);
-    }
-    setShareStatus({ message, tone });
-    statusTimerRef.current = window.setTimeout(() => {
-      setShareStatus(null);
-      statusTimerRef.current = null;
-    }, 3500);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (copiedTimerRef.current !== null) {
-        window.clearTimeout(copiedTimerRef.current);
-      }
-      if (statusTimerRef.current !== null) {
-        window.clearTimeout(statusTimerRef.current);
-      }
-      if (afterPrintRef.current) {
-        window.removeEventListener('afterprint', afterPrintRef.current);
-        afterPrintRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (swapSourceDay === null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSwapSourceDay(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [swapSourceDay]);
 
   useEffect(() => {
     // Prefer a plan encoded in the URL (shared / bookmarked link), then fall
@@ -852,6 +832,326 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setLoading(false);
   }, []);
 
+  const paces = plan?.paces ?? null;
+  const input = plan?.input ?? null;
+  const settings = input?.workoutSettings;
+  const weeklyHours = input?.weeklyHours;
+
+  const ranges = useMemo(
+    () => (paces ? getTrainingPaceRanges(paces) : null),
+    [paces],
+  );
+  const baseWeekly = useMemo(
+    () => (weeklyHours !== undefined ? getPlanByHours(weeklyHours) : null),
+    [weeklyHours],
+  );
+  const defaultRunDays: RunDays = baseWeekly
+    ? getDefaultRunDays(baseWeekly)
+    : 6;
+  const activeRunDays: RunDays = input?.runDays ?? defaultRunDays;
+  const activeLongRunDay: LongRunDay = input?.longRunDay ?? 'sunday';
+  const activeWeekStart: WeekStart = input?.weekStart ?? 'monday';
+  const activeSubTMode: SubTMode =
+    input?.subTMode === 'distance' ? 'distance' : 'time';
+  const activeDayOrder = useMemo<number[]>(
+    () =>
+      input?.dayOrder && isValidDayOrder(input.dayOrder)
+        ? input.dayOrder
+        : [...DEFAULT_DAY_ORDER],
+    [input?.dayOrder],
+  );
+
+  const scheduleOptions = useMemo<ScheduleOptions>(
+    () => ({
+      doubleThreshold: input?.doubleThreshold,
+      xSession: input?.xSession,
+      runDays: activeRunDays,
+      longRunDay: activeLongRunDay,
+      dayOrder: activeDayOrder,
+    }),
+    [
+      input?.doubleThreshold,
+      input?.xSession,
+      activeRunDays,
+      activeLongRunDay,
+      activeDayOrder,
+    ],
+  );
+  const adaptedWeekly = useMemo(
+    () =>
+      weeklyHours !== undefined
+        ? buildAdaptedWeeklyPlan(weeklyHours, scheduleOptions)
+        : null,
+    [weeklyHours, scheduleOptions],
+  );
+  const baseWeeklyPlan = useMemo(
+    () =>
+      adaptedWeekly && paces
+        ? applySubTModeToWeeklyPlan(adaptedWeekly, paces, activeSubTMode)
+        : null,
+    [adaptedWeekly, paces, activeSubTMode],
+  );
+  const activeOverrides = useMemo(
+    () =>
+      baseWeeklyPlan
+        ? pruneSessionOverrides(baseWeeklyPlan, input?.sessionOverrides)
+        : undefined,
+    [baseWeeklyPlan, input?.sessionOverrides],
+  );
+  const recurringWeekly = useMemo(
+    () =>
+      baseWeeklyPlan && paces
+        ? applySessionOverrides(baseWeeklyPlan, activeOverrides, paces)
+        : null,
+    [baseWeeklyPlan, activeOverrides, paces],
+  );
+  const activeDatedOverrides = useMemo(
+    () =>
+      recurringWeekly
+        ? pruneDatedSessionOverrides(recurringWeekly, input?.datedOverrides)
+        : undefined,
+    [recurringWeekly, input?.datedOverrides],
+  );
+  const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
+  const focus = anchor || formatIsoDate(new Date());
+  const start = useMemo(
+    () =>
+      addDays(
+        focus,
+        -((new Date(focus + 'T12:00:00').getDay() + 6 - dayZero) % 7),
+      ),
+    [focus, dayZero],
+  );
+  const dateFor = useCallback(
+    (i: number) => addDays(start, (i + 7 - dayZero) % 7),
+    [start, dayZero],
+  );
+  const weekDates = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        addDays(start, (i + 7 - dayZero) % 7),
+      ),
+    [start, dayZero],
+  );
+  const weekly = useMemo(
+    () =>
+      recurringWeekly && paces
+        ? applyDatedOverridesForWeek(
+            recurringWeekly,
+            activeDatedOverrides,
+            weekDates,
+            paces,
+          )
+        : null,
+    [recurringWeekly, activeDatedOverrides, weekDates, paces],
+  );
+  const shortStartLabel = useMemo(
+    () =>
+      new Date(start + 'T12:00:00').toLocaleDateString(locale, {
+        month: 'short',
+        day: 'numeric',
+      }),
+    [start, locale],
+  );
+  const planTitle = useMemo(
+    () => (weekly ? formatWeeklyPlanLabel(weekly.label, locale) : ''),
+    [weekly, locale],
+  );
+  const id = useMemo(() => (input ? planKey(input) : ''), [input]);
+  const replacements = id ? library.plans[id] : undefined;
+  const chosen = useMemo(
+    () =>
+      weekly
+        ? weekly.days.map((session, i) =>
+            session.kind === 'subT'
+              ? replacements?.[addDays(start, (i + 7 - dayZero) % 7)]
+              : undefined,
+          )
+        : [],
+    [weekly, replacements, start, dayZero],
+  );
+  const hasChanges = useMemo(() => chosen.some(Boolean), [chosen]);
+  const overrideCount = useMemo(
+    () => countSessionOverrides(activeOverrides),
+    [activeOverrides],
+  );
+  const weekDatedOverrideCount = useMemo(
+    () => countDatedOverridesForWeek(activeDatedOverrides, weekDates),
+    [activeDatedOverrides, weekDates],
+  );
+  const totalDatedOverrideCount = activeDatedOverrides
+    ? Object.keys(activeDatedOverrides).length
+    : 0;
+  const datedCount = useMemo(
+    () => chosen.filter(Boolean).length + weekDatedOverrideCount,
+    [chosen, weekDatedOverrideCount],
+  );
+  const totalCustomized = overrideCount + datedCount;
+  const selectedWeek =
+    anchor || hasChanges || weekDatedOverrideCount > 0 ? start : undefined;
+  const persist = useCallback((next: Library) => {
+    const ok = saveLibrary(next);
+    setFailed(!ok);
+    if (ok) setLibrary(next);
+    return ok;
+  }, []);
+  const replace = useCallback(
+    (i: number, w?: Workout) => {
+      const dates = { ...replacements };
+      const key = addDays(start, (i + 7 - dayZero) % 7);
+      if (w) dates[key] = w;
+      else delete dates[key];
+      const ok = persist({
+        ...library,
+        plans: { ...library.plans, [id]: dates },
+      });
+      if (ok) {
+        setAnchor(start);
+        setPicker(null);
+        setPickerDraft(undefined);
+      }
+      return ok;
+    },
+    [replacements, start, dayZero, persist, library, id],
+  );
+  const dateLabel = useCallback(
+    (i: number) =>
+      new Date(
+        addDays(start, (i + 7 - dayZero) % 7) + 'T12:00:00',
+      ).toLocaleDateString(locale, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    [start, dayZero, locale],
+  );
+  const baseSummary = useMemo(
+    () =>
+      baseWeeklyPlan && paces
+        ? computeWeeklyVolume(baseWeeklyPlan, paces, settings)
+        : null,
+    [baseWeeklyPlan, paces, settings],
+  );
+  const weeklySummary = useMemo(
+    () =>
+      weekly && paces
+        ? computeWeeklyVolume(weekly, paces, settings, chosen)
+        : null,
+    [weekly, paces, settings, chosen],
+  );
+  const subTPct = weeklySummary
+    ? Number(weeklySummary.subTPercent.toFixed(1))
+    : 0;
+  const easyPct = weeklySummary
+    ? Number(weeklySummary.easyPercent.toFixed(1))
+    : 100;
+  const qualityPct = weeklySummary ? weeklySummary.qualityPercent : 0;
+  const subTPctDisplay = useMemo(
+    () =>
+      weeklySummary ? getPercentFormatter(locale).format(subTPct / 100) : '',
+    [locale, subTPct, weeklySummary],
+  );
+  const estimatedDistanceDisplay = useMemo(
+    () =>
+      weeklySummary
+        ? formatEstimatedDistance(weeklySummary.distanceKm, unit, locale)
+        : '',
+    [weeklySummary, unit, locale],
+  );
+  const displayDayIndices = useMemo(
+    () => getDisplayDayIndices(activeWeekStart),
+    [activeWeekStart],
+  );
+  const adjacentSubTPairs = useMemo(
+    () => (weekly ? findAdjacentSubTDays(weekly.days) : []),
+    [weekly],
+  );
+  const weeklyStepBreakdowns = useMemo<
+    Array<Array<SessionStepBreakdown | null>>
+  >(
+    () =>
+      weekly && paces
+        ? weekly.days.map((scheduled) => {
+            const sessions =
+              scheduled.kind === 'doubleSubT'
+                ? [scheduled.morning, scheduled.afternoon]
+                : [scheduled];
+            return sessions.map((session) =>
+              session.kind === 'subT'
+                ? getSessionStepBreakdown(
+                    { kind: 'weekly_subT', session },
+                    paces,
+                    unit,
+                    locale,
+                    displayMode,
+                    settings,
+                  )
+                : null,
+            );
+          })
+        : [],
+    [weekly, paces, unit, locale, displayMode, settings],
+  );
+  const weeklySessionDistances = useMemo<
+    Array<
+      Array<{
+        distanceKm: number;
+        morningKm?: number;
+        afternoonKm?: number;
+      } | null>
+    >
+  >(
+    () =>
+      weekly && paces
+        ? weekly.days.map((scheduled) => {
+            const sessions =
+              scheduled.kind === 'doubleSubT'
+                ? [scheduled.morning, scheduled.afternoon]
+                : [scheduled];
+            return sessions.map((session) => {
+              if (session.kind === 'rest') return null;
+              if (session.kind === 'double') {
+                return {
+                  distanceKm: computeSessionVolume(session, paces, settings)
+                    .distanceKm,
+                  morningKm: computeSessionVolume(session.morning, paces)
+                    .distanceKm,
+                  afternoonKm: computeSessionVolume(session.afternoon, paces)
+                    .distanceKm,
+                };
+              }
+              return {
+                distanceKm: computeSessionVolume(session, paces, settings)
+                  .distanceKm,
+              };
+            });
+          })
+        : [],
+    [weekly, paces, settings],
+  );
+  const { nextPlan, nextPlanUrl, nextPlanLabel } = useMemo(() => {
+    if (!input) return { nextPlan: null, nextPlanUrl: null, nextPlanLabel: '' };
+    const tier = PLAN_HOURS.reduce((p, c) =>
+      Math.abs(c - input.weeklyHours) < Math.abs(p - input.weeklyHours) ? c : p,
+    );
+    const idx = PLAN_HOURS.indexOf(tier as PlanHours);
+    const nextHours =
+      idx >= 0 && idx < PLAN_HOURS.length - 1 ? PLAN_HOURS[idx + 1] : null;
+    const computedNextPlan = nextHours
+      ? buildAdaptedWeeklyPlan(nextHours, input)
+      : null;
+    return {
+      nextPlan: computedNextPlan,
+      nextPlanUrl: nextHours
+        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
+        : null,
+      nextPlanLabel: computedNextPlan
+        ? formatWeeklyPlanLabel(computedNextPlan.label, locale)
+        : '',
+    };
+  }, [input, unit, locale]);
+
   const selectTab = (nextTab: PlanTab) => {
     setTab(nextTab);
     if (plan) {
@@ -859,112 +1159,172 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     }
   };
 
-  const syncPlanInput = (nextInput: SavedPlan['input']) => {
-    if (!plan) return;
-    const updated: SavedPlan = {
-      ...plan,
-      input: nextInput,
-      updatedAt: new Date().toISOString(),
-    };
-    setPlan(updated);
-    commitPlanEdit(updated, { tab });
-  };
+  const syncPlanInput = useCallback(
+    (nextInput: SavedPlan['input']) => {
+      if (!plan) return;
+      const updated: SavedPlan = {
+        ...plan,
+        input: nextInput,
+        updatedAt: new Date().toISOString(),
+      };
+      setPlan(updated);
+      commitPlanEdit(updated, { tab });
+    },
+    [plan, tab],
+  );
 
-  const applyScheduleChange = (next: ScheduleSnapshot, pushHistory = true) => {
-    if (!plan) return;
-    const basePlan = getPlanByHours(plan.input.weeklyHours);
-    const defaultRunDays = getDefaultRunDays(basePlan);
+  const applyScheduleChange = useCallback(
+    (next: ScheduleSnapshot, pushHistory = true) => {
+      if (!plan) return;
+      const basePlan = getPlanByHours(plan.input.weeklyHours);
+      const defaultDays = getDefaultRunDays(basePlan);
 
-    if (pushHistory) {
-      setHistory((prev) => [
-        ...prev.slice(-29),
-        {
-          runDays: plan.input.runDays,
-          longRunDay: plan.input.longRunDay,
-          weekStart: plan.input.weekStart,
-          dayOrder: plan.input.dayOrder ? [...plan.input.dayOrder] : undefined,
-          subTMode: plan.input.subTMode,
-          sessionOverrides: plan.input.sessionOverrides
-            ? { ...plan.input.sessionOverrides }
-            : undefined,
-          datedOverrides: plan.input.datedOverrides
-            ? { ...plan.input.datedOverrides }
-            : undefined,
-        },
-      ]);
-    }
+      if (pushHistory) {
+        setHistory((prev) => [
+          ...prev.slice(-29),
+          {
+            runDays: plan.input.runDays,
+            longRunDay: plan.input.longRunDay,
+            weekStart: plan.input.weekStart,
+            dayOrder: plan.input.dayOrder
+              ? [...plan.input.dayOrder]
+              : undefined,
+            subTMode: plan.input.subTMode,
+            sessionOverrides: plan.input.sessionOverrides
+              ? { ...plan.input.sessionOverrides }
+              : undefined,
+            datedOverrides: plan.input.datedOverrides
+              ? { ...plan.input.datedOverrides }
+              : undefined,
+          },
+        ]);
+      }
 
-    const normalizedRunDays = normalizeRunDaysPreference(
-      next.runDays,
-      defaultRunDays,
-    );
-    const normalizedLongRun =
-      next.longRunDay === 'saturday' ? 'saturday' : undefined;
-    const normalizedWeekStart =
-      next.weekStart === 'sunday' ? 'sunday' : undefined;
-    const normalizedDayOrder =
-      next.dayOrder &&
-      isValidDayOrder(next.dayOrder) &&
-      !isDefaultDayOrder(next.dayOrder)
-        ? [...next.dayOrder]
-        : undefined;
-    const normalizedSubTMode: SubTMode | undefined =
-      next.subTMode === 'distance' ? 'distance' : undefined;
-    const nextOverrides =
-      'sessionOverrides' in next
-        ? next.sessionOverrides
-        : plan.input.sessionOverrides;
-    const nextDatedOverrides =
-      'datedOverrides' in next
-        ? next.datedOverrides
-        : plan.input.datedOverrides;
+      const normalizedRunDays = normalizeRunDaysPreference(
+        next.runDays,
+        defaultDays,
+      );
+      const normalizedLongRun =
+        next.longRunDay === 'saturday' ? 'saturday' : undefined;
+      const normalizedWeekStart =
+        next.weekStart === 'sunday' ? 'sunday' : undefined;
+      const normalizedDayOrder =
+        next.dayOrder &&
+        isValidDayOrder(next.dayOrder) &&
+        !isDefaultDayOrder(next.dayOrder)
+          ? [...next.dayOrder]
+          : undefined;
+      const normalizedSubTMode: SubTMode | undefined =
+        next.subTMode === 'distance' ? 'distance' : undefined;
+      const nextOverrides =
+        'sessionOverrides' in next
+          ? next.sessionOverrides
+          : plan.input.sessionOverrides;
+      const nextDatedOverrides =
+        'datedOverrides' in next
+          ? next.datedOverrides
+          : plan.input.datedOverrides;
 
-    const previewBase = applySubTModeToWeeklyPlan(
-      buildAdaptedWeeklyPlan(plan.input.weeklyHours, {
-        doubleThreshold: plan.input.doubleThreshold,
-        xSession: plan.input.xSession,
-        runDays: normalizedRunDays ?? defaultRunDays,
-        longRunDay: normalizedLongRun ?? 'sunday',
-        dayOrder: normalizedDayOrder ?? [...DEFAULT_DAY_ORDER],
-      }),
-      plan.paces,
-      normalizedSubTMode ?? 'time',
-    );
-    const prunedOverrides = pruneSessionOverrides(previewBase, nextOverrides);
-    const previewRecurring = applySessionOverrides(
-      previewBase,
-      prunedOverrides,
-      plan.paces,
-    );
-    const prunedDatedOverrides = pruneDatedSessionOverrides(
-      previewRecurring,
-      nextDatedOverrides,
-    );
+      const previewBase = applySubTModeToWeeklyPlan(
+        buildAdaptedWeeklyPlan(plan.input.weeklyHours, {
+          doubleThreshold: plan.input.doubleThreshold,
+          xSession: plan.input.xSession,
+          runDays: normalizedRunDays ?? defaultDays,
+          longRunDay: normalizedLongRun ?? 'sunday',
+          dayOrder: normalizedDayOrder ?? [...DEFAULT_DAY_ORDER],
+        }),
+        plan.paces,
+        normalizedSubTMode ?? 'time',
+      );
+      const prunedOverrides = pruneSessionOverrides(previewBase, nextOverrides);
+      const previewRecurring = applySessionOverrides(
+        previewBase,
+        prunedOverrides,
+        plan.paces,
+      );
+      const prunedDatedOverrides = pruneDatedSessionOverrides(
+        previewRecurring,
+        nextDatedOverrides,
+      );
 
-    syncPlanInput({
-      ...plan.input,
-      runDays: normalizedRunDays,
-      longRunDay: normalizedLongRun,
-      weekStart: normalizedWeekStart,
-      dayOrder: normalizedDayOrder,
-      subTMode: normalizedSubTMode,
-      sessionOverrides: prunedOverrides,
-      datedOverrides: prunedDatedOverrides,
-    });
-    setSwapSourceDay(null);
-  };
+      syncPlanInput({
+        ...plan.input,
+        runDays: normalizedRunDays,
+        longRunDay: normalizedLongRun,
+        weekStart: normalizedWeekStart,
+        dayOrder: normalizedDayOrder,
+        subTMode: normalizedSubTMode,
+        sessionOverrides: prunedOverrides,
+        datedOverrides: prunedDatedOverrides,
+      });
+    },
+    [plan, syncPlanInput],
+  );
 
-  const handleUnitChange = (nextUnit: 'km' | 'mile') => {
-    if (editing) {
-      setDraftUnit(nextUnit);
-      return;
-    }
-    setUnit(nextUnit);
-    if (!plan) return;
-    const updatedPlan = applyUnitToPlan(plan, nextUnit);
-    setPlan(updatedPlan);
-    commitPlanEdit(updatedPlan, { tab });
-  };
+  const handleToggleEdit = useCallback(() => {
+    setDraftUnit((prev) => (prev !== null ? null : unit));
+  }, [unit]);
+
+  const handleUnitChange = useCallback(
+    (nextUnit: 'km' | 'mile') => {
+      if (editing) {
+        setDraftUnit(nextUnit);
+        return;
+      }
+      setUnit(nextUnit);
+      if (!plan) return;
+      const updatedPlan = applyUnitToPlan(plan, nextUnit);
+      setPlan(updatedPlan);
+      commitPlanEdit(updatedPlan, { tab });
+    },
+    [editing, plan, tab],
+  );
+
+  const handleSwapDays = useCallback(
+    (dayA: number, dayB: number) => {
+      if (dayA === dayB) return;
+      const nextOrder = [...activeDayOrder];
+      const tmp = nextOrder[dayA];
+      nextOrder[dayA] = nextOrder[dayB];
+      nextOrder[dayB] = tmp;
+      setBalanceSuggestion(null);
+      setEditingSlot(null);
+      applyScheduleChange({
+        runDays: input?.runDays,
+        longRunDay: activeLongRunDay,
+        weekStart: activeWeekStart,
+        dayOrder: nextOrder,
+        subTMode: activeSubTMode,
+        sessionOverrides: swapSessionOverrides(activeOverrides, dayA, dayB),
+      });
+    },
+    [
+      activeDayOrder,
+      input?.runDays,
+      activeLongRunDay,
+      activeWeekStart,
+      activeSubTMode,
+      activeOverrides,
+      applyScheduleChange,
+    ],
+  );
+
+  const timedMarathonWork = useMemo(
+    () =>
+      input && paces ? getTimedMarathonWorkOptions(input, paces) : undefined,
+    [input, paces],
+  );
+
+  const handleMarathonWorkoutModeChange = useCallback(
+    (timed: boolean) => {
+      if (!input) return;
+      syncPlanInput({
+        ...input,
+        marathonWorkoutMode: timed ? 'time' : undefined,
+      });
+    },
+    [input, syncPlanInput],
+  );
 
   const handlePlanUpdate = (edited: SavedPlan) => {
     if (!plan) return;
@@ -1029,7 +1389,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           ? 'marathon'
           : tab;
     setHistory([]);
-    setSwapSourceDay(null);
     setPlan(updatedPlan);
     setUnit(updatedPlan.input.unit);
     setTab(nextTab);
@@ -1038,188 +1397,22 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     setDraftUnit(null);
   };
 
-  const handleShare = async () => {
-    const url = window.location.href;
-    try {
-      const method = await sharePlanLink(url);
-      if (method === 'cancelled') return;
-      trackEvent('plan_share', { locale, method, tab });
-      if (method === 'native') return;
-      setCopied(true);
-      if (copiedTimerRef.current !== null) {
-        window.clearTimeout(copiedTimerRef.current);
-      }
-      copiedTimerRef.current = window.setTimeout(() => {
-        setCopied(false);
-        copiedTimerRef.current = null;
-      }, 2000);
-      showShareStatus(text.linkCopied, 'success');
-      triggerSupportPrompt('plan_share');
-    } catch {
-      showShareStatus(text.shareFailed, 'error');
-    }
-  };
-
-  const handleShareImage = async () => {
-    if (!plan || imgBusy) return;
-    setImgBusy(true);
-    try {
-      const { paces, input: planInput } = plan;
-      const activeWeekStart: WeekStart = planInput.weekStart ?? 'monday';
-      const cardDayZero = activeWeekStart === 'sunday' ? 6 : 0;
-      const cardFocus = anchor || formatIsoDate(new Date());
-      const cardStart = addDays(
-        cardFocus,
-        -((new Date(cardFocus + 'T12:00:00').getDay() + 6 - cardDayZero) % 7),
-      );
-      const cardWeekDates = Array.from({ length: 7 }, (_, i) =>
-        addDays(cardStart, (i + 7 - cardDayZero) % 7),
-      );
-      const recurringAdapted = applySessionOverrides(
-        applySubTModeToWeeklyPlan(
-          buildAdaptedWeeklyPlan(planInput.weeklyHours, {
-            doubleThreshold: planInput.doubleThreshold,
-            xSession: planInput.xSession,
-            runDays: planInput.runDays,
-            longRunDay: planInput.longRunDay,
-            dayOrder: planInput.dayOrder,
-          }),
-          paces,
-          planInput.subTMode,
-        ),
-        planInput.sessionOverrides,
-        paces,
-      );
-      const adapted = applyDatedOverridesForWeek(
-        recurringAdapted,
-        planInput.datedOverrides,
-        cardWeekDates,
-        paces,
-      );
-      const displayIndices = getDisplayDayIndices(activeWeekStart);
-      const scheduleStrip: PlanCardScheduleDay[] = displayIndices.map((idx) => {
-        const s = adapted.days[idx];
-        let label = t('session.rest');
-        if (s.kind === 'doubleSubT') label = '2× Sub-T';
-        else if (s.kind === 'easy' && s.xSession)
-          label = `X · ${s.xSessionReps ?? 18}×45/15`;
-        else if (s.kind === 'easy') label = `${s.durationMin}m`;
-        else if (s.kind === 'double')
-          label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
-        else if (s.kind === 'subT')
-          label = s.repDistanceM
-            ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
-            : `${s.reps}×${s.repDurationMin}'`;
-        return {
-          dayShort: t(SHORT_DAY_KEYS[idx]),
-          label: chosen[idx]
-            ? duration(workoutVolume(chosen[idx], paces).totalMinutes)
-            : label,
-          kind:
-            s.kind === 'doubleSubT' || (s.kind === 'easy' && s.xSession)
-              ? 'subT'
-              : s.kind,
-        };
-      });
-      const activeDays =
-        planInput.runDays ??
-        getDefaultRunDays(getPlanByHours(planInput.weeklyHours));
-      const basePlanLabel = planLabel(adapted.label);
-      const cardPlanLabel = planInput.runDays
-        ? `${basePlanLabel} · ${t('schedule.daysShort').replace('{days}', String(activeDays))}`
-        : basePlanLabel;
-
-      const shareRanges = getTrainingPaceRanges(paces);
-      const shareUnitLabel =
-        displayMode === 'treadmill'
-          ? unit === 'km'
-            ? t('plan.unitKmh')
-            : t('plan.unitMph')
-          : paceUnitLabel(unit);
-      const formatShareRange = (range: PaceRange) =>
-        displayMode === 'treadmill'
-          ? formatSpeedRange(range, unit)
-          : formatPaceRange(range, unit);
-
-      const card: PlanCardData = {
-        planLabel: cardPlanLabel,
-        fiveKLabel: formatTime(paces.fiveKSeconds),
-        unitLabel: shareUnitLabel,
-        schedule: scheduleStrip,
-        scheduleTitle: t('schedule.cardTitle'),
-        rows: [
-          {
-            label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
-            value: formatShareRange(shareRanges.rep3min),
-            color: '#9c5308',
-          },
-          {
-            label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
-            value: formatShareRange(shareRanges.rep6min),
-            color: '#9c5308',
-          },
-          {
-            label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
-            value: formatShareRange(shareRanges.rep10min),
-            color: '#9c5308',
-          },
-          {
-            label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
-            value: formatShareRange(shareRanges.marathonPace),
-            color: '#c8102e',
-          },
-          {
-            label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
-            value: formatShareRange(shareRanges.easy),
-            color: '#2e6b5a',
-          },
-        ],
-      };
-      const outcome = await sharePlanCard(card, locale, window.location.href);
-      if (outcome === 'cancelled') return;
-      if (outcome === 'shared' || outcome === 'downloaded') {
-        trackEvent('plan_share_image', {
-          locale,
-          weeklyHours: plan.input.weeklyHours,
-        });
-        showShareStatus(
-          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
-          'success',
-        );
-        if (outcome === 'downloaded') {
-          triggerSupportPrompt('plan_image');
-        }
-      } else {
-        showShareStatus(text.imageFailed, 'error');
-      }
-    } finally {
-      setImgBusy(false);
-    }
-  };
-
-  const handlePrint = () => {
-    trackEvent('plan_print', {
-      locale,
-      tab,
-      weeklyHours: plan?.input.weeklyHours,
-    });
-    if (afterPrintRef.current) {
-      window.removeEventListener('afterprint', afterPrintRef.current);
-    }
-    const onAfterPrint = () => {
-      afterPrintRef.current = null;
-      triggerSupportPrompt('plan_print');
-    };
-    afterPrintRef.current = onAfterPrint;
-    window.addEventListener('afterprint', onAfterPrint, { once: true });
-    window.print();
-  };
-
   if (loading) return <div className="skeleton" style={{ height: 300 }} />;
 
   const recoveryCopy = RECOVERY_COPY[locale] ?? RECOVERY_COPY.en;
 
-  if (!plan) {
+  if (
+    !plan ||
+    !paces ||
+    !input ||
+    !ranges ||
+    !baseWeekly ||
+    !baseWeeklyPlan ||
+    !recurringWeekly ||
+    !weekly ||
+    !baseSummary ||
+    !weeklySummary
+  ) {
     const noticeTitle =
       recoveryReason === 'invalid-link'
         ? recoveryCopy.invalidLinkTitle
@@ -1271,9 +1464,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     );
   }
 
-  const { paces, input } = plan;
-  const settings = input.workoutSettings;
-  const ranges = getTrainingPaceRanges(paces);
   const roadUnitLabel = paceUnitLabel(unit);
   const treadmillUnitLabel =
     unit === 'km' ? t('plan.unitKmh') : t('plan.unitMph');
@@ -1287,119 +1477,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     displayMode === 'treadmill'
       ? `${t('plan.roadLabel')}: ${formatPaceRange(range, unit)} ${roadUnitLabel}`
       : `${t('plan.treadmillLabel')}: ${formatSpeedRange(range, unit)} ${treadmillUnitLabel}`;
-  const baseWeekly = getPlanByHours(input.weeklyHours);
-  const defaultRunDays = getDefaultRunDays(baseWeekly);
-  const activeRunDays: RunDays = input.runDays ?? defaultRunDays;
-  const activeLongRunDay: LongRunDay = input.longRunDay ?? 'sunday';
-  const activeWeekStart: WeekStart = input.weekStart ?? 'monday';
-  const activeSubTMode: SubTMode =
-    input.subTMode === 'distance' ? 'distance' : 'time';
-  const activeDayOrder: number[] =
-    input.dayOrder && isValidDayOrder(input.dayOrder)
-      ? input.dayOrder
-      : [...DEFAULT_DAY_ORDER];
-
-  const scheduleOptions: ScheduleOptions = {
-    doubleThreshold: input.doubleThreshold,
-    xSession: input.xSession,
-    runDays: activeRunDays,
-    longRunDay: activeLongRunDay,
-    dayOrder: activeDayOrder,
-  };
-  const baseWeeklyPlan = applySubTModeToWeeklyPlan(
-    buildAdaptedWeeklyPlan(input.weeklyHours, scheduleOptions),
-    paces,
-    activeSubTMode,
-  );
-  const activeOverrides = pruneSessionOverrides(
-    baseWeeklyPlan,
-    input.sessionOverrides,
-  );
-  const recurringWeekly = applySessionOverrides(
-    baseWeeklyPlan,
-    activeOverrides,
-    paces,
-  );
-  const activeDatedOverrides = pruneDatedSessionOverrides(
-    recurringWeekly,
-    input.datedOverrides,
-  );
-  const dayZero = activeWeekStart === 'sunday' ? 6 : 0;
-  const focus = anchor || formatIsoDate(new Date());
-  const start = addDays(
-    focus,
-    -((new Date(focus + 'T12:00:00').getDay() + 6 - dayZero) % 7),
-  );
-  const dateFor = (i: number) => addDays(start, (i + 7 - dayZero) % 7);
-  const weekDates = Array.from({ length: 7 }, (_, i) => dateFor(i));
-  const weekly = applyDatedOverridesForWeek(
-    recurringWeekly,
-    activeDatedOverrides,
-    weekDates,
-    paces,
-  );
-  const shortStartLabel = new Date(start + 'T12:00:00').toLocaleDateString(
-    locale,
-    { month: 'short', day: 'numeric' },
-  );
-  const id = planKey(input);
-  const replacements = library.plans[id];
-  const chosen = weekly.days.map((session, i) =>
-    session.kind === 'subT' ? replacements?.[dateFor(i)] : undefined,
-  );
-  const hasChanges = chosen.some(Boolean);
-  const overrideCount = countSessionOverrides(activeOverrides);
-  const weekDatedOverrideCount = countDatedOverridesForWeek(
-    activeDatedOverrides,
-    weekDates,
-  );
-  const totalDatedOverrideCount = activeDatedOverrides
-    ? Object.keys(activeDatedOverrides).length
-    : 0;
-  const datedCount = chosen.filter(Boolean).length + weekDatedOverrideCount;
-  const totalCustomized = overrideCount + datedCount;
-  const selectedWeek =
-    anchor || hasChanges || weekDatedOverrideCount > 0 ? start : undefined;
-  function persist(next: Library) {
-    const ok = saveLibrary(next);
-    setFailed(!ok);
-    if (ok) setLibrary(next);
-    return ok;
-  }
-  function replace(i: number, w?: Workout) {
-    const dates = { ...replacements };
-    if (w) dates[dateFor(i)] = w;
-    else delete dates[dateFor(i)];
-    const ok = persist({
-      ...library,
-      plans: { ...library.plans, [id]: dates },
-    });
-    if (ok) {
-      setAnchor(start);
-      setPicker(null);
-      setPickerDraft(undefined);
-    }
-    return ok;
-  }
-  const dateLabel = (i: number) =>
-    new Date(dateFor(i) + 'T12:00:00').toLocaleDateString(locale, {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  const baseSummary = computeWeeklyVolume(baseWeeklyPlan, paces, settings);
-  const weeklySummary = computeWeeklyVolume(weekly, paces, settings, chosen);
-  const subTPct = Number(weeklySummary.subTPercent.toFixed(1));
-  const easyPct = Number(weeklySummary.easyPercent.toFixed(1));
-  const qualityPct = weeklySummary.qualityPercent;
-  const subTPctDisplay = new Intl.NumberFormat(locale, {
-    style: 'percent',
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(subTPct / 100);
-  const displayDayIndices = getDisplayDayIndices(activeWeekStart);
-  const adjacentSubTPairs = findAdjacentSubTDays(weekly.days);
   const isDefaultSchedule =
     normalizeRunDaysPreference(input.runDays, defaultRunDays) === undefined &&
     activeLongRunDay === 'sunday' &&
@@ -1464,30 +1541,9 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
     });
   };
 
-  const handleSwapDays = (dayA: number, dayB: number) => {
-    if (dayA === dayB) {
-      setSwapSourceDay(null);
-      return;
-    }
-    const nextOrder = [...activeDayOrder];
-    const tmp = nextOrder[dayA];
-    nextOrder[dayA] = nextOrder[dayB];
-    nextOrder[dayB] = tmp;
-    setBalanceSuggestion(null);
-    setEditingSlot(null);
-    applyScheduleChange({
-      runDays: input.runDays,
-      longRunDay: activeLongRunDay,
-      weekStart: activeWeekStart,
-      dayOrder: nextOrder,
-      subTMode: activeSubTMode,
-      sessionOverrides: swapSessionOverrides(activeOverrides, dayA, dayB),
-    });
-  };
-
   const commitOverrides = (
     next: SessionOverrides | undefined,
-    nextDated?: DatedSessionOverrides | undefined,
+    ...datedArg: [DatedSessionOverrides | undefined] | []
   ) => {
     applyScheduleChange({
       runDays: input.runDays,
@@ -1496,7 +1552,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       dayOrder: activeDayOrder,
       subTMode: activeSubTMode,
       sessionOverrides: next,
-      ...(arguments.length > 1 ? { datedOverrides: nextDated } : {}),
+      ...(datedArg.length > 0 ? { datedOverrides: datedArg[0] } : {}),
     });
   };
 
@@ -1742,7 +1798,6 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       persist({ ...library, plans: { ...library.plans, [id]: dates } });
     }
   };
-
   const handleUndo = () => {
     if (history.length === 0) return;
     const previous = history[history.length - 1];
@@ -1765,76 +1820,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
       datedOverrides: undefined,
     });
   };
-  const { nextPlan, nextPlanUrl } = (() => {
-    const tier = PLAN_HOURS.reduce((p, c) =>
-      Math.abs(c - input.weeklyHours) < Math.abs(p - input.weeklyHours) ? c : p,
-    );
-    const idx = PLAN_HOURS.indexOf(tier as PlanHours);
-    const nextHours =
-      idx >= 0 && idx < PLAN_HOURS.length - 1 ? PLAN_HOURS[idx + 1] : null;
-    return {
-      nextPlan: nextHours ? buildAdaptedWeeklyPlan(nextHours, input) : null,
-      nextPlanUrl: nextHours
-        ? `?${encodePlanInput({ ...input, unit, weeklyHours: nextHours })}${isTrueLabsPreview() ? window.location.hash : ''}`
-        : null,
-    };
-  })();
 
   const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
-
-  const paceForSession = (session: DaySession): string | null => {
-    if (session.kind === 'rest') return null;
-    if (session.kind === 'easy' || session.kind === 'double') {
-      return formatDisplayRange(ranges.easy);
-    }
-    const s = session as SubTSession;
-    return formatDisplayRange(ranges[s.paceColumn]);
-  };
-
-  const sessionColor = (session: DaySession) => {
-    if (session.kind === 'rest') return 'var(--color-text-muted)';
-    if (session.kind === 'easy' || session.kind === 'double')
-      return 'var(--color-easy)';
-    return 'var(--color-threshold)';
-  };
-
-  const sessionTitle = (session: DaySession): string => {
-    if (session.kind === 'rest') return t('session.rest');
-    if (session.kind === 'easy') return t('plan.easyRun');
-    if (session.kind === 'double') return t('plan.doubleEasy');
-    const s = session as SubTSession;
-    if (s.repDistanceM !== undefined && s.repDistanceM > 0) {
-      return `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`;
-    }
-    return `${s.reps} × ${s.repDurationMin} min`;
-  };
-
-  const sessionDesc = (session: DaySession, minutes?: number): string => {
-    if (session.kind === 'rest') return '';
-    if (session.kind === 'easy') return `${session.durationMin} min`;
-    if (session.kind === 'double') return '';
-    const s = session as SubTSession;
-    const fmtSec = (sec: number) => {
-      const m = Math.floor(sec / 60);
-      const r = sec % 60;
-      if (r === 0) return `${m}:00`;
-      return `${m}:${r.toString().padStart(2, '0')}`;
-    };
-    const rec = s.recoverySecondsMax
-      ? `${fmtSec(s.recoverySeconds)}–${fmtSec(s.recoverySecondsMax)}`
-      : fmtSec(s.recoverySeconds);
-    const note =
-      s.intensityNote && paces.model !== 'bakken'
-        ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
-        : '';
-    const wucd = text.wucd;
-    const recLabel = text.recovery;
-    const duration = t('plan.totalMinutes').replace(
-      '{minutes}',
-      String(minutes ?? s.totalDurationMin),
-    );
-    return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
-  };
 
   const hasMarathon = Boolean(
     input.marathonDate && parseIsoDate(input.marathonDate),
@@ -1884,178 +1871,28 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
         </div>
       )}
 
-      {/* Header */}
-      <div className="pv-header">
-        <div>
-          <h2 className="pv-plan-name" aria-live="polite">
-            {planLabel(weekly.label)}
-          </h2>
-          <p className="pv-5k">
-            5K:{' '}
-            <span className="pv-5k-val">{formatTime(paces.fiveKSeconds)}</span>
-          </p>
-        </div>
-        <div className="pv-header-actions">
-          <button
-            type="button"
-            className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
-            onClick={() => setDraftUnit(editing ? null : unit)}
-            aria-expanded={editing}
-            aria-controls={editing ? editorId : undefined}
-            aria-label={text.editInputs}
-          >
-            <svg
-              className="pv-share-icon"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              <path d="m15 5 4 4" />
-            </svg>
-            <span className="pv-share-label">{text.editInputs}</span>
-          </button>
-          <button
-            type="button"
-            className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
-            onClick={handleShare}
-            aria-label={text.sharePlan}
-          >
-            {copied ? (
-              <svg
-                className="pv-share-icon"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            ) : (
-              <svg
-                className="pv-share-icon"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="18" cy="5" r="3" />
-                <circle cx="6" cy="12" r="3" />
-                <circle cx="18" cy="19" r="3" />
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-              </svg>
-            )}
-            <span className="pv-share-label">
-              {copied ? text.copied : text.share}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="pv-share-btn"
-            onClick={handleShareImage}
-            disabled={imgBusy}
-            aria-label={text.shareImage}
-          >
-            <svg
-              className="pv-share-icon"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <polyline points="21 15 16 10 5 21" />
-            </svg>
-            <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
-          </button>
-          <button
-            type="button"
-            className="pv-share-btn"
-            onClick={handlePrint}
-            aria-label={t('marathon.print')}
-          >
-            <svg
-              className="pv-share-icon"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="6 9 6 2 18 2 18 9" />
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-              <rect x="6" y="14" width="12" height="8" />
-            </svg>
-            <span className="pv-share-label">{t('marathon.print')}</span>
-          </button>
-          <div
-            className="unit-toggle"
-            role="group"
-            aria-label={t('plan.displayModeAria')}
-          >
-            {(['road', 'treadmill'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={displayMode === mode}
-                className={`unit-toggle-btn ${displayMode === mode ? 'is-active' : ''}`}
-                onClick={() => setDisplayMode(mode)}
-              >
-                {mode === 'road' ? t('plan.modeRoad') : t('plan.modeTreadmill')}
-              </button>
-            ))}
-          </div>
-          <div className="unit-toggle" role="group" aria-label={text.unit}>
-            {(['km', 'mile'] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                aria-pressed={selectedUnit === u}
-                className={`unit-toggle-btn ${selectedUnit === u ? 'is-active' : ''}`}
-                onClick={() => handleUnitChange(u)}
-              >
-                {u === 'km' ? 'km' : 'mi'}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Share status feedback */}
-      <div className="pv-share-status-wrap" role="status" aria-live="polite">
-        {shareStatus && (
-          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
-            {shareStatus.message}
-          </p>
-        )}
-      </div>
+      {/* Header & share status feedback */}
+      <PlanHeaderActions
+        locale={locale}
+        t={t}
+        text={text}
+        plan={plan}
+        weekly={weekly}
+        chosen={chosen}
+        ranges={ranges}
+        displayDayIndices={displayDayIndices}
+        activeRunDays={activeRunDays}
+        planTitle={planTitle}
+        unit={unit}
+        selectedUnit={selectedUnit}
+        displayMode={displayMode}
+        tab={tab}
+        editing={editing}
+        editorId={editorId}
+        onToggleEdit={handleToggleEdit}
+        onDisplayModeChange={setDisplayMode}
+        onUnitChange={handleUnitChange}
+      />
       {/* Inline Plan Editor */}
       {editing && (
         <section
@@ -2233,13 +2070,7 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               <span className="pv-summary-label">
                 {t('plan.summaryEstDistance')}
               </span>
-              <span className="pv-summary-val">
-                {formatEstimatedDistance(
-                  weeklySummary.distanceKm,
-                  unit,
-                  locale,
-                )}
-              </span>
+              <span className="pv-summary-val">{estimatedDistanceDisplay}</span>
               <span className="pv-summary-sub">
                 {totalCustomized > 0 &&
                 Math.abs(weeklySummary.distanceKm - baseSummary.distanceKm) >=
@@ -2536,567 +2367,52 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
           )}
         </div>
 
-        {displayDayIndices.map((weekdayIdx) => {
-          const day = DAYS_OF_WEEK[weekdayIdx];
-          const scheduled = weekly.days[weekdayIdx];
-          const recurringScheduled = recurringWeekly.days[weekdayIdx];
-          const baseScheduled = baseWeeklyPlan.days[weekdayIdx];
-          const sessions =
-            scheduled.kind === 'doubleSubT'
-              ? [scheduled.morning, scheduled.afternoon]
-              : [scheduled];
-          const recurringSessions =
-            recurringScheduled.kind === 'doubleSubT'
-              ? [recurringScheduled.morning, recurringScheduled.afternoon]
-              : [recurringScheduled];
-          const baseSessions =
-            baseScheduled.kind === 'doubleSubT'
-              ? [baseScheduled.morning, baseScheduled.afternoon]
-              : [baseScheduled];
-          const session = sessions[0];
-          const custom =
-            scheduled.kind === 'easy' && scheduled.xSession
-              ? makeXSession(paces, scheduled.xSessionReps)
-              : chosen[weekdayIdx];
-          const volume = custom && workoutVolume(custom, paces);
-          const isSelected = swapSourceDay === weekdayIdx;
-          const isSwapTarget =
-            swapSourceDay !== null && swapSourceDay !== weekdayIdx;
-          const isDragging = dragSourceDay === weekdayIdx;
-          const isDropTarget =
-            dragOverDay === weekdayIdx &&
-            dragSourceDay !== null &&
-            dragSourceDay !== weekdayIdx;
-          const dayBalance =
-            balanceSuggestion?.dayIdx === weekdayIdx
-              ? balanceSuggestion.balance
-              : null;
-          return (
-            <div
-              key={day}
-              draggable
-              onDragStart={(e) => {
-                setDragSourceDay(weekdayIdx);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', String(weekdayIdx));
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (dragOverDay !== weekdayIdx) setDragOverDay(weekdayIdx);
-              }}
-              onDragLeave={() => {
-                if (dragOverDay === weekdayIdx) setDragOverDay(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const sourceIdx = dragSourceDay;
-                setDragSourceDay(null);
-                setDragOverDay(null);
-                if (
-                  sourceIdx !== null &&
-                  Number.isInteger(sourceIdx) &&
-                  sourceIdx >= 0 &&
-                  sourceIdx <= 6
-                ) {
-                  handleSwapDays(sourceIdx, weekdayIdx);
-                }
-              }}
-              onDragEnd={() => {
-                setDragSourceDay(null);
-                setDragOverDay(null);
-              }}
-              className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
-            >
-              <div className="pv-day-lead">
-                <span
-                  className="pv-drag-handle"
-                  aria-hidden="true"
-                  title={t('schedule.reorderAria').replace(
-                    '{day}',
-                    dayLabel(day),
-                  )}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    fill="currentColor"
-                  >
-                    <circle cx="5.5" cy="3.5" r="1.2" />
-                    <circle cx="10.5" cy="3.5" r="1.2" />
-                    <circle cx="5.5" cy="8" r="1.2" />
-                    <circle cx="10.5" cy="8" r="1.2" />
-                    <circle cx="5.5" cy="12.5" r="1.2" />
-                    <circle cx="10.5" cy="12.5" r="1.2" />
-                  </svg>
-                </span>
-                <div className="pv-day-name">{dayLabel(day)}</div>
-              </div>
-              <div className="pv-day-content">
-                {custom && volume ? (
-                  <>
-                    <strong style={{ overflowWrap: 'anywhere' }}>
-                      {custom.name}
-                    </strong>
-                    <span className="pv-day-desc">
-                      {dateLabel(weekdayIdx)} · {duration(volume.totalMinutes)}
-                    </span>
-                    <SessionDistance
-                      distanceKm={volume.distanceKm}
-                      unit={unit}
-                      locale={locale}
-                    />
-                    <span className="pv-day-desc">
-                      {buildCustomWorkout(custom, paces, unit, locale).notes}
-                    </span>
-                    {scheduled.kind === 'subT' && (
-                      <div className="wl-actions">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPickerDraft(undefined);
-                            setPicker(weekdayIdx);
-                          }}
-                        >
-                          {copy.replace}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => replace(weekdayIdx)}
-                        >
-                          {copy.restore}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {sessions.map((runSession, index) => {
-                      const part: SessionPart | undefined =
-                        scheduled.kind === 'doubleSubT'
-                          ? index === 0
-                            ? 'morning'
-                            : 'afternoon'
-                          : undefined;
-                      const slot = makeSlotKey(weekdayIdx, part);
-                      const datedSlot = makeDatedSlotKey(
-                        dateFor(weekdayIdx),
-                        part,
-                      );
-                      const recurringRunSession = recurringSessions[index];
-                      const baseRunSession = baseSessions[index];
-                      const isSlotDated = Boolean(
-                        activeDatedOverrides?.[datedSlot],
-                      );
-                      const isSlotEdited =
-                        isSlotDated || Boolean(activeOverrides?.[slot]);
-                      const isSlotOpen = editingSlot === slot;
-                      let easyStepper: {
-                        durationMin: number;
-                        baseDurationMin: number;
-                        forceEdited: boolean;
-                        resetLabel?: string;
-                      } | null = null;
-                      if (runSession.kind === 'easy' && !runSession.xSession) {
-                        const doubleRef =
-                          isSlotDated && recurringRunSession.kind === 'double'
-                            ? recurringRunSession
-                            : !isSlotDated && baseRunSession.kind === 'double'
-                              ? baseRunSession
-                              : null;
-                        if (doubleRef) {
-                          easyStepper = {
-                            durationMin: runSession.durationMin,
-                            baseDurationMin:
-                              doubleRef.morning.durationMin +
-                              doubleRef.afternoon.durationMin,
-                            forceEdited: true,
-                            resetLabel: sc.splitEasySessions,
-                          };
-                        } else if (
-                          isSlotDated &&
-                          recurringRunSession.kind === 'easy'
-                        ) {
-                          easyStepper = {
-                            durationMin: runSession.durationMin,
-                            baseDurationMin: recurringRunSession.durationMin,
-                            forceEdited: false,
-                          };
-                        } else if (
-                          baseRunSession.kind === 'easy' &&
-                          recurringRunSession.kind === 'easy'
-                        ) {
-                          easyStepper = {
-                            durationMin: runSession.durationMin,
-                            baseDurationMin: baseRunSession.durationMin,
-                            forceEdited: false,
-                          };
-                        }
-                      }
-                      const pace = paceForSession(runSession);
-                      const stepBreakdown: SessionStepBreakdown | null =
-                        runSession.kind === 'subT'
-                          ? getSessionStepBreakdown(
-                              { kind: 'weekly_subT', session: runSession },
-                              paces,
-                              unit,
-                              locale,
-                              displayMode,
-                              settings,
-                            )
-                          : null;
-                      const desc =
-                        runSession.kind === 'rest'
-                          ? t('schedule.restSubtitle')
-                          : runSession.kind === 'easy'
-                            ? ''
-                            : sessionDesc(
-                                runSession,
-                                stepBreakdown?.totalDurationMin,
-                              );
-
-                      return (
-                        <div className="pv-run" key={index}>
-                          {sessions.length > 1 && (
-                            <strong>
-                              {index === 0
-                                ? t('plan.morning')
-                                : t('plan.afternoon')}{' '}
-                            </strong>
-                          )}
-                          <div className="sie-title-row">
-                            <span
-                              className="pv-day-title"
-                              style={{ color: sessionColor(runSession) }}
-                            >
-                              {sessionTitle(runSession)}
-                            </span>
-                            {isSlotEdited && runSession.kind === 'subT' && (
-                              <span className="sie-edited-pill">
-                                {sc.editedBadge}
-                              </span>
-                            )}
-                          </div>
-                          {desc && <span className="pv-day-desc">{desc}</span>}
-                          {easyStepper && (
-                            <EasyInlineStepper
-                              locale={locale}
-                              durationMin={easyStepper.durationMin}
-                              baseDurationMin={easyStepper.baseDurationMin}
-                              forceEdited={easyStepper.forceEdited}
-                              resetLabel={easyStepper.resetLabel}
-                              onChange={(mins) =>
-                                handleEasyDurationChange(
-                                  weekdayIdx,
-                                  undefined,
-                                  mins,
-                                )
-                              }
-                              onReset={() => handleResetSlot(weekdayIdx)}
-                            />
-                          )}
-                          {runSession.kind === 'double' &&
-                          baseRunSession.kind === 'double' &&
-                          recurringRunSession.kind === 'double' ? (
-                            <>
-                              {(['morning', 'afternoon'] as const).map(
-                                (dblPart) => {
-                                  const run = runSession[dblPart];
-                                  const baseRun = baseRunSession[dblPart];
-                                  const recurringRun =
-                                    recurringRunSession[dblPart];
-                                  const isDblDated = Boolean(
-                                    activeDatedOverrides?.[
-                                      makeDatedSlotKey(
-                                        dateFor(weekdayIdx),
-                                        dblPart,
-                                      )
-                                    ],
-                                  );
-                                  const prefix = t(`plan.${dblPart}`);
-                                  return (
-                                    <div
-                                      className="pv-double-session"
-                                      key={dblPart}
-                                    >
-                                      <EasyInlineStepper
-                                        locale={locale}
-                                        labelPrefix={prefix}
-                                        durationMin={run.durationMin}
-                                        baseDurationMin={
-                                          isDblDated
-                                            ? recurringRun.durationMin
-                                            : baseRun.durationMin
-                                        }
-                                        onChange={(mins) =>
-                                          handleEasyDurationChange(
-                                            weekdayIdx,
-                                            dblPart,
-                                            mins,
-                                          )
-                                        }
-                                        onReset={() =>
-                                          handleResetSlot(weekdayIdx, dblPart)
-                                        }
-                                      />{' '}
-                                      <SessionDistance
-                                        distanceKm={
-                                          computeSessionVolume(run, paces)
-                                            .distanceKm
-                                        }
-                                        unit={unit}
-                                        locale={locale}
-                                      />
-                                    </div>
-                                  );
-                                },
-                              )}
-                              <div className="sie-easy-join-row">
-                                <button
-                                  type="button"
-                                  className="sie-join-btn"
-                                  onClick={() =>
-                                    handleJoinEasyDouble(weekdayIdx)
-                                  }
-                                >
-                                  {sc.joinEasySessions}
-                                </button>
-                              </div>
-                            </>
-                          ) : (
-                            runSession.kind !== 'rest' && (
-                              <SessionDistance
-                                distanceKm={
-                                  computeSessionVolume(
-                                    runSession,
-                                    paces,
-                                    settings,
-                                  ).distanceKm
-                                }
-                                unit={unit}
-                                locale={locale}
-                              />
-                            )
-                          )}
-                          {pace && (
-                            <span className="pv-day-pace">
-                              {pace}{' '}
-                              <span className="pv-day-pace-unit">
-                                {unitLabel}
-                              </span>
-                            </span>
-                          )}
-                          {stepBreakdown && (
-                            <div
-                              className="pv-step-chips"
-                              role="list"
-                              aria-label={t('plan.stepBreakdownAria')}
-                            >
-                              <span
-                                className="pv-step-chip pv-step-chip--easy"
-                                role="listitem"
-                              >
-                                {t('plan.stepWarmup')} {stepBreakdown.warmupMin}{' '}
-                                min · {stepBreakdown.easyPace}
-                              </span>
-                              <span
-                                className="pv-step-arrow"
-                                aria-hidden="true"
-                              >
-                                →
-                              </span>
-                              <span
-                                className="pv-step-chip pv-step-chip--main"
-                                role="listitem"
-                              >
-                                {t('plan.stepMain')}{' '}
-                                {stepBreakdown.mainSetSummary} ·{' '}
-                                {stepBreakdown.repPace}
-                                {stepBreakdown.recoveryInterval
-                                  ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
-                                  : ''}
-                              </span>
-                              <span
-                                className="pv-step-arrow"
-                                aria-hidden="true"
-                              >
-                                →
-                              </span>
-                              <span
-                                className="pv-step-chip pv-step-chip--easy"
-                                role="listitem"
-                              >
-                                {t('plan.stepCooldown')}{' '}
-                                {stepBreakdown.cooldownMin} min ·{' '}
-                                {stepBreakdown.easyPace}
-                              </span>
-                            </div>
-                          )}
-                          {runSession.kind === 'subT' &&
-                            baseRunSession.kind === 'subT' && (
-                              <>
-                                <div className="wl-actions">
-                                  <button
-                                    type="button"
-                                    aria-expanded={isSlotOpen}
-                                    onClick={() =>
-                                      setEditingSlot(isSlotOpen ? null : slot)
-                                    }
-                                  >
-                                    {isSlotOpen
-                                      ? sc.doneEditing
-                                      : sc.editSession}
-                                  </button>
-                                  {scheduled.kind === 'subT' && (
-                                    <button
-                                      type="button"
-                                      aria-label={
-                                        copy.replace +
-                                        ', ' +
-                                        dateLabel(weekdayIdx)
-                                      }
-                                      onClick={() => {
-                                        setPickerDraft(
-                                          sessionToBuilderWorkout(
-                                            runSession,
-                                            paces,
-                                            unit,
-                                            locale,
-                                            settings,
-                                          ),
-                                        );
-                                        setPicker(weekdayIdx);
-                                      }}
-                                    >
-                                      {sc.fullBuilderBtn}
-                                    </button>
-                                  )}
-                                  {isSlotEdited && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleResetSlot(weekdayIdx, part)
-                                      }
-                                    >
-                                      {sc.resetSession}
-                                    </button>
-                                  )}
-                                </div>
-                                {isSlotOpen && (
-                                  <SubTInlineEditor
-                                    locale={locale}
-                                    session={runSession}
-                                    baseSession={baseRunSession}
-                                    paces={paces}
-                                    unit={unit}
-                                    displayMode={displayMode}
-                                    isEdited={isSlotEdited}
-                                    onApply={(ov) =>
-                                      handleSubTOverrideChange(
-                                        weekdayIdx,
-                                        part,
-                                        ov,
-                                      )
-                                    }
-                                    onReset={() =>
-                                      handleResetSlot(weekdayIdx, part)
-                                    }
-                                    onOpenBuilder={
-                                      scheduled.kind === 'subT'
-                                        ? () => {
-                                            setPickerDraft(
-                                              sessionToBuilderWorkout(
-                                                runSession,
-                                                paces,
-                                                unit,
-                                                locale,
-                                                settings,
-                                              ),
-                                            );
-                                            setPicker(weekdayIdx);
-                                          }
-                                        : undefined
-                                    }
-                                    onClose={() => setEditingSlot(null)}
-                                  />
-                                )}
-                              </>
-                            )}
-                        </div>
-                      );
-                    })}
-                    {dayBalance && (
-                      <EasyBalance4to1Banner
-                        locale={locale}
-                        balance={dayBalance}
-                        projectedSubTPct={
-                          weeklySummary.totalMinutes +
-                            dayBalance.actualEasyDelta >
-                          0
-                            ? (weeklySummary.subTMinutes /
-                                (weeklySummary.totalMinutes +
-                                  dayBalance.actualEasyDelta)) *
-                              100
-                            : subTPct
-                        }
-                        formatSlotLabel={(alloc) => {
-                          const shortDay = t(SHORT_DAY_KEYS[alloc.dayIdx]);
-                          if (!alloc.part) return shortDay;
-                          return `${shortDay} ${t(`plan.${alloc.part}`)}`;
-                        }}
-                        onApplyAllocations={handleApplyEasyBalance}
-                        onDismiss={() => setBalanceSuggestion(null)}
-                      />
-                    )}
-                  </>
-                )}
-              </div>
-              <div className="pv-day-action">
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={
-                    isSelected
-                      ? t('schedule.cancelSwap')
-                      : isSwapTarget
-                        ? t('schedule.swapWithAria')
-                            .replace(
-                              '{from}',
-                              dayLabel(DAYS_OF_WEEK[swapSourceDay]),
-                            )
-                            .replace('{to}', dayLabel(day))
-                        : t('schedule.selectSwapAria').replace(
-                            '{day}',
-                            dayLabel(day),
-                          )
-                  }
-                  className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
-                  onClick={() => {
-                    if (swapSourceDay === null) {
-                      setSwapSourceDay(weekdayIdx);
-                    } else if (swapSourceDay === weekdayIdx) {
-                      setSwapSourceDay(null);
-                    } else {
-                      handleSwapDays(swapSourceDay, weekdayIdx);
-                    }
-                  }}
-                >
-                  {isSelected
-                    ? t('schedule.cancelSwap')
-                    : isSwapTarget
-                      ? t('schedule.swapHere')
-                      : sc.moveDay}
-                </button>
-              </div>
-            </div>
-          );
-        })}
+        <WeeklyScheduleList
+          locale={locale}
+          t={t}
+          text={text}
+          copy={copy}
+          sc={sc}
+          weekly={weekly}
+          recurringWeekly={recurringWeekly}
+          baseWeeklyPlan={baseWeeklyPlan}
+          activeOverrides={activeOverrides}
+          activeDatedOverrides={activeDatedOverrides}
+          paces={paces}
+          settings={settings}
+          chosen={chosen}
+          ranges={ranges}
+          displayDayIndices={displayDayIndices}
+          weeklyStepBreakdowns={weeklyStepBreakdowns}
+          weeklySessionDistances={weeklySessionDistances}
+          weeklySummary={weeklySummary}
+          subTPct={subTPct}
+          unit={unit}
+          unitLabel={unitLabel}
+          displayMode={displayMode}
+          dateFor={dateFor}
+          dateLabel={dateLabel}
+          editingSlot={editingSlot}
+          balanceSuggestion={balanceSuggestion}
+          onSwapDays={handleSwapDays}
+          onSetEditingSlot={setEditingSlot}
+          onOpenPicker={(dayIdx, draft) => {
+            setPickerDraft(draft);
+            setPicker(dayIdx);
+          }}
+          onRestoreWorkout={replace}
+          onEasyDurationChange={handleEasyDurationChange}
+          onSubTOverrideChange={handleSubTOverrideChange}
+          onResetSlot={handleResetSlot}
+          onJoinEasyDouble={handleJoinEasyDouble}
+          onApplyEasyBalance={handleApplyEasyBalance}
+          onDismissBalance={() => setBalanceSuggestion(null)}
+        />
         {nextPlan && nextPlanUrl && nextPlan.hours > weekly.hours && (
           <a href={nextPlanUrl} className="pv-next">
             <div className="pv-next-content">
               <span className="pv-next-label">{t('plan.nextLevel')}</span>
-              <span className="pv-next-val">{planLabel(nextPlan.label)}</span>
+              <span className="pv-next-val">{nextPlanLabel}</span>
             </div>
             <svg
               className="pv-next-icon"
@@ -3193,62 +2509,66 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
 
       {/* Tab: Taper */}
       <div {...panelProps(tabIdPrefix, 'taper', tab)} className="pv-taper">
-        <TaperTable
-          plan={TAPER_10K}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
-          weekStart={activeWeekStart}
-          paces={paces}
-          unit={unit}
-          unitLabel={unitLabel}
-          displayMode={displayMode}
-          settings={settings}
-          locale={locale}
-          title={t('taper.title.10k')}
-          t={t}
-        />
-        <TaperTable
-          plan={REVERSE_TAPER_10K}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
-          weekStart={activeWeekStart}
-          paces={paces}
-          unit={unit}
-          unitLabel={unitLabel}
-          displayMode={displayMode}
-          settings={settings}
-          locale={locale}
-          title={t('taper.title.recovery10k')}
-          t={t}
-        />
-        <TaperTable
-          plan={TAPER_HALF}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
-          weekStart={activeWeekStart}
-          paces={paces}
-          unit={unit}
-          unitLabel={unitLabel}
-          displayMode={displayMode}
-          settings={settings}
-          locale={locale}
-          title={t('taper.title.half')}
-          t={t}
-        />
-        <TaperTable
-          plan={REVERSE_TAPER_HALF}
-          weekly={weekly}
-          scheduleOptions={scheduleOptions}
-          weekStart={activeWeekStart}
-          paces={paces}
-          unit={unit}
-          unitLabel={unitLabel}
-          displayMode={displayMode}
-          settings={settings}
-          locale={locale}
-          title={t('taper.title.recoveryHalf')}
-          t={t}
-        />
+        {tab === 'taper' && (
+          <>
+            <TaperTable
+              plan={TAPER_10K}
+              weekly={weekly}
+              scheduleOptions={scheduleOptions}
+              weekStart={activeWeekStart}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              displayMode={displayMode}
+              settings={settings}
+              locale={locale}
+              title={t('taper.title.10k')}
+              t={t}
+            />
+            <TaperTable
+              plan={REVERSE_TAPER_10K}
+              weekly={weekly}
+              scheduleOptions={scheduleOptions}
+              weekStart={activeWeekStart}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              displayMode={displayMode}
+              settings={settings}
+              locale={locale}
+              title={t('taper.title.recovery10k')}
+              t={t}
+            />
+            <TaperTable
+              plan={TAPER_HALF}
+              weekly={weekly}
+              scheduleOptions={scheduleOptions}
+              weekStart={activeWeekStart}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              displayMode={displayMode}
+              settings={settings}
+              locale={locale}
+              title={t('taper.title.half')}
+              t={t}
+            />
+            <TaperTable
+              plan={REVERSE_TAPER_HALF}
+              weekly={weekly}
+              scheduleOptions={scheduleOptions}
+              weekStart={activeWeekStart}
+              paces={paces}
+              unit={unit}
+              unitLabel={unitLabel}
+              displayMode={displayMode}
+              settings={settings}
+              locale={locale}
+              title={t('taper.title.recoveryHalf')}
+              t={t}
+            />
+          </>
+        )}
       </div>
 
       {/* Tab: Marathon Build */}
@@ -3259,13 +2579,8 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
               key={input.marathonDate}
               marathonDate={input.marathonDate}
               weeklyHours={input.weeklyHours}
-              timedWork={getTimedMarathonWorkOptions(input, paces)}
-              onWorkoutModeChange={(timed) =>
-                syncPlanInput({
-                  ...input,
-                  marathonWorkoutMode: timed ? 'time' : undefined,
-                })
-              }
+              timedWork={timedMarathonWork}
+              onWorkoutModeChange={handleMarathonWorkoutModeChange}
               availableWeeks={input.marathonWeeks}
               runDays={input.runDays}
               longRunDay={activeLongRunDay}
@@ -3940,6 +3255,1111 @@ function PlanViewerContent({ locale, initialPlan }: Props) {
   );
 }
 
+type PlanViewerCopy = (typeof PLAN_VIEWER_TEXT)[Locale];
+
+const PlanHeaderActions = React.memo(function PlanHeaderActions({
+  locale,
+  t,
+  text,
+  plan,
+  weekly,
+  chosen,
+  ranges,
+  displayDayIndices,
+  activeRunDays,
+  planTitle,
+  unit,
+  selectedUnit,
+  displayMode,
+  tab,
+  editing,
+  editorId,
+  onToggleEdit,
+  onDisplayModeChange,
+  onUnitChange,
+}: {
+  locale: Locale;
+  t: (key: TranslationKey) => string;
+  text: PlanViewerCopy;
+  plan: SavedPlan;
+  weekly: import('../../lib/training-plans').WeeklyPlan;
+  chosen: Array<Workout | undefined>;
+  ranges: ReturnType<typeof getTrainingPaceRanges>;
+  displayDayIndices: number[];
+  activeRunDays: RunDays;
+  planTitle: string;
+  unit: 'km' | 'mile';
+  selectedUnit: 'km' | 'mile';
+  displayMode: DisplayMode;
+  tab: PlanTab;
+  editing: boolean;
+  editorId: string;
+  onToggleEdit: () => void;
+  onDisplayModeChange: (mode: DisplayMode) => void;
+  onUnitChange: (unit: 'km' | 'mile') => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [imgBusy, setImgBusy] = useState(false);
+  const [shareStatus, setShareStatus] = useState<ShareStatus | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+  const afterPrintRef = useRef<(() => void) | null>(null);
+
+  const showShareStatus = (
+    message: string,
+    tone: ShareStatus['tone'],
+  ): void => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setShareStatus({ message, tone });
+    statusTimerRef.current = window.setTimeout(() => {
+      setShareStatus(null);
+      statusTimerRef.current = null;
+    }, 3500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+      if (afterPrintRef.current) {
+        window.removeEventListener('afterprint', afterPrintRef.current);
+        afterPrintRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      const method = await sharePlanLink(url);
+      if (method === 'cancelled') return;
+      trackEvent('plan_share', { locale, method, tab });
+      if (method === 'native') return;
+      setCopied(true);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+      showShareStatus(text.linkCopied, 'success');
+      triggerSupportPrompt('plan_share');
+    } catch {
+      showShareStatus(text.shareFailed, 'error');
+    }
+  };
+
+  const handleShareImage = async () => {
+    if (imgBusy) return;
+    setImgBusy(true);
+    try {
+      const { paces, input: planInput } = plan;
+      const scheduleStrip: PlanCardScheduleDay[] = displayDayIndices.map(
+        (idx) => {
+          const s = weekly.days[idx];
+          let label = t('session.rest');
+          if (s.kind === 'doubleSubT') label = '2× Sub-T';
+          else if (s.kind === 'easy' && s.xSession)
+            label = `X · ${s.xSessionReps ?? 18}×45/15`;
+          else if (s.kind === 'easy') label = `${s.durationMin}m`;
+          else if (s.kind === 'double')
+            label = `${s.morning.durationMin}+${s.afternoon.durationMin}m`;
+          else if (s.kind === 'subT')
+            label = s.repDistanceM
+              ? `${s.reps}×${formatDistanceForUnit(s.repDistanceM, unit, true)}`
+              : `${s.reps}×${s.repDurationMin}'`;
+          return {
+            dayShort: t(SHORT_DAY_KEYS[idx]),
+            label: chosen[idx]
+              ? duration(workoutVolume(chosen[idx], paces).totalMinutes)
+              : label,
+            kind:
+              s.kind === 'doubleSubT' || (s.kind === 'easy' && s.xSession)
+                ? 'subT'
+                : s.kind,
+          };
+        },
+      );
+      const cardPlanLabel = planInput.runDays
+        ? `${planTitle} · ${t('schedule.daysShort').replace('{days}', String(activeRunDays))}`
+        : planTitle;
+
+      const shareUnitLabel =
+        displayMode === 'treadmill'
+          ? unit === 'km'
+            ? t('plan.unitKmh')
+            : t('plan.unitMph')
+          : paceUnitLabel(unit);
+      const formatShareRange = (range: PaceRange) =>
+        displayMode === 'treadmill'
+          ? formatSpeedRange(range, unit)
+          : formatPaceRange(range, unit);
+
+      const card: PlanCardData = {
+        planLabel: cardPlanLabel,
+        fiveKLabel: formatTime(paces.fiveKSeconds),
+        unitLabel: shareUnitLabel,
+        schedule: scheduleStrip,
+        scheduleTitle: t('schedule.cardTitle'),
+        rows: [
+          {
+            label: locale === 'ko' ? '3분 반복' : t('plan.reps3'),
+            value: formatShareRange(ranges.rep3min),
+            color: '#9c5308',
+          },
+          {
+            label: locale === 'ko' ? '6분 반복' : t('plan.reps6'),
+            value: formatShareRange(ranges.rep6min),
+            color: '#9c5308',
+          },
+          {
+            label: locale === 'ko' ? '10분 반복' : t('plan.reps10'),
+            value: formatShareRange(ranges.rep10min),
+            color: '#9c5308',
+          },
+          {
+            label: locale === 'ko' ? '마라톤 페이스' : t('plan.marathonPace'),
+            value: formatShareRange(ranges.marathonPace),
+            color: '#c8102e',
+          },
+          {
+            label: locale === 'ko' ? '이지 페이스' : t('plan.easyPace'),
+            value: formatShareRange(ranges.easy),
+            color: '#2e6b5a',
+          },
+        ],
+      };
+      const outcome = await sharePlanCard(card, locale, window.location.href);
+      if (outcome === 'cancelled') return;
+      if (outcome === 'shared' || outcome === 'downloaded') {
+        trackEvent('plan_share_image', {
+          locale,
+          weeklyHours: plan.input.weeklyHours,
+        });
+        showShareStatus(
+          outcome === 'shared' ? text.imageShared : text.imageDownloaded,
+          'success',
+        );
+        if (outcome === 'downloaded') {
+          triggerSupportPrompt('plan_image');
+        }
+      } else {
+        showShareStatus(text.imageFailed, 'error');
+      }
+    } finally {
+      setImgBusy(false);
+    }
+  };
+
+  const handlePrint = () => {
+    trackEvent('plan_print', {
+      locale,
+      tab,
+      weeklyHours: plan.input.weeklyHours,
+    });
+    if (afterPrintRef.current) {
+      window.removeEventListener('afterprint', afterPrintRef.current);
+    }
+    const onAfterPrint = () => {
+      afterPrintRef.current = null;
+      triggerSupportPrompt('plan_print');
+    };
+    afterPrintRef.current = onAfterPrint;
+    window.addEventListener('afterprint', onAfterPrint, { once: true });
+    window.print();
+  };
+
+  return (
+    <>
+      <div className="pv-header">
+        <div>
+          <h2 className="pv-plan-name" aria-live="polite">
+            {planTitle}
+          </h2>
+          <p className="pv-5k">
+            5K:{' '}
+            <span className="pv-5k-val">
+              {formatTime(plan.paces.fiveKSeconds)}
+            </span>
+          </p>
+        </div>
+        <div className="pv-header-actions">
+          <button
+            type="button"
+            className={`pv-share-btn pv-edit-btn ${editing ? 'is-active' : ''}`}
+            onClick={onToggleEdit}
+            aria-expanded={editing}
+            aria-controls={editing ? editorId : undefined}
+            aria-label={text.editInputs}
+          >
+            <svg
+              className="pv-share-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
+            </svg>
+            <span className="pv-share-label">{text.editInputs}</span>
+          </button>
+          <button
+            type="button"
+            className={`pv-share-btn ${copied ? 'is-copied' : ''}`}
+            onClick={handleShare}
+            aria-label={text.sharePlan}
+          >
+            {copied ? (
+              <svg
+                className="pv-share-icon"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : (
+              <svg
+                className="pv-share-icon"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+              </svg>
+            )}
+            <span className="pv-share-label">
+              {copied ? text.copied : text.share}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handleShareImage}
+            disabled={imgBusy}
+            aria-label={text.shareImage}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            <span className="pv-share-label">{imgBusy ? '…' : text.image}</span>
+          </button>
+          <button
+            type="button"
+            className="pv-share-btn"
+            onClick={handlePrint}
+            aria-label={t('marathon.print')}
+          >
+            <svg
+              className="pv-share-icon"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span className="pv-share-label">{t('marathon.print')}</span>
+          </button>
+          <div
+            className="unit-toggle"
+            role="group"
+            aria-label={t('plan.displayModeAria')}
+          >
+            {(['road', 'treadmill'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={displayMode === mode}
+                className={`unit-toggle-btn ${displayMode === mode ? 'is-active' : ''}`}
+                onClick={() => onDisplayModeChange(mode)}
+              >
+                {mode === 'road' ? t('plan.modeRoad') : t('plan.modeTreadmill')}
+              </button>
+            ))}
+          </div>
+          <div className="unit-toggle" role="group" aria-label={text.unit}>
+            {(['km', 'mile'] as const).map((u) => (
+              <button
+                key={u}
+                type="button"
+                aria-pressed={selectedUnit === u}
+                className={`unit-toggle-btn ${selectedUnit === u ? 'is-active' : ''}`}
+                onClick={() => onUnitChange(u)}
+              >
+                {u === 'km' ? 'km' : 'mi'}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="pv-share-status-wrap" role="status" aria-live="polite">
+        {shareStatus && (
+          <p className={`pv-share-status pv-share-status--${shareStatus.tone}`}>
+            {shareStatus.message}
+          </p>
+        )}
+      </div>
+    </>
+  );
+});
+
+const WeeklyScheduleList = React.memo(function WeeklyScheduleList({
+  locale,
+  t,
+  text,
+  copy,
+  sc,
+  weekly,
+  recurringWeekly,
+  baseWeeklyPlan,
+  activeOverrides,
+  activeDatedOverrides,
+  paces,
+  settings,
+  chosen,
+  ranges,
+  displayDayIndices,
+  weeklyStepBreakdowns,
+  weeklySessionDistances,
+  weeklySummary,
+  subTPct,
+  unit,
+  unitLabel,
+  displayMode,
+  dateFor,
+  dateLabel,
+  editingSlot,
+  balanceSuggestion,
+  onSwapDays,
+  onSetEditingSlot,
+  onOpenPicker,
+  onRestoreWorkout,
+  onEasyDurationChange,
+  onSubTOverrideChange,
+  onResetSlot,
+  onJoinEasyDouble,
+  onApplyEasyBalance,
+  onDismissBalance,
+}: {
+  locale: Locale;
+  t: (key: TranslationKey) => string;
+  text: PlanViewerCopy;
+  copy: (typeof workoutText)[Locale];
+  sc: (typeof sessionOverrideText)[Locale];
+  weekly: import('../../lib/training-plans').WeeklyPlan;
+  recurringWeekly: import('../../lib/training-plans').WeeklyPlan;
+  baseWeeklyPlan: import('../../lib/training-plans').WeeklyPlan;
+  activeOverrides: SessionOverrides | undefined;
+  activeDatedOverrides: DatedSessionOverrides | undefined;
+  paces: TrainingPaces;
+  settings: WorkoutSettings | undefined;
+  chosen: Array<Workout | undefined>;
+  ranges: ReturnType<typeof getTrainingPaceRanges>;
+  displayDayIndices: number[];
+  weeklyStepBreakdowns: Array<Array<SessionStepBreakdown | null>>;
+  weeklySessionDistances: Array<
+    Array<{
+      distanceKm: number;
+      morningKm?: number;
+      afternoonKm?: number;
+    } | null>
+  >;
+  weeklySummary: ReturnType<typeof computeWeeklyVolume>;
+  subTPct: number;
+  unit: 'km' | 'mile';
+  unitLabel: string;
+  displayMode: DisplayMode;
+  dateFor: (i: number) => string;
+  dateLabel: (i: number) => string;
+  editingSlot: SessionSlotKey | null;
+  balanceSuggestion: {
+    dayIdx: number;
+    scope: 'weekly' | 'dated';
+    balance: EasyBalance4to1Plan;
+  } | null;
+  onSwapDays: (dayA: number, dayB: number) => void;
+  onSetEditingSlot: (slot: SessionSlotKey | null) => void;
+  onOpenPicker: (dayIdx: number, draft?: Workout) => void;
+  onRestoreWorkout: (dayIdx: number) => void;
+  onEasyDurationChange: (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    durationMin: number,
+  ) => void;
+  onSubTOverrideChange: (
+    dayIdx: number,
+    part: SessionPart | undefined,
+    override: SubTSessionOverride,
+  ) => void;
+  onResetSlot: (dayIdx: number, part?: SessionPart) => void;
+  onJoinEasyDouble: (dayIdx: number) => void;
+  onApplyEasyBalance: (allocations: EasySlotAllocation[]) => void;
+  onDismissBalance: () => void;
+}) {
+  const [swapSourceDay, setSwapSourceDay] = useState<number | null>(null);
+  const [dragSourceDay, setDragSourceDay] = useState<number | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSwapSourceDay(null);
+  }, [weekly, displayDayIndices]);
+
+  useEffect(() => {
+    if (swapSourceDay === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwapSourceDay(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [swapSourceDay]);
+
+  const dayLabel = (day: string) => DAY_LABELS[day]?.[locale] ?? day;
+
+  const formatDisplayRange = (range: PaceRange): string =>
+    displayMode === 'treadmill'
+      ? formatSpeedRange(range, unit)
+      : formatPaceRange(range, unit);
+
+  const paceForSession = (session: DaySession): string | null => {
+    if (session.kind === 'rest') return null;
+    if (session.kind === 'easy' || session.kind === 'double') {
+      return formatDisplayRange(ranges.easy);
+    }
+    const s = session as SubTSession;
+    return formatDisplayRange(ranges[s.paceColumn]);
+  };
+
+  const sessionColor = (session: DaySession) => {
+    if (session.kind === 'rest') return 'var(--color-text-muted)';
+    if (session.kind === 'easy' || session.kind === 'double')
+      return 'var(--color-easy)';
+    return 'var(--color-threshold)';
+  };
+
+  const sessionTitle = (session: DaySession): string => {
+    if (session.kind === 'rest') return t('session.rest');
+    if (session.kind === 'easy') return t('plan.easyRun');
+    if (session.kind === 'double') return t('plan.doubleEasy');
+    const s = session as SubTSession;
+    if (s.repDistanceM !== undefined && s.repDistanceM > 0) {
+      return `${s.reps} × ${formatDistanceForUnit(s.repDistanceM, unit)}`;
+    }
+    return `${s.reps} × ${s.repDurationMin} min`;
+  };
+
+  const sessionDesc = (session: DaySession, minutes?: number): string => {
+    if (session.kind === 'rest') return '';
+    if (session.kind === 'easy') return `${session.durationMin} min`;
+    if (session.kind === 'double') return '';
+    const s = session as SubTSession;
+    const fmtSec = (sec: number) => {
+      const m = Math.floor(sec / 60);
+      const r = sec % 60;
+      if (r === 0) return `${m}:00`;
+      return `${m}:${r.toString().padStart(2, '0')}`;
+    };
+    const rec = s.recoverySecondsMax
+      ? `${fmtSec(s.recoverySeconds)}–${fmtSec(s.recoverySecondsMax)}`
+      : fmtSec(s.recoverySeconds);
+    const note =
+      s.intensityNote && paces.model !== 'bakken'
+        ? `: ${s.intensityNote === '~95% of marathon pace (gateway intensity)' ? t('plan.gatewayIntensity') : s.intensityNote}`
+        : '';
+    const wucd = text.wucd;
+    const recLabel = text.recovery;
+    const duration = t('plan.totalMinutes').replace(
+      '{minutes}',
+      String(minutes ?? s.totalDurationMin),
+    );
+    return `${duration} (${wucd}) · ${rec} ${recLabel}${note}`;
+  };
+
+  const commitSwap = (dayA: number, dayB: number) => {
+    setSwapSourceDay(null);
+    if (dayA !== dayB) {
+      onSwapDays(dayA, dayB);
+    }
+  };
+
+  return (
+    <>
+      {displayDayIndices.map((weekdayIdx) => {
+        const day = DAYS_OF_WEEK[weekdayIdx];
+        const scheduled = weekly.days[weekdayIdx];
+        const recurringScheduled = recurringWeekly.days[weekdayIdx];
+        const baseScheduled = baseWeeklyPlan.days[weekdayIdx];
+        const sessions =
+          scheduled.kind === 'doubleSubT'
+            ? [scheduled.morning, scheduled.afternoon]
+            : [scheduled];
+        const recurringSessions =
+          recurringScheduled.kind === 'doubleSubT'
+            ? [recurringScheduled.morning, recurringScheduled.afternoon]
+            : [recurringScheduled];
+        const baseSessions =
+          baseScheduled.kind === 'doubleSubT'
+            ? [baseScheduled.morning, baseScheduled.afternoon]
+            : [baseScheduled];
+        const session = sessions[0];
+        const custom =
+          scheduled.kind === 'easy' && scheduled.xSession
+            ? makeXSession(paces, scheduled.xSessionReps)
+            : chosen[weekdayIdx];
+        const volume = custom && workoutVolume(custom, paces);
+        const dayStepBreakdowns = weeklyStepBreakdowns[weekdayIdx] ?? [];
+        const daySessionDistances = weeklySessionDistances[weekdayIdx] ?? [];
+        const isSelected = swapSourceDay === weekdayIdx;
+        const isSwapTarget =
+          swapSourceDay !== null && swapSourceDay !== weekdayIdx;
+        const isDragging = dragSourceDay === weekdayIdx;
+        const isDropTarget =
+          dragOverDay === weekdayIdx &&
+          dragSourceDay !== null &&
+          dragSourceDay !== weekdayIdx;
+        const dayBalance =
+          balanceSuggestion?.dayIdx === weekdayIdx
+            ? balanceSuggestion.balance
+            : null;
+
+        return (
+          <div
+            key={day}
+            draggable
+            onDragStart={(e) => {
+              setDragSourceDay(weekdayIdx);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(weekdayIdx));
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverDay !== weekdayIdx) setDragOverDay(weekdayIdx);
+            }}
+            onDragLeave={() => {
+              if (dragOverDay === weekdayIdx) setDragOverDay(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const sourceIdx = dragSourceDay;
+              setDragSourceDay(null);
+              setDragOverDay(null);
+              if (
+                sourceIdx !== null &&
+                Number.isInteger(sourceIdx) &&
+                sourceIdx >= 0 &&
+                sourceIdx <= 6
+              ) {
+                commitSwap(sourceIdx, weekdayIdx);
+              }
+            }}
+            onDragEnd={() => {
+              setDragSourceDay(null);
+              setDragOverDay(null);
+            }}
+            className={`pv-day pv-day--${session.kind} ${isSelected ? 'is-swap-source' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+          >
+            <div className="pv-day-lead">
+              <span
+                className="pv-drag-handle"
+                aria-hidden="true"
+                title={t('schedule.reorderAria').replace(
+                  '{day}',
+                  dayLabel(day),
+                )}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                >
+                  <circle cx="5.5" cy="3.5" r="1.2" />
+                  <circle cx="10.5" cy="3.5" r="1.2" />
+                  <circle cx="5.5" cy="8" r="1.2" />
+                  <circle cx="10.5" cy="8" r="1.2" />
+                  <circle cx="5.5" cy="12.5" r="1.2" />
+                  <circle cx="10.5" cy="12.5" r="1.2" />
+                </svg>
+              </span>
+              <div className="pv-day-name">{dayLabel(day)}</div>
+            </div>
+            <div className="pv-day-content">
+              {custom && volume ? (
+                <>
+                  <strong style={{ overflowWrap: 'anywhere' }}>
+                    {custom.name}
+                  </strong>
+                  <span className="pv-day-desc">
+                    {dateLabel(weekdayIdx)} · {duration(volume.totalMinutes)}
+                  </span>
+                  <SessionDistance
+                    distanceKm={volume.distanceKm}
+                    unit={unit}
+                    locale={locale}
+                  />
+                  <span className="pv-day-desc">
+                    {buildCustomWorkout(custom, paces, unit, locale).notes}
+                  </span>
+                  {scheduled.kind === 'subT' && (
+                    <div className="wl-actions">
+                      <button
+                        type="button"
+                        onClick={() => onOpenPicker(weekdayIdx, undefined)}
+                      >
+                        {copy.replace}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRestoreWorkout(weekdayIdx)}
+                      >
+                        {copy.restore}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {sessions.map((runSession, index) => {
+                    const part: SessionPart | undefined =
+                      scheduled.kind === 'doubleSubT'
+                        ? index === 0
+                          ? 'morning'
+                          : 'afternoon'
+                        : undefined;
+                    const slot = makeSlotKey(weekdayIdx, part);
+                    const datedSlot = makeDatedSlotKey(
+                      dateFor(weekdayIdx),
+                      part,
+                    );
+                    const recurringRunSession = recurringSessions[index];
+                    const baseRunSession = baseSessions[index];
+                    const isSlotDated = Boolean(
+                      activeDatedOverrides?.[datedSlot],
+                    );
+                    const isSlotEdited =
+                      isSlotDated || Boolean(activeOverrides?.[slot]);
+                    const isSlotOpen = editingSlot === slot;
+                    let easyStepper: {
+                      durationMin: number;
+                      baseDurationMin: number;
+                      forceEdited: boolean;
+                      resetLabel?: string;
+                    } | null = null;
+                    if (runSession.kind === 'easy' && !runSession.xSession) {
+                      const doubleRef =
+                        isSlotDated && recurringRunSession.kind === 'double'
+                          ? recurringRunSession
+                          : !isSlotDated && baseRunSession.kind === 'double'
+                            ? baseRunSession
+                            : null;
+                      if (doubleRef) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin:
+                            doubleRef.morning.durationMin +
+                            doubleRef.afternoon.durationMin,
+                          forceEdited: true,
+                          resetLabel: sc.splitEasySessions,
+                        };
+                      } else if (
+                        isSlotDated &&
+                        recurringRunSession.kind === 'easy'
+                      ) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin: recurringRunSession.durationMin,
+                          forceEdited: false,
+                        };
+                      } else if (
+                        baseRunSession.kind === 'easy' &&
+                        recurringRunSession.kind === 'easy'
+                      ) {
+                        easyStepper = {
+                          durationMin: runSession.durationMin,
+                          baseDurationMin: baseRunSession.durationMin,
+                          forceEdited: false,
+                        };
+                      }
+                    }
+                    const pace = paceForSession(runSession);
+                    const stepBreakdown = dayStepBreakdowns[index] ?? null;
+                    const sessionDistance = daySessionDistances[index] ?? null;
+                    const desc =
+                      runSession.kind === 'rest'
+                        ? t('schedule.restSubtitle')
+                        : runSession.kind === 'easy'
+                          ? ''
+                          : sessionDesc(
+                              runSession,
+                              stepBreakdown?.totalDurationMin,
+                            );
+
+                    return (
+                      <div className="pv-run" key={index}>
+                        {sessions.length > 1 && (
+                          <strong>
+                            {index === 0
+                              ? t('plan.morning')
+                              : t('plan.afternoon')}{' '}
+                          </strong>
+                        )}
+                        <div className="sie-title-row">
+                          <span
+                            className="pv-day-title"
+                            style={{ color: sessionColor(runSession) }}
+                          >
+                            {sessionTitle(runSession)}
+                          </span>
+                          {isSlotEdited && runSession.kind === 'subT' && (
+                            <span className="sie-edited-pill">
+                              {sc.editedBadge}
+                            </span>
+                          )}
+                        </div>
+                        {desc && <span className="pv-day-desc">{desc}</span>}
+                        {easyStepper && (
+                          <EasyInlineStepper
+                            locale={locale}
+                            durationMin={easyStepper.durationMin}
+                            baseDurationMin={easyStepper.baseDurationMin}
+                            forceEdited={easyStepper.forceEdited}
+                            resetLabel={easyStepper.resetLabel}
+                            onChange={(mins) =>
+                              onEasyDurationChange(weekdayIdx, undefined, mins)
+                            }
+                            onReset={() => onResetSlot(weekdayIdx)}
+                          />
+                        )}
+                        {runSession.kind === 'double' &&
+                        baseRunSession.kind === 'double' &&
+                        recurringRunSession.kind === 'double' ? (
+                          <>
+                            {(['morning', 'afternoon'] as const).map(
+                              (dblPart) => {
+                                const run = runSession[dblPart];
+                                const baseRun = baseRunSession[dblPart];
+                                const recurringRun =
+                                  recurringRunSession[dblPart];
+                                const isDblDated = Boolean(
+                                  activeDatedOverrides?.[
+                                    makeDatedSlotKey(
+                                      dateFor(weekdayIdx),
+                                      dblPart,
+                                    )
+                                  ],
+                                );
+                                const prefix = t(`plan.${dblPart}`);
+                                const partDistanceKm =
+                                  dblPart === 'morning'
+                                    ? (sessionDistance?.morningKm ?? 0)
+                                    : (sessionDistance?.afternoonKm ?? 0);
+                                return (
+                                  <div
+                                    className="pv-double-session"
+                                    key={dblPart}
+                                  >
+                                    <EasyInlineStepper
+                                      locale={locale}
+                                      labelPrefix={prefix}
+                                      durationMin={run.durationMin}
+                                      baseDurationMin={
+                                        isDblDated
+                                          ? recurringRun.durationMin
+                                          : baseRun.durationMin
+                                      }
+                                      onChange={(mins) =>
+                                        onEasyDurationChange(
+                                          weekdayIdx,
+                                          dblPart,
+                                          mins,
+                                        )
+                                      }
+                                      onReset={() =>
+                                        onResetSlot(weekdayIdx, dblPart)
+                                      }
+                                    />{' '}
+                                    <SessionDistance
+                                      distanceKm={partDistanceKm}
+                                      unit={unit}
+                                      locale={locale}
+                                    />
+                                  </div>
+                                );
+                              },
+                            )}
+                            <div className="sie-easy-join-row">
+                              <button
+                                type="button"
+                                className="sie-join-btn"
+                                onClick={() => onJoinEasyDouble(weekdayIdx)}
+                              >
+                                {sc.joinEasySessions}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          runSession.kind !== 'rest' &&
+                          sessionDistance && (
+                            <SessionDistance
+                              distanceKm={sessionDistance.distanceKm}
+                              unit={unit}
+                              locale={locale}
+                            />
+                          )
+                        )}
+                        {pace && (
+                          <span className="pv-day-pace">
+                            {pace}{' '}
+                            <span className="pv-day-pace-unit">
+                              {unitLabel}
+                            </span>
+                          </span>
+                        )}
+                        {stepBreakdown && (
+                          <div
+                            className="pv-step-chips"
+                            role="list"
+                            aria-label={t('plan.stepBreakdownAria')}
+                          >
+                            <span
+                              className="pv-step-chip pv-step-chip--easy"
+                              role="listitem"
+                            >
+                              {t('plan.stepWarmup')} {stepBreakdown.warmupLabel}{' '}
+                              · {stepBreakdown.easyPace}
+                            </span>
+                            <span className="pv-step-arrow" aria-hidden="true">
+                              →
+                            </span>
+                            <span
+                              className="pv-step-chip pv-step-chip--main"
+                              role="listitem"
+                            >
+                              {t('plan.stepMain')}{' '}
+                              {stepBreakdown.mainSetSummary} ·{' '}
+                              {stepBreakdown.repPace}
+                              {stepBreakdown.recoveryInterval
+                                ? ` (${stepBreakdown.recoveryInterval} ${t('plan.stepRecoveryShort')})`
+                                : ''}
+                            </span>
+                            <span className="pv-step-arrow" aria-hidden="true">
+                              →
+                            </span>
+                            <span
+                              className="pv-step-chip pv-step-chip--easy"
+                              role="listitem"
+                            >
+                              {t('plan.stepCooldown')}{' '}
+                              {stepBreakdown.cooldownLabel} ·{' '}
+                              {stepBreakdown.easyPace}
+                            </span>
+                          </div>
+                        )}
+                        {runSession.kind === 'subT' &&
+                          baseRunSession.kind === 'subT' && (
+                            <>
+                              <div className="wl-actions">
+                                <button
+                                  type="button"
+                                  aria-expanded={isSlotOpen}
+                                  onClick={() =>
+                                    onSetEditingSlot(isSlotOpen ? null : slot)
+                                  }
+                                >
+                                  {isSlotOpen ? sc.doneEditing : sc.editSession}
+                                </button>
+                                {scheduled.kind === 'subT' && (
+                                  <button
+                                    type="button"
+                                    aria-label={
+                                      copy.replace +
+                                      ', ' +
+                                      dateLabel(weekdayIdx)
+                                    }
+                                    onClick={() =>
+                                      onOpenPicker(
+                                        weekdayIdx,
+                                        sessionToBuilderWorkout(
+                                          runSession,
+                                          paces,
+                                          unit,
+                                          locale,
+                                          settings,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    {sc.fullBuilderBtn}
+                                  </button>
+                                )}
+                                {isSlotEdited && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onResetSlot(weekdayIdx, part)
+                                    }
+                                  >
+                                    {sc.resetSession}
+                                  </button>
+                                )}
+                              </div>
+                              {isSlotOpen && (
+                                <SubTInlineEditor
+                                  locale={locale}
+                                  session={runSession}
+                                  baseSession={baseRunSession}
+                                  paces={paces}
+                                  unit={unit}
+                                  displayMode={displayMode}
+                                  isEdited={isSlotEdited}
+                                  onApply={(ov) =>
+                                    onSubTOverrideChange(weekdayIdx, part, ov)
+                                  }
+                                  onReset={() => onResetSlot(weekdayIdx, part)}
+                                  onOpenBuilder={
+                                    scheduled.kind === 'subT'
+                                      ? () =>
+                                          onOpenPicker(
+                                            weekdayIdx,
+                                            sessionToBuilderWorkout(
+                                              runSession,
+                                              paces,
+                                              unit,
+                                              locale,
+                                              settings,
+                                            ),
+                                          )
+                                      : undefined
+                                  }
+                                  onClose={() => onSetEditingSlot(null)}
+                                />
+                              )}
+                            </>
+                          )}
+                      </div>
+                    );
+                  })}
+                  {dayBalance && (
+                    <EasyBalance4to1Banner
+                      locale={locale}
+                      balance={dayBalance}
+                      projectedSubTPct={
+                        weeklySummary.totalMinutes +
+                          dayBalance.actualEasyDelta >
+                        0
+                          ? (weeklySummary.subTMinutes /
+                              (weeklySummary.totalMinutes +
+                                dayBalance.actualEasyDelta)) *
+                            100
+                          : subTPct
+                      }
+                      formatSlotLabel={(alloc) => {
+                        const shortDay = t(SHORT_DAY_KEYS[alloc.dayIdx]);
+                        if (!alloc.part) return shortDay;
+                        return `${shortDay} ${t(`plan.${alloc.part}`)}`;
+                      }}
+                      onApplyAllocations={onApplyEasyBalance}
+                      onDismiss={onDismissBalance}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+            <div className="pv-day-action">
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={
+                  isSelected
+                    ? t('schedule.cancelSwap')
+                    : isSwapTarget
+                      ? t('schedule.swapWithAria')
+                          .replace(
+                            '{from}',
+                            dayLabel(DAYS_OF_WEEK[swapSourceDay]),
+                          )
+                          .replace('{to}', dayLabel(day))
+                      : t('schedule.selectSwapAria').replace(
+                          '{day}',
+                          dayLabel(day),
+                        )
+                }
+                className={`pv-swap-btn ${isSelected ? 'is-selected' : ''} ${isSwapTarget ? 'is-target' : ''}`}
+                onClick={() => {
+                  if (swapSourceDay === null) {
+                    setSwapSourceDay(weekdayIdx);
+                  } else if (swapSourceDay === weekdayIdx) {
+                    setSwapSourceDay(null);
+                  } else {
+                    commitSwap(swapSourceDay, weekdayIdx);
+                  }
+                }}
+              >
+                {isSelected
+                  ? t('schedule.cancelSwap')
+                  : isSwapTarget
+                    ? t('schedule.swapHere')
+                    : sc.moveDay}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+});
+
 function formatTime(seconds: number): string {
   const rounded = Math.round(seconds);
   const m = Math.floor(rounded / 60);
@@ -3979,7 +4399,7 @@ function PaceCard({
   );
 }
 
-function TaperTable({
+const TaperTable = React.memo(function TaperTable({
   settings,
   plan,
   weekly,
@@ -4006,13 +4426,46 @@ function TaperTable({
   title: string;
   t: (key: TranslationKey) => string;
 }) {
-  const ranges = getTrainingPaceRanges(paces);
+  const ranges = useMemo(() => getTrainingPaceRanges(paces), [paces]);
   const fmtTarget = (range: PaceRange) =>
     `${displayMode === 'treadmill' ? formatSpeedRange(range, unit) : formatPaceRange(range, unit)} ${unitLabel}`;
   const mpLabel = fmtTarget(ranges.marathonPace);
   const easyLabel = fmtTarget(ranges.easy);
-  const adapted = adaptTaperPlan(plan, weekly, scheduleOptions);
-  const displayIndices = getDisplayDayIndices(weekStart);
+  const adapted = useMemo(
+    () => adaptTaperPlan(plan, weekly, scheduleOptions),
+    [plan, weekly, scheduleOptions],
+  );
+  const displayIndices = useMemo(
+    () => getDisplayDayIndices(weekStart),
+    [weekStart],
+  );
+  const stepBreakdowns = useMemo<Array<SessionStepBreakdown | null>>(
+    () =>
+      adapted.days.map((d) => {
+        if (d.resolvedKind === 'subt_normal' && d.subTSession) {
+          return getSessionStepBreakdown(
+            { kind: 'weekly_subT', session: d.subTSession },
+            paces,
+            unit,
+            locale,
+            displayMode,
+            settings,
+          );
+        }
+        if (d.resolvedKind === 'subt_modified') {
+          return getSessionStepBreakdown(
+            { kind: 'taper_modified', day: d },
+            paces,
+            unit,
+            locale,
+            displayMode,
+            settings,
+          );
+        }
+        return null;
+      }),
+    [adapted, paces, unit, locale, displayMode, settings],
+  );
   const taperDayLabel = (day: string) =>
     DAY_LABELS[day.toLowerCase()]?.[locale] ?? day;
 
@@ -4048,32 +4501,6 @@ function TaperTable({
     }
   };
 
-  const stepBreakdownFor = (
-    d: import('../../lib/tapering').AdaptedTaperDay,
-  ): SessionStepBreakdown | null => {
-    if (d.resolvedKind === 'subt_normal' && d.subTSession) {
-      return getSessionStepBreakdown(
-        { kind: 'weekly_subT', session: d.subTSession },
-        paces,
-        unit,
-        locale,
-        displayMode,
-        settings,
-      );
-    }
-    if (d.resolvedKind === 'subt_modified') {
-      return getSessionStepBreakdown(
-        { kind: 'taper_modified', day: d },
-        paces,
-        unit,
-        locale,
-        displayMode,
-        settings,
-      );
-    }
-    return null;
-  };
-
   return (
     <div className="pv-taper-section">
       <h3 className="pv-taper-title">{title}</h3>
@@ -4081,7 +4508,7 @@ function TaperTable({
         <tbody>
           {displayIndices.map((idx) => {
             const d = adapted.days[idx];
-            const breakdown = stepBreakdownFor(d);
+            const breakdown = stepBreakdowns[idx];
             return (
               <tr key={d.day}>
                 <td>{taperDayLabel(d.day)}</td>
@@ -4113,7 +4540,7 @@ function TaperTable({
       </table>
     </div>
   );
-}
+});
 
 // ---------------------------------------------------------------------------
 // MarathonBuildTab
@@ -4130,8 +4557,9 @@ function mbSessionLabel(
   day: MarathonBuildDay,
   unit: 'km' | 'mile',
   locale: Locale,
+  t: (key: TranslationKey) => string,
 ): string {
-  if (day.kind === 'rest') return useTranslations(locale)('session.rest');
+  if (day.kind === 'rest') return t('session.rest');
   if (day.kind === 'easy') return `${day.durationMin}E`;
   if (day.kind === 'race')
     return localizeMarathonBuildText(day.raceName, locale);
@@ -4155,15 +4583,15 @@ function mbSessionLabel(
 
 function mbSessionDetail(
   day: MarathonBuildDay,
-  paces: TrainingPaces,
+  ranges: ReturnType<typeof getTrainingPaceRanges>,
+  breakdown: SessionStepBreakdown | null,
   unit: 'km' | 'mile',
   unitLabel: string,
   displayMode: DisplayMode,
   locale: Locale,
+  t: (key: TranslationKey) => string,
   settings?: WorkoutSettings,
 ): React.ReactNode {
-  const t = useTranslations(locale);
-  const ranges = getTrainingPaceRanges(paces);
   const fmtTarget = (range: PaceRange) =>
     displayMode === 'treadmill'
       ? formatSpeedRange(range, unit)
@@ -4193,17 +4621,10 @@ function mbSessionDetail(
     );
   }
 
-  if (day.timed || (day.kind === 'marathon_specific' && day.sourceSteps)) {
-    const breakdown = getSessionStepBreakdown(
-      day.kind === 'subT'
-        ? { kind: 'marathon_subT', day }
-        : { kind: 'marathon_specific', day },
-      paces,
-      unit,
-      locale,
-      displayMode,
-      settings,
-    );
+  if (
+    (day.timed || (day.kind === 'marathon_specific' && day.sourceSteps)) &&
+    breakdown
+  ) {
     return (
       <>
         <div className="mb-day-main mb-day-mp">{breakdown.mainSetSummary}</div>
@@ -4240,14 +4661,6 @@ function mbSessionDetail(
     const pace = fmtTarget(ranges[day.paceColumn]);
     const dist = formatBuildDistance(day.distanceM, unit, false);
     const repLabel = day.reps === 1 ? dist : `${day.reps} × ${dist}`;
-    const breakdown = getSessionStepBreakdown(
-      { kind: 'marathon_subT', day },
-      paces,
-      unit,
-      locale,
-      displayMode,
-      settings,
-    );
     return (
       <>
         <div
@@ -4259,17 +4672,21 @@ function mbSessionDetail(
         <div className="mb-day-pace">
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
-        <div className="mb-day-meta">
-          {t('plan.totalMinutes').replace(
-            '{minutes}',
-            String(breakdown.totalDurationMin),
-          )}
-        </div>
-        <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
-          {breakdown.easyPace}
-        </div>
+        {breakdown && (
+          <div className="mb-day-meta">
+            {t('plan.totalMinutes').replace(
+              '{minutes}',
+              String(breakdown.totalDurationMin),
+            )}
+          </div>
+        )}
+        {breakdown && (
+          <div className="mb-day-steps">
+            {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+            {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
+            {breakdown.easyPace}
+          </div>
+        )}
       </>
     );
   }
@@ -4281,14 +4698,6 @@ function mbSessionDetail(
     const repLabel =
       day.reps === 1 ? `${dist} @ MP` : `${day.reps} × ${dist} @ MP`;
     const paceNote = formatMarathonPaceNote(day, unit, locale, !!settings);
-    const breakdown = getSessionStepBreakdown(
-      { kind: 'marathon_specific', day },
-      paces,
-      unit,
-      locale,
-      displayMode,
-      settings,
-    );
     return (
       <>
         <div className="mb-day-main mb-day-mp">{repLabel}</div>
@@ -4296,18 +4705,22 @@ function mbSessionDetail(
           {pace} <span className="mb-day-unit">{unitLabel}</span>
         </div>
         {paceNote && <div className="mb-day-meta">{paceNote}</div>}
-        <div className="mb-day-meta">
-          {day.warmupCooldownMin !== undefined ? '~' : ''}
-          {t('plan.totalMinutes').replace(
-            '{minutes}',
-            String(breakdown.totalDurationMin),
-          )}
-        </div>
-        <div className="mb-day-steps">
-          {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
-          {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
-          {breakdown.easyPace}
-        </div>
+        {breakdown && (
+          <div className="mb-day-meta">
+            {day.warmupCooldownMin !== undefined ? '~' : ''}
+            {t('plan.totalMinutes').replace(
+              '{minutes}',
+              String(breakdown.totalDurationMin),
+            )}
+          </div>
+        )}
+        {breakdown && (
+          <div className="mb-day-steps">
+            {t('plan.stepWarmupShort')} {breakdown.warmupLabel} ·{' '}
+            {t('plan.stepCooldownShort')} {breakdown.cooldownLabel} ·{' '}
+            {breakdown.easyPace}
+          </div>
+        )}
       </>
     );
   }
@@ -4315,7 +4728,7 @@ function mbSessionDetail(
   return null;
 }
 
-function MarathonBuildTab({
+const MarathonBuildTab = React.memo(function MarathonBuildTab({
   settings,
   marathonDate,
   availableWeeks,
@@ -4348,26 +4761,42 @@ function MarathonBuildTab({
   displayMode: DisplayMode;
   locale: Locale;
 }) {
-  const t = useTranslations(locale);
-  const copy = getMarathonBuildCopy(locale);
+  const t = useMemo(() => useTranslations(locale), [locale]);
+  const copy = useMemo(() => getMarathonBuildCopy(locale), [locale]);
   const timedCopy = timedMarathonCopy[locale];
   const formatHintId = useId();
-  const matchedPlan = getPlanByHours(weeklyHours);
-  const tierLabel = formatWeeklyPlanLabel(matchedPlan.label, locale);
-  const originalTierLabel = formatWeeklyPlanLabel(
-    getPlanByHours(8).label,
-    locale,
+  const ranges = useMemo(() => getTrainingPaceRanges(paces), [paces]);
+  const matchedPlan = useMemo(() => getPlanByHours(weeklyHours), [weeklyHours]);
+  const tierLabel = useMemo(
+    () => formatWeeklyPlanLabel(matchedPlan.label, locale),
+    [matchedPlan.label, locale],
+  );
+  const originalTierLabel = useMemo(
+    () => formatWeeklyPlanLabel(getPlanByHours(8).label, locale),
+    [locale],
   );
   const isLowerVolume = matchedPlan.hours < 8;
   const targetPeakLongRunMin = getTargetPeakLongRunMin(paces.marathonPace);
-  const weeks = buildMarathonPlan(availableWeeks, {
-    marathonPaceSecondsPerKm: paces.marathonPace,
-    runDays,
-    longRunDay,
-    dayOrder,
-    timedWork,
-    settings,
-  });
+  const weeks = useMemo(
+    () =>
+      buildMarathonPlan(availableWeeks, {
+        marathonPaceSecondsPerKm: paces.marathonPace,
+        runDays,
+        longRunDay,
+        dayOrder,
+        timedWork,
+        settings,
+      }),
+    [
+      availableWeeks,
+      paces.marathonPace,
+      runDays,
+      longRunDay,
+      dayOrder,
+      timedWork,
+      settings,
+    ],
+  );
   const totalWeeks = weeks.length;
   const isShortened = totalWeeks < 15;
   const hasScaledLongRun =
@@ -4377,8 +4806,14 @@ function MarathonBuildTab({
     );
   const currentWeek = getCurrentBuildWeek(marathonDate, totalWeeks);
   const weeksLeft = getWeeksToMarathon(marathonDate);
-  const startDate = getBuildStartDate(marathonDate, totalWeeks);
-  const marathonDateObj = parseIsoDate(marathonDate);
+  const startDate = useMemo(
+    () => getBuildStartDate(marathonDate, totalWeeks),
+    [marathonDate, totalWeeks],
+  );
+  const marathonDateObj = useMemo(
+    () => parseIsoDate(marathonDate),
+    [marathonDate],
+  );
 
   const todayLocal = new Date();
   todayLocal.setHours(0, 0, 0, 0);
@@ -4390,49 +4825,183 @@ function MarathonBuildTab({
   const [expandedWeek, setExpandedWeek] = useState<number | null>(
     currentWeek ?? (notStarted ? 1 : null),
   );
-  if (!marathonDateObj || !startDate) return null;
 
   const localeCode = locale === 'en' ? 'en-GB' : locale;
-  // Weeks end on race day, which need not be a Sunday.
-  const dayDates = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(startDate);
-    date.setDate(startDate.getDate() + index);
-    return date;
-  });
-  const dayNames = dayDates.map((date) =>
-    date.toLocaleDateString(localeCode, { weekday: 'long' }),
+  const shortDateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(localeCode, {
+        day: 'numeric',
+        month: 'short',
+      }),
+    [localeCode],
   );
-  const shortDayNames = dayDates.map((date) =>
-    date.toLocaleDateString(localeCode, { weekday: 'short' }),
+  const { weekUnitFormatter, hourUnitFormatter, minuteUnitFormatter } = useMemo(
+    () => ({
+      weekUnitFormatter: new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: 'week',
+        unitDisplay: 'long',
+      }),
+      hourUnitFormatter: new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: 'hour',
+      }),
+      minuteUnitFormatter: new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: 'minute',
+      }),
+    }),
+    [locale],
   );
-  const targetStartDow = weekStart === 'sunday' ? 0 : 1;
-  const startOffset = Math.max(
-    0,
-    dayDates.findIndex((d) => d.getDay() === targetStartDow),
-  );
-  const displayIndices = Array.from(
-    { length: 7 },
-    (_, idx) => (startOffset + idx) % 7,
-  );
+  const { dayNames, shortDayNames, displayIndices } = useMemo(() => {
+    if (!startDate) {
+      return {
+        dayNames: [] as string[],
+        shortDayNames: [] as string[],
+        displayIndices: [] as number[],
+      };
+    }
+    // Weeks end on race day, which need not be a Sunday.
+    const dayDates = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + index);
+      return date;
+    });
+    const longWeekdayFmt = new Intl.DateTimeFormat(localeCode, {
+      weekday: 'long',
+    });
+    const shortWeekdayFmt = new Intl.DateTimeFormat(localeCode, {
+      weekday: 'short',
+    });
+    const targetStartDow = weekStart === 'sunday' ? 0 : 1;
+    const startOffset = Math.max(
+      0,
+      dayDates.findIndex((d) => d.getDay() === targetStartDow),
+    );
+    return {
+      dayNames: dayDates.map((date) => longWeekdayFmt.format(date)),
+      shortDayNames: dayDates.map((date) => shortWeekdayFmt.format(date)),
+      displayIndices: Array.from(
+        { length: 7 },
+        (_, idx) => (startOffset + idx) % 7,
+      ),
+    };
+  }, [startDate, localeCode, weekStart]);
 
   // Collect unique adjacent quality-day pairs across the build when custom schedule is active
-  const adjacentPairKeys = new Set<string>();
-  const adjacentQualityPairs: Array<[number, number]> = [];
-  for (const w of weeks) {
-    for (const pair of findAdjacentMarathonQualityDays(w.days)) {
-      const key = `${pair[0]}-${pair[1]}`;
-      if (!adjacentPairKeys.has(key)) {
-        adjacentPairKeys.add(key);
-        adjacentQualityPairs.push(pair);
+  const adjacentQualityPairs = useMemo(() => {
+    const adjacentPairKeys = new Set<string>();
+    const pairs: Array<[number, number]> = [];
+    for (const w of weeks) {
+      for (const pair of findAdjacentMarathonQualityDays(w.days)) {
+        const key = `${pair[0]}-${pair[1]}`;
+        if (!adjacentPairKeys.has(key)) {
+          adjacentPairKeys.add(key);
+          pairs.push(pair);
+        }
       }
     }
-  }
+    return pairs;
+  }, [weeks]);
 
-  const fmt = (d: Date) =>
-    d.toLocaleDateString(localeCode, {
-      day: 'numeric',
-      month: 'short',
-    });
+  const stepBreakdownsByWeek = useMemo<
+    Array<Array<SessionStepBreakdown | null>>
+  >(
+    () =>
+      weeks.map((week) =>
+        week.days.map((day) => {
+          if (day.kind === 'subT') {
+            return getSessionStepBreakdown(
+              { kind: 'marathon_subT', day },
+              paces,
+              unit,
+              locale,
+              displayMode,
+              settings,
+            );
+          }
+          if (day.kind === 'marathon_specific') {
+            return getSessionStepBreakdown(
+              { kind: 'marathon_specific', day },
+              paces,
+              unit,
+              locale,
+              displayMode,
+              settings,
+            );
+          }
+          return null;
+        }),
+      ),
+    [weeks, paces, unit, locale, displayMode, settings],
+  );
+
+  const sessionDistancesByWeek = useMemo<number[][]>(
+    () =>
+      weeks.map((week) =>
+        week.days.map((day) =>
+          day.kind === 'rest'
+            ? 0
+            : estimateMarathonSessionDistanceKm(day, paces, settings),
+        ),
+      ),
+    [weeks, paces, settings],
+  );
+
+  const weekMetaList = useMemo(
+    () =>
+      weeks.map((week, weekIdx) => {
+        const weekStartDate = getWeekStartDate(
+          marathonDate,
+          week.weekNumber,
+          totalWeeks,
+        );
+        if (!weekStartDate) return null;
+        const weekEnd = new Date(weekStartDate);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        const dayDateLabels = Array.from({ length: 7 }, (_, i) => {
+          const cellDate = new Date(weekStartDate);
+          cellDate.setDate(weekStartDate.getDate() + i);
+          return shortDateFormatter.format(cellDate);
+        });
+        const weekMinutes = getWeekDurationMin(
+          week,
+          paces.marathonPace,
+          paces,
+          settings,
+        );
+        const overBudget = timedWork
+          ? Math.ceil(
+              Math.round((weekMinutes - timedWork.budgetHours * 60) * 60) / 60,
+            )
+          : 0;
+        const weekDistance = timedWork
+          ? (sessionDistancesByWeek[weekIdx] ?? []).reduce((km, d) => km + d, 0)
+          : 0;
+        return {
+          startLabel: shortDateFormatter.format(weekStartDate),
+          endLabel: shortDateFormatter.format(weekEnd),
+          weekHours: weekMinutes / 60,
+          overBudget,
+          weekDistance,
+          dayDateLabels,
+        };
+      }),
+    [
+      weeks,
+      marathonDate,
+      totalWeeks,
+      paces,
+      settings,
+      timedWork,
+      sessionDistancesByWeek,
+      shortDateFormatter,
+    ],
+  );
+
+  if (!marathonDateObj || !startDate) return null;
+
+  const fmt = (d: Date) => shortDateFormatter.format(d);
 
   const noticeLines: string[] = [];
   if (isShortened) {
@@ -4452,7 +5021,6 @@ function MarathonBuildTab({
   if (hasScaledLongRun) {
     noticeLines.push(copy.longRunScalingNote(targetPeakLongRunMin));
   }
-
   return (
     <div className="mb-root">
       {/* Header */}
@@ -4470,11 +5038,7 @@ function MarathonBuildTab({
             </div>
             <div className="mb-header-subtitle">
               {timedWork
-                ? new Intl.NumberFormat(locale, {
-                    style: 'unit',
-                    unit: 'week',
-                    unitDisplay: 'long',
-                  }).format(totalWeeks)
+                ? weekUnitFormatter.format(totalWeeks)
                 : copy.subtitle(originalTierLabel, totalWeeks)}
             </div>
           </div>
@@ -4522,10 +5086,7 @@ function MarathonBuildTab({
             <p id={formatHintId}>
               {timedCopy.description.replace(
                 '{budget}',
-                new Intl.NumberFormat(locale, {
-                  style: 'unit',
-                  unit: 'hour',
-                }).format(timedWork.budgetHours),
+                hourUnitFormatter.format(timedWork.budgetHours),
               )}
             </p>
           )}
@@ -4581,34 +5142,10 @@ function MarathonBuildTab({
 
       {/* Week list */}
       <div className="mb-weeks">
-        {weeks.map((week) => {
-          const weekStartDate = getWeekStartDate(
-            marathonDate,
-            week.weekNumber,
-            totalWeeks,
-          );
-          if (!weekStartDate) return null;
-          const weekEnd = new Date(weekStartDate);
-          weekEnd.setDate(weekEnd.getDate() + 6);
-          const weekMinutes = getWeekDurationMin(
-            week,
-            paces.marathonPace,
-            paces,
-            settings,
-          );
-          const overBudget = timedWork
-            ? Math.ceil(
-                Math.round((weekMinutes - timedWork.budgetHours * 60) * 60) /
-                  60,
-              )
-            : 0;
-          const weekDistance = timedWork
-            ? week.days.reduce(
-                (km, day) =>
-                  km + estimateMarathonSessionDistanceKm(day, paces, settings),
-                0,
-              )
-            : 0;
+        {weeks.map((week, weekIdx) => {
+          const meta = weekMetaList[weekIdx];
+          if (!meta) return null;
+          const weekBreakdowns = stepBreakdownsByWeek[weekIdx];
           const isCurrent = week.weekNumber === currentWeek;
           const isPast =
             currentWeek !== null ? week.weekNumber < currentWeek : isFinished;
@@ -4632,14 +5169,11 @@ function MarathonBuildTab({
                   <span className="mb-week-label">
                     {localizeMarathonBuildText(week.label, locale)}
                   </span>
-                  {overBudget > 0 && (
+                  {meta.overBudget > 0 && (
                     <span className="mb-week-budget">
                       {timedCopy.overBudget.replace(
                         '{time}',
-                        new Intl.NumberFormat(locale, {
-                          style: 'unit',
-                          unit: 'minute',
-                        }).format(overBudget),
+                        minuteUnitFormatter.format(meta.overBudget),
                       )}
                     </span>
                   )}
@@ -4647,16 +5181,20 @@ function MarathonBuildTab({
                 <div className="mb-week-right">
                   <span className="mb-week-volume">
                     <span className="mb-week-hours">
-                      {copy.weekHoursPill(weekMinutes / 60)}
+                      {copy.weekHoursPill(meta.weekHours)}
                     </span>
                     {timedWork && (
                       <span className="mb-week-distance">
-                        {formatEstimatedDistance(weekDistance, unit, locale)}
+                        {formatEstimatedDistance(
+                          meta.weekDistance,
+                          unit,
+                          locale,
+                        )}
                       </span>
                     )}
                   </span>
                   <span className="mb-week-dates">
-                    {fmt(weekStartDate)} - {fmt(weekEnd)}
+                    {meta.startLabel} - {meta.endLabel}
                   </span>
                   <span className="mb-week-chevron">{isOpen ? '▲' : '▼'}</span>
                 </div>
@@ -4666,13 +5204,11 @@ function MarathonBuildTab({
               <div className="mb-day-strip">
                 {displayIndices.map((i) => {
                   const day = week.days[i];
-                  const cellDate = new Date(weekStartDate);
-                  cellDate.setDate(weekStartDate.getDate() + i);
                   return (
                     <div
                       key={i}
                       className="mb-strip-cell"
-                      title={`${dayNames[i]}, ${fmt(cellDate)}`}
+                      title={`${dayNames[i]}, ${meta.dayDateLabels[i]}`}
                     >
                       <span className="mb-strip-abbr">{shortDayNames[i]}</span>
                       <span
@@ -4680,7 +5216,7 @@ function MarathonBuildTab({
                         style={{ background: mbSessionColor(day) }}
                       />
                       <span className="mb-strip-label">
-                        {mbSessionLabel(day, unit, locale)}
+                        {mbSessionLabel(day, unit, locale, t)}
                       </span>
                     </div>
                   );
@@ -4691,8 +5227,6 @@ function MarathonBuildTab({
               <div className="mb-day-grid">
                 {displayIndices.map((i) => {
                   const day = week.days[i];
-                  const cellDate = new Date(weekStartDate);
-                  cellDate.setDate(weekStartDate.getDate() + i);
                   return (
                     <div
                       key={i}
@@ -4703,7 +5237,7 @@ function MarathonBuildTab({
                           {shortDayNames[i]}
                         </span>
                         <span className="mb-day-card-date">
-                          {fmt(cellDate)}
+                          {meta.dayDateLabels[i]}
                         </span>
                         <span
                           className="mb-day-card-dot"
@@ -4713,20 +5247,18 @@ function MarathonBuildTab({
                       <div className="mb-day-card-body">
                         {mbSessionDetail(
                           day,
-                          paces,
+                          ranges,
+                          weekBreakdowns[i] ?? null,
                           unit,
                           unitLabel,
                           displayMode,
                           locale,
+                          t,
                           settings,
                         )}
                         {day.kind !== 'rest' && (
                           <SessionDistance
-                            distanceKm={estimateMarathonSessionDistanceKm(
-                              day,
-                              paces,
-                              settings,
-                            )}
+                            distanceKm={sessionDistancesByWeek[weekIdx][i]}
                             unit={unit}
                             locale={locale}
                           />
@@ -5118,4 +5650,4 @@ function MarathonBuildTab({
       `}</style>
     </div>
   );
-}
+});
