@@ -67,7 +67,7 @@ export type ExportFormat =
   | 'fit_zip'
   | 'csv';
 export type ExportScope =
-  '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
+  'race' | '1w' | '6w' | 'marathon_15w' | 'taper_10k' | 'taper_half';
 
 export type StepIntensity = 'warmup' | 'active' | 'rest' | 'cooldown';
 
@@ -324,10 +324,13 @@ export function buildSubTStructuredWorkout(
   unit: Unit,
   locale: Locale,
   settings?: WorkoutSettings,
+  target?: number,
 ): StructuredWorkout {
   const ranges = getTrainingPaceRanges(paces);
-  const repPace = paces[session.paceColumn];
-  const repPaceRange = ranges[session.paceColumn];
+  const repPace = target ?? paces[session.paceColumn];
+  const repPaceRange = target
+    ? getSubTPaceRange(target)
+    : ranges[session.paceColumn];
   const easyPaceRange = ranges.easy;
   const isDistance =
     session.repDistanceM !== undefined && session.repDistanceM > 0;
@@ -369,7 +372,7 @@ export function buildSubTStructuredWorkout(
     title,
     notes:
       `${paceStr} · ${totalStr} · ${recStr} rec${noteExtra}` +
-      (settings ? ' · ' + stepNotes(timing, unit, locale) : ''),
+      (settings || target ? ' · ' + stepNotes(timing, unit, locale) : ''),
     ...timing,
     reps: session.reps,
     ...(repDurationSec !== undefined ? { repDurationSec } : {}),
@@ -393,7 +396,7 @@ export function buildSubTStructuredWorkout(
   };
 }
 
-function buildEasyStructuredWorkout(
+export function buildEasyStructuredWorkout(
   title: string,
   durationMin: number,
   paces: TrainingPaces,

@@ -1,3 +1,4 @@
+import { isRaceGoal } from './race-goal';
 import { validStep } from './workout-settings';
 /**
  * Shareable plan URLs — encode/decode UserInput to and from query params.
@@ -20,7 +21,7 @@ import {
   VALID_RUN_DAYS,
 } from './training-plans';
 
-export type PlanTab = 'week' | 'paces' | 'taper' | 'marathon';
+export type PlanTab = 'race' | 'week' | 'paces' | 'taper' | 'marathon';
 
 export interface PlanViewState {
   tab?: PlanTab;
@@ -77,6 +78,16 @@ export function encodePlanInput(
   }
   params.set('h', String(input.weeklyHours));
   params.set('u', input.unit);
+  if (input.goal && !input.marathonDate) {
+    params.set(
+      'tr',
+      input.goal.distance === '21K'
+        ? 'half'
+        : input.goal.distance.toLowerCase(),
+    );
+    params.set('td', input.goal.date);
+    params.set('ts', input.goal.start);
+  }
   if (input.marathonDate) {
     params.set('m', input.marathonDate);
     if (isBuildLength(input.marathonWeeks))
@@ -105,7 +116,12 @@ export function encodePlanInput(
     input.marathonDate && parseIsoDate(input.marathonDate),
   );
   const tab = view?.tab;
-  if (tab && tab !== 'week' && (tab !== 'marathon' || hasValidMarathon)) {
+  if (
+    (tab !== 'race' || input.goal) &&
+    tab &&
+    tab !== 'week' &&
+    (tab !== 'marathon' || hasValidMarathon)
+  ) {
     params.set('tab', tab);
   }
   return params.toString();
@@ -115,8 +131,10 @@ export function encodePlanInput(
 export function decodePlanTab(
   params: URLSearchParams,
   hasMarathon: boolean,
+  hasGoal = false,
 ): PlanTab {
   const raw = params.get('tab');
+  if (raw === 'race' && hasGoal) return raw;
   if (raw === 'paces' || raw === 'taper') return raw;
   if (raw === 'marathon' && hasMarathon) return 'marathon';
   return 'week';
@@ -163,6 +181,12 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
   const hours = parseFloat(params.get('h') ?? '');
   const unit: Unit = params.get('u') === 'mile' ? 'mile' : 'km';
   const rawMarathonDate = params.get('m');
+  const tr = params.get('tr');
+  const goal = {
+    distance: tr === 'half' ? '21K' : tr?.toUpperCase(),
+    date: params.get('td'),
+    start: params.get('ts'),
+  };
   const marathonDate =
     rawMarathonDate && parseIsoDate(rawMarathonDate)
       ? rawMarathonDate
@@ -215,6 +239,7 @@ export function decodePlanInput(params: URLSearchParams): UserInput | null {
       customDistance && !params.has('cu') ? customDistance : undefined,
     weeklyHours: Number.isFinite(hours) && hours > 0 ? hours : 6,
     unit,
+    ...(!marathonDate && isRaceGoal(goal) ? { goal } : {}),
     marathonDate,
     ...(runDays !== undefined ? { runDays } : {}),
     ...(longRunDay !== undefined ? { longRunDay } : {}),
