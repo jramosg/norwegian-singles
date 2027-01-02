@@ -36,6 +36,7 @@ const PLAN_QUERY_KEYS = [
   'ws',
   'o',
   'st',
+  'pm',
   'warmup',
   'cooldown',
 ];
@@ -126,6 +127,7 @@ export function arePlansEquivalent(a: SavedPlan, b: SavedPlan): boolean {
     (a.input.longRunDay ?? 'sunday') === (b.input.longRunDay ?? 'sunday') &&
     (a.input.weekStart ?? 'monday') === (b.input.weekStart ?? 'monday') &&
     (a.input.subTMode ?? 'time') === (b.input.subTMode ?? 'time') &&
+    (a.input.paceModel ?? 'nsm') === (b.input.paceModel ?? 'nsm') &&
     sameDayOrder(a.input.dayOrder, b.input.dayOrder) &&
     sameEasyStep(
       a.input.workoutSettings?.warmup,

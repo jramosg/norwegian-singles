@@ -5,6 +5,7 @@
 import type { UserInput, TrainingPaces, SavedPlan } from '../types';
 import { DISTANCE_METERS, MIN_CUSTOM_DISTANCE_METERS } from '../types';
 import { getSubTPaces, estimate5KFrom10K } from './nsa-pace-table';
+import { getBakkenPlanRanges, midpointPace } from './bakken-paces';
 import { KM_PER_MILE, parseTime } from './paces';
 import {
   isValidRaceSpeed,
@@ -14,14 +15,14 @@ import {
   type PlanValidationErrorCode,
 } from './race-validation';
 import {
-  calculate5KFromThresholdPace,
+  calculateVDOTFromThresholdPace,
   calculateTimeFromVDOT,
-  calculateVDOT,
+  calculateVDOTRaw,
 } from './vdot';
 
 export { PlanValidationError, type PlanValidationErrorCode };
 
-const metersFromCustomDistance = (input: UserInput): number => {
+export const metersFromCustomDistance = (input: UserInput): number => {
   if (
     typeof input.customDistance === 'number' &&
     Number.isFinite(input.customDistance)
@@ -37,11 +38,10 @@ const metersFromCustomDistance = (input: UserInput): number => {
 
 /**
  * Create a training plan from user input.
- * Resolves 5K time directly or estimates it from 10K, then looks up
- * NSA/NSM-style training paces.
+ * Resolves fitness once and then applies the selected training pace model.
  */
 export function createPlan(input: UserInput): SavedPlan {
-  const fiveKSeconds = resolve5KSeconds(input);
+  const { fiveKSeconds, vdot, threshold } = resolveFitness(input);
   const subT = getSubTPaces(fiveKSeconds);
 
   const paces: TrainingPaces = {
@@ -54,6 +54,16 @@ export function createPlan(input: UserInput): SavedPlan {
     ranges: subT.ranges,
   };
 
+  if (input.paceModel === 'bakken') {
+    const ranges = getBakkenPlanRanges(vdot, threshold);
+    paces.model = 'bakken';
+    paces.rep3min = midpointPace(ranges.rep3min);
+    paces.rep6min = midpointPace(ranges.rep6min);
+    paces.rep10min = midpointPace(ranges.rep10min);
+    paces.easy = midpointPace(ranges.easy);
+    paces.ranges = { ...ranges, marathonPace: subT.ranges.marathonPace };
+  }
+
   const now = new Date().toISOString();
   return { input, paces, createdAt: now, updatedAt: now };
 }
@@ -64,6 +74,14 @@ export function createPlan(input: UserInput): SavedPlan {
  * → explicit raceDistance + raceTime → explicit 5K → estimate from 10K.
  */
 export function resolve5KSeconds(input: UserInput): number {
+  return resolveFitness(input).fiveKSeconds;
+}
+
+function resolveFitness(input: UserInput): {
+  fiveKSeconds: number;
+  vdot: number;
+  threshold?: number;
+} {
   const useThresholdMode =
     input.inputMode === 'threshold' ||
     (!input.raceTime &&
@@ -90,11 +108,15 @@ export function resolve5KSeconds(input: UserInput): number {
       throw new PlanValidationError('THRESHOLD_PACE_OUT_OF_RANGE');
     }
 
-    const fiveK = calculate5KFromThresholdPace(paceSecPerKm);
+    const vdot = calculateVDOTFromThresholdPace(paceSecPerKm);
+    if (!Number.isFinite(vdot) || vdot <= 0) {
+      throw new PlanValidationError('THRESHOLD_PACE_OUT_OF_RANGE');
+    }
+    const fiveK = calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
     if (!Number.isFinite(fiveK) || fiveK <= 0) {
       throw new PlanValidationError('THRESHOLD_PACE_OUT_OF_RANGE');
     }
-    return fiveK;
+    return { fiveKSeconds: fiveK, vdot, threshold: paceSecPerKm };
   }
 
   if (input.raceTime && input.raceDistance) {
@@ -117,14 +139,15 @@ export function resolve5KSeconds(input: UserInput): number {
       throw new PlanValidationError('RACE_PACE_OUT_OF_RANGE');
     }
 
-    if (input.raceDistance === '5K') return t;
+    const vdot = calculateVDOTRaw(distanceMeters, t);
+    if (input.raceDistance === '5K') return { fiveKSeconds: t, vdot };
 
-    const vdot = calculateVDOT(distanceMeters, t);
-    const fiveK = calculateTimeFromVDOT(vdot, DISTANCE_METERS['5K']);
+    const roundedVdot = Math.round(vdot * 10) / 10;
+    const fiveK = calculateTimeFromVDOT(roundedVdot, DISTANCE_METERS['5K']);
     if (!Number.isFinite(fiveK) || fiveK <= 0) {
       throw new PlanValidationError('RACE_PACE_OUT_OF_RANGE');
     }
-    return fiveK;
+    return { fiveKSeconds: fiveK, vdot };
   }
 
   if (input.time5K) {
@@ -133,7 +156,10 @@ export function resolve5KSeconds(input: UserInput): number {
       if (!isValidRaceSpeed(DISTANCE_METERS['5K'], t)) {
         throw new PlanValidationError('RACE_PACE_OUT_OF_RANGE');
       }
-      return t;
+      return {
+        fiveKSeconds: t,
+        vdot: calculateVDOTRaw(DISTANCE_METERS['5K'], t),
+      };
     }
     if (!input.time10K) {
       throw new PlanValidationError('INVALID_RACE_TIME');
@@ -145,7 +171,10 @@ export function resolve5KSeconds(input: UserInput): number {
       if (!isValidRaceSpeed(DISTANCE_METERS['10K'], t)) {
         throw new PlanValidationError('RACE_PACE_OUT_OF_RANGE');
       }
-      return estimate5KFrom10K(t);
+      return {
+        fiveKSeconds: estimate5KFrom10K(t),
+        vdot: calculateVDOTRaw(DISTANCE_METERS['10K'], t),
+      };
     }
     throw new PlanValidationError('INVALID_RACE_TIME');
   }

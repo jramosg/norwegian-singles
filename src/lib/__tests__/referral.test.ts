@@ -88,8 +88,16 @@ describe('referral helpers', () => {
       weeklyHours: 6,
       unit: 'km',
     });
+    const bakkenPlan = createPlan({
+      raceDistance: '5K',
+      raceTime: '20:00',
+      weeklyHours: 6,
+      unit: 'km',
+      paceModel: 'bakken',
+    });
     expect(arePlansEquivalent(friendPlan, viaT5)).toBe(true);
     expect(arePlansEquivalent(friendPlan, savedPlan)).toBe(false);
+    expect(arePlansEquivalent(friendPlan, bakkenPlan)).toBe(false);
   });
 });
 
