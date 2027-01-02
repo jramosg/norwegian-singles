@@ -1,3 +1,6 @@
+.tf-pace-model {
+  margin-top: var(--space-4);
+}
 .tf-actions {
   display: flex;
   gap: var(--space-3);

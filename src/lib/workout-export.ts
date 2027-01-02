@@ -45,6 +45,7 @@ import {
   splitThresholdDay,
 } from './training-plans';
 import { adaptTaperPlan, type TaperDay, type TaperPlan } from './tapering';
+import { getSubTPaces } from './nsa-pace-table';
 import {
   buildMarathonPlan,
   marathonTiming,
@@ -98,6 +99,8 @@ export interface StructuredWorkout {
   recoverySecMax?: number;
   easyPaceSecPerKm: number;
   easyPaceRange?: PaceRange;
+  /** Use the model's full bands for FIT speed targets. Legacy targets use fixed tolerances. */
+  fitPaceRanges?: 'easy' | 'all';
   /** Reference threshold pace (s/km) used to compute relative .zwo intensity */
   fiveKPaceSecPerKm: number;
   totalDurationMin: number;
@@ -357,13 +360,14 @@ export function buildSubTStructuredWorkout(
     '{minutes}',
     String(timing.totalDurationMin),
   );
-  const noteExtra = session.intensityNote
-    ? ` · ${
-        session.intensityNote === '~95% of marathon pace (gateway intensity)'
-          ? t(locale, 'plan.gatewayIntensity')
-          : session.intensityNote
-      }`
-    : '';
+  const noteExtra =
+    session.intensityNote && paces.model !== 'bakken'
+      ? ` · ${
+          session.intensityNote === '~95% of marathon pace (gateway intensity)'
+            ? t(locale, 'plan.gatewayIntensity')
+            : session.intensityNote
+        }`
+      : '';
   const title = isDistance
     ? `${session.reps} × ${formatDistanceForUnit(repDistanceM!, unit)}`
     : `${session.reps} × ${session.repDurationMin} min`;
@@ -383,6 +387,7 @@ export function buildSubTStructuredWorkout(
     recoverySecMax: session.recoverySecondsMax,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -418,6 +423,7 @@ function buildEasyStructuredWorkout(
     recoverySec: 0,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     totalDurationMin: durationMin,
     steps: [
@@ -467,6 +473,7 @@ function buildMarathonSubTWorkout(
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'all' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -515,6 +522,7 @@ function buildMarathonSpecificWorkout(
     recoverySec: day.recoverySeconds,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'easy' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
@@ -551,8 +559,11 @@ function buildModifiedTaperWorkout(
   if (day.description === 'taper.desc.10k_taper_thursday') {
     reps = 6;
     repMin = 3;
-    repPace = paces.rep6min;
-    repPaceRange = ranges.rep6min;
+    // This taper prescribes the book's 6-minute target for its 3-minute reps.
+    const book =
+      paces.model === 'bakken' ? getSubTPaces(paces.fiveKSeconds) : null;
+    repPace = book?.rep6min ?? paces.rep6min;
+    repPaceRange = book?.ranges.rep6min ?? ranges.rep6min;
     recoverySec = 60;
     totalDurationMin = 40;
   } else if (day.description === 'taper.desc.half_taper_thursday') {
@@ -603,6 +614,7 @@ function buildModifiedTaperWorkout(
     recoverySec,
     easyPaceSecPerKm: paces.easy,
     easyPaceRange: ranges.easy,
+    fitPaceRanges: paces.model === 'bakken' ? 'easy' : undefined,
     fiveKPaceSecPerKm: paces.fiveKSeconds / 5,
     steps: buildSteps({
       ...timing,
